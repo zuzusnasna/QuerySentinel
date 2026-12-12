@@ -21,3 +21,5 @@ Thumbs.db
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+
+AGENTS.md
