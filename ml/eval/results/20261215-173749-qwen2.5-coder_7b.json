@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 71.4,
+    "by_kind": {
+      "h-leftmost-prefix": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-h-leftmost-prefix-v1",
+      "kind": "h-leftmost-prefix",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 71.4,
+      "detail": "invoices(issued_at)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_issued_at ON invoices (issued_at)\", \"rationale\": \"idx_fk_ts 인덱스의 leading column이 issued_at이 아니므로, issued_at만 포함하는 별도 인덱스를 만듭니다.\", \"expected_improvement\": \"idx_fk_ts와 별도로 issued_at 인덱스가 있으므로 issued_at으로 필터링할 때 idx_issued_at을 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=index, possible_keys=NULL, key=idx_fk_ts, rows=898000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

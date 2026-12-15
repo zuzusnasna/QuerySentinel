@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 24.7,
+    "by_kind": {
+      "h-group-by": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-h-group-by-v3",
+      "kind": "h-group-by",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 24.7,
+      "detail": "shipments(route_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_shipments_route ON shipments (route_id)\", \"rationale\": \"GROUP BY route_id를 위해 route_id 컬럼에 인덱스를 추가하면 집계 과정에서 임시 테이블을 사용하지 않습니다.\", \"expected_improvement\": \"rows가 1197000에서 route_id의 고유값 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, Extra=Using temporary\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

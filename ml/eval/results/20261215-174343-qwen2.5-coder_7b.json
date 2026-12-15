@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 23.6,
+    "by_kind": {
+      "h-group-by": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-h-group-by-v2",
+      "kind": "h-group-by",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 23.6,
+      "detail": "tickets(queue_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_queue ON tickets (queue_id)\", \"rationale\": \"GROUP BY queue_id를 위해 queue_id 컬럼에 인덱스를 추가하면 집계 과정에서 임시 테이블을 사용하지 않습니다.\", \"expected_improvement\": \"rows가 597000에서 queue_id의 고유값 수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, Extra=Using temporary\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

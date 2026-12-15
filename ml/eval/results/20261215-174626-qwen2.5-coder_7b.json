@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 110.5,
+    "by_kind": {
+      "h-max-per-key": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-h-max-per-key-v2",
+      "kind": "h-max-per-key",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 110.5,
+      "detail": "tickets(assignee_id, opened_at)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_assignee_id_opened ON tickets (assignee_id, opened_at)\", \"rationale\": \"assignee_id로 거른 뒤 opened_at로 최대값을 구하므로 (assignee_id, opened_at) 복합 인덱스가 있으면 인덱스만으로 계산됩니다.\", \"expected_improvement\": \"7만 건 정렬이 사라지고 최대값만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, key=idx_assignee_id, rows=70000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}
