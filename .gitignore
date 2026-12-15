@@ -24,3 +24,6 @@ frontend/.vite/
 
 # Local LLM model files
 *.gguf
+
+# AI agent instructions
+AGENTS.md
