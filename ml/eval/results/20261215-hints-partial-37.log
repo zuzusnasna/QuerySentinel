@@ -1,0 +1,37 @@
+c01-missing-fk-index         json=True  guard=True  correct=True  177.8s  orders(user_id)
+c02-composite-eq-order       json=True  guard=True  correct=True  208.6s  orders(user_id, status, created_at)
+c03-wrong-column-order       json=True  guard=True  correct=False 197.8s  CACHE: 
+c04-function-on-column       json=True  guard=True  correct=True  118.1s  rewrite
+c05-implicit-cast            json=True  guard=True  correct=True  121.7s  rewrite
+c06-join-missing-index       json=True  guard=True  correct=True  114.4s  order_items(order_id)
+c07-sort-limit               json=True  guard=True  correct=True  122.1s  products(category_id, price)
+c08-no-duplicate-index       json=True  guard=True  correct=True  28.1s  CACHE
+c09-or-condition             json=True  guard=True  correct=True  116.1s  orders(user_id, coupon_id)
+c10-group-by-range           json=True  guard=True  correct=False 29.0s  INDEX: CREATE INDEX idx_orders_user_created ON orders (user_id, created_at)
+c11-covering-index           json=True  guard=True  correct=True  27.8s  orders(user_id, total)
+c12-leading-wildcard-like    json=True  guard=True  correct=True  118.7s  CACHE
+c13-not-in-subquery          json=True  guard=True  correct=True  31.1s  rewrite
+c14-deep-offset              json=True  guard=True  correct=True  167.2s  rewrite
+g-missing-index-v1           json=True  guard=True  correct=True  128.6s  invoices(customer_id)
+g-missing-index-v2           json=True  guard=True  correct=True  27.3s  tickets(assignee_id)
+g-missing-index-v3           json=True  guard=True  correct=True  27.8s  shipments(warehouse_id)
+g-composite-sort-v1          json=True  guard=True  correct=True  34.7s  invoices(customer_id, status, issued_at)
+g-composite-sort-v2          json=True  guard=True  correct=True  138.4s  tickets(assignee_id, state, opened_at)
+g-composite-sort-v3          json=True  guard=True  correct=True  167.5s  shipments(warehouse_id, phase, shipped_at)
+g-wrong-order-v1             json=True  guard=True  correct=False 146.1s  CACHE: 
+g-wrong-order-v2             json=True  guard=True  correct=False 143.4s  CACHE: 
+g-wrong-order-v3             json=True  guard=True  correct=False 147.0s  CACHE: 
+g-function-on-column-v1      json=True  guard=True  correct=True  151.3s  rewrite
+g-function-on-column-v2      json=True  guard=True  correct=True  146.6s  rewrite
+g-function-on-column-v3      json=True  guard=True  correct=True  152.0s  rewrite
+g-implicit-cast-v1           json=True  guard=True  correct=True  151.9s  rewrite
+g-implicit-cast-v2           json=True  guard=True  correct=True  156.6s  rewrite
+g-implicit-cast-v3           json=True  guard=True  correct=True  145.2s  rewrite
+g-join-missing-index-v1      json=True  guard=True  correct=True  143.1s  invoice_lines(invoice_id)
+g-join-missing-index-v2      json=True  guard=True  correct=True  147.9s  ticket_comments(ticket_id)
+g-join-missing-index-v3      json=True  guard=True  correct=True  140.7s  shipment_items(shipment_id)
+g-sort-limit-v1              json=True  guard=True  correct=True  131.5s  invoices(region_id, amount)
+g-sort-limit-v2              json=True  guard=True  correct=True  128.6s  tickets(queue_id, points)
+g-sort-limit-v3              json=True  guard=True  correct=True  128.2s  shipments(route_id, weight)
+g-no-duplicate-index-v1      json=True  guard=True  correct=True  136.6s  CACHE
+g-no-duplicate-index-v2      json=True  guard=True  correct=True  124.1s  CACHE

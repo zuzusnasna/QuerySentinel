@@ -11,6 +11,9 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent))
+from hints import diagnose  # noqa: E402
+
 SYSTEM_PROMPT = """You are a MySQL 8.4 performance tuning assistant.
 Given a table schema, existing indexes, row counts, a slow query and its EXPLAIN output, propose ONE fix.
 Rules:
@@ -19,6 +22,7 @@ Rules:
 - For REWRITE, statement must be a single equivalent SELECT.
 - If an existing index covers the filtered column but is not used because a function wraps the column or the types mismatch (implicit cast), the fix is REWRITE, not a new index.
 - If the filtered column already has an index and the query still reads a large share of the table, do NOT add another index; use CACHE.
+- Diagnosis hints, when present, are rule-derived possible causes. Verify them against the EXPLAIN output before using them.
 - For CACHE, statement must be null.
 - evidence must quote the specific EXPLAIN fields (type, key, rows, Extra) that justify the fix.
 - {LANG_RULE}
@@ -116,38 +120,44 @@ LANG_RULES = {
 FEWSHOT_PATH = Path(__file__).with_name("fewshot.json")
 
 
-def fewshot_messages():
+def fewshot_messages(hints=True):
     """학습 예시는 평가 사례와 다른 테이블·컬럼으로 구성한다(평가 오염 방지)."""
     msgs = []
     for ex in json.loads(FEWSHOT_PATH.read_text(encoding="utf-8")):
-        msgs.append({"role": "user", "content": build_prompt(ex)})
+        msgs.append({"role": "user", "content": build_prompt(ex, hints)})
         msgs.append({"role": "assistant", "content": json.dumps(ex["answer"], ensure_ascii=False)})
     return msgs
 
 
-def build_prompt(case):
+def _hint_block(case, hints):
+    found = diagnose(case) if hints else []
+    return "\n## Diagnosis hints\n" + "\n".join(f"- {h}" for h in found) + "\n" if found else ""
+
+
+def build_prompt(case, hints=True):
     counts = ", ".join(f"{t}={n}" for t, n in case["row_counts"].items())
     return (f"## Schema\n{case['schema']}\n\n## Existing indexes (column lists)\n{json.dumps(case['existing_indexes'])}\n\n"
-            f"## Row counts\n{counts}\n\n## Slow query\n{case['query']}\n\n## EXPLAIN\n{case['explain']}\n")
+            f"## Row counts\n{counts}\n\n## Slow query\n{case['query']}\n\n## EXPLAIN\n{case['explain']}\n"
+            + _hint_block(case, hints))
 
 
-def call_ollama(host, model, prompt, timeout, lang="ko", fewshot=True):
+def call_ollama(host, model, prompt, timeout, lang="ko", fewshot=True, hints=True):
     body = json.dumps({
         "model": model, "stream": False, "format": RESPONSE_SCHEMA,
         "options": {"temperature": 0, "num_predict": 600},
         "messages": [{"role": "system", "content": SYSTEM_PROMPT.replace("{LANG_RULE}", LANG_RULES[lang])}]
-        + (fewshot_messages() if fewshot else []) + [{"role": "user", "content": prompt}],
+        + (fewshot_messages(hints) if fewshot else []) + [{"role": "user", "content": prompt}],
     }).encode()
     req = urllib.request.Request(f"{host}/api/chat", body, {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.load(r)
 
 
-def run_case(host, model, case, timeout, lang="ko", fewshot=True):
+def run_case(host, model, case, timeout, lang="ko", fewshot=True, hints=True):
     row = {"id": case["id"], "kind": case.get("kind", "hand"), "json_ok": False, "guard_ok": False, "correct": False, "seconds": None, "detail": ""}
     start = time.time()
     try:
-        data = call_ollama(host, model, build_prompt(case), timeout, lang, fewshot)
+        data = call_ollama(host, model, build_prompt(case, hints), timeout, lang, fewshot, hints)
     except Exception as e:  # 연결 실패·타임아웃은 케이스 실패로 기록
         row.update(seconds=round(time.time() - start, 1), detail=f"호출 실패: {e}")
         return row
@@ -180,6 +190,7 @@ def main():
     ap.add_argument("--timeout", type=int, default=240)
     ap.add_argument("--lang", choices=["ko", "en"], default="ko", help="rationale 언어")
     ap.add_argument("--no-fewshot", action="store_true", help="few-shot 예시 없이 실행(기준선 비교용)")
+    ap.add_argument("--no-hints", action="store_true", help="진단 힌트 없이 실행(비교용)")
     ap.add_argument("--only", help="쉼표로 구분한 케이스 id 접두사")
     args = ap.parse_args()
 
@@ -189,7 +200,7 @@ def main():
         cases = [c for c in cases if any(c["id"].startswith(p) for p in prefixes)]
     rows = []
     for c in cases:
-        r = run_case(args.host, args.model, c, args.timeout, args.lang, not args.no_fewshot)
+        r = run_case(args.host, args.model, c, args.timeout, args.lang, not args.no_fewshot, not args.no_hints)
         rows.append(r)
         print(f"{c['id']:28} json={r['json_ok']!s:5} guard={r['guard_ok']!s:5} correct={r['correct']!s:5} {r['seconds']}s  {r['detail']}", flush=True)
 
