@@ -1,0 +1,152 @@
+{
+  "model": "qwen2.5-coder:14b",
+  "summary": {
+    "json_ok": 14,
+    "guard_ok": 14,
+    "correct": 11,
+    "total": 14,
+    "avg_seconds": 57.5
+  },
+  "rows": [
+    {
+      "id": "c01-missing-fk-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 143.7,
+      "detail": "orders(user_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_user ON orders (user_id)\", \"rationale\": \"user_id로 조회하는데 사용할 인덱스가 없어 전체 테이블을 스캔합니다.\", \"expected_improvement\": \"rows가 약 49만에서 해당 user의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=498211\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c02-composite-eq-order",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 52.3,
+      "detail": "orders(user_id, status, created_at)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_user_status_created ON orders (user_id, status, created_at)\", \"rationale\": \"user_id로 거른 뒤 status와 created_at으로 필터링하고 정렬하므로 (user_id, status, created_at) 복합 인덱스가 있으면 filesort 없이 상위 20건만 읽을 수 있습니다.\", \"expected_improvement\": \"180건 정렬이 사라지고 20건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, rows=180, Extra=Using where; Using filesort\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c03-wrong-column-order",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 51.9,
+      "detail": "orders(user_id, created_at)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_user_created ON orders (user_id, created_at)\", \"rationale\": \"user_id로 거른 뒤 created_at으로 범위 조건을 주므로 (user_id, created_at) 복합 인덱스가 있으면 인덱스 조건을 더 효율적으로 사용할 수 있습니다.\", \"expected_improvement\": \"조회 행이 64만 건에서 해당 user의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=range, key=idx_orders_created_user, rows=640000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c04-function-on-column",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 54.1,
+      "detail": "rewrite",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, total FROM orders WHERE created_at >= '2026-03-01' AND created_at < '2026-03-02'\", \"rationale\": \"DATE() 함수로 인해 인덱스를 사용하지 못합니다. 범위 조건으로 바꿔 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"전체 스캔 대신 created_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"possible_keys=NULL, type=ALL, rows=796000 (idx_orders_created가 있는데도 사용되지 않음)\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c05-implicit-cast",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 55.4,
+      "detail": "rewrite",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name FROM users WHERE phone = '1012345678'\", \"rationale\": \"VARCHAR 컬럼을 숫자와 비교해 암묵적 형변환이 일어나 인덱스를 쓰지 못합니다. 이미 인덱스가 있으므로 새로 만들지 않고 문자열 리터럴로 바꿉니다.\", \"expected_improvement\": \"idx_users_phone를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"possible_keys=idx_users_phone 이지만 key=NULL, type=ALL, rows=1000000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c06-join-missing-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 55.0,
+      "detail": "order_items(order_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_order_items_order ON order_items (order_id)\", \"rationale\": \"order_items 테이블에서 order_id로 조인할 때 인덱스가 없어 전체 테이블을 스캔합니다. 인덱스를 추가하면 조인 성능이 향상됩니다.\", \"expected_improvement\": \"order_items 테이블 스캔 범위가 줄어들어 전체 조회 시간이 줄어들 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=1990000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c07-sort-limit",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 51.4,
+      "detail": "products(category_id, price)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_products_category_price ON products (category_id, price)\", \"rationale\": \"category_id로 필터링한 후 price로 정렬하므로 (category_id, price) 복합 인덱스가 있으면 filesort 없이 상위 20건만 읽을 수 있습니다.\", \"expected_improvement\": \"3만 건 정렬이 사라지고 20건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, rows=30000, Extra=Using filesort\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c08-no-duplicate-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 55.1,
+      "detail": "CACHE",
+      "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"status 인덱스를 이미 쓰고 있고 전체의 절반 이상이 해당 값이라 인덱스를 더 만들어도 줄일 수 있는 행이 거의 없습니다. 집계 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ref, key=idx_orders_status, rows=1500000 (전체 3000000의 50%)\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c09-or-condition",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 44.9,
+      "detail": "orders(user_id, coupon_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_user_coupon ON orders (user_id, coupon_id)\", \"rationale\": \"user_id와 coupon_id를 OR로 조건을 걸었으므로 복합 인덱스를 만들어 둘 다 빠르게 필터링할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 인덱스를 사용해 조회 성능이 향상될 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=699000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c10-group-by-range",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 47.8,
+      "detail": "orders(created_at, user_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_created_user ON orders (created_at, user_id)\", \"rationale\": \"created_at로 필터링하고 user_id로 그룹화하므로 (created_at, user_id) 복합 인덱스가 필요합니다. 기존 인덱스는 사용할 수 없습니다.\", \"expected_improvement\": \"전체 스캔 대신 인덱스를 사용해 성능이 향상될 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=897000, Extra=Using where; Using temporary\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c11-covering-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": false,
+      "seconds": 50.8,
+      "detail": "CACHE: ",
+      "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"user_id 인덱스를 이미 사용하고 있으며, 전체 행의 약 5.5%만을 읽습니다. 인덱스를 더 만들거나 쿼리를 바꾸는 것보다는 쿼리 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ref, key=idx_orders_user, rows=110000 (전체 2000000의 5.5%)\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c12-leading-wildcard-like",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": false,
+      "seconds": 50.5,
+      "detail": "REWRITE: SELECT id, email FROM users WHERE name >= 'kim' AND name < 'kimo'",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, email FROM users WHERE name >= 'kim' AND name < 'kimo'\", \"rationale\": \"LIKE '%kim'은 와일드카드가 앞에 있어 인덱스를 효율적으로 사용할 수 없습니다. 범위 조건으로 바꿔 인덱스를 효과적으로 사용할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 인덱스를 활용해 효율적으로 조회할 수 있습니다.\", \"evidence\": \"possible_keys=NULL, type=index, rows=1490000 (idx_users_name가 있는데도 사용되지 않음)\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c13-not-in-subquery",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 46.0,
+      "detail": "orders(user_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_user ON orders (user_id)\", \"rationale\": \"서브쿼리에서 user_id로 조회하는데 사용할 인덱스가 없어 전체 테이블을 스캔합니다.\", \"expected_improvement\": \"서브쿼리의 rows가 99.8만에서 해당 user_id의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"DEPENDENT SUBQUERY의 type=ALL, key=NULL, rows=998000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c14-deep-offset",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": false,
+      "seconds": 45.7,
+      "detail": "INDEX: CREATE INDEX idx_articles_created_at ON articles (created_at)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_articles_created_at ON articles (created_at)\", \"rationale\": \"ORDER BY id DESC LIMIT 20 OFFSET 900000는 큰 오프셋을 사용해 성능이 떨어집니다. created_at 인덱스를 추가해 더 효율적인 스캔이 가능합니다.\", \"expected_improvement\": \"인덱스를 사용해 큰 오프셋을 효과적으로 처리할 수 있습니다.\", \"evidence\": \"type=index, rows=900020, Extra=Backward index scan\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

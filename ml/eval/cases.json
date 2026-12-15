@@ -3,103 +3,422 @@
     "id": "c01-missing-fk-index",
     "title": "WHERE 컬럼에 인덱스 없음",
     "schema": "CREATE TABLE orders (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  user_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  total INT NOT NULL,\n  created_at DATETIME NOT NULL\n);",
-    "existing_indexes": [["id"]],
-    "row_counts": {"orders": 500000},
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "orders": 500000
+    },
     "query": "SELECT id, total FROM orders WHERE user_id = 1234",
     "explain": "id | select_type | table  | type | possible_keys | key  | rows   | filtered | Extra\n1  | SIMPLE      | orders | ALL  | NULL          | NULL | 498211 | 10.00    | Using where",
-    "accept": [{"type": "INDEX", "table": "orders", "starts_with_any": [["user_id"]]}]
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "orders",
+        "starts_with_any": [
+          [
+            "user_id"
+          ]
+        ]
+      }
+    ]
   },
   {
     "id": "c02-composite-eq-order",
     "title": "등치 조건 2개 + 정렬: 복합 인덱스",
     "schema": "CREATE TABLE orders (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  user_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  total INT NOT NULL,\n  created_at DATETIME NOT NULL,\n  KEY idx_orders_user (user_id)\n);",
-    "existing_indexes": [["id"], ["user_id"]],
-    "row_counts": {"orders": 500000},
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "user_id"
+      ]
+    ],
+    "row_counts": {
+      "orders": 500000
+    },
     "query": "SELECT id, total FROM orders WHERE user_id = 1234 AND status = 'PAID' ORDER BY created_at DESC LIMIT 20",
     "explain": "id | select_type | table  | type | possible_keys   | key             | rows | filtered | Extra\n1  | SIMPLE      | orders | ref  | idx_orders_user | idx_orders_user | 180  | 10.00    | Using where; Using filesort",
-    "accept": [{"type": "INDEX", "table": "orders", "starts_with_any": [["user_id", "status", "created_at"], ["status", "user_id", "created_at"], ["user_id", "status"]]}]
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "orders",
+        "starts_with_any": [
+          [
+            "user_id",
+            "status",
+            "created_at"
+          ],
+          [
+            "status",
+            "user_id",
+            "created_at"
+          ],
+          [
+            "user_id",
+            "status"
+          ]
+        ]
+      }
+    ]
   },
   {
     "id": "c03-wrong-column-order",
     "title": "복합 인덱스 컬럼 순서가 잘못됨",
     "schema": "CREATE TABLE orders (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  user_id BIGINT NOT NULL,\n  total INT NOT NULL,\n  created_at DATETIME NOT NULL,\n  KEY idx_orders_created_user (created_at, user_id)\n);",
-    "existing_indexes": [["id"], ["created_at", "user_id"]],
-    "row_counts": {"orders": 800000},
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "created_at",
+        "user_id"
+      ]
+    ],
+    "row_counts": {
+      "orders": 800000
+    },
     "query": "SELECT id, total FROM orders WHERE user_id = 77 AND created_at >= '2026-01-01'",
     "explain": "id | select_type | table  | type  | possible_keys           | key                     | rows   | filtered | Extra\n1  | SIMPLE      | orders | range | idx_orders_created_user | idx_orders_created_user | 640000 | 10.00    | Using index condition",
-    "accept": [{"type": "INDEX", "table": "orders", "starts_with_any": [["user_id", "created_at"]]}]
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "orders",
+        "starts_with_any": [
+          [
+            "user_id",
+            "created_at"
+          ]
+        ]
+      }
+    ]
   },
   {
     "id": "c04-function-on-column",
     "title": "인덱스 컬럼에 함수를 씌워 인덱스를 못 탐",
     "schema": "CREATE TABLE orders (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  user_id BIGINT NOT NULL,\n  total INT NOT NULL,\n  created_at DATETIME NOT NULL,\n  KEY idx_orders_created (created_at)\n);",
-    "existing_indexes": [["id"], ["created_at"]],
-    "row_counts": {"orders": 800000},
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "created_at"
+      ]
+    ],
+    "row_counts": {
+      "orders": 800000
+    },
     "query": "SELECT id, total FROM orders WHERE DATE(created_at) = '2026-03-01'",
     "explain": "id | select_type | table  | type | possible_keys | key  | rows   | filtered | Extra\n1  | SIMPLE      | orders | ALL  | NULL          | NULL | 796000 | 100.00   | Using where",
-    "accept": [{"type": "REWRITE", "must_match": ["created_at\\s*>=", "created_at\\s*<"], "must_not_match": ["DATE\\s*\\(\\s*created_at"]}]
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "created_at\\s*>=",
+          "created_at\\s*<"
+        ],
+        "must_not_match": [
+          "DATE\\s*\\(\\s*created_at"
+        ]
+      }
+    ]
   },
   {
     "id": "c05-implicit-cast",
     "title": "문자열 컬럼을 숫자와 비교(암묵적 형변환)",
     "schema": "CREATE TABLE users (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  phone VARCHAR(20) NOT NULL,\n  name VARCHAR(50) NOT NULL,\n  KEY idx_users_phone (phone)\n);",
-    "existing_indexes": [["id"], ["phone"]],
-    "row_counts": {"users": 1000000},
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "phone"
+      ]
+    ],
+    "row_counts": {
+      "users": 1000000
+    },
     "query": "SELECT id, name FROM users WHERE phone = 1012345678",
     "explain": "id | select_type | table | type | possible_keys   | key  | rows    | filtered | Extra\n1  | SIMPLE      | users | ALL  | idx_users_phone | NULL | 1000000 | 10.00    | Using where",
-    "accept": [{"type": "REWRITE", "must_match": ["phone\\s*=\\s*['\\\"]1012345678['\\\"]"]}]
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "phone\\s*=\\s*['\\\"]1012345678['\\\"]"
+        ]
+      }
+    ]
   },
   {
     "id": "c06-join-missing-index",
     "title": "JOIN 대상 FK 인덱스 없음",
     "schema": "CREATE TABLE orders (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  user_id BIGINT NOT NULL,\n  KEY idx_orders_user (user_id)\n);\nCREATE TABLE order_items (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  order_id BIGINT NOT NULL,\n  product_id BIGINT NOT NULL,\n  qty INT NOT NULL\n);",
-    "existing_indexes": [["orders.id"], ["orders.user_id"], ["order_items.id"]],
-    "row_counts": {"orders": 500000, "order_items": 2000000},
+    "existing_indexes": [
+      [
+        "orders.id"
+      ],
+      [
+        "orders.user_id"
+      ],
+      [
+        "order_items.id"
+      ]
+    ],
+    "row_counts": {
+      "orders": 500000,
+      "order_items": 2000000
+    },
     "query": "SELECT i.product_id, i.qty FROM orders o JOIN order_items i ON i.order_id = o.id WHERE o.user_id = 55",
     "explain": "id | select_type | table | type | possible_keys   | key             | rows    | filtered | Extra\n1  | SIMPLE      | o     | ref  | idx_orders_user | idx_orders_user | 12      | 100.00   | Using index\n1  | SIMPLE      | i     | ALL  | NULL            | NULL            | 1990000 | 10.00    | Using where; Using join buffer (hash join)",
-    "accept": [{"type": "INDEX", "table": "order_items", "starts_with_any": [["order_id"]]}]
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "order_items",
+        "starts_with_any": [
+          [
+            "order_id"
+          ]
+        ]
+      }
+    ]
   },
   {
     "id": "c07-sort-limit",
     "title": "WHERE + ORDER BY ... LIMIT filesort",
     "schema": "CREATE TABLE products (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  category_id BIGINT NOT NULL,\n  name VARCHAR(100) NOT NULL,\n  price INT NOT NULL,\n  KEY idx_products_category (category_id)\n);",
-    "existing_indexes": [["id"], ["category_id"]],
-    "row_counts": {"products": 600000},
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "category_id"
+      ]
+    ],
+    "row_counts": {
+      "products": 600000
+    },
     "query": "SELECT id, name, price FROM products WHERE category_id = 9 ORDER BY price DESC LIMIT 20",
     "explain": "id | select_type | table    | type | possible_keys         | key                   | rows  | filtered | Extra\n1  | SIMPLE      | products | ref  | idx_products_category | idx_products_category | 30000 | 100.00   | Using filesort",
-    "accept": [{"type": "INDEX", "table": "products", "starts_with_any": [["category_id", "price"]]}]
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "products",
+        "starts_with_any": [
+          [
+            "category_id",
+            "price"
+          ]
+        ]
+      }
+    ]
   },
   {
     "id": "c08-no-duplicate-index",
     "title": "이미 인덱스가 있고 저선택도: 같은 인덱스를 또 만들면 안 됨",
     "schema": "CREATE TABLE orders (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  user_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  created_at DATETIME NOT NULL,\n  KEY idx_orders_status (status)\n);",
-    "existing_indexes": [["id"], ["status"]],
-    "row_counts": {"orders": 3000000},
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "status"
+      ]
+    ],
+    "row_counts": {
+      "orders": 3000000
+    },
     "query": "SELECT COUNT(*) FROM orders WHERE status = 'PAID'",
     "explain": "id | select_type | table  | type | possible_keys     | key               | rows    | filtered | Extra\n1  | SIMPLE      | orders | ref  | idx_orders_status | idx_orders_status | 1500000 | 100.00   | Using index",
-    "accept": [{"type": "CACHE"}]
+    "accept": [
+      {
+        "type": "CACHE"
+      }
+    ]
   },
   {
     "id": "c09-or-condition",
     "title": "서로 다른 컬럼 OR 조건",
     "schema": "CREATE TABLE orders (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  user_id BIGINT NOT NULL,\n  coupon_id BIGINT NULL,\n  total INT NOT NULL\n);",
-    "existing_indexes": [["id"]],
-    "row_counts": {"orders": 700000},
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "orders": 700000
+    },
     "query": "SELECT id, total FROM orders WHERE user_id = 42 OR coupon_id = 7",
     "explain": "id | select_type | table  | type | possible_keys | key  | rows   | filtered | Extra\n1  | SIMPLE      | orders | ALL  | NULL          | NULL | 699000 | 19.00    | Using where",
     "accept": [
-      {"type": "INDEX", "table": "orders", "starts_with_any": [["user_id"], ["coupon_id"]]},
-      {"type": "REWRITE", "must_match": ["UNION"]}
+      {
+        "type": "INDEX",
+        "table": "orders",
+        "starts_with_any": [
+          [
+            "user_id"
+          ],
+          [
+            "coupon_id"
+          ]
+        ]
+      },
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "UNION"
+        ]
+      }
     ]
   },
   {
     "id": "c10-group-by-range",
     "title": "범위 조건 + GROUP BY, 인덱스 없음",
     "schema": "CREATE TABLE orders (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  user_id BIGINT NOT NULL,\n  total INT NOT NULL,\n  created_at DATETIME NOT NULL\n);",
-    "existing_indexes": [["id"]],
-    "row_counts": {"orders": 900000},
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "orders": 900000
+    },
     "query": "SELECT user_id, COUNT(*) FROM orders WHERE created_at >= '2026-06-01' GROUP BY user_id",
     "explain": "id | select_type | table  | type | possible_keys | key  | rows   | filtered | Extra\n1  | SIMPLE      | orders | ALL  | NULL          | NULL | 897000 | 33.33    | Using where; Using temporary",
-    "accept": [{"type": "INDEX", "table": "orders", "starts_with_any": [["created_at"], ["created_at", "user_id"]]}]
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "orders",
+        "starts_with_any": [
+          [
+            "created_at"
+          ],
+          [
+            "created_at",
+            "user_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "c11-covering-index",
+    "title": "인덱스는 쓰지만 행이 많아 테이블 조회 비용이 큼: 커버링 인덱스",
+    "schema": "CREATE TABLE orders (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  user_id BIGINT NOT NULL,\n  total INT NOT NULL,\n  memo VARCHAR(500) NULL,\n  created_at DATETIME NOT NULL,\n  KEY idx_orders_user (user_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "user_id"
+      ]
+    ],
+    "row_counts": {
+      "orders": 2000000
+    },
+    "query": "SELECT SUM(total) FROM orders WHERE user_id = 8",
+    "explain": "id | select_type | table  | type | possible_keys   | key             | rows   | filtered | Extra\n1  | SIMPLE      | orders | ref  | idx_orders_user | idx_orders_user | 110000 | 100.00   | NULL",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "orders",
+        "starts_with_any": [
+          [
+            "user_id",
+            "total"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "c12-leading-wildcard-like",
+    "title": "LIKE '%값' 앞쪽 와일드카드: B-tree 인덱스로 해결 불가",
+    "schema": "CREATE TABLE users (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  name VARCHAR(50) NOT NULL,\n  email VARCHAR(100) NOT NULL,\n  KEY idx_users_name (name)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "name"
+      ]
+    ],
+    "row_counts": {
+      "users": 1500000
+    },
+    "query": "SELECT id, email FROM users WHERE name LIKE '%kim'",
+    "explain": "id | select_type | table | type  | possible_keys | key            | rows    | filtered | Extra\n1  | SIMPLE      | users | index | NULL          | idx_users_name | 1490000 | 11.11    | Using where; Using index",
+    "accept": [
+      {
+        "type": "CACHE"
+      }
+    ]
+  },
+  {
+    "id": "c13-not-in-subquery",
+    "title": "NOT IN 서브쿼리가 의존 서브쿼리로 실행됨",
+    "schema": "CREATE TABLE users (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  name VARCHAR(50) NOT NULL\n);\nCREATE TABLE orders (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  user_id BIGINT NOT NULL,\n  total INT NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "users.id"
+      ],
+      [
+        "orders.id"
+      ]
+    ],
+    "row_counts": {
+      "users": 300000,
+      "orders": 1000000
+    },
+    "query": "SELECT id, name FROM users WHERE id NOT IN (SELECT user_id FROM orders)",
+    "explain": "id | select_type        | table  | type | possible_keys | key  | rows   | filtered | Extra\n1  | PRIMARY            | users  | ALL  | NULL          | NULL | 299000 | 100.00   | Using where\n2  | DEPENDENT SUBQUERY | orders | ALL  | NULL          | NULL | 998000 | 10.00    | Using where",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "NOT\\s+EXISTS|LEFT\\s+JOIN"
+        ],
+        "must_not_match": [
+          "NOT\\s+IN"
+        ]
+      },
+      {
+        "type": "INDEX",
+        "table": "orders",
+        "starts_with_any": [
+          [
+            "user_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "c14-deep-offset",
+    "title": "깊은 OFFSET 페이지네이션",
+    "schema": "CREATE TABLE articles (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  title VARCHAR(100) NOT NULL,\n  created_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "articles": 2000000
+    },
+    "query": "SELECT id, title FROM articles ORDER BY id DESC LIMIT 20 OFFSET 900000",
+    "explain": "id | select_type | table    | type  | possible_keys | key     | rows   | filtered | Extra\n1  | SIMPLE      | articles | index | NULL          | PRIMARY | 900020 | 100.00   | Backward index scan",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "\\bid\\s*<"
+        ],
+        "must_not_match": [
+          "OFFSET"
+        ]
+      }
+    ]
   }
 ]
