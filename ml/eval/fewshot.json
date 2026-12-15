@@ -44,26 +44,26 @@
     }
   },
   {
-    "schema": "CREATE TABLE articles (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  board_id BIGINT NOT NULL,\n  title VARCHAR(100) NOT NULL,\n  views INT NOT NULL,\n  KEY idx_articles_board (board_id)\n);",
+    "schema": "CREATE TABLE reservations (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  hotel_id BIGINT NOT NULL,\n  nights INT NOT NULL,\n  note VARCHAR(500) NULL,\n  KEY idx_res_hotel (hotel_id)\n);",
     "existing_indexes": [
       [
         "id"
       ],
       [
-        "board_id"
+        "hotel_id"
       ]
     ],
     "row_counts": {
-      "articles": 800000
+      "reservations": 1500000
     },
-    "query": "SELECT id, title FROM articles WHERE board_id = 4 ORDER BY views DESC LIMIT 10",
-    "explain": "id | select_type | table    | type | possible_keys    | key              | rows  | filtered | Extra\n1  | SIMPLE      | articles | ref  | idx_articles_board | idx_articles_board | 52000 | 100.00   | Using filesort",
+    "query": "SELECT SUM(nights) FROM reservations WHERE hotel_id = 3",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | reservations | ref | idx_res_hotel | idx_res_hotel | 80000 | 100.00 | NULL",
     "answer": {
       "type": "INDEX",
-      "statement": "CREATE INDEX idx_articles_board_views ON articles (board_id, views)",
-      "rationale": "board_id로 거른 뒤 views로 정렬하므로 (board_id, views) 복합 인덱스가 있으면 filesort 없이 상위 10건만 읽을 수 있습니다.",
-      "expected_improvement": "5.2만 건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.",
-      "evidence": "type=ref, rows=52000, Extra=Using filesort"
+      "statement": "CREATE INDEX idx_res_hotel_nights ON reservations (hotel_id, nights)",
+      "rationale": "인덱스는 쓰지만 합계를 구하려고 8만 건의 행을 테이블에서 다시 읽습니다. nights까지 포함한 복합 인덱스면 인덱스만으로 계산됩니다.",
+      "expected_improvement": "테이블 접근이 사라져 Extra가 Using index로 바뀔 것으로 예상됩니다.",
+      "evidence": "type=ref, key=idx_res_hotel, rows=80000, Extra=NULL (커버링 아님)"
     }
   },
   {
@@ -90,6 +90,52 @@
     }
   },
   {
+    "schema": "CREATE TABLE posts (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  forum_id BIGINT NOT NULL,\n  title VARCHAR(100) NOT NULL,\n  likes INT NOT NULL,\n  KEY idx_posts_forum (forum_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "forum_id"
+      ]
+    ],
+    "row_counts": {
+      "posts": 800000
+    },
+    "query": "SELECT id, title FROM posts WHERE forum_id = 4 ORDER BY likes DESC LIMIT 10",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | posts | ref | idx_posts_forum | idx_posts_forum | 52000 | 100.00 | Using filesort",
+    "answer": {
+      "type": "INDEX",
+      "statement": "CREATE INDEX idx_posts_forum_likes ON posts (forum_id, likes)",
+      "rationale": "forum_id로 거른 뒤 likes로 정렬하므로 (forum_id, likes) 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.",
+      "expected_improvement": "5.2만 건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.",
+      "evidence": "type=ref, rows=52000, Extra=Using filesort"
+    }
+  },
+  {
+    "schema": "CREATE TABLE contacts (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  full_name VARCHAR(60) NOT NULL,\n  phone VARCHAR(20) NOT NULL,\n  KEY idx_contacts_name (full_name)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "full_name"
+      ]
+    ],
+    "row_counts": {
+      "contacts": 1200000
+    },
+    "query": "SELECT id, phone FROM contacts WHERE full_name LIKE '%park'",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | contacts | index | NULL | idx_contacts_name | 1190000 | 11.11 | Using where; Using index",
+    "answer": {
+      "type": "CACHE",
+      "statement": null,
+      "rationale": "앞쪽 와일드카드(%park)는 B-tree 인덱스로 찾을 수 없고, 접두 검색으로 바꾸면 결과 의미가 달라집니다. 인덱스나 재작성으로 해결되지 않아 결과 캐싱을 권합니다.",
+      "expected_improvement": "DB 조회를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.",
+      "evidence": "type=index, possible_keys=NULL, rows=1190000"
+    }
+  },
+  {
     "schema": "CREATE TABLE members (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  card_no VARCHAR(20) NOT NULL,\n  name VARCHAR(50) NOT NULL,\n  KEY idx_members_card (card_no)\n);",
     "existing_indexes": [
       [
@@ -110,6 +156,50 @@
       "rationale": "VARCHAR 컬럼을 숫자와 비교해 암묵적 형변환이 일어나 인덱스를 쓰지 못합니다. 이미 인덱스가 있으므로 새로 만들지 않고 문자열 리터럴로 바꿉니다.",
       "expected_improvement": "idx_members_card를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.",
       "evidence": "possible_keys=idx_members_card 이지만 key=NULL, type=ALL, rows=700000"
+    }
+  },
+  {
+    "schema": "CREATE TABLE coupons (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  code VARCHAR(20) NOT NULL\n);\nCREATE TABLE redemptions (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  coupon_id BIGINT NOT NULL,\n  used_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "coupons.id"
+      ],
+      [
+        "redemptions.id"
+      ]
+    ],
+    "row_counts": {
+      "coupons": 200000,
+      "redemptions": 900000
+    },
+    "query": "SELECT id, code FROM coupons WHERE id NOT IN (SELECT coupon_id FROM redemptions)",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | PRIMARY | coupons | ALL | NULL | NULL | 199000 | 100.00 | Using where\n2 | DEPENDENT SUBQUERY | redemptions | ALL | NULL | NULL | 895000 | 10.00 | Using where",
+    "answer": {
+      "type": "REWRITE",
+      "statement": "SELECT c.id, c.code FROM coupons c WHERE NOT EXISTS (SELECT 1 FROM redemptions r WHERE r.coupon_id = c.id)",
+      "rationale": "NOT IN 서브쿼리가 행마다 전체 스캔하는 의존 서브쿼리로 실행됩니다. NOT EXISTS로 바꾸면 옵티마이저가 안티 조인으로 처리할 수 있습니다.",
+      "expected_improvement": "중첩 전체 스캔이 줄어듭니다. redemptions(coupon_id) 인덱스가 있으면 더 좋아집니다.",
+      "evidence": "select_type=DEPENDENT SUBQUERY, type=ALL, rows=895000"
+    }
+  },
+  {
+    "schema": "CREATE TABLE comments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  body VARCHAR(500) NOT NULL,\n  created_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "comments": 3000000
+    },
+    "query": "SELECT id, body FROM comments ORDER BY id DESC LIMIT 20 OFFSET 500000",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | comments | index | NULL | PRIMARY | 500020 | 100.00 | Backward index scan",
+    "answer": {
+      "type": "REWRITE",
+      "statement": "SELECT id, body FROM comments WHERE id < 2500000 ORDER BY id DESC LIMIT 20",
+      "rationale": "기본키 인덱스가 이미 있어 새 인덱스는 필요 없습니다. OFFSET이 크면 건너뛸 50만 행을 모두 읽으므로 직전 페이지의 마지막 id를 기준으로 하는 방식으로 바꿉니다.",
+      "expected_improvement": "읽는 행이 50만 건에서 20건 수준으로 줄 것으로 예상됩니다. (2500000은 직전 페이지 마지막 id 예시값)",
+      "evidence": "key=PRIMARY, rows=500020, OFFSET 500000"
     }
   },
   {
