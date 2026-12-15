@@ -1,4 +1,5 @@
 ﻿services:
+  # 도구 자체가 쓰는 DB (쿼리 목록, 측정 결과, 수정안 이력 저장)
   mysql:
     image: mysql:8.4
     container_name: querysentinel-mysql
@@ -20,5 +21,42 @@
       retries: 10
       start_period: 30s
 
+  # 샌드박스 DB: 검증 대상 샘플 앱의 데이터가 들어가고, LLM이 낸 수정안(인덱스 추가 등)을
+  # 여기에 적용해 재측정한다. 도구 DB와 분리해 수정안이 도구 데이터에 영향을 주지 못하게 한다.
+  sandbox-mysql:
+    image: mysql:8.4
+    container_name: querysentinel-sandbox-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${SANDBOX_MYSQL_ROOT_PASSWORD:?Set SANDBOX_MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: sample
+      MYSQL_USER: qs_sandbox
+      MYSQL_PASSWORD: ${SANDBOX_MYSQL_PASSWORD:?Set SANDBOX_MYSQL_PASSWORD in .env}
+      TZ: Asia/Seoul
+    ports:
+      - "3309:3306"
+    volumes:
+      - querysentinel_sandbox_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot --password=\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # 로컬 LLM 실행 서버(Ollama). 기업의 쿼리·스키마를 외부로 보내지 않기 위해 로컬에서 돌린다.
+  # 기본으로는 뜨지 않고 `--profile llm`을 붙였을 때만 실행된다. 모델 선택은 아직 미정.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: querysentinel-ollama
+    profiles: ["llm"]
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - querysentinel_ollama_data:/root/.ollama
+
 volumes:
   querysentinel_mysql_data:
+  querysentinel_sandbox_mysql_data:
+  querysentinel_ollama_data:
