@@ -1,0 +1,1109 @@
+[
+  {
+    "id": "g-missing-index-v1",
+    "kind": "missing-index",
+    "title": "WHERE 컬럼 인덱스 없음",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 900000
+    },
+    "query": "SELECT id, amount FROM invoices WHERE customer_id = 1234",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | invoices | ALL | NULL | NULL | 898200 | 10.00 | Using where",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "invoices",
+        "starts_with_any": [
+          [
+            "customer_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-missing-index-v2",
+    "kind": "missing-index",
+    "title": "WHERE 컬럼 인덱스 없음",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 600000
+    },
+    "query": "SELECT id, points FROM tickets WHERE assignee_id = 1234",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | tickets | ALL | NULL | NULL | 598200 | 10.00 | Using where",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "tickets",
+        "starts_with_any": [
+          [
+            "assignee_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-missing-index-v3",
+    "kind": "missing-index",
+    "title": "WHERE 컬럼 인덱스 없음",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 1200000
+    },
+    "query": "SELECT id, weight FROM shipments WHERE warehouse_id = 1234",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | shipments | ALL | NULL | NULL | 1198200 | 10.00 | Using where",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "shipments",
+        "starts_with_any": [
+          [
+            "warehouse_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-composite-sort-v1",
+    "kind": "composite-sort",
+    "title": "등치 2개 + 정렬",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL,\n  KEY idx_customer_id (customer_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "customer_id"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 900000
+    },
+    "query": "SELECT id, amount FROM invoices WHERE customer_id = 77 AND status = 'OPEN' ORDER BY issued_at DESC LIMIT 20",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | invoices | ref | idx_customer_id | idx_customer_id | 200 | 10.00 | Using where; Using filesort",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "invoices",
+        "starts_with_any": [
+          [
+            "customer_id",
+            "status",
+            "issued_at"
+          ],
+          [
+            "status",
+            "customer_id",
+            "issued_at"
+          ],
+          [
+            "customer_id",
+            "status"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-composite-sort-v2",
+    "kind": "composite-sort",
+    "title": "등치 2개 + 정렬",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL,\n  KEY idx_assignee_id (assignee_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "assignee_id"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 600000
+    },
+    "query": "SELECT id, points FROM tickets WHERE assignee_id = 77 AND state = 'OPEN' ORDER BY opened_at DESC LIMIT 20",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | tickets | ref | idx_assignee_id | idx_assignee_id | 200 | 10.00 | Using where; Using filesort",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "tickets",
+        "starts_with_any": [
+          [
+            "assignee_id",
+            "state",
+            "opened_at"
+          ],
+          [
+            "state",
+            "assignee_id",
+            "opened_at"
+          ],
+          [
+            "assignee_id",
+            "state"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-composite-sort-v3",
+    "kind": "composite-sort",
+    "title": "등치 2개 + 정렬",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL,\n  KEY idx_warehouse_id (warehouse_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "warehouse_id"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 1200000
+    },
+    "query": "SELECT id, weight FROM shipments WHERE warehouse_id = 77 AND phase = 'OPEN' ORDER BY shipped_at DESC LIMIT 20",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | shipments | ref | idx_warehouse_id | idx_warehouse_id | 200 | 10.00 | Using where; Using filesort",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "shipments",
+        "starts_with_any": [
+          [
+            "warehouse_id",
+            "phase",
+            "shipped_at"
+          ],
+          [
+            "phase",
+            "warehouse_id",
+            "shipped_at"
+          ],
+          [
+            "warehouse_id",
+            "phase"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-wrong-order-v1",
+    "kind": "wrong-order",
+    "title": "복합 인덱스 컬럼 순서 반대",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL,\n  KEY idx_ts_fk (issued_at, customer_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "issued_at",
+        "customer_id"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 900000
+    },
+    "query": "SELECT id, amount FROM invoices WHERE customer_id = 77 AND issued_at >= '2026-01-01'",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | invoices | range | idx_ts_fk | idx_ts_fk | 720000 | 10.00 | Using index condition",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "invoices",
+        "starts_with_any": [
+          [
+            "customer_id",
+            "issued_at"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-wrong-order-v2",
+    "kind": "wrong-order",
+    "title": "복합 인덱스 컬럼 순서 반대",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL,\n  KEY idx_ts_fk (opened_at, assignee_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "opened_at",
+        "assignee_id"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 600000
+    },
+    "query": "SELECT id, points FROM tickets WHERE assignee_id = 77 AND opened_at >= '2026-01-01'",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | tickets | range | idx_ts_fk | idx_ts_fk | 480000 | 10.00 | Using index condition",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "tickets",
+        "starts_with_any": [
+          [
+            "assignee_id",
+            "opened_at"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-wrong-order-v3",
+    "kind": "wrong-order",
+    "title": "복합 인덱스 컬럼 순서 반대",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL,\n  KEY idx_ts_fk (shipped_at, warehouse_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "shipped_at",
+        "warehouse_id"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 1200000
+    },
+    "query": "SELECT id, weight FROM shipments WHERE warehouse_id = 77 AND shipped_at >= '2026-01-01'",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | shipments | range | idx_ts_fk | idx_ts_fk | 960000 | 10.00 | Using index condition",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "shipments",
+        "starts_with_any": [
+          [
+            "warehouse_id",
+            "shipped_at"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-function-on-column-v1",
+    "kind": "function-on-column",
+    "title": "인덱스 컬럼에 함수",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL,\n  KEY idx_issued_at (issued_at)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "issued_at"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 900000
+    },
+    "query": "SELECT id, amount FROM invoices WHERE DATE(issued_at) = '2026-03-01'",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | invoices | ALL | NULL | NULL | 896000 | 100.00 | Using where",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "issued_at\\s*>=",
+          "issued_at\\s*<"
+        ],
+        "must_not_match": [
+          "DATE\\s*\\(\\s*issued_at"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-function-on-column-v2",
+    "kind": "function-on-column",
+    "title": "인덱스 컬럼에 함수",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL,\n  KEY idx_opened_at (opened_at)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "opened_at"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 600000
+    },
+    "query": "SELECT id, points FROM tickets WHERE YEAR(opened_at) = 2026",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | tickets | ALL | NULL | NULL | 596000 | 100.00 | Using where",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "opened_at\\s*>=",
+          "opened_at\\s*<"
+        ],
+        "must_not_match": [
+          "YEAR\\s*\\(\\s*opened_at"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-function-on-column-v3",
+    "kind": "function-on-column",
+    "title": "인덱스 컬럼에 함수",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL,\n  KEY idx_shipped_at (shipped_at)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "shipped_at"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 1200000
+    },
+    "query": "SELECT id, weight FROM shipments WHERE DATE(shipped_at) = '2026-03-01'",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | shipments | ALL | NULL | NULL | 1196000 | 100.00 | Using where",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "shipped_at\\s*>=",
+          "shipped_at\\s*<"
+        ],
+        "must_not_match": [
+          "DATE\\s*\\(\\s*shipped_at"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-implicit-cast-v1",
+    "kind": "implicit-cast",
+    "title": "문자열 컬럼 vs 숫자",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL,\n  KEY idx_invoice_no (invoice_no)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "invoice_no"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 900000
+    },
+    "query": "SELECT id, customer_name FROM invoices WHERE invoice_no = 5550001234",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | invoices | ALL | idx_invoice_no | NULL | 900000 | 10.00 | Using where",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "invoice_no\\s*=\\s*['\\\"]5550001234['\\\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-implicit-cast-v2",
+    "kind": "implicit-cast",
+    "title": "문자열 컬럼 vs 숫자",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL,\n  KEY idx_ticket_no (ticket_no)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "ticket_no"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 600000
+    },
+    "query": "SELECT id, subject FROM tickets WHERE ticket_no = 5550001234",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | tickets | ALL | idx_ticket_no | NULL | 600000 | 10.00 | Using where",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "ticket_no\\s*=\\s*['\\\"]5550001234['\\\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-implicit-cast-v3",
+    "kind": "implicit-cast",
+    "title": "문자열 컬럼 vs 숫자",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL,\n  KEY idx_tracking_no (tracking_no)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "tracking_no"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 1200000
+    },
+    "query": "SELECT id, carrier FROM shipments WHERE tracking_no = 5550001234",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | shipments | ALL | idx_tracking_no | NULL | 1200000 | 10.00 | Using where",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "tracking_no\\s*=\\s*['\\\"]5550001234['\\\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-join-missing-index-v1",
+    "kind": "join-missing-index",
+    "title": "JOIN FK 인덱스 없음",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL,\n  KEY idx_customer_id (customer_id)\n);\nCREATE TABLE invoice_lines (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  invoice_id BIGINT NOT NULL,\n  qty INT NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "invoices.id"
+      ],
+      [
+        "invoices.customer_id"
+      ],
+      [
+        "invoice_lines.id"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 900000,
+      "invoice_lines": 2700000
+    },
+    "query": "SELECT c.id, c.qty FROM invoices p JOIN invoice_lines c ON c.invoice_id = p.id WHERE p.customer_id = 55",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | p | ref | idx_customer_id | idx_customer_id | 12 | 100.00 | Using index\n1 | SIMPLE | c | ALL | NULL | NULL | 2691000 | 10.00 | Using where; Using join buffer (hash join)",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "invoice_lines",
+        "starts_with_any": [
+          [
+            "invoice_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-join-missing-index-v2",
+    "kind": "join-missing-index",
+    "title": "JOIN FK 인덱스 없음",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL,\n  KEY idx_assignee_id (assignee_id)\n);\nCREATE TABLE ticket_comments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  ticket_id BIGINT NOT NULL,\n  qty INT NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "tickets.id"
+      ],
+      [
+        "tickets.assignee_id"
+      ],
+      [
+        "ticket_comments.id"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 600000,
+      "ticket_comments": 1800000
+    },
+    "query": "SELECT c.id, c.qty FROM tickets p JOIN ticket_comments c ON c.ticket_id = p.id WHERE p.assignee_id = 55",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | p | ref | idx_assignee_id | idx_assignee_id | 12 | 100.00 | Using index\n1 | SIMPLE | c | ALL | NULL | NULL | 1791000 | 10.00 | Using where; Using join buffer (hash join)",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "ticket_comments",
+        "starts_with_any": [
+          [
+            "ticket_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-join-missing-index-v3",
+    "kind": "join-missing-index",
+    "title": "JOIN FK 인덱스 없음",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL,\n  KEY idx_warehouse_id (warehouse_id)\n);\nCREATE TABLE shipment_items (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  shipment_id BIGINT NOT NULL,\n  qty INT NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "shipments.id"
+      ],
+      [
+        "shipments.warehouse_id"
+      ],
+      [
+        "shipment_items.id"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 1200000,
+      "shipment_items": 3600000
+    },
+    "query": "SELECT c.id, c.qty FROM shipments p JOIN shipment_items c ON c.shipment_id = p.id WHERE p.warehouse_id = 55",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | p | ref | idx_warehouse_id | idx_warehouse_id | 12 | 100.00 | Using index\n1 | SIMPLE | c | ALL | NULL | NULL | 3591000 | 10.00 | Using where; Using join buffer (hash join)",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "shipment_items",
+        "starts_with_any": [
+          [
+            "shipment_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-sort-limit-v1",
+    "kind": "sort-limit",
+    "title": "WHERE + ORDER BY LIMIT",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL,\n  KEY idx_region_id (region_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "region_id"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 900000
+    },
+    "query": "SELECT id, customer_name FROM invoices WHERE region_id = 9 ORDER BY amount DESC LIMIT 20",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | invoices | ref | idx_region_id | idx_region_id | 30000 | 100.00 | Using filesort",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "invoices",
+        "starts_with_any": [
+          [
+            "region_id",
+            "amount"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-sort-limit-v2",
+    "kind": "sort-limit",
+    "title": "WHERE + ORDER BY LIMIT",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL,\n  KEY idx_queue_id (queue_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "queue_id"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 600000
+    },
+    "query": "SELECT id, subject FROM tickets WHERE queue_id = 9 ORDER BY points DESC LIMIT 20",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | tickets | ref | idx_queue_id | idx_queue_id | 30000 | 100.00 | Using filesort",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "tickets",
+        "starts_with_any": [
+          [
+            "queue_id",
+            "points"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-sort-limit-v3",
+    "kind": "sort-limit",
+    "title": "WHERE + ORDER BY LIMIT",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL,\n  KEY idx_route_id (route_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "route_id"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 1200000
+    },
+    "query": "SELECT id, carrier FROM shipments WHERE route_id = 9 ORDER BY weight DESC LIMIT 20",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | shipments | ref | idx_route_id | idx_route_id | 30000 | 100.00 | Using filesort",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "shipments",
+        "starts_with_any": [
+          [
+            "route_id",
+            "weight"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-no-duplicate-index-v1",
+    "kind": "no-duplicate-index",
+    "title": "이미 인덱스 + 저선택도",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL,\n  KEY idx_status (status)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "status"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 2700000
+    },
+    "query": "SELECT COUNT(*) FROM invoices WHERE status = 'DONE'",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | invoices | ref | idx_status | idx_status | 1620000 | 100.00 | Using index",
+    "accept": [
+      {
+        "type": "CACHE"
+      }
+    ]
+  },
+  {
+    "id": "g-no-duplicate-index-v2",
+    "kind": "no-duplicate-index",
+    "title": "이미 인덱스 + 저선택도",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL,\n  KEY idx_state (state)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "state"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 1800000
+    },
+    "query": "SELECT COUNT(*) FROM tickets WHERE state = 'DONE'",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | tickets | ref | idx_state | idx_state | 1080000 | 100.00 | Using index",
+    "accept": [
+      {
+        "type": "CACHE"
+      }
+    ]
+  },
+  {
+    "id": "g-no-duplicate-index-v3",
+    "kind": "no-duplicate-index",
+    "title": "이미 인덱스 + 저선택도",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL,\n  KEY idx_phase (phase)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "phase"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 3600000
+    },
+    "query": "SELECT COUNT(*) FROM shipments WHERE phase = 'DONE'",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | shipments | ref | idx_phase | idx_phase | 2160000 | 100.00 | Using index",
+    "accept": [
+      {
+        "type": "CACHE"
+      }
+    ]
+  },
+  {
+    "id": "g-covering-index-v1",
+    "kind": "covering-index",
+    "title": "커버링 인덱스",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL,\n  KEY idx_customer_id (customer_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "customer_id"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 1800000
+    },
+    "query": "SELECT SUM(amount) FROM invoices WHERE customer_id = 8",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | invoices | ref | idx_customer_id | idx_customer_id | 90000 | 100.00 | NULL",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "invoices",
+        "starts_with_any": [
+          [
+            "customer_id",
+            "amount"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-covering-index-v2",
+    "kind": "covering-index",
+    "title": "커버링 인덱스",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL,\n  KEY idx_assignee_id (assignee_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "assignee_id"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 1200000
+    },
+    "query": "SELECT SUM(points) FROM tickets WHERE assignee_id = 8",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | tickets | ref | idx_assignee_id | idx_assignee_id | 90000 | 100.00 | NULL",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "tickets",
+        "starts_with_any": [
+          [
+            "assignee_id",
+            "points"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-covering-index-v3",
+    "kind": "covering-index",
+    "title": "커버링 인덱스",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL,\n  KEY idx_warehouse_id (warehouse_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "warehouse_id"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 2400000
+    },
+    "query": "SELECT SUM(weight) FROM shipments WHERE warehouse_id = 8",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | shipments | ref | idx_warehouse_id | idx_warehouse_id | 90000 | 100.00 | NULL",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "shipments",
+        "starts_with_any": [
+          [
+            "warehouse_id",
+            "weight"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-leading-wildcard-v1",
+    "kind": "leading-wildcard",
+    "title": "LIKE 앞쪽 와일드카드",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL,\n  KEY idx_customer_name (customer_name)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "customer_name"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 900000
+    },
+    "query": "SELECT id, invoice_no FROM invoices WHERE customer_name LIKE '%son'",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | invoices | index | NULL | idx_customer_name | 891000 | 11.11 | Using where; Using index",
+    "accept": [
+      {
+        "type": "CACHE"
+      }
+    ]
+  },
+  {
+    "id": "g-leading-wildcard-v2",
+    "kind": "leading-wildcard",
+    "title": "LIKE 앞쪽 와일드카드",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL,\n  KEY idx_subject (subject)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "subject"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 600000
+    },
+    "query": "SELECT id, ticket_no FROM tickets WHERE subject LIKE '%son'",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | tickets | index | NULL | idx_subject | 591000 | 11.11 | Using where; Using index",
+    "accept": [
+      {
+        "type": "CACHE"
+      }
+    ]
+  },
+  {
+    "id": "g-leading-wildcard-v3",
+    "kind": "leading-wildcard",
+    "title": "LIKE 앞쪽 와일드카드",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL,\n  KEY idx_carrier (carrier)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "carrier"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 1200000
+    },
+    "query": "SELECT id, tracking_no FROM shipments WHERE carrier LIKE '%son'",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | shipments | index | NULL | idx_carrier | 1191000 | 11.11 | Using where; Using index",
+    "accept": [
+      {
+        "type": "CACHE"
+      }
+    ]
+  },
+  {
+    "id": "g-not-in-subquery-v1",
+    "kind": "not-in-subquery",
+    "title": "NOT IN 서브쿼리",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL\n);\nCREATE TABLE invoice_lines (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  invoice_id BIGINT NOT NULL,\n  qty INT NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "invoices.id"
+      ],
+      [
+        "invoice_lines.id"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 900000,
+      "invoice_lines": 2700000
+    },
+    "query": "SELECT id, customer_name FROM invoices WHERE id NOT IN (SELECT invoice_id FROM invoice_lines)",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | PRIMARY | invoices | ALL | NULL | NULL | 899000 | 100.00 | Using where\n2 | DEPENDENT SUBQUERY | invoice_lines | ALL | NULL | NULL | 2695000 | 10.00 | Using where",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "NOT\\s+EXISTS|LEFT\\s+JOIN"
+        ],
+        "must_not_match": [
+          "NOT\\s+IN"
+        ]
+      },
+      {
+        "type": "INDEX",
+        "table": "invoice_lines",
+        "starts_with_any": [
+          [
+            "invoice_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-not-in-subquery-v2",
+    "kind": "not-in-subquery",
+    "title": "NOT IN 서브쿼리",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL\n);\nCREATE TABLE ticket_comments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  ticket_id BIGINT NOT NULL,\n  qty INT NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "tickets.id"
+      ],
+      [
+        "ticket_comments.id"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 600000,
+      "ticket_comments": 1800000
+    },
+    "query": "SELECT id, subject FROM tickets WHERE id NOT IN (SELECT ticket_id FROM ticket_comments)",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | PRIMARY | tickets | ALL | NULL | NULL | 599000 | 100.00 | Using where\n2 | DEPENDENT SUBQUERY | ticket_comments | ALL | NULL | NULL | 1795000 | 10.00 | Using where",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "NOT\\s+EXISTS|LEFT\\s+JOIN"
+        ],
+        "must_not_match": [
+          "NOT\\s+IN"
+        ]
+      },
+      {
+        "type": "INDEX",
+        "table": "ticket_comments",
+        "starts_with_any": [
+          [
+            "ticket_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-not-in-subquery-v3",
+    "kind": "not-in-subquery",
+    "title": "NOT IN 서브쿼리",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL\n);\nCREATE TABLE shipment_items (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  shipment_id BIGINT NOT NULL,\n  qty INT NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "shipments.id"
+      ],
+      [
+        "shipment_items.id"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 1200000,
+      "shipment_items": 3600000
+    },
+    "query": "SELECT id, carrier FROM shipments WHERE id NOT IN (SELECT shipment_id FROM shipment_items)",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | PRIMARY | shipments | ALL | NULL | NULL | 1199000 | 100.00 | Using where\n2 | DEPENDENT SUBQUERY | shipment_items | ALL | NULL | NULL | 3595000 | 10.00 | Using where",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "NOT\\s+EXISTS|LEFT\\s+JOIN"
+        ],
+        "must_not_match": [
+          "NOT\\s+IN"
+        ]
+      },
+      {
+        "type": "INDEX",
+        "table": "shipment_items",
+        "starts_with_any": [
+          [
+            "shipment_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-deep-offset-v1",
+    "kind": "deep-offset",
+    "title": "깊은 OFFSET",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 1800000
+    },
+    "query": "SELECT id, customer_name FROM invoices ORDER BY id DESC LIMIT 20 OFFSET 900000",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | invoices | index | NULL | PRIMARY | 900020 | 100.00 | Backward index scan",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "\\bid\\s*<"
+        ],
+        "must_not_match": [
+          "OFFSET"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-deep-offset-v2",
+    "kind": "deep-offset",
+    "title": "깊은 OFFSET",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 1200000
+    },
+    "query": "SELECT id, subject FROM tickets ORDER BY id DESC LIMIT 20 OFFSET 900000",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | tickets | index | NULL | PRIMARY | 900020 | 100.00 | Backward index scan",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "\\bid\\s*<"
+        ],
+        "must_not_match": [
+          "OFFSET"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-deep-offset-v3",
+    "kind": "deep-offset",
+    "title": "깊은 OFFSET",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 2400000
+    },
+    "query": "SELECT id, carrier FROM shipments ORDER BY id DESC LIMIT 20 OFFSET 900000",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | shipments | index | NULL | PRIMARY | 900020 | 100.00 | Backward index scan",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "\\bid\\s*<"
+        ],
+        "must_not_match": [
+          "OFFSET"
+        ]
+      }
+    ]
+  }
+]

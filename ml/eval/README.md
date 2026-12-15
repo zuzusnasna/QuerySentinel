@@ -62,6 +62,31 @@ python -I ml/eval/run_eval.py --model qwen2.5-coder:7b --lang en        # ration
 - 응답 시간은 약 2.2배(CPU 환경). 정답 1건 추가가 이 비용에 값하는지는 애매하다. 사례가 14개뿐이라 1건 차이는 통계적으로 의미가 약하다.
 - 결론: 모델 크기만 키워서는 새 유형이 해결되지 않는다 → 프롬프트(유형별 판단 규칙)와 파인튜닝(M7) 데이터에서 이 유형들을 다뤄야 한다.
 
+## 평가 사례 50건으로 확장 (2026-12-15)
+
+`gen_cases.py`가 템플릿 12종 x 어휘 3벌 = 36건을 `cases_generated.json`으로 만든다(난수 없음). 손으로 쓴 14건과 합쳐 기본 실행은 50건이다. 판정기는 정답/오답 샘플로 먼저 확인했다.
+
+| 조건 | 정답 | JSON | 가드 통과 | 평균 응답 |
+|---|---|---|---|---|
+| qwen2.5-coder:7b + few-shot, 50건 | 31/50 | 50/50 | 50/50 | 약 27초 |
+
+유형별(7B):
+
+| 유형 | 결과 | | 유형 | 결과 |
+|---|---|---|---|---|
+| missing-index | 3/3 | | covering-index | 0/3 |
+| composite-sort | 3/3 | | leading-wildcard | 0/3 |
+| function-on-column | 3/3 | | not-in-subquery | 0/3 |
+| implicit-cast | 3/3 | | deep-offset | 0/3 |
+| join-missing-index | 3/3 | | wrong-order | 0/3 |
+| sort-limit | 3/3 | | 손으로 쓴 14건 | 10/14 |
+| no-duplicate-index | 3/3 | | | |
+
+- 14건에서는 11/14로 보이던 것이 새 유형 전반이 0/3이라는 게 분명해졌다. 한두 건 차이가 아니라 유형 단위 약점이다.
+- **새 발견: few-shot 문구를 베낀다.** `wrong-order` 3건은 쿼리에 없는 "정렬/상위 10건/filesort"를 언급하며 `(fk, num)` 인덱스를 제안했고(`articles` 예시를 따라 함), `covering-index` 3건은 `logs` 예시의 설명문을 거의 그대로 반복해 CACHE를 냈다. 손으로 쓴 c03(같은 유형)이 통과했던 건 어휘가 예시와 비슷했기 때문일 수 있다.
+- `deep-offset`은 전부 `id DESC` 인덱스를 제안(PK 중복), `leading-wildcard`는 `LIKE 'son%'` 또는 `REGEXP`로 재작성(의미 변경), `not-in-subquery`는 `NOT IN`을 유지.
+- 개선 방향: ① few-shot 예시를 줄이거나 다양화(같은 유형에 어휘 다른 예시 2개) ② EXPLAIN 신호 기반 진단 힌트를 코드로 만들어 프롬프트에 넣기 ③ 스키마에 없는 컬럼/의미 변경 재작성을 가드·샌드박스 동등성 검사로 차단.
+
 ## 알아둘 점
 
 - **출력 길이 제한이 필수**: 처음에는 한국어 장문(`expected_improvement`)이 끝나지 않고 계속 이어져 10건 중 5건이 타임아웃/잘림이 났다. 프롬프트의 "각 필드 한 문장, 150자 이내"와 `num_predict=600`으로 해결. 백엔드 프롬프트 빌더에도 그대로 가져갈 것.

@@ -144,7 +144,7 @@ def call_ollama(host, model, prompt, timeout, lang="ko", fewshot=True):
 
 
 def run_case(host, model, case, timeout, lang="ko", fewshot=True):
-    row = {"id": case["id"], "json_ok": False, "guard_ok": False, "correct": False, "seconds": None, "detail": ""}
+    row = {"id": case["id"], "kind": case.get("kind", "hand"), "json_ok": False, "guard_ok": False, "correct": False, "seconds": None, "detail": ""}
     start = time.time()
     try:
         data = call_ollama(host, model, build_prompt(case), timeout, lang, fewshot)
@@ -174,7 +174,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
     ap.add_argument("--host", default="http://localhost:11434")
-    ap.add_argument("--cases", default=str(Path(__file__).with_name("cases.json")))
+    ap.add_argument("--cases", default=",".join(str(Path(__file__).with_name(n)) for n in ("cases.json", "cases_generated.json")),
+                    help="쉼표로 구분한 사례 파일들")
     ap.add_argument("--out", default=str(Path(__file__).with_name("results")))
     ap.add_argument("--timeout", type=int, default=240)
     ap.add_argument("--lang", choices=["ko", "en"], default="ko", help="rationale 언어")
@@ -182,7 +183,7 @@ def main():
     ap.add_argument("--only", help="쉼표로 구분한 케이스 id 접두사")
     args = ap.parse_args()
 
-    cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
+    cases = [c for f in args.cases.split(",") for c in json.loads(Path(f).read_text(encoding="utf-8"))]
     if args.only:
         prefixes = args.only.split(",")
         cases = [c for c in cases if any(c["id"].startswith(p) for p in prefixes)]
@@ -197,6 +198,13 @@ def main():
     times = [r["seconds"] for r in rows if r["seconds"] is not None]
     summary.update(total=n, avg_seconds=round(sum(times) / len(times), 1) if times else None)
     print(f"\n[{args.model}] 정답 {summary['correct']}/{n}, JSON {summary['json_ok']}/{n}, 가드통과 {summary['guard_ok']}/{n}, 평균 {summary['avg_seconds']}s")
+
+    by_kind = {}
+    for r in rows:
+        ok, tot = by_kind.get(r["kind"], (0, 0))
+        by_kind[r["kind"]] = (ok + r["correct"], tot + 1)
+    print("유형별: " + ", ".join(f"{k} {a}/{b}" for k, (a, b) in by_kind.items()))
+    summary["by_kind"] = {k: {"correct": a, "total": b} for k, (a, b) in by_kind.items()}
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
