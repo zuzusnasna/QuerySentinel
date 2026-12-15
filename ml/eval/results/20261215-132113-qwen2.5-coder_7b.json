@@ -1,0 +1,112 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 10,
+    "guard_ok": 9,
+    "correct": 7,
+    "total": 10,
+    "avg_seconds": 19.9
+  },
+  "rows": [
+    {
+      "id": "c01-missing-fk-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 15.4,
+      "detail": "orders(user_id)",
+      "raw": "{\n  \"type\": \"INDEX\",\n  \"statement\": \"ALTER TABLE orders ADD INDEX idx_user_id (user_id)\",\n  \"rationale\": \"ALL type indicates a full table scan, suggesting a missing index on user_id.\",\n  \"expected_improvement\": \"Indexing user_id will reduce the number of rows scanned, improving query performance.\",\n  \"evidence\": \"type: ALL, rows: 498211, Extra: Using where\"\n}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c02-composite-eq-order",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 18.8,
+      "detail": "orders(user_id, status)",
+      "raw": "{\n  \"type\": \"INDEX\",\n  \"statement\": \"ALTER TABLE orders ADD INDEX idx_orders_user_status (user_id, status)\",\n  \"rationale\": \"EXPLAIN shows 'Using where; Using filesort' due to sorting. Adding a composite index on (user_id, status) can help.\",\n  \"expected_improvement\": \"Reduces file sorting, potentially improving query performance by 50-70%.\",\n  \"evidence\": \"type: ref, key: idx_orders_user, rows: 180, Extra: Using where; Using filesort\"\n}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c03-wrong-column-order",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 19.1,
+      "detail": "orders(user_id, created_at)",
+      "raw": "{\n  \"type\": \"INDEX\",\n  \"statement\": \"ALTER TABLE orders ADD INDEX idx_user_created (user_id, created_at)\",\n  \"rationale\": \"EXPLAIN shows 'Using index condition' which is inefficient. Adding a composite index on (user_id, created_at) can help.\",\n  \"expected_improvement\": \"Query performance should improve as the index will cover the WHERE clause and avoid the index condition filter.\",\n  \"evidence\": \"type: range, key: idx_orders_created_user, rows: 640000, Extra: Using index condition\"\n}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c04-function-on-column",
+      "json_ok": true,
+      "guard_ok": false,
+      "correct": false,
+      "seconds": 21.4,
+      "detail": "가드 차단: 허용되지 않는 DDL 형태",
+      "raw": "{\n  \"type\": \"INDEX\",\n  \"statement\": \"ALTER TABLE orders ADD INDEX idx_orders_created_date (DATE(created_at))\",\n  \"rationale\": \"EXPLAIN shows type=ALL, rows=796000, indicating a full table scan. Adding an index on DATE(created_at) can significantly reduce the number of rows scanned.\",\n  \"expected_improvement\": \"EXPLAIN should show type=index, rows much lower, and no Extra usage of 'Using where'. This will speed up the query by avoiding a full table scan.\",\n  \"evidence\": \"type=ALL, rows=796000, Extra=Using where\"\n}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c05-implicit-cast",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": false,
+      "seconds": 26.8,
+      "detail": "INDEX: ALTER TABLE users ADD INDEX idx_phone_value (phone)",
+      "raw": "{\n  \"type\": \"INDEX\",\n  \"statement\": \"ALTER TABLE users ADD INDEX idx_phone_value (phone)\",\n  \"rationale\": \"현재 idx_users_phone은 전화번호 전체를 인덱싱하고 있지만, WHERE 절에서 사용되는 값(1012345678)은 부분적으로 인덱스화되어 있지 않아 전체 테이블을 스캔해야 합니다. 전화번호의 일부분을 인덱싱하면 검색 성능을 향상시킬 수 있습니다.\",\n  \"expected_improvement\": \"rows가 줄어들고, Extra가 Using where에서 Using index로 변경되어 검색 성능이 향상됩니다.\",\n  \"evidence\": \"type: ALL, rows: 1000000, Extra: Using where\"\n}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c06-join-missing-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 23.9,
+      "detail": "order_items(order_id)",
+      "raw": "{\n  \"type\": \"INDEX\",\n  \"statement\": \"ALTER TABLE order_items ADD INDEX idx_order_items_order_id (order_id)\",\n  \"rationale\": \"EXPLAIN shows 'ALL' for order_items, indicating a full table scan. Adding an index on order_id will help.\",\n  \"expected_improvement\": \"rows: 12 -> 1, filtered: 10.00 -> 100.00, Extra: Using join buffer (hash join) -> Using index, Using where\",\n  \"evidence\": \"type: ALL, rows: 1990000, Extra: Using where; Using join buffer (hash join)\"\n}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c07-sort-limit",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 18.2,
+      "detail": "products(category_id, price)",
+      "raw": "{\n  \"type\": \"INDEX\",\n  \"statement\": \"ALTER TABLE products ADD INDEX idx_products_category_price (category_id, price DESC)\",\n  \"rationale\": \"EXPLAIN shows 'Using filesort' due to sorting by price. Adding a composite index on (category_id, price DESC) can avoid filesort.\",\n  \"expected_improvement\": \"Query performance should improve significantly as it avoids sorting by using the index for both filtering and sorting.\",\n  \"evidence\": \"type: ref, key: idx_products_category, rows: 30000, Extra: Using filesort\"\n}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c08-no-duplicate-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": false,
+      "seconds": 17.7,
+      "detail": "INDEX: ALTER TABLE orders ADD INDEX idx_orders_status_created_at (status, created_at)",
+      "raw": "{\n  \"type\": \"INDEX\",\n  \"statement\": \"ALTER TABLE orders ADD INDEX idx_orders_status_created_at (status, created_at)\",\n  \"rationale\": \"EXPLAIN shows ref type with 1500000 rows, suggesting a wider index could help.\",\n  \"expected_improvement\": \"Reduces rows scanned, potentially improving query performance by 10x.\",\n  \"evidence\": \"type: ref, key: idx_orders_status, rows: 1500000\"\n}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c09-or-condition",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 20.8,
+      "detail": "orders(user_id, coupon_id)",
+      "raw": "{\n  \"type\": \"INDEX\",\n  \"statement\": \"ALTER TABLE orders ADD INDEX idx_user_coupon (user_id, coupon_id);\",\n  \"rationale\": \"EXPLAIN shows 'ALL' and 'Using where', indicating a full table scan. Adding a composite index on (user_id, coupon_id) can significantly reduce the number of rows scanned.\",\n  \"expected_improvement\": \"EXPLAIN should show 'ref' for the key and a much lower 'rows' value, improving query performance by avoiding a full table scan.\",\n  \"evidence\": \"type: ALL, key: NULL, rows: 699000, Extra: Using where\"\n}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "c10-group-by-range",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 16.8,
+      "detail": "orders(created_at)",
+      "raw": "{\n  \"type\": \"INDEX\",\n  \"statement\": \"ALTER TABLE orders ADD INDEX idx_created_at (created_at)\",\n  \"rationale\": \"ALL type indicates full table scan. Adding an index on created_at can significantly reduce rows scanned.\",\n  \"expected_improvement\": \"rows reduced from 897000 to a few thousand, improving query performance.\",\n  \"evidence\": \"type: ALL, rows: 897000, Extra: Using where; Using temporary\"\n}",
+      "done_reason": "stop"
+    }
+  ]
+}
