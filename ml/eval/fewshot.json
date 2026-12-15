@@ -1,0 +1,138 @@
+[
+  {
+    "schema": "CREATE TABLE sessions (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  member_id BIGINT NOT NULL,\n  started_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "sessions": 400000
+    },
+    "query": "SELECT id, started_at FROM sessions WHERE member_id = 9",
+    "explain": "id | select_type | table    | type | possible_keys | key  | rows   | filtered | Extra\n1  | SIMPLE      | sessions | ALL  | NULL          | NULL | 398000 | 10.00    | Using where",
+    "answer": {
+      "type": "INDEX",
+      "statement": "CREATE INDEX idx_sessions_member ON sessions (member_id)",
+      "rationale": "member_id로 조회하는데 사용할 인덱스가 없어 전체 테이블을 스캔합니다.",
+      "expected_improvement": "rows가 약 39.8만에서 수십 건 수준으로 줄 것으로 예상됩니다.",
+      "evidence": "type=ALL, key=NULL, rows=398000"
+    }
+  },
+  {
+    "schema": "CREATE TABLE bookings (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  guest_id BIGINT NOT NULL,\n  price INT NOT NULL,\n  checkin_at DATETIME NOT NULL,\n  KEY idx_bookings_checkin_guest (checkin_at, guest_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "checkin_at",
+        "guest_id"
+      ]
+    ],
+    "row_counts": {
+      "bookings": 600000
+    },
+    "query": "SELECT id, price FROM bookings WHERE guest_id = 31 AND checkin_at >= '2026-02-01'",
+    "explain": "id | select_type | table    | type  | possible_keys             | key                       | rows   | filtered | Extra\n1  | SIMPLE      | bookings | range | idx_bookings_checkin_guest | idx_bookings_checkin_guest | 450000 | 10.00    | Using index condition",
+    "answer": {
+      "type": "INDEX",
+      "statement": "CREATE INDEX idx_bookings_guest_checkin ON bookings (guest_id, checkin_at)",
+      "rationale": "등치 조건인 guest_id를 앞에, 범위 조건인 checkin_at을 뒤에 둔 인덱스가 필요합니다. 기존 인덱스는 순서가 반대라 범위 스캔 범위가 큽니다.",
+      "expected_improvement": "조회 행이 45만 건에서 해당 guest의 건수 수준으로 줄 것으로 예상됩니다.",
+      "evidence": "type=range, key=idx_bookings_checkin_guest, rows=450000"
+    }
+  },
+  {
+    "schema": "CREATE TABLE articles (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  board_id BIGINT NOT NULL,\n  title VARCHAR(100) NOT NULL,\n  views INT NOT NULL,\n  KEY idx_articles_board (board_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "board_id"
+      ]
+    ],
+    "row_counts": {
+      "articles": 800000
+    },
+    "query": "SELECT id, title FROM articles WHERE board_id = 4 ORDER BY views DESC LIMIT 10",
+    "explain": "id | select_type | table    | type | possible_keys    | key              | rows  | filtered | Extra\n1  | SIMPLE      | articles | ref  | idx_articles_board | idx_articles_board | 52000 | 100.00   | Using filesort",
+    "answer": {
+      "type": "INDEX",
+      "statement": "CREATE INDEX idx_articles_board_views ON articles (board_id, views)",
+      "rationale": "board_id로 거른 뒤 views로 정렬하므로 (board_id, views) 복합 인덱스가 있으면 filesort 없이 상위 10건만 읽을 수 있습니다.",
+      "expected_improvement": "5.2만 건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.",
+      "evidence": "type=ref, rows=52000, Extra=Using filesort"
+    }
+  },
+  {
+    "schema": "CREATE TABLE payments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  member_id BIGINT NOT NULL,\n  amount INT NOT NULL,\n  paid_at DATETIME NOT NULL,\n  KEY idx_payments_paid_at (paid_at)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "paid_at"
+      ]
+    ],
+    "row_counts": {
+      "payments": 900000
+    },
+    "query": "SELECT id, amount FROM payments WHERE YEAR(paid_at) = 2026",
+    "explain": "id | select_type | table    | type | possible_keys | key  | rows   | filtered | Extra\n1  | SIMPLE      | payments | ALL  | NULL          | NULL | 895000 | 100.00   | Using where",
+    "answer": {
+      "type": "REWRITE",
+      "statement": "SELECT id, amount FROM payments WHERE paid_at >= '2026-01-01' AND paid_at < '2027-01-01'",
+      "rationale": "paid_at에 이미 인덱스가 있지만 YEAR()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.",
+      "expected_improvement": "전체 스캔 대신 paid_at 인덱스 범위 스캔을 사용하게 됩니다.",
+      "evidence": "possible_keys=NULL, type=ALL, rows=895000 (idx_payments_paid_at가 있는데도 사용되지 않음)"
+    }
+  },
+  {
+    "schema": "CREATE TABLE members (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  card_no VARCHAR(20) NOT NULL,\n  name VARCHAR(50) NOT NULL,\n  KEY idx_members_card (card_no)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "card_no"
+      ]
+    ],
+    "row_counts": {
+      "members": 700000
+    },
+    "query": "SELECT id, name FROM members WHERE card_no = 4111222233334444",
+    "explain": "id | select_type | table   | type | possible_keys   | key  | rows   | filtered | Extra\n1  | SIMPLE      | members | ALL  | idx_members_card | NULL | 700000 | 10.00    | Using where",
+    "answer": {
+      "type": "REWRITE",
+      "statement": "SELECT id, name FROM members WHERE card_no = '4111222233334444'",
+      "rationale": "VARCHAR 컬럼을 숫자와 비교해 암묵적 형변환이 일어나 인덱스를 쓰지 못합니다. 이미 인덱스가 있으므로 새로 만들지 않고 문자열 리터럴로 바꿉니다.",
+      "expected_improvement": "idx_members_card를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.",
+      "evidence": "possible_keys=idx_members_card 이지만 key=NULL, type=ALL, rows=700000"
+    }
+  },
+  {
+    "schema": "CREATE TABLE logs (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  level VARCHAR(10) NOT NULL,\n  created_at DATETIME NOT NULL,\n  KEY idx_logs_level (level)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "level"
+      ]
+    ],
+    "row_counts": {
+      "logs": 5000000
+    },
+    "query": "SELECT COUNT(*) FROM logs WHERE level = 'INFO'",
+    "explain": "id | select_type | table | type | possible_keys | key           | rows    | filtered | Extra\n1  | SIMPLE      | logs  | ref  | idx_logs_level | idx_logs_level | 3000000 | 100.00   | Using index",
+    "answer": {
+      "type": "CACHE",
+      "statement": null,
+      "rationale": "level 인덱스를 이미 쓰고 있고 전체의 절반 이상이 해당 값이라 인덱스를 더 만들어도 줄일 수 있는 행이 거의 없습니다. 집계 결과를 캐싱하는 것이 적절합니다.",
+      "expected_improvement": "DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.",
+      "evidence": "type=ref, key=idx_logs_level, rows=3000000 (전체 5000000의 60%)"
+    }
+  }
+]
