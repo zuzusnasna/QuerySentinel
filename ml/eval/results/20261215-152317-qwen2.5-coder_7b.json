@@ -1,0 +1,236 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 18,
+    "guard_ok": 18,
+    "correct": 12,
+    "total": 18,
+    "avg_seconds": 32.4,
+    "by_kind": {
+      "h-leftmost-prefix": {
+        "correct": 0,
+        "total": 3
+      },
+      "h-group-by": {
+        "correct": 3,
+        "total": 3
+      },
+      "h-max-per-key": {
+        "correct": 3,
+        "total": 3
+      },
+      "h-arithmetic-on-column": {
+        "correct": 3,
+        "total": 3
+      },
+      "h-count-all": {
+        "correct": 3,
+        "total": 3
+      },
+      "h-exists-missing-index": {
+        "correct": 0,
+        "total": 3
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-h-leftmost-prefix-v1",
+      "kind": "h-leftmost-prefix",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": false,
+      "seconds": 111.1,
+      "detail": "REWRITE: SELECT id, amount FROM invoices WHERE issued_at BETWEEN '2026-03-01 10:00:00' AN",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, amount FROM invoices WHERE issued_at BETWEEN '2026-03-01 10:00:00' AND '2026-03-01 10:00:00'\", \"rationale\": \"시간대를 범위로 바꾸면 인덱스를 더 잘 사용할 수 있습니다. EXPLAIN에서 type이 index로 바뀌면 인덱스만으로 조회할 수 있습니다.\", \"expected_improvement\": \"idx_fk_ts 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=index, key=idx_fk_ts, rows=898000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-leftmost-prefix-v2",
+      "kind": "h-leftmost-prefix",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": false,
+      "seconds": 33.4,
+      "detail": "REWRITE: SELECT id, points FROM tickets WHERE opened_at >= '2026-03-01 10:00:00' AND open",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, points FROM tickets WHERE opened_at >= '2026-03-01 10:00:00' AND opened_at < '2026-03-01 11:00:00'\", \"rationale\": \"opened_at에 이미 인덱스가 있지만 특정 시간에 해당하는 행을 찾으려고 범위 조건으로 바꾸면 인덱스를 더 잘 사용할 수 있습니다.\", \"expected_improvement\": \"idx_fk_ts 인덱스를 사용해 범위 스캔 범위를 줄일 것으로 예상됩니다.\", \"evidence\": \"type=index, key=idx_fk_ts, rows=598000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-leftmost-prefix-v3",
+      "kind": "h-leftmost-prefix",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": false,
+      "seconds": 30.9,
+      "detail": "REWRITE: SELECT id, weight FROM shipments WHERE shipped_at BETWEEN '2026-03-01 10:00:00' ",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, weight FROM shipments WHERE shipped_at BETWEEN '2026-03-01 10:00:00' AND '2026-03-01 10:00:00'\", \"rationale\": \"shipped_at이 이미 인덱스에 포함되어 있지만, 범위 조건으로 바꾸면 인덱스를 더 잘 사용할 수 있습니다.\", \"expected_improvement\": \"idx_fk_ts 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=index, rows=1198000, Extra=Using where; Using index\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-group-by-v1",
+      "kind": "h-group-by",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 27.1,
+      "detail": "invoices(region_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_invoices_region ON invoices (region_id)\", \"rationale\": \"GROUP BY region_id를 위해 region_id 컬럼에 인덱스가 필요합니다. 현재는 전체 테이블을 스캔하고 임시 테이블을 만드는 과정이 있습니다.\", \"expected_improvement\": \"rows가 약 89.7만에서 region_id 인덱스를 사용해 수십 건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=897000, Extra=Using temporary\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-group-by-v2",
+      "kind": "h-group-by",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 29.6,
+      "detail": "tickets(queue_id, state)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_queue_state ON tickets (queue_id, state)\", \"rationale\": \"GROUP BY queue_id로 인덱스가 없어 전체 테이블을 스캔하고, GROUP BY와 COUNT(*)를 위해 임시 테이블을 만듭니다. queue_id와 state를 포함한 복합 인덱스가 있으면 더 효율적으로 처리할 수 있습니다.\", \"expected_improvement\": \"rows가 약 59.7만에서 해당 queue_id의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=597000, Extra=Using temporary\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-group-by-v3",
+      "kind": "h-group-by",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 29.7,
+      "detail": "shipments(route_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_shipments_route ON shipments (route_id)\", \"rationale\": \"route_id로 그룹화하려고 하는데 인덱스가 없어 GROUP BY를 위해 전체 테이블을 스캔합니다. route_id로 인덱스를 추가하면 GROUP BY가 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"rows가 약 119.7만에서 해당 route의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=1197000, Extra=Using temporary\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-max-per-key-v1",
+      "kind": "h-max-per-key",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 26.3,
+      "detail": "invoices(customer_id, issued_at)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_invoices_customer_issued ON invoices (customer_id, issued_at)\", \"rationale\": \"customer_id로 거른 뒤 issued_at으로 최대값을 찾으므로 (customer_id, issued_at) 복합 인덱스가 있으면 인덱스만으로 최대값을 찾을 수 있습니다.\", \"expected_improvement\": \"7만 건에서 1건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, rows=70000, Extra=NULL\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-max-per-key-v2",
+      "kind": "h-max-per-key",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 26.5,
+      "detail": "tickets(assignee_id, opened_at)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_assignee_id_opened ON tickets (assignee_id, opened_at)\", \"rationale\": \"assignee_id로 거른 뒤 opened_at로 최대값을 찾으므로 (assignee_id, opened_at) 복합 인덱스가 있으면 인덱스만으로 최대값을 찾을 수 있습니다.\", \"expected_improvement\": \"7만 건에서 1건으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, rows=70000, Extra=NULL\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-max-per-key-v3",
+      "kind": "h-max-per-key",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 27.6,
+      "detail": "shipments(warehouse_id, shipped_at)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_shipments_warehouse_shipped_at ON shipments (warehouse_id, shipped_at DESC)\", \"rationale\": \"warehouse_id로 거른 뒤 shipped_at로 최대값을 찾으므로 (warehouse_id, shipped_at DESC) 복합 인덱스가 있으면 최대값을 인덱스에서 바로 찾을 수 있습니다.\", \"expected_improvement\": \"7만 건에서 1건으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, key=idx_warehouse_id, rows=70000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-arithmetic-on-column-v1",
+      "kind": "h-arithmetic-on-column",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 27.5,
+      "detail": "rewrite",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, customer_name FROM invoices WHERE amount = 99\", \"rationale\": \"amount에 1을 더한 결과가 100이므로 amount와 비교하는 쿼리를 사용합니다. 이미 인덱스가 있으므로 새로 만들지 않고 숫자 리터럴로 바꿉니다.\", \"expected_improvement\": \"idx_amount를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"possible_keys=idx_amount 이지만 key=NULL, type=ALL, rows=895000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-arithmetic-on-column-v2",
+      "kind": "h-arithmetic-on-column",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 24.9,
+      "detail": "rewrite",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, subject FROM tickets WHERE points = 99\", \"rationale\": \"points 컬럼에 함수가 적용되어 인덱스를 사용하지 못합니다. 함수를 제거하고 정확한 값을 사용하면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"points 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"possible_keys=NULL, type=ALL, rows=595000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-arithmetic-on-column-v3",
+      "kind": "h-arithmetic-on-column",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 28.2,
+      "detail": "rewrite",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, carrier FROM shipments WHERE weight = 99\", \"rationale\": \"weight에 1을 더한 값이 100이 되는 것은 weight가 99일 때입니다. 이미 weight에 대한 인덱스가 있으므로 새로 만들지 않고 숫자 리터럴로 바꿉니다.\", \"expected_improvement\": \"idx_weight를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"possible_keys=idx_weight 이지만 key=NULL, type=ALL, rows=1195000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-count-all-v1",
+      "kind": "h-count-all",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 24.3,
+      "detail": "CACHE",
+      "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"전체 행 수를 계산하는 쿼리라 인덱스를 추가하거나 재작성할 수 없습니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=index, key=PRIMARY, rows=3592000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-count-all-v2",
+      "kind": "h-count-all",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 23.2,
+      "detail": "CACHE",
+      "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"전체 행 수를 계산하는 쿼리라 인덱스를 추가하거나 재작성할 필요가 없습니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=index, key=PRIMARY, rows=2392000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-count-all-v3",
+      "kind": "h-count-all",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 22.2,
+      "detail": "CACHE",
+      "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"전체 행 수를 계산하는 쿼리라 인덱스를 추가하거나 재작성할 수 없습니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=index, key=PRIMARY, rows=4792000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-exists-missing-index-v1",
+      "kind": "h-exists-missing-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": false,
+      "seconds": 30.2,
+      "detail": "REWRITE: SELECT id, customer_name FROM invoices WHERE id IN (SELECT invoice_id FROM invoi",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, customer_name FROM invoices WHERE id IN (SELECT invoice_id FROM invoice_lines)\", \"rationale\": \"EXISTS 서브쿼리가 행마다 전체 스캔하는 의존 서브쿼리로 실행됩니다. IN으로 바꾸면 옵티마이저가 인터널로 처리할 수 있습니다.\", \"expected_improvement\": \"중첩 전체 스캔이 줄어듭니다. invoice_lines(invoice_id) 인덱스가 있으면 더 좋아집니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ALL, rows=2693000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-exists-missing-index-v2",
+      "kind": "h-exists-missing-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": false,
+      "seconds": 30.3,
+      "detail": "REWRITE: SELECT id, subject FROM tickets WHERE id IN (SELECT ticket_id FROM ticket_commen",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, subject FROM tickets WHERE id IN (SELECT ticket_id FROM ticket_comments)\", \"rationale\": \"EXISTS 서브쿼리가 행마다 전체 스캔하는 의존 서브쿼리로 실행됩니다. IN으로 바꾸면 옵티마이저가 인터널로 처리할 수 있습니다.\", \"expected_improvement\": \"중첩 전체 스캔이 줄어듭니다. ticket_comments(ticket_id) 인덱스가 있으면 더 좋아집니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ALL, rows=1793000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-exists-missing-index-v3",
+      "kind": "h-exists-missing-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": false,
+      "seconds": 30.4,
+      "detail": "REWRITE: SELECT id, carrier FROM shipments WHERE id IN (SELECT shipment_id FROM shipment_",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, carrier FROM shipments WHERE id IN (SELECT shipment_id FROM shipment_items)\", \"rationale\": \"EXISTS 서브쿼리가 행마다 전체 스캔하는 의존 서브쿼리로 실행됩니다. IN으로 바꾸면 옵티마이저가 인터널로 처리할 수 있습니다.\", \"expected_improvement\": \"중첩 전체 스캔이 줄어듭니다. shipment_items(shipment_id) 인덱스가 있으면 더 좋아집니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ALL, rows=3593000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-"""템플릿 12종 x 어휘 3벌 = 36개 평가 사례를 결정적으로 생성한다 (난수 없음, 같은 입력이면 같은 결과).
+"""템플릿 12종 x 어휘 3벌 = 36개 + 홀드아웃 6종 x 3벌 = 18개 평가 사례를 결정적으로 생성한다 (난수 없음, 같은 입력이면 같은 결과).
 
 사용: python -I ml/eval/gen_cases.py        -> ml/eval/cases_generated.json
 few-shot 예시(fewshot.json)의 테이블(sessions, bookings, articles, payments, members, logs)은 쓰지 않는다.
@@ -147,6 +147,61 @@ def t_deep_offset(vi, v):
                 accept=[{"type": "REWRITE", "must_match": ["\\bid\\s*<"], "must_not_match": ["OFFSET"]}])
 
 
+# ---- 홀드아웃: few-shot 예시에 없는 유형 (일반화 측정용, 예시를 만들 때 이 유형을 넣지 않는다) ----
+def t_leftmost_prefix(vi, v):
+    q = f"SELECT id, {v['num']} FROM {v['t']} WHERE {v['ts']} = '2026-03-01 10:00:00'"
+    return case("h-leftmost-prefix", vi, v, title="복합 인덱스의 두 번째 컬럼만 조건에 사용",
+                schema=schema(v, [("idx_fk_ts", [v["fk"], v["ts"]])]), existing_indexes=[["id"], [v["fk"], v["ts"]]],
+                row_counts={v["t"]: v["rows"]}, query=q,
+                explain=explain((1, "SIMPLE", v["t"], "index", "NULL", "idx_fk_ts", v["rows"] - 2000, "10.00", "Using where; Using index")),
+                accept=[{"type": "INDEX", "table": v["t"], "starts_with_any": [[v["ts"]]]}])
+
+
+def t_group_by(vi, v):
+    q = f"SELECT {v['cat']}, COUNT(*) FROM {v['t']} GROUP BY {v['cat']}"
+    return case("h-group-by", vi, v, title="GROUP BY 인덱스 없음", schema=schema(v), existing_indexes=[["id"]],
+                row_counts={v["t"]: v["rows"]}, query=q,
+                explain=explain((1, "SIMPLE", v["t"], "ALL", "NULL", "NULL", v["rows"] - 3000, "100.00", "Using temporary")),
+                accept=[{"type": "INDEX", "table": v["t"], "starts_with_any": [[v["cat"]]]}])
+
+
+def t_max(vi, v):
+    q = f"SELECT MAX({v['ts']}) FROM {v['t']} WHERE {v['fk']} = 8"
+    return case("h-max-per-key", vi, v, title="조건 + MAX", schema=schema(v, [(f"idx_{v['fk']}", [v["fk"]])]),
+                existing_indexes=[["id"], [v["fk"]]], row_counts={v["t"]: v["rows"] * 2}, query=q,
+                explain=explain((1, "SIMPLE", v["t"], "ref", f"idx_{v['fk']}", f"idx_{v['fk']}", 70000, "100.00", "NULL")),
+                accept=[{"type": "INDEX", "table": v["t"], "starts_with_any": [[v["fk"], v["ts"]]]}])
+
+
+def t_arithmetic(vi, v):
+    q = f"SELECT id, {v['name']} FROM {v['t']} WHERE {v['num']} + 1 = 100"
+    return case("h-arithmetic-on-column", vi, v, title="인덱스 컬럼에 산술 연산", schema=schema(v, [(f"idx_{v['num']}", [v["num"]])]),
+                existing_indexes=[["id"], [v["num"]]], row_counts={v["t"]: v["rows"]}, query=q,
+                explain=explain((1, "SIMPLE", v["t"], "ALL", "NULL", "NULL", v["rows"] - 5000, "100.00", "Using where")),
+                accept=[{"type": "REWRITE", "must_match": [f"{v['num']}\\s*=\\s*99"], "must_not_match": [f"{v['num']}\\s*\\+"]}])
+
+
+def t_count_all(vi, v):
+    q = f"SELECT COUNT(*) FROM {v['t']}"
+    return case("h-count-all", vi, v, title="전체 COUNT(*)", schema=schema(v), existing_indexes=[["id"]],
+                row_counts={v["t"]: v["rows"] * 4}, query=q,
+                explain=explain((1, "SIMPLE", v["t"], "index", "NULL", "PRIMARY", v["rows"] * 4 - 8000, "100.00", "Using index")),
+                accept=[{"type": "CACHE"}])
+
+
+def t_exists(vi, v):
+    q = f"SELECT id, {v['name']} FROM {v['t']} p WHERE EXISTS (SELECT 1 FROM {v['child']} c WHERE c.{v['cfk']} = p.id)"
+    return case("h-exists-missing-index", vi, v, title="EXISTS 서브쿼리 FK 인덱스 없음", schema=schema(v, child=True),
+                existing_indexes=[[f"{v['t']}.id"], [f"{v['child']}.id"]],
+                row_counts={v["t"]: v["rows"], v["child"]: v["rows"] * 3}, query=q,
+                explain=explain((1, "PRIMARY", "p", "ALL", "NULL", "NULL", v["rows"] - 900, "100.00", "Using where"),
+                                (2, "DEPENDENT SUBQUERY", "c", "ALL", "NULL", "NULL", v["rows"] * 3 - 7000, "10.00", "Using where")),
+                accept=[{"type": "INDEX", "table": v["child"], "starts_with_any": [[v["cfk"]]]}])
+
+
+HOLDOUT = [t_leftmost_prefix, t_group_by, t_max, t_arithmetic, t_count_all, t_exists]
+
+
 TEMPLATES = [t_missing_index, t_composite_sort, t_wrong_order, t_function, t_implicit_cast, t_join,
              t_sort_limit, t_no_duplicate, t_covering, t_wildcard, t_not_in, t_deep_offset]
 
@@ -155,7 +210,10 @@ def main():
     cases = [tpl(vi, v) for tpl in TEMPLATES for vi, v in enumerate(VOCABS)]
     out = Path(__file__).with_name("cases_generated.json")
     out.write_text(json.dumps(cases, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"{len(cases)}개 생성 -> {out}")
+    holdout = [tpl(vi, v) for tpl in HOLDOUT for vi, v in enumerate(VOCABS)]
+    out2 = Path(__file__).with_name("cases_holdout.json")
+    out2.write_text(json.dumps(holdout, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"{len(cases)}개 -> {out}, {len(holdout)}개 -> {out2}")
 
 
 if __name__ == "__main__":
