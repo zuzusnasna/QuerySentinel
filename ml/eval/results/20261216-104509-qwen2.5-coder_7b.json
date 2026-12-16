@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 107.8,
+    "by_kind": {
+      "sort-limit": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-sort-limit-v1",
+      "kind": "sort-limit",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 107.8,
+      "detail": "invoices(region_id, amount)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_region_id_amount ON invoices (region_id, amount)\", \"rationale\": \"region_id로 거른 뒤 amount로 정렬하므로 (region_id, amount) 복합 인덱스가 있으면 정렬 없이 상위 20건만 읽습니다.\", \"expected_improvement\": \"3만 건 정렬이 사라지고 20건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, rows=30000, Extra=Using filesort\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

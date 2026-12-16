@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 0,
+    "total": 1,
+    "avg_seconds": 115.4,
+    "by_kind": {
+      "wrong-order": {
+        "correct": 0,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-wrong-order-v2",
+      "kind": "wrong-order",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": false,
+      "seconds": 115.4,
+      "detail": "CACHE: ",
+      "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"assignee_id와 opened_at으로 이미 인덱스가 있지만, 범위 조건이 있어서 인덱스를 사용하지 않습니다. 인덱스를 추가하거나 재작성으로 해결되지 않아 결과 캐싱을 권합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=range, key=idx_ts_fk, rows=480000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

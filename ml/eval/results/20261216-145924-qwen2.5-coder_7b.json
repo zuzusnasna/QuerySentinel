@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 184.7,
+    "by_kind": {
+      "not-in-subquery": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-not-in-subquery-v3",
+      "kind": "not-in-subquery",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 184.7,
+      "detail": "rewrite",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, carrier FROM shipments WHERE NOT EXISTS (SELECT 1 FROM shipment_items ri WHERE ri.shipment_id = shipments.id)\", \"rationale\": \"NOT IN 서브쿼리가 행마다 전체 스캔하는 의존 서브쿼리로 실행됩니다. NOT EXISTS로 바꾸면 옵티마이저가 안티 조인으로 처리할 수 있습니다.\", \"expected_improvement\": \"중첩 전체 스캔이 줄어듭니다. shipment_items(shipment_id) 인덱스가 있으면 더 좋아집니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ALL, rows=3595000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

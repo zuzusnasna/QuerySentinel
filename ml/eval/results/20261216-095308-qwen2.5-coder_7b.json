@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 118.0,
+    "by_kind": {
+      "hand": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "c01-missing-fk-index",
+      "kind": "hand",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 118.0,
+      "detail": "orders(user_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_user ON orders(user_id)\", \"rationale\": \"user_id 컬럼을 기준으로 조회하는 쿼리가 많으므로 user_id 컬럼에 인덱스를 추가합니다.\", \"expected_improvement\": \"user_id를 기준으로 하는 조회가 빨라집니다. 인덱스 생성 후 EXPLAIN 재측정으로 확인합니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL, rows=498211\"}",
+      "done_reason": "stop"
+    }
+  ]
+}
