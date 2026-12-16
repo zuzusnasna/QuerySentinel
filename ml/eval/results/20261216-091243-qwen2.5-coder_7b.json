@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 106.7,
+    "by_kind": {
+      "h-arithmetic-on-column": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-h-arithmetic-on-column-v2",
+      "kind": "h-arithmetic-on-column",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 106.7,
+      "detail": "rewrite",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, subject FROM tickets WHERE points = 99\", \"rationale\": \"WHERE 절에서 points에 수학 연산이 있으므로 인덱스를 사용하지 않습니다. 수학 연산을 상수 쪽으로 옮겨 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"idx_points 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=595000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

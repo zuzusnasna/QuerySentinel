@@ -134,6 +134,21 @@ python -I ml/eval/run_eval.py --model qwen2.5-coder:7b --lang en        # ration
 - 홀드아웃 18건은 힌트 규칙을 실패 사례를 본 뒤 만들었으므로, 힌트 적용 결과가 나와도 `h-leftmost-prefix`와 `h-exists-missing-index`는 깨끗한 일반화 측정으로 볼 수 없다.
 - 속도 문제가 해결된 뒤 `python -I ml/eval/run_eval.py --model qwen2.5-coder:7b --cases ml/eval/cases_holdout.json`으로 홀드아웃부터 다시 돌리면 된다.
 
+## 홀드아웃 재실행: 힌트 적용 (2026-12-15~16)
+
+위 중단 실행 뒤 홀드아웃 18건만 `--only`로 한 건씩 나눠 돌렸다(건별 결과 JSON 18개, 7B, 예시 10개, 힌트 포함).
+
+| 유형 | 힌트 없음(앞선 12/18) | 힌트 있음 |
+|---|---|---|
+| h-leftmost-prefix | 0/3 | 3/3 |
+| h-exists-missing-index | 0/3 | 0/3 |
+| 나머지 4유형 | 각 3/3 | 각 3/3 |
+| 합계 | 12/18 | 15/18 |
+
+- JSON 18/18, 가드 통과 18/18. 응답은 건당 24~114초(CPU 클럭에 따라 편차).
+- `h-exists-missing-index`는 `EXISTS`를 `IN`으로 바꾸거나 `EXISTS`를 유지한 채 재작성하고, 자식 테이블 FK 인덱스는 제안하지 않았다.
+- **해석 주의**: 힌트 규칙을 `h-leftmost-prefix`·`h-exists-missing-index`의 실패를 본 뒤 만들었으므로 `h-leftmost-prefix` 3/3은 깨끗한 일반화 측정이 아니다. 두 실행의 조건이 완전히 같지는 않아 힌트만의 효과로 단정할 수 없다. `EXISTS` 오답은 규칙 판정 기준이고, 실측은 M5 샌드박스가 한다.
+
 ## 알아둘 점
 
 - **출력 길이 제한이 필수**: 처음에는 한국어 장문(`expected_improvement`)이 끝나지 않고 계속 이어져 10건 중 5건이 타임아웃/잘림이 났다. 프롬프트의 "각 필드 한 문장, 150자 이내"와 `num_predict=600`으로 해결. 백엔드 프롬프트 빌더에도 그대로 가져갈 것.
