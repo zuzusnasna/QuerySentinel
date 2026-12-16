@@ -11,6 +11,20 @@ ARITH = re.compile(r"\b\w+\s*[+\-*/]\s*\d+\s*(?:=|<|>)")
 NUM_EQ = re.compile(r"\b(\w+)\s*=\s*(\d+)\b(?!['\"])")
 WILDCARD = re.compile(r"LIKE\s+'%", re.I)
 AGG = re.compile(r"\b(?:SUM|MAX|MIN|AVG)\(\s*\w+\s*\)", re.I)
+EQ_COL = re.compile(r"\b(\w+)\s*=\s*(?:\d+|'[^']*')")
+RANGE_COL = re.compile(r"\b(\w+)\s*(?:>=|<=|>|<)\s*(?:\d+|'[^']*')|\b(\w+)\s+BETWEEN\b", re.I)
+
+
+def has_range_first_index(case):
+    """기존 복합 인덱스의 앞 컬럼이 범위 조건이고 뒤 컬럼이 같은 쿼리의 등치 조건이면 True (컬럼 순서가 거꾸로)."""
+    q = case["query"]
+    eq = set(EQ_COL.findall(q))
+    rng = {a or b for a, b in RANGE_COL.findall(q)}
+    for idx in case["existing_indexes"]:
+        cols = [c.split(".")[-1] for c in idx]
+        if len(cols) >= 2 and cols[0] in rng and any(c in eq for c in cols[1:]):
+            return True
+    return False
 
 
 def parse_explain(text):
@@ -59,7 +73,9 @@ def diagnose(case):
         total = counts.get(tbl)
         if typ in ("ref", "range") and key not in ("NULL", "") and total:
             ratio = int(r["rows"]) / total
-            if ratio >= CACHE_RATIO and "filesort" not in extra:
+            if ratio >= CACHE_RATIO and "filesort" not in extra and has_range_first_index(case):
+                hints.append(f"Index {key} reads about {ratio:.0%} of {tbl} because its leading column is a range condition while an equality-condition column comes after it. Put the equality columns before the range column in a new composite index.")
+            elif ratio >= CACHE_RATIO and "filesort" not in extra:
                 hints.append(f"Index {key} already reads about {ratio:.0%} of {tbl}. Another index cannot reduce that much; recommend caching.")
             elif AGG.search(q) and "Using index" not in extra:
                 hints.append(f"Index {key} is used but every matching row is still fetched from the table (Extra lacks 'Using index'). A composite index that also includes the aggregated column makes it index-only.")

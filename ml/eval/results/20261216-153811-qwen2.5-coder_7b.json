@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 193.8,
+    "by_kind": {
+      "wrong-order": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-wrong-order-v2",
+      "kind": "wrong-order",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 193.8,
+      "detail": "tickets(assignee_id, opened_at)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_assignee_opened ON tickets (assignee_id, opened_at)\", \"rationale\": \"assignee_id로 거른 뒤 opened_at로 범위 조건이 있으므로 (assignee_id, opened_at)로 인덱스를 새로 만듭니다.\", \"expected_improvement\": \"idx_ts_fk를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=range, key=idx_ts_fk, rows=480000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}
