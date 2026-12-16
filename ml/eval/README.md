@@ -190,6 +190,37 @@ python -I ml/eval/run_eval.py --model qwen2.5-coder:7b --lang en        # ration
 - 이 수정도 실패한 사례를 보고 만든 것이라 `wrong-order` 4/4는 일반화 근거가 아니다.
 - c05가 기본 호출 제한 240초에 걸려 무효가 돼 지우고 `--timeout 600`으로 다시 돌렸다. CPU 저하 시 건당 200초를 넘는 경우가 있어 `--timeout`을 늘려 돌려야 한다.
 
+## c10 오답 원인 실험 (2026-12-16)
+
+c10(`group-by-range`)이 `(user_id, created_at)`을 내서 틀리는 원인을 가르려고 조건을 바꿔 1건씩 돌렸다.
+
+| 조건 | 결과 | 결과 파일 |
+|---|---|---|
+| 예시 있음 + 힌트 있음 | 오답 `(user_id, created_at)` | `20261216-160733-…json` |
+| 예시 있음 + 힌트 없음(`--no-hints`) | 오답 `(user_id, created_at)` | `20261216-170052-…json` |
+| 예시 없음(`--no-fewshot`) + 힌트 있음 | 정답 `orders(created_at)` | `20261216-170337-…json` |
+
+- 힌트는 원인이 아니고 few-shot 예시가 원인으로 보인다("등치 컬럼 앞, 범위 컬럼 뒤"를 GROUP BY 컬럼에도 적용한 것으로 추정, 어느 예시인지는 미확인). 조건당 1건이라 통계적 근거는 약하다.
+- 결과 JSON 안에는 실험 조건이 적혀 있지 않으므로 이 표로만 구분한다. 예시를 뺀 상태는 다른 유형에서 훨씬 나쁘므로 채택 대상이 아니다.
+
+## 새 유형 세트 (cases_fresh.json, 2026-12-16)
+
+`gen_cases.py`가 6종 x 3벌 = 18건을 만든다. few-shot 예시, `hints.py` 규칙, 기존 생성·홀드아웃 사례를 만들 때 보지 않은 유형이다. 기본 실행에는 포함되지 않고 `--cases ml/eval/cases_fresh.json`으로 돌린다.
+
+| 유형 | 쿼리 | 정답 |
+|---|---|---|
+| n-sort-only-limit | WHERE 없는 `ORDER BY ts DESC LIMIT 20` | `(ts)` 인덱스 |
+| n-trailing-wildcard | `LIKE 'son%'`, 인덱스 없음 | `(name)` 인덱스 |
+| n-scalar-subquery | SELECT 목록의 상관 `COUNT(*)` 서브쿼리 | 자식 테이블 `(fk)` |
+| n-eq-range-extend | `fk = 12 AND num BETWEEN …`, `(fk)`만 있음 | `(fk, num)` |
+| n-min-by-group | `SELECT cat, MIN(num) … GROUP BY cat` | `(cat, num)` 또는 `(cat)` |
+| n-having-to-where | `GROUP BY cat HAVING cat = 5` | WHERE로 재작성 또는 `(cat)` |
+
+- 판정기는 유형마다 정답·오답 샘플로 먼저 확인했다.
+- **첫 실행만 깨끗한 측정이다.** 결과를 보고 힌트나 예시를 고치면 이 세트도 홀드아웃처럼 오염되므로, 그때는 새 유형으로 다시 만들어야 한다.
+- 일부 유형에는 기존 힌트가 일반 규칙으로 붙는다(예: 임시 테이블, filesort, 상관 서브쿼리). 유형 전용 힌트는 없다.
+- 건당 응답이 느린 환경이므로 `--timeout 600`으로 한 건씩(`--only`) 돌린다.
+
 ## 알아둘 점
 
 - **출력 길이 제한이 필수**: 처음에는 한국어 장문(`expected_improvement`)이 끝나지 않고 계속 이어져 10건 중 5건이 타임아웃/잘림이 났다. 프롬프트의 "각 필드 한 문장, 150자 이내"와 `num_predict=600`으로 해결. 백엔드 프롬프트 빌더에도 그대로 가져갈 것.

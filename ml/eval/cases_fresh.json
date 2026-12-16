@@ -1,0 +1,560 @@
+[
+  {
+    "id": "g-n-sort-only-limit-v1",
+    "kind": "n-sort-only-limit",
+    "title": "WHERE 없는 ORDER BY LIMIT",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 900000
+    },
+    "query": "SELECT id, customer_name FROM invoices ORDER BY issued_at DESC LIMIT 20",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | invoices | ALL | NULL | NULL | 898000 | 100.00 | Using filesort",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "invoices",
+        "starts_with_any": [
+          [
+            "issued_at"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-sort-only-limit-v2",
+    "kind": "n-sort-only-limit",
+    "title": "WHERE 없는 ORDER BY LIMIT",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 600000
+    },
+    "query": "SELECT id, subject FROM tickets ORDER BY opened_at DESC LIMIT 20",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | tickets | ALL | NULL | NULL | 598000 | 100.00 | Using filesort",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "tickets",
+        "starts_with_any": [
+          [
+            "opened_at"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-sort-only-limit-v3",
+    "kind": "n-sort-only-limit",
+    "title": "WHERE 없는 ORDER BY LIMIT",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 1200000
+    },
+    "query": "SELECT id, carrier FROM shipments ORDER BY shipped_at DESC LIMIT 20",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | shipments | ALL | NULL | NULL | 1198000 | 100.00 | Using filesort",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "shipments",
+        "starts_with_any": [
+          [
+            "shipped_at"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-trailing-wildcard-v1",
+    "kind": "n-trailing-wildcard",
+    "title": "LIKE 뒤쪽 와일드카드, 인덱스 없음",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 900000
+    },
+    "query": "SELECT id, invoice_no FROM invoices WHERE customer_name LIKE 'son%'",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | invoices | ALL | NULL | NULL | 898500 | 11.11 | Using where",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "invoices",
+        "starts_with_any": [
+          [
+            "customer_name"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-trailing-wildcard-v2",
+    "kind": "n-trailing-wildcard",
+    "title": "LIKE 뒤쪽 와일드카드, 인덱스 없음",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 600000
+    },
+    "query": "SELECT id, ticket_no FROM tickets WHERE subject LIKE 'son%'",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | tickets | ALL | NULL | NULL | 598500 | 11.11 | Using where",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "tickets",
+        "starts_with_any": [
+          [
+            "subject"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-trailing-wildcard-v3",
+    "kind": "n-trailing-wildcard",
+    "title": "LIKE 뒤쪽 와일드카드, 인덱스 없음",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 1200000
+    },
+    "query": "SELECT id, tracking_no FROM shipments WHERE carrier LIKE 'son%'",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | shipments | ALL | NULL | NULL | 1198500 | 11.11 | Using where",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "shipments",
+        "starts_with_any": [
+          [
+            "carrier"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-scalar-subquery-v1",
+    "kind": "n-scalar-subquery",
+    "title": "SELECT 목록의 상관 서브쿼리",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL,\n  KEY idx_customer_id (customer_id)\n);\nCREATE TABLE invoice_lines (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  invoice_id BIGINT NOT NULL,\n  qty INT NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "invoices.id"
+      ],
+      [
+        "invoices.customer_id"
+      ],
+      [
+        "invoice_lines.id"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 900000,
+      "invoice_lines": 2700000
+    },
+    "query": "SELECT p.id, (SELECT COUNT(*) FROM invoice_lines c WHERE c.invoice_id = p.id) AS n FROM invoices p WHERE p.customer_id = 55",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | PRIMARY | p | ref | idx_customer_id | idx_customer_id | 12 | 100.00 | NULL\n2 | DEPENDENT SUBQUERY | c | ALL | NULL | NULL | 2691000 | 100.00 | NULL",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "invoice_lines",
+        "starts_with_any": [
+          [
+            "invoice_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-scalar-subquery-v2",
+    "kind": "n-scalar-subquery",
+    "title": "SELECT 목록의 상관 서브쿼리",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL,\n  KEY idx_assignee_id (assignee_id)\n);\nCREATE TABLE ticket_comments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  ticket_id BIGINT NOT NULL,\n  qty INT NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "tickets.id"
+      ],
+      [
+        "tickets.assignee_id"
+      ],
+      [
+        "ticket_comments.id"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 600000,
+      "ticket_comments": 1800000
+    },
+    "query": "SELECT p.id, (SELECT COUNT(*) FROM ticket_comments c WHERE c.ticket_id = p.id) AS n FROM tickets p WHERE p.assignee_id = 55",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | PRIMARY | p | ref | idx_assignee_id | idx_assignee_id | 12 | 100.00 | NULL\n2 | DEPENDENT SUBQUERY | c | ALL | NULL | NULL | 1791000 | 100.00 | NULL",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "ticket_comments",
+        "starts_with_any": [
+          [
+            "ticket_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-scalar-subquery-v3",
+    "kind": "n-scalar-subquery",
+    "title": "SELECT 목록의 상관 서브쿼리",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL,\n  KEY idx_warehouse_id (warehouse_id)\n);\nCREATE TABLE shipment_items (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  shipment_id BIGINT NOT NULL,\n  qty INT NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "shipments.id"
+      ],
+      [
+        "shipments.warehouse_id"
+      ],
+      [
+        "shipment_items.id"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 1200000,
+      "shipment_items": 3600000
+    },
+    "query": "SELECT p.id, (SELECT COUNT(*) FROM shipment_items c WHERE c.shipment_id = p.id) AS n FROM shipments p WHERE p.warehouse_id = 55",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | PRIMARY | p | ref | idx_warehouse_id | idx_warehouse_id | 12 | 100.00 | NULL\n2 | DEPENDENT SUBQUERY | c | ALL | NULL | NULL | 3591000 | 100.00 | NULL",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "shipment_items",
+        "starts_with_any": [
+          [
+            "shipment_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-eq-range-extend-v1",
+    "kind": "n-eq-range-extend",
+    "title": "등치 + 범위, 단일 인덱스만 있음",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL,\n  KEY idx_customer_id (customer_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "customer_id"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 900000
+    },
+    "query": "SELECT id, customer_name FROM invoices WHERE customer_id = 12 AND amount BETWEEN 100 AND 200",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | invoices | ref | idx_customer_id | idx_customer_id | 40000 | 11.11 | Using index condition; Using where",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "invoices",
+        "starts_with_any": [
+          [
+            "customer_id",
+            "amount"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-eq-range-extend-v2",
+    "kind": "n-eq-range-extend",
+    "title": "등치 + 범위, 단일 인덱스만 있음",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL,\n  KEY idx_assignee_id (assignee_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "assignee_id"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 600000
+    },
+    "query": "SELECT id, subject FROM tickets WHERE assignee_id = 12 AND points BETWEEN 100 AND 200",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | tickets | ref | idx_assignee_id | idx_assignee_id | 40000 | 11.11 | Using index condition; Using where",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "tickets",
+        "starts_with_any": [
+          [
+            "assignee_id",
+            "points"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-eq-range-extend-v3",
+    "kind": "n-eq-range-extend",
+    "title": "등치 + 범위, 단일 인덱스만 있음",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL,\n  KEY idx_warehouse_id (warehouse_id)\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ],
+      [
+        "warehouse_id"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 1200000
+    },
+    "query": "SELECT id, carrier FROM shipments WHERE warehouse_id = 12 AND weight BETWEEN 100 AND 200",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | shipments | ref | idx_warehouse_id | idx_warehouse_id | 40000 | 11.11 | Using index condition; Using where",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "shipments",
+        "starts_with_any": [
+          [
+            "warehouse_id",
+            "weight"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-min-by-group-v1",
+    "kind": "n-min-by-group",
+    "title": "그룹별 MIN, 인덱스 없음",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 900000
+    },
+    "query": "SELECT region_id, MIN(amount) FROM invoices GROUP BY region_id",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | invoices | ALL | NULL | NULL | 897000 | 100.00 | Using temporary",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "invoices",
+        "starts_with_any": [
+          [
+            "region_id",
+            "amount"
+          ],
+          [
+            "region_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-min-by-group-v2",
+    "kind": "n-min-by-group",
+    "title": "그룹별 MIN, 인덱스 없음",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 600000
+    },
+    "query": "SELECT queue_id, MIN(points) FROM tickets GROUP BY queue_id",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | tickets | ALL | NULL | NULL | 597000 | 100.00 | Using temporary",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "tickets",
+        "starts_with_any": [
+          [
+            "queue_id",
+            "points"
+          ],
+          [
+            "queue_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-min-by-group-v3",
+    "kind": "n-min-by-group",
+    "title": "그룹별 MIN, 인덱스 없음",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 1200000
+    },
+    "query": "SELECT route_id, MIN(weight) FROM shipments GROUP BY route_id",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | shipments | ALL | NULL | NULL | 1197000 | 100.00 | Using temporary",
+    "accept": [
+      {
+        "type": "INDEX",
+        "table": "shipments",
+        "starts_with_any": [
+          [
+            "route_id",
+            "weight"
+          ],
+          [
+            "route_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-having-to-where-v1",
+    "kind": "n-having-to-where",
+    "title": "HAVING의 그룹 컬럼 조건",
+    "schema": "CREATE TABLE invoices (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  customer_id BIGINT NOT NULL,\n  status VARCHAR(20) NOT NULL,\n  amount INT NOT NULL,\n  invoice_no VARCHAR(20) NOT NULL,\n  customer_name VARCHAR(50) NOT NULL,\n  region_id BIGINT NOT NULL,\n  issued_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "invoices": 900000
+    },
+    "query": "SELECT region_id, COUNT(*) FROM invoices GROUP BY region_id HAVING region_id = 5",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | invoices | ALL | NULL | NULL | 897000 | 100.00 | Using temporary",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "WHERE\\s+region_id\\s*=\\s*5"
+        ],
+        "must_not_match": [
+          "HAVING"
+        ]
+      },
+      {
+        "type": "INDEX",
+        "table": "invoices",
+        "starts_with_any": [
+          [
+            "region_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-having-to-where-v2",
+    "kind": "n-having-to-where",
+    "title": "HAVING의 그룹 컬럼 조건",
+    "schema": "CREATE TABLE tickets (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  assignee_id BIGINT NOT NULL,\n  state VARCHAR(20) NOT NULL,\n  points INT NOT NULL,\n  ticket_no VARCHAR(20) NOT NULL,\n  subject VARCHAR(50) NOT NULL,\n  queue_id BIGINT NOT NULL,\n  opened_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "tickets": 600000
+    },
+    "query": "SELECT queue_id, COUNT(*) FROM tickets GROUP BY queue_id HAVING queue_id = 5",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | tickets | ALL | NULL | NULL | 597000 | 100.00 | Using temporary",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "WHERE\\s+queue_id\\s*=\\s*5"
+        ],
+        "must_not_match": [
+          "HAVING"
+        ]
+      },
+      {
+        "type": "INDEX",
+        "table": "tickets",
+        "starts_with_any": [
+          [
+            "queue_id"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "g-n-having-to-where-v3",
+    "kind": "n-having-to-where",
+    "title": "HAVING의 그룹 컬럼 조건",
+    "schema": "CREATE TABLE shipments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  warehouse_id BIGINT NOT NULL,\n  phase VARCHAR(20) NOT NULL,\n  weight INT NOT NULL,\n  tracking_no VARCHAR(20) NOT NULL,\n  carrier VARCHAR(50) NOT NULL,\n  route_id BIGINT NOT NULL,\n  shipped_at DATETIME NOT NULL\n);",
+    "existing_indexes": [
+      [
+        "id"
+      ]
+    ],
+    "row_counts": {
+      "shipments": 1200000
+    },
+    "query": "SELECT route_id, COUNT(*) FROM shipments GROUP BY route_id HAVING route_id = 5",
+    "explain": "id | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | shipments | ALL | NULL | NULL | 1197000 | 100.00 | Using temporary",
+    "accept": [
+      {
+        "type": "REWRITE",
+        "must_match": [
+          "WHERE\\s+route_id\\s*=\\s*5"
+        ],
+        "must_not_match": [
+          "HAVING"
+        ]
+      },
+      {
+        "type": "INDEX",
+        "table": "shipments",
+        "starts_with_any": [
+          [
+            "route_id"
+          ]
+        ]
+      }
+    ]
+  }
+]

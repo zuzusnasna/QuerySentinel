@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 22.4,
+    "by_kind": {
+      "hand": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "c10-group-by-range",
+      "kind": "hand",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 22.4,
+      "detail": "orders(created_at)",
+      "raw": "{\n  \"type\": \"INDEX\",\n  \"statement\": \"ALTER TABLE orders ADD INDEX idx_created_at (created_at)\",\n  \"rationale\": \"created_at에 인덱스를 추가하면 WHERE 조건을 만족하는 행을 빠르게 필터링할 수 있습니다.\",\n  \"expected_improvement\": \"full table scan에서 index scan으로 변경되어 성능 향상이 예상됩니다. (rows: 897000 -> 적은 수로 변경될 것으로 예상됨.)\",\n  \"evidence\": \"type: ALL, key: NULL, rows: 897000, Extra: Using where; Using temporary\"\n}",
+      "done_reason": "stop"
+    }
+  ]
+}

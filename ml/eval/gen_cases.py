@@ -1,6 +1,6 @@
-"""템플릿 12종 x 어휘 3벌 = 36개 + 홀드아웃 6종 x 3벌 = 18개 평가 사례를 결정적으로 생성한다 (난수 없음, 같은 입력이면 같은 결과).
+"""템플릿 12종 x 어휘 3벌 = 36개 + 홀드아웃 6종 x 3벌 = 18개 + 새 유형(fresh) 6종 x 3벌 = 18개 평가 사례를 결정적으로 생성한다 (난수 없음, 같은 입력이면 같은 결과).
 
-사용: python -I ml/eval/gen_cases.py        -> ml/eval/cases_generated.json
+사용: python -I ml/eval/gen_cases.py        -> ml/eval/cases_generated.json, cases_holdout.json, cases_fresh.json
 few-shot 예시(fewshot.json)의 테이블(sessions, bookings, articles, payments, members, logs)은 쓰지 않는다.
 학습 데이터(M7)를 만들 때는 별도 어휘로 만들어 평가 사례와 겹치지 않게 한다.
 """
@@ -202,6 +202,62 @@ def t_exists(vi, v):
 HOLDOUT = [t_leftmost_prefix, t_group_by, t_max, t_arithmetic, t_count_all, t_exists]
 
 
+# ---- 새 유형(fresh): few-shot·힌트·홀드아웃을 만들 때 보지 않은 유형. 첫 실행만 깨끗한 일반화 측정이다. ----
+def t_sort_only(vi, v):
+    q = f"SELECT id, {v['name']} FROM {v['t']} ORDER BY {v['ts']} DESC LIMIT 20"
+    return case("n-sort-only-limit", vi, v, title="WHERE 없는 ORDER BY LIMIT", schema=schema(v), existing_indexes=[["id"]],
+                row_counts={v["t"]: v["rows"]}, query=q,
+                explain=explain((1, "SIMPLE", v["t"], "ALL", "NULL", "NULL", v["rows"] - 2000, "100.00", "Using filesort")),
+                accept=[{"type": "INDEX", "table": v["t"], "starts_with_any": [[v["ts"]]]}])
+
+
+def t_trailing_wildcard(vi, v):
+    q = f"SELECT id, {v['code']} FROM {v['t']} WHERE {v['name']} LIKE 'son%'"
+    return case("n-trailing-wildcard", vi, v, title="LIKE 뒤쪽 와일드카드, 인덱스 없음", schema=schema(v), existing_indexes=[["id"]],
+                row_counts={v["t"]: v["rows"]}, query=q,
+                explain=explain((1, "SIMPLE", v["t"], "ALL", "NULL", "NULL", v["rows"] - 1500, "11.11", "Using where")),
+                accept=[{"type": "INDEX", "table": v["t"], "starts_with_any": [[v["name"]]]}])
+
+
+def t_scalar_subquery(vi, v):
+    q = (f"SELECT p.id, (SELECT COUNT(*) FROM {v['child']} c WHERE c.{v['cfk']} = p.id) AS n "
+         f"FROM {v['t']} p WHERE p.{v['fk']} = 55")
+    return case("n-scalar-subquery", vi, v, title="SELECT 목록의 상관 서브쿼리", schema=schema(v, [(f"idx_{v['fk']}", [v["fk"]])], child=True),
+                existing_indexes=[[f"{v['t']}.id"], [f"{v['t']}.{v['fk']}"], [f"{v['child']}.id"]],
+                row_counts={v["t"]: v["rows"], v["child"]: v["rows"] * 3}, query=q,
+                explain=explain((1, "PRIMARY", "p", "ref", f"idx_{v['fk']}", f"idx_{v['fk']}", 12, "100.00", "NULL"),
+                                (2, "DEPENDENT SUBQUERY", "c", "ALL", "NULL", "NULL", v["rows"] * 3 - 9000, "100.00", "NULL")),
+                accept=[{"type": "INDEX", "table": v["child"], "starts_with_any": [[v["cfk"]]]}])
+
+
+def t_eq_range_extend(vi, v):
+    q = f"SELECT id, {v['name']} FROM {v['t']} WHERE {v['fk']} = 12 AND {v['num']} BETWEEN 100 AND 200"
+    return case("n-eq-range-extend", vi, v, title="등치 + 범위, 단일 인덱스만 있음", schema=schema(v, [(f"idx_{v['fk']}", [v["fk"]])]),
+                existing_indexes=[["id"], [v["fk"]]], row_counts={v["t"]: v["rows"]}, query=q,
+                explain=explain((1, "SIMPLE", v["t"], "ref", f"idx_{v['fk']}", f"idx_{v['fk']}", 40000, "11.11", "Using index condition; Using where")),
+                accept=[{"type": "INDEX", "table": v["t"], "starts_with_any": [[v["fk"], v["num"]]]}])
+
+
+def t_min_by_group(vi, v):
+    q = f"SELECT {v['cat']}, MIN({v['num']}) FROM {v['t']} GROUP BY {v['cat']}"
+    return case("n-min-by-group", vi, v, title="그룹별 MIN, 인덱스 없음", schema=schema(v), existing_indexes=[["id"]],
+                row_counts={v["t"]: v["rows"]}, query=q,
+                explain=explain((1, "SIMPLE", v["t"], "ALL", "NULL", "NULL", v["rows"] - 3000, "100.00", "Using temporary")),
+                accept=[{"type": "INDEX", "table": v["t"], "starts_with_any": [[v["cat"], v["num"]], [v["cat"]]]}])
+
+
+def t_having_to_where(vi, v):
+    q = f"SELECT {v['cat']}, COUNT(*) FROM {v['t']} GROUP BY {v['cat']} HAVING {v['cat']} = 5"
+    return case("n-having-to-where", vi, v, title="HAVING의 그룹 컬럼 조건", schema=schema(v), existing_indexes=[["id"]],
+                row_counts={v["t"]: v["rows"]}, query=q,
+                explain=explain((1, "SIMPLE", v["t"], "ALL", "NULL", "NULL", v["rows"] - 3000, "100.00", "Using temporary")),
+                accept=[{"type": "REWRITE", "must_match": [f"WHERE\\s+{v['cat']}\\s*=\\s*5"], "must_not_match": ["HAVING"]},
+                        {"type": "INDEX", "table": v["t"], "starts_with_any": [[v["cat"]]]}])
+
+
+FRESH = [t_sort_only, t_trailing_wildcard, t_scalar_subquery, t_eq_range_extend, t_min_by_group, t_having_to_where]
+
+
 TEMPLATES = [t_missing_index, t_composite_sort, t_wrong_order, t_function, t_implicit_cast, t_join,
              t_sort_limit, t_no_duplicate, t_covering, t_wildcard, t_not_in, t_deep_offset]
 
@@ -213,7 +269,10 @@ def main():
     holdout = [tpl(vi, v) for tpl in HOLDOUT for vi, v in enumerate(VOCABS)]
     out2 = Path(__file__).with_name("cases_holdout.json")
     out2.write_text(json.dumps(holdout, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"{len(cases)}개 -> {out}, {len(holdout)}개 -> {out2}")
+    fresh = [tpl(vi, v) for tpl in FRESH for vi, v in enumerate(VOCABS)]
+    out3 = Path(__file__).with_name("cases_fresh.json")
+    out3.write_text(json.dumps(fresh, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"{len(cases)}개 -> {out}, {len(holdout)}개 -> {out2}, {len(fresh)}개 -> {out3}")
 
 
 if __name__ == "__main__":
