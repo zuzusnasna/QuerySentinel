@@ -1,0 +1,51 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 3,
+    "guard_ok": 3,
+    "correct": 3,
+    "total": 3,
+    "avg_seconds": 111.6,
+    "by_kind": {
+      "h-exists-missing-index": {
+        "correct": 3,
+        "total": 3
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-h-exists-missing-index-v1",
+      "kind": "h-exists-missing-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 119.8,
+      "detail": "invoice_lines(invoice_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_invoice_lines_invoice_id ON invoice_lines (invoice_id)\", \"rationale\": \"invoice_lines 테이블의 invoice_id 컬럼에 인덱스를 추가하면 EXISTS 서브쿼리가 효율적으로 실행됩니다.\", \"expected_improvement\": \"invoice_lines 테이블의 invoice_id 인덱스가 있으면 서브쿼리의 전체 스캔이 줄어듭니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ALL, rows=2693000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-exists-missing-index-v2",
+      "kind": "h-exists-missing-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 108.2,
+      "detail": "ticket_comments(ticket_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_ticket_comments_ticket_id ON ticket_comments (ticket_id)\", \"rationale\": \"ticket_comments 테이블의 ticket_id 컬럼에 인덱스를 추가하면 EXISTS 서브쿼리가 향상됩니다.\", \"expected_improvement\": \"ticket_comments 테이블의 ticket_id 컬럼에 인덱스가 있으므로 서브쿼리의 전체 스캔이 줄어들 것으로 예상됩니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ALL, rows=1793000\"}",
+      "done_reason": "stop"
+    },
+    {
+      "id": "g-h-exists-missing-index-v3",
+      "kind": "h-exists-missing-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 106.7,
+      "detail": "shipment_items(shipment_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_shipment_items_shipment_id ON shipment_items (shipment_id)\", \"rationale\": \"shipment_items 테이블의 shipment_id 컬럼에 인덱스를 추가하면 EXISTS 서브쿼리가 효율적으로 실행됩니다.\", \"expected_improvement\": \"shipment_items 테이블의 shipment_id 인덱스가 있으면 서브쿼리의 전체 스캔이 줄어듭니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ALL, rows=3593000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

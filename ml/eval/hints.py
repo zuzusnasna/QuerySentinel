@@ -46,7 +46,10 @@ def diagnose(case):
         if typ == "ALL" and pk not in ("NULL", "") and key == "NULL":
             hints.append(f"{tbl}: candidate index {pk} exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.")
         if "DEPENDENT SUBQUERY" in sel:
-            hints.append(f"The subquery on {tbl} runs once per outer row with a full scan. Add an index on its correlation column (the column joined to the outer table); a NOT IN subquery can alternatively be rewritten as NOT EXISTS / LEFT JOIN.")
+            if re.search(r"\bNOT\s+IN\b", q, re.I):
+                hints.append(f"The subquery on {tbl} runs once per outer row with a full scan. Add an index on its correlation column (the column joined to the outer table); a NOT IN subquery can alternatively be rewritten as NOT EXISTS / LEFT JOIN.")
+            else:
+                hints.append(f"The subquery on {tbl} runs once per outer row with a full scan because its correlation column (the column joined to the outer table) has no index. Rewriting EXISTS / IN / JOIN does not remove the scan; add an index on that column of {tbl}.")
         if "filesort" in extra:
             hints.append("filesort: a composite index (equality columns first, then the sort column) removes the sort.")
         if "temporary" in extra:
