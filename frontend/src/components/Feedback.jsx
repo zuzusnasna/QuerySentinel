@@ -5,7 +5,7 @@ export function Loading({ children = '불러오는 중입니다.' }) {
 export function ErrorMessage({ error, onRetry }) {
   if (!error) return null
   return (
-    <div className="notice critical" role="alert">
+    <div className="notice fail" role="alert">
       <span>{error.message}</span>
       {onRetry && <button type="button" onClick={onRetry}>다시 시도</button>}
     </div>

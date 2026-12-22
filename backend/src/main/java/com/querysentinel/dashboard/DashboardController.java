@@ -3,6 +3,7 @@ package com.querysentinel.dashboard;
 import com.querysentinel.judge.CheckResponse;
 import com.querysentinel.judge.CheckResult;
 import com.querysentinel.judge.CheckResultRepository;
+import com.querysentinel.judge.Status;
 import com.querysentinel.measure.IndexInfo;
 import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.Measurement.Kind;
@@ -12,6 +13,10 @@ import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -55,6 +60,26 @@ class DashboardController {
 				check == null ? null : CheckResponse.from(check), missing);
 	}
 
+	/** 최근 점검 30회를 오래된 순서로 준다. 실행하지 못한 점검은 시간과 행 수가 null이다. */
+	@GetMapping("/queries/{id}/history")
+	List<HistoryPoint> history(@PathVariable long id) {
+		queries.get(id);
+		return recentChecks(id);
+	}
+
+	private List<HistoryPoint> recentChecks(long queryId) {
+		List<CheckResult> recent = checks.findTop30ByQueryIdOrderByIdDesc(queryId).reversed();
+		Map<Long, Measurement> byId = measurements
+			.findAllById(recent.stream().map(CheckResult::getCurrentId).filter(Objects::nonNull).toList())
+			.stream()
+			.collect(Collectors.toMap(Measurement::getId, Function.identity()));
+		return recent.stream().map(check -> {
+			Measurement measured = check.getCurrentId() == null ? null : byId.get(check.getCurrentId());
+			return new HistoryPoint(check.getStatus(), measured == null ? null : measured.getExecTimeMs(),
+					measured == null ? null : measured.getRowsExamined(), check.getCheckedAt());
+		}).toList();
+	}
+
 	private QueryStatus toStatus(MonitoredQuery query) {
 		Measurement baseline = baseline(query.getId());
 		CheckResult check = latestCheck(query.getId(), baseline);
@@ -62,7 +87,8 @@ class DashboardController {
 				: check == null ? State.NOT_CHECKED : State.valueOf(check.getStatus().name());
 		return new QueryStatus(query.getId(), query.getName(), state, check == null ? null : check.getTimeRatio(),
 				check == null ? null : check.getRowsRatio(), check == null ? List.of() : check.getReasons(),
-				check == null ? null : check.getCheckedAt());
+				check == null ? null : check.getCheckedAt(), baseline == null ? null : baseline.getExecTimeMs(),
+				recentChecks(query.getId()));
 	}
 
 	private Measurement baseline(long queryId) {
@@ -90,7 +116,10 @@ class DashboardController {
 	}
 
 	record QueryStatus(long id, String name, State state, Double timeRatio, Double rowsRatio, List<String> reasons,
-			LocalDateTime checkedAt) {
+			LocalDateTime checkedAt, Double baselineMs, List<HistoryPoint> history) {
+	}
+
+	record HistoryPoint(Status status, Double execTimeMs, Long rowsExamined, LocalDateTime checkedAt) {
 	}
 
 	record Comparison(MeasurementResponse baseline, MeasurementResponse current, CheckResponse check,

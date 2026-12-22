@@ -7,6 +7,7 @@ import com.querysentinel.common.ApiException;
 import com.querysentinel.common.DatabaseUnavailableException;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.common.SqlDatabase;
+import com.querysentinel.judge.RegressionJudge;
 import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.Measurement.Kind;
 import com.querysentinel.measure.MeasurementFailedException;
@@ -18,6 +19,11 @@ import com.querysentinel.query.SelectParser;
 import com.querysentinel.sandbox.Verification.Status;
 import jakarta.annotation.PreDestroy;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -32,6 +38,8 @@ import org.springframework.stereotype.Service;
 public class VerificationService {
 
 	private static final Logger log = LoggerFactory.getLogger(VerificationService.class);
+
+	private static final int MAX_IMPACT_QUERIES = 10;
 
 	private final SuggestionService suggestions;
 
@@ -49,13 +57,15 @@ public class VerificationService {
 
 	private final SqlDatabase sandboxDatabase;
 
+	private final RegressionJudge judge;
+
 	private final int timeoutSeconds;
 
 	private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
 	VerificationService(SuggestionService suggestions, QueryService queries, SuggestionGuard guard,
 			VerificationRepository verifications, MeasurementRepository measurements, QueryMeasurer measurer,
-			SandboxSchema sandbox, SqlDatabase sandboxDatabase, QsProperties properties) {
+			SandboxSchema sandbox, SqlDatabase sandboxDatabase, RegressionJudge judge, QsProperties properties) {
 		this.suggestions = suggestions;
 		this.queries = queries;
 		this.guard = guard;
@@ -64,6 +74,7 @@ public class VerificationService {
 		this.measurer = measurer;
 		this.sandbox = sandbox;
 		this.sandboxDatabase = sandboxDatabase;
+		this.judge = judge;
 		this.timeoutSeconds = properties.measure().timeoutSeconds();
 	}
 
@@ -139,7 +150,7 @@ public class VerificationService {
 		String schema = sandbox.create(verification.getId(), tables);
 		Measurement before = measure(query, Kind.SANDBOX_BEFORE, schema, original);
 		if (suggestion.getDdl() != null) {
-			sandbox.applyDdl(schema, suggestion.getDdl(), tables);
+			applyIndex(verification, schema, suggestion.getDdl(), query, tables);
 		}
 		Measurement after = measure(query, Kind.SANDBOX_AFTER, schema, fixed);
 
@@ -149,6 +160,40 @@ public class VerificationService {
 				.equals(ResultFingerprint.of(sandboxDatabase, schema, fixed, timeoutSeconds));
 		}
 		verification.complete(before, after, equivalent);
+	}
+
+	/** 인덱스를 더하면서, 같은 테이블만 쓰는 다른 감시 쿼리의 전후와 인덱스 크기도 잰다. */
+	private void applyIndex(Verification verification, String schema, String ddl, MonitoredQuery query,
+			Set<String> tables) throws SQLException {
+		Map<MonitoredQuery, Measurement> before = new LinkedHashMap<>();
+		queries.findAll()
+			.stream()
+			.filter(other -> !other.getId().equals(query.getId()))
+			.filter(other -> tables.containsAll(SelectParser.parse(other.getExecutableSql()).tables()))
+			.limit(MAX_IMPACT_QUERIES)
+			.forEach(other -> measureImpact(other, schema).ifPresent(measured -> before.put(other, measured)));
+		long sizeBefore = sandbox.indexBytes(schema);
+
+		sandbox.applyDdl(schema, ddl, tables);
+
+		List<QueryImpact> impacts = new ArrayList<>();
+		before.forEach((other, was) -> measureImpact(other, schema).ifPresent(now -> impacts
+			.add(new QueryImpact(other.getId(), other.getName(), QueryImpact.effectOf(judge.judge(was, now)),
+					was.getExecTimeMs(),
+					now.getExecTimeMs(), was.getRowsExamined(), now.getRowsExamined()))));
+		verification.recordIndexCost(impacts, sandbox.indexBytes(schema) - sizeBefore);
+	}
+
+	/** 다른 쿼리를 재지 못해도 이 수정안의 검증은 계속한다. 이 측정은 이력에 남기지 않는다. */
+	private Optional<Measurement> measureImpact(MonitoredQuery query, String schema) {
+		try {
+			return Optional.of(new Measurement(query.getId(), Kind.SANDBOX_BEFORE,
+					measurer.measure(sandboxDatabase, schema, query.getExecutableSql())));
+		}
+		catch (MeasurementFailedException e) {
+			log.warn("쿼리 {}의 영향을 재지 못했습니다: {}", query.getId(), e.getMessage());
+			return Optional.empty();
+		}
 	}
 
 	private Measurement measure(MonitoredQuery query, Kind kind, String schema, String sql) {

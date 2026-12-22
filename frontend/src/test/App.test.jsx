@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import App from '../App.jsx'
+import { buildReport } from '../report.js'
 
 const HEALTH = { tool: 'UP', target: 'UP', sandbox: 'DOWN' }
 
@@ -47,8 +48,8 @@ describe('쿼리 상태', () => {
       'GET /dashboard/summary': {
         ok: 1, warn: 0, fail: 1, unchecked: 0,
         queries: [
-          { id: 1, name: '정상 쿼리', state: 'OK', timeRatio: 1, rowsRatio: 1, reasons: [], checkedAt: null },
-          { id: 2, name: '느린 쿼리', state: 'FAIL', timeRatio: 250, rowsRatio: 20000, reasons: ['전체 스캔으로 바뀜'], checkedAt: null },
+          { id: 1, name: '정상 쿼리', state: 'OK', timeRatio: 1, rowsRatio: 1, reasons: [], checkedAt: null, baselineMs: 1, history: [] },
+          { id: 2, name: '느린 쿼리', state: 'FAIL', timeRatio: 250, rowsRatio: 20000, reasons: ['전체 스캔으로 바뀜'], checkedAt: null, baselineMs: 0.2, history: [{ status: 'FAIL', execTimeMs: 50, rowsExamined: 200000, checkedAt: 'x' }] },
         ],
       },
     })
@@ -57,12 +58,20 @@ describe('쿼리 상태', () => {
     expect(within(rows[0]).getByText('전체 스캔으로 바뀜')).toBeTruthy()
     expect(within(rows[0]).getByText('20,000배')).toBeTruthy()
     expect(await screen.findByText('샌드박스 DB 연결 안 됨')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('쿼리 1개가 느려졌습니다')
+
+    await userEvent.click(screen.getByRole('button', { name: '정상 1' }))
+    expect(screen.queryByRole('link', { name: '느린 쿼리' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: '전체 2' }))
+    await userEvent.type(screen.getByRole('searchbox'), '느린')
+    expect(screen.queryByRole('link', { name: '정상 쿼리' })).toBeNull()
+    expect(screen.getByRole('link', { name: '느린 쿼리' })).toBeTruthy()
   })
 
-  it('쿼리가 없으면 등록을 안내하고 점검 버튼을 막는다', async () => {
+  it('쿼리가 없으면 등록을 안내한다', async () => {
     renderApp('/', { 'GET /dashboard/summary': { ok: 0, warn: 0, fail: 0, unchecked: 0, queries: [] } })
-    expect(await screen.findByText(/감시하는 쿼리가 없습니다/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: '전체 다시 점검' }).disabled).toBe(true)
+    expect(await screen.findByText(/감시할 쿼리를 등록하세요/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: '쿼리 등록하기' }).getAttribute('href')).toBe('/queries')
   })
 
   it('서버 오류의 설명을 보여준다', async () => {
@@ -80,6 +89,11 @@ describe('쿼리 상세', () => {
       check: { status: 'FAIL', reasons: ['조회 행 수가 늘었습니다.'], timeRatio: 250, rowsRatio: 20000, checkedAt: '2026-12-22T10:01:00' },
       missingIndexes: [{ name: 'idx_user', columns: ['user_id'] }],
     },
+    'GET /queries/2/history': [
+      { status: 'OK', execTimeMs: 0.2, rowsExamined: 10, checkedAt: '2026-12-22T09:00:00' },
+      { status: 'FAIL', execTimeMs: null, rowsExamined: null, checkedAt: '2026-12-22T09:30:00' },
+      { status: 'FAIL', execTimeMs: 50, rowsExamined: 200000, checkedAt: '2026-12-22T10:01:00' },
+    ],
   }
 
   it('전후 계획에서 달라진 칸과 사라진 인덱스를 표시한다', async () => {
@@ -102,7 +116,8 @@ describe('쿼리 상세', () => {
         return [suggestion({
           verification: {
             id: 9, status: 'VERIFIED', before: measurement(scan, 50, 200000), after: measurement(ref, 0.2, 10),
-            timeImprovementPct: 99.6, rowsImprovementPct: 99.995, resultEquivalent: null, message: null,
+            timeImprovementPct: 99.6, rowsImprovementPct: 99.995, resultEquivalent: null, message: null, indexSizeBytes: 5 * 1024 * 1024,
+            impacts: [{ queryId: 5, name: '이웃 쿼리', status: 'WARN', beforeMs: 10, afterMs: 20, beforeRows: 100, afterRows: 100 }],
           },
         })]
       },
@@ -112,6 +127,9 @@ describe('쿼리 상세', () => {
     const result = await screen.findByRole('region', { name: '샌드박스 검증 결과' }, { timeout: 3000 })
     expect(within(result).getByText('99.6% 감소')).toBeTruthy()
     expect(within(result).getByText('99.9% 감소')).toBeTruthy()
+    expect(within(result).getByText('5.0 MB')).toBeTruthy()
+    const impact = within(result).getByRole('row', { name: /이웃 쿼리/ })
+    expect(within(impact).getByText('경고')).toBeTruthy()
     expect(calls.filter(([key]) => key === 'POST /suggestions/7/verify')).toHaveLength(1)
   })
 
@@ -126,6 +144,13 @@ describe('쿼리 상세', () => {
     expect(await screen.findByText('Redis 캐싱')).toBeTruthy()
     expect(screen.getByText(/안전장치가 차단했습니다: 인덱스 추가만 허용/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: '샌드박스에서 검증' })).toBeNull()
+  })
+
+  it('추이에서 실행하지 못한 점검은 선에서 빼고 표에 남긴다', async () => {
+    renderApp('/queries/2', { ...detail, 'GET /queries/2/suggestions': [] })
+    expect(await screen.findByRole('img', { name: '최근 2회 점검의 실행 시간' })).toBeTruthy()
+    await userEvent.click(screen.getByText('점검 기록 표로 보기'))
+    expect(within(screen.getByText('점검 기록 표로 보기').closest('details')).getAllByRole('row')).toHaveLength(4)
   })
 
   it('기준을 다시 잴 때는 확인을 받는다', async () => {
@@ -165,5 +190,48 @@ describe('쿼리 관리', () => {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('JSON 배열'))
     expect(calls.some(([key]) => key.startsWith('POST'))).toBe(false)
     expect(screen.getByLabelText('이름').value).toBe('새 쿼리')
+  })
+})
+
+describe('인덱스 점검', () => {
+  it('중복 인덱스와 정리할 DDL을 보여준다', async () => {
+    renderApp('/indexes', {
+      'GET /schema/indexes': [{
+        table: 'items', estimatedRows: 1000,
+        indexes: [
+          { name: 'idx_a', unique: false, columns: ['a'], usedBy: ['주문 항목'], coveredBy: 'idx_ab', dropDdl: 'ALTER TABLE `items` DROP INDEX `idx_a`' },
+          { name: 'idx_ab', unique: false, columns: ['a', 'b'], usedBy: [], coveredBy: null, dropDdl: null },
+        ],
+      }],
+    })
+    expect(await screen.findByRole('heading', { name: '중복 인덱스 1개를 정리할 수 있습니다' })).toBeTruthy()
+    expect(screen.getByText(/최근 측정에서 이 인덱스를 쓴 쿼리: 주문 항목/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: '정리할 DDL 복사' })).toBeTruthy()
+  })
+})
+
+describe('리포트', () => {
+  it('검증한 수정안만 실측값과 함께 싣는다', () => {
+    const report = buildReport(
+      { name: '느린 쿼리', executableSql: 'SELECT 1' },
+      {
+        baseline: measurement(ref, 0.2, 10), current: measurement(scan, 50, 200000), missingIndexes: [],
+        check: { status: 'FAIL', reasons: ['행이 늘었습니다.'], timeRatio: 250, rowsRatio: 20000 },
+      },
+      [
+        suggestion({
+          verification: {
+            status: 'VERIFIED', before: measurement(scan, 50, 200000), after: measurement(ref, 0.2, 10), timeImprovementPct: 99.6,
+            rowsImprovementPct: 99.995, impacts: [{ name: '이웃 쿼리', status: 'WARN' }, { name: '멀쩡한 쿼리', status: 'OK' }],
+          },
+        }),
+        suggestion({ ddl: 'CREATE INDEX unverified ON orders (id)' }),
+      ],
+    )
+    expect(report).toContain('## 실패: 느린 쿼리')
+    expect(report).toContain('| 조회 행 수 | 10 | 200,000 | 20,000배 |')
+    expect(report).toContain('시간 50.0 ms → 0.20 ms (99.6% 감소)')
+    expect(report).toContain('느려진 다른 쿼리: 이웃 쿼리\n')
+    expect(report).not.toContain('unverified')
   })
 })

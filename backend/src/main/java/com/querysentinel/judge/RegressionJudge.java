@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 /** 기준 측정과 현재 측정을 비교해 정상/경고/실패를 정한다. */
 @Component
-class RegressionJudge {
+public class RegressionJudge {
 
 	private final QsProperties.Judge settings;
 
@@ -19,7 +19,7 @@ class RegressionJudge {
 		this.settings = properties.judge();
 	}
 
-	Verdict judge(Measurement baseline, Measurement current) {
+	public Verdict judge(Measurement baseline, Measurement current) {
 		List<String> reasons = new ArrayList<>();
 		Status status = Status.OK;
 
@@ -33,7 +33,7 @@ class RegressionJudge {
 			Status byTime = byRatio(timeRatio);
 			if (byTime != Status.OK) {
 				status = worse(status, byTime);
-				reasons.add(String.format(Locale.ROOT, "실행 시간이 %,.1f배로 늘었습니다 (%.1fms → %.1fms).", timeRatio,
+				reasons.add(String.format(Locale.ROOT, "실행 시간이 %s배로 늘었습니다 (%.1fms → %.1fms).", times(timeRatio),
 						baseline.getExecTimeMs(), current.getExecTimeMs()));
 			}
 		}
@@ -43,7 +43,7 @@ class RegressionJudge {
 			Status byRows = byRatio(rowsRatio);
 			if (byRows != Status.OK) {
 				status = worse(status, byRows);
-				reasons.add(String.format(Locale.ROOT, "조회 행 수가 %,.1f배로 늘었습니다 (%,d행 → %,d행).", rowsRatio,
+				reasons.add(String.format(Locale.ROOT, "조회 행 수가 %s배로 늘었습니다 (%,d행 → %,d행).", times(rowsRatio),
 						baseline.getRowsExamined(), current.getRowsExamined()));
 			}
 		}
@@ -86,6 +86,11 @@ class RegressionJudge {
 			}
 		}
 		return false;
+	}
+
+	/** 10배부터는 소수점을 빼고 쓴다. */
+	private static String times(double ratio) {
+		return String.format(Locale.ROOT, ratio < 10 ? "%.1f" : "%,.0f", ratio);
 	}
 
 }

@@ -34,7 +34,9 @@ export const api = {
   baseline: (id) => request('POST', `/queries/${id}/baseline`),
   check: (id) => request('POST', `/queries/${id}/check`),
   comparison: (id) => request('GET', `/queries/${id}/comparison`),
+  history: (id) => request('GET', `/queries/${id}/history`),
   suggestions: (id) => request('GET', `/queries/${id}/suggestions`),
   generateSuggestions: (id) => request('POST', `/queries/${id}/suggestions`),
+  indexes: () => request('GET', '/schema/indexes'),
   verify: (suggestionId) => request('POST', `/suggestions/${suggestionId}/verify`),
 }

@@ -26,3 +26,9 @@ export function formatTime(value) {
   if (!value) return '-'
   return new Date(value).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'medium' })
 }
+
+export function formatBytes(bytes) {
+  if (bytes == null) return '-'
+  if (Math.abs(bytes) < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}

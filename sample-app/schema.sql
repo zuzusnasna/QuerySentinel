@@ -32,5 +32,6 @@ CREATE TABLE order_items (
   product_id BIGINT        NOT NULL,
   quantity   INT           NOT NULL,
   unit_price DECIMAL(10,2) NOT NULL,
-  KEY idx_order_items_order (order_id)
+  KEY idx_order_items_order (order_id),
+  KEY idx_order_items_order_product (order_id, product_id)
 );

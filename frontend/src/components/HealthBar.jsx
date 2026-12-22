@@ -5,17 +5,9 @@ const NAMES = { tool: '도구 DB', target: '대상 DB', sandbox: '샌드박스 D
 
 export default function HealthBar() {
   const { data, isError } = useQuery({ queryKey: ['health'], queryFn: api.health, refetchInterval: 30_000 })
-  if (isError) return <p className="health"><Dot up={false} />백엔드 연결 안 됨</p>
+  if (isError) return <p className="health down">백엔드 연결 안 됨</p>
   if (!data) return <p className="health">연결 확인 중</p>
-  return (
-    <p className="health">
-      {Object.entries(data).map(([key, status]) => (
-        <span key={key}><Dot up={status === 'UP'} />{NAMES[key]} {status === 'UP' ? '연결됨' : '연결 안 됨'}</span>
-      ))}
-    </p>
-  )
-}
-
-function Dot({ up }) {
-  return <span className={`dot ${up ? 'good' : 'critical'}`} aria-hidden="true" />
+  const down = Object.keys(data).filter((key) => data[key] !== 'UP')
+  if (down.length === 0) return <p className="health">DB 3곳 연결됨</p>
+  return <p className="health down">{down.map((key) => NAMES[key]).join(', ')} 연결 안 됨</p>
 }

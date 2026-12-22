@@ -69,7 +69,7 @@ class SuggestionController {
 	private VerificationResponse toResponse(Verification v) {
 		return new VerificationResponse(v.getId(), v.getSuggestionId(), v.getStatus(), measurement(v.getBeforeId()),
 				measurement(v.getAfterId()), v.getTimeImprovementPct(), v.getRowsImprovementPct(),
-				v.getResultEquivalent(), v.getMessage(), v.getCreatedAt(), v.getFinishedAt());
+				v.getResultEquivalent(), v.getImpacts(), v.getIndexSizeBytes(), v.getMessage(), v.getCreatedAt(), v.getFinishedAt());
 	}
 
 	private MeasurementResponse measurement(Long id) {

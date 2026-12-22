@@ -12,8 +12,14 @@ export default function QueriesPage() {
 
   return (
     <>
-      <h1>쿼리 관리</h1>
-      <RegisterForm />
+      <div className="split form-split">
+        <div className="block ok">
+          <h1>감시할 쿼리를 등록하세요</h1>
+          <p>등록하면 바로 기준을 측정합니다. 지금이 정상 상태일 때 등록하세요.</p>
+          <p>애플리케이션의 쿼리를 그대로 붙여 넣고, <code>?</code> 자리에 넣을 값을 순서대로 적습니다. SELECT 하나만 받습니다.</p>
+        </div>
+        <RegisterForm />
+      </div>
       <section>
         <h2>감시 중인 쿼리</h2>
         <ErrorMessage error={remove.error} />
@@ -21,8 +27,8 @@ export default function QueriesPage() {
         <ErrorMessage error={queries.error} onRetry={queries.refetch} />
         {queries.data?.length === 0 && <p className="empty">등록한 쿼리가 없습니다.</p>}
         {queries.data?.length > 0 && (
-          <div className="table-scroll card">
-            <table>
+          <div className="table-scroll">
+            <table className="stack">
               <thead>
                 <tr>
                   <th scope="col">이름</th>
@@ -34,9 +40,9 @@ export default function QueriesPage() {
               <tbody>
                 {queries.data.map((query) => (
                   <tr key={query.id}>
-                    <td><Link to={`/queries/${query.id}`}>{query.name}</Link></td>
-                    <td><code className="sql-line">{query.sql}</code></td>
-                    <td className="nowrap">{formatTime(query.createdAt)}</td>
+                    <td data-label="이름"><Link className="name" to={`/queries/${query.id}`}>{query.name}</Link></td>
+                    <td data-label="SQL"><code className="sql-line">{query.sql}</code></td>
+                    <td data-label="등록" className="nowrap">{formatTime(query.createdAt)}</td>
                     <td>
                       <button
                         type="button"
@@ -93,7 +99,7 @@ function RegisterForm() {
   }
 
   return (
-    <form className="card form" onSubmit={submit}>
+    <form className="form" onSubmit={submit}>
       <label>
         이름
         <input name="name" value={form.name} onChange={change} maxLength={100} required />

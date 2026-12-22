@@ -63,6 +63,18 @@ class SandboxSchema {
 		}
 	}
 
+	/** 테이블들의 보조 인덱스 크기 합. 통계 캐시를 끄고 읽는다. */
+	long indexBytes(String schema) throws SQLException {
+		try (Connection connection = database.open(); Statement statement = connection.createStatement()) {
+			statement.execute("SET SESSION information_schema_stats_expiry = 0");
+			try (ResultSet rs = statement.executeQuery(
+					"SELECT SUM(INDEX_LENGTH) FROM information_schema.TABLES WHERE TABLE_SCHEMA = '" + schema + "'")) {
+				rs.next();
+				return rs.getLong(1);
+			}
+		}
+	}
+
 	void drop(long verificationId) {
 		dropSchema(PREFIX + verificationId);
 	}

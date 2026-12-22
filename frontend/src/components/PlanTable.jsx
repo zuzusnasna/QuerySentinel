@@ -22,10 +22,10 @@ export default function PlanTable({ plan, compareTo, caption }) {
             return (
               <tr key={index}>
                 <td>{row.table ?? '-'}</td>
-                <td className={changed('accessType')}>{row.accessType ?? '-'}</td>
-                <td className={changed('key')}>{row.key ?? '없음'}</td>
+                <td><span className={changed('accessType')}>{row.accessType ?? '-'}</span></td>
+                <td><span className={changed('key')}>{row.key ?? '없음'}</span></td>
                 <td className="number">{formatCount(row.rows)}</td>
-                <td className={changed('extra')}>{row.extra ?? '-'}</td>
+                <td><span className={changed('extra')}>{row.extra ?? '-'}</span></td>
               </tr>
             )
           })}

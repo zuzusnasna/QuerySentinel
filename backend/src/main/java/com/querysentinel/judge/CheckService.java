@@ -46,7 +46,7 @@ public class CheckService {
 	public Measurement measureBaseline(long queryId) {
 		MonitoredQuery query = queries.get(queryId);
 		try {
-			return measureTarget(query, Kind.BASELINE);
+			return measurements.save(measureOnce(query, Kind.BASELINE));
 		}
 		catch (MeasurementFailedException e) {
 			throw ApiException.conflict("기준을 측정하지 못했습니다: " + e.getMessage());
@@ -72,7 +72,13 @@ public class CheckService {
 
 	private CheckResult check(MonitoredQuery query, Measurement baseline) {
 		try {
-			Measurement current = measureTarget(query, Kind.CURRENT);
+			Measurement current = measureOnce(query, Kind.CURRENT);
+			if (isSlowOnlyByTime(baseline, current)) {
+				// 순간적인 부하를 회귀로 알리지 않도록 한 번 더 재고 빠른 쪽을 쓴다
+				Measurement again = measureOnce(query, Kind.CURRENT);
+				current = again.getExecTimeMs() < current.getExecTimeMs() ? again : current;
+			}
+			current = measurements.save(current);
 			return checks.save(new CheckResult(query.getId(), baseline.getId(), current.getId(),
 					judge.judge(baseline, current)));
 		}
@@ -83,9 +89,16 @@ public class CheckService {
 		}
 	}
 
-	private Measurement measureTarget(MonitoredQuery query, Kind kind) {
-		return measurements.save(new Measurement(query.getId(), kind,
-				measurer.measure(targetDatabase, targetSchema, query.getExecutableSql())));
+	/** 실행 계획과 조회 행 수는 그대로인데 시간만 느려졌는지 */
+	private boolean isSlowOnlyByTime(Measurement baseline, Measurement current) {
+		Verdict verdict = judge.judge(baseline, current);
+		return verdict.status() != Status.OK && !verdict.planChanged()
+				&& current.getRowsExamined() <= baseline.getRowsExamined();
+	}
+
+	private Measurement measureOnce(MonitoredQuery query, Kind kind) {
+		return new Measurement(query.getId(), kind,
+				measurer.measure(targetDatabase, targetSchema, query.getExecutableSql()));
 	}
 
 }

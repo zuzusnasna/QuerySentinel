@@ -3,18 +3,29 @@ import { Link, useParams } from 'react-router'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
 import { isInProgress } from '../api/verification.js'
-import BeforeAfter from '../components/BeforeAfter.jsx'
+import BeforeAfterBars from '../components/BeforeAfterBars.jsx'
 import CodeBlock from '../components/CodeBlock.jsx'
+import CopyButton from '../components/CopyButton.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
+import PlanComparison from '../components/PlanComparison.jsx'
 import PlanTable from '../components/PlanTable.jsx'
 import StateBadge from '../components/StateBadge.jsx'
 import SuggestionCard from '../components/SuggestionCard.jsx'
+import TrendChart from '../components/TrendChart.jsx'
 import { formatCount, formatMs, formatRatio, formatTime } from '../format.js'
+import { buildReport } from '../report.js'
+import { STATES } from '../states.js'
 
 export default function QueryDetailPage() {
   const { id } = useParams()
   const query = useQuery({ queryKey: ['query', id], queryFn: () => api.query(id) })
   const comparison = useQuery({ queryKey: ['comparison', id], queryFn: () => api.comparison(id) })
+  const history = useQuery({ queryKey: ['history', id], queryFn: () => api.history(id) })
+  const suggestions = useQuery({
+    queryKey: ['suggestions', id],
+    queryFn: () => api.suggestions(id),
+    refetchInterval: ({ state }) => (state.data?.some((each) => isInProgress(each.verification)) ? 1000 : false),
+  })
   const check = useAction(() => api.check(id))
   const baseline = useAction(() => api.baseline(id))
 
@@ -36,79 +47,87 @@ export default function QueryDetailPage() {
 
   return (
     <>
-      <p><Link to="/">← 쿼리 상태</Link></p>
-      <div className="row">
-        <h1>{query.data.name} <StateBadge state={state} /></h1>
-        <div className="actions">
-          <button type="button" onClick={measureBaseline} disabled={busy}>
-            {baseline.isPending ? '측정 중' : data.baseline ? '기준 다시 측정' : '기준 측정'}
-          </button>
-          <button type="button" className="primary" onClick={() => check.mutate()} disabled={busy || !data.baseline}>
-            {check.isPending ? '점검 중' : '다시 점검'}
-          </button>
+      <header className="page-head">
+        <Link to="/">← 쿼리 상태</Link>
+        <div className="row">
+          <h1>{query.data.name}</h1>
+          <div className="actions">
+            {data.check && suggestions.data && (
+              <CopyButton className="" label="리포트 복사" text={buildReport(query.data, data, suggestions.data)} />
+            )}
+            <button type="button" onClick={measureBaseline} disabled={busy}>
+              {baseline.isPending ? '측정 중' : data.baseline ? '기준 다시 측정' : '기준 측정'}
+            </button>
+            <button type="button" className="primary" onClick={() => check.mutate()} disabled={busy || !data.baseline}>
+              {check.isPending ? '점검 중' : '다시 점검'}
+            </button>
+          </div>
         </div>
-      </div>
+      </header>
       <ErrorMessage error={check.error ?? baseline.error} />
+      <Verdict data={data} state={state} />
       <CodeBlock label="감시 중인 쿼리" code={query.data.executableSql} />
+      <Plans data={data} />
 
-      <section>
-        <h2>전후 비교</h2>
-        <Comparison data={data} />
-      </section>
-
-      {data.baseline && <Suggestions id={id} />}
+      {data.baseline && history.data?.length > 0 && (
+        <section>
+          <h2>점검 추이</h2>
+          <TrendChart history={history.data} baseline={data.baseline} />
+        </section>
+      )}
+      <ErrorMessage error={history.error} />
+      {data.baseline && <Suggestions id={id} suggestions={suggestions} />}
     </>
   )
 }
 
-function Comparison({ data }) {
+function Verdict({ data, state }) {
   const { baseline, current, check, missingIndexes } = data
-  if (!baseline) return <p className="empty">기준 측정이 없습니다. 정상 상태에서 기준을 먼저 측정하세요.</p>
+  const { tone } = STATES[state]
+  if (!baseline) {
+    return <div className="block idle"><p>기준 측정이 없습니다. 정상 상태에서 기준을 먼저 측정하세요.</p></div>
+  }
   return (
-    <div className="card">
-      {check?.reasons.length > 0 && (
-        <ul className={`notice ${check.status === 'FAIL' ? 'critical' : 'warning'}`}>
-          {check.reasons.map((reason) => <li key={reason}>{reason}</li>)}
-          {missingIndexes.map((index) => (
-            <li key={index.name}>기준 때 있던 인덱스가 사라졌습니다: <code>{index.name} ({index.columns.join(', ')})</code></li>
-          ))}
-        </ul>
+    <section className={`block verdict ${tone}`} aria-label="판정">
+      <div className="verdict-text">
+        <StateBadge state={state} />
+        {!check && <p>기준은 {formatMs(baseline.execTimeMs)}, {formatCount(baseline.rowsExamined)}행 조회입니다. &lsquo;다시 점검&rsquo;을 누르면 현재 상태와 비교합니다.</p>}
+        {check?.reasons.length === 0 && <p>기준과 비교해 느려지지 않았습니다.</p>}
+        {check?.reasons.map((reason) => <p key={reason}>{reason}</p>)}
+        {missingIndexes.map((index) => (
+          <p key={index.name}>기준 때 있던 인덱스가 사라졌습니다: <code>{index.name} ({index.columns.join(', ')})</code></p>
+        ))}
+        <p className="small-text">
+          기준 측정 {formatTime(baseline.measuredAt)}{check && `, 점검 ${formatTime(check.checkedAt)}`}. {baseline.sampleCount}회 실행의 중앙값입니다.
+        </p>
+      </div>
+      {current && (
+        <BeforeAfterBars before={baseline} after={current} beforeLabel="기준" afterLabel="현재"
+          change={{ time: formatRatio(check.timeRatio), rows: formatRatio(check.rowsRatio) }} />
       )}
-      {current ? (
-        <BeforeAfter
-          before={baseline}
-          after={current}
-          beforeLabel="기준"
-          afterLabel="현재"
-          change={{ time: formatRatio(check.timeRatio), rows: formatRatio(check.rowsRatio) }}
-        />
-      ) : (
-        <>
-          <p>기준: {formatMs(baseline.execTimeMs)}, {formatCount(baseline.rowsExamined)}행 조회</p>
-          <PlanTable plan={baseline.plan} caption="기준 실행 계획" />
-          {!check && <p className="muted">아직 점검하지 않았습니다. &lsquo;다시 점검&rsquo;을 누르면 현재 상태와 비교합니다.</p>}
-        </>
-      )}
-      <p className="muted">
-        기준 측정 {formatTime(baseline.measuredAt)}{check && `, 점검 ${formatTime(check.checkedAt)}`}. {baseline.sampleCount}회 실행의 중앙값입니다.
-      </p>
-    </div>
+    </section>
   )
 }
 
-function Suggestions({ id }) {
-  const suggestions = useQuery({
-    queryKey: ['suggestions', id],
-    queryFn: () => api.suggestions(id),
-    refetchInterval: ({ state }) => (state.data?.some((each) => isInProgress(each.verification)) ? 1000 : false),
-  })
-  const generate = useAction(() => api.generateSuggestions(id))
+function Plans({ data }) {
+  if (!data.baseline) return null
+  return (
+    <section>
+      <h2>{data.check?.planChanged ? '실행 계획이 바뀌었습니다' : '실행 계획'}</h2>
+      {data.current
+        ? <PlanComparison before={data.baseline} after={data.current} beforeLabel="기준" afterLabel="현재" />
+        : <PlanTable plan={data.baseline.plan} caption="기준 실행 계획" />}
+    </section>
+  )
+}
 
+function Suggestions({ id, suggestions }) {
+  const generate = useAction(() => api.generateSuggestions(id))
   return (
     <section>
       <div className="row">
         <h2>수정안</h2>
-        <button type="button" className="primary" onClick={() => generate.mutate()} disabled={generate.isPending}>
+        <button type="button" className={suggestions.data?.length ? undefined : 'primary'} onClick={() => generate.mutate()} disabled={generate.isPending}>
           {generate.isPending ? '분석 중' : suggestions.data?.length ? '다시 분석' : '수정안 만들기'}
         </button>
       </div>

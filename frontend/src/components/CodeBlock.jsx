@@ -1,25 +1,27 @@
-import { useState } from 'react'
+import CopyButton from './CopyButton.jsx'
 
-export default function CodeBlock({ label, code }) {
-  const [result, setResult] = useState('복사')
+const KEYWORDS = /('(?:[^'\\]|\\.|'')*')|\b(SELECT|FROM|WHERE|JOIN|LEFT|INNER|ON|USING|AND|OR|NOT|IN|EXISTS|BETWEEN|LIKE|GROUP BY|ORDER BY|HAVING|LIMIT|OFFSET|AS|ASC|DESC|DISTINCT|UNION|CREATE|UNIQUE|INDEX|ALTER|TABLE|DROP|ADD)\b/g
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(code)
-      setResult('복사됨')
-    } catch {
-      setResult('복사 실패')
-    }
-    setTimeout(() => setResult('복사'), 1500)
-  }
-
+export default function CodeBlock({ label, code, sql = true }) {
   return (
     <div className="code-block">
       <div className="code-head">
         <span>{label}</span>
-        <button type="button" className="small" onClick={copy} aria-label={`${label} 복사`}>{result}</button>
+        <CopyButton text={code} name={`${label} 복사`} />
       </div>
-      <pre>{code}</pre>
+      <pre>{sql ? highlight(code) : code}</pre>
     </div>
   )
+}
+
+/** 예약어는 굵게, 문자열은 색으로 구분한다. */
+function highlight(code) {
+  const parts = []
+  let last = 0
+  for (const match of code.matchAll(KEYWORDS)) {
+    parts.push(code.slice(last, match.index))
+    parts.push(match[1] ? <span key={match.index} className="string">{match[0]}</span> : <b key={match.index}>{match[0]}</b>)
+    last = match.index + match[0].length
+  }
+  return [...parts, code.slice(last)]
 }

@@ -1,7 +1,9 @@
 package com.querysentinel.sandbox;
 
+import com.querysentinel.common.JsonColumn;
 import com.querysentinel.measure.Measurement;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -10,12 +12,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import java.time.LocalDateTime;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import tools.jackson.core.type.TypeReference;
 
 @Entity
 @Getter
@@ -57,6 +61,13 @@ public class Verification {
 	@Column(columnDefinition = "longtext")
 	private String message;
 
+	/** 인덱스를 더하는 수정안일 때만 채운다. 같은 테이블을 쓰는 다른 감시 쿼리의 변화 */
+	@Convert(converter = ImpactsColumn.class)
+	@Column(columnDefinition = "longtext")
+	private List<QueryImpact> impacts;
+
+	private Long indexSizeBytes;
+
 	private LocalDateTime createdAt = LocalDateTime.now();
 
 	private LocalDateTime finishedAt;
@@ -84,6 +95,11 @@ public class Verification {
 		finish(improved ? Status.VERIFIED : Status.NO_IMPROVEMENT, null);
 	}
 
+	void recordIndexCost(List<QueryImpact> impacts, long indexSizeBytes) {
+		this.impacts = impacts;
+		this.indexSizeBytes = indexSizeBytes;
+	}
+
 	void finish(Status status, String message) {
 		this.status = status;
 		this.message = message;
@@ -92,6 +108,15 @@ public class Verification {
 
 	private static double improvement(double before, double after) {
 		return before <= 0 ? 0 : (before - after) / before * 100;
+	}
+
+	static class ImpactsColumn extends JsonColumn<List<QueryImpact>> {
+
+		ImpactsColumn() {
+			super(new TypeReference<>() {
+			});
+		}
+
 	}
 
 }

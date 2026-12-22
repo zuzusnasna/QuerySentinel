@@ -29,6 +29,21 @@ public class SchemaReader {
 		return result;
 	}
 
+	public List<String> tableNames(Connection connection, String schema) throws SQLException {
+		String sql = "SELECT TABLE_NAME FROM information_schema.TABLES "
+				+ "WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME";
+		List<String> names = new ArrayList<>();
+		try (PreparedStatement statement = connection.prepareStatement(sql)) {
+			statement.setString(1, schema);
+			try (ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					names.add(rs.getString(1));
+				}
+			}
+		}
+		return names;
+	}
+
 	private Long estimatedRows(Connection connection, String schema, String table) throws SQLException {
 		String sql = "SELECT TABLE_ROWS FROM information_schema.TABLES "
 				+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE'";
@@ -53,7 +68,7 @@ public class SchemaReader {
 
 	private List<IndexInfo> indexes(Connection connection, String schema, String table) throws SQLException {
 		// 함수 인덱스는 COLUMN_NAME이 NULL이고, 앞부분 인덱스(SUB_PART)는 전체 컬럼 인덱스와 같지 않다
-		String sql = "SELECT INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SUB_PART FROM information_schema.STATISTICS "
+		String sql = "SELECT INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SUB_PART, COLLATION FROM information_schema.STATISTICS "
 				+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND INDEX_TYPE = 'BTREE' AND IS_VISIBLE = 'YES' "
 				+ "ORDER BY INDEX_NAME, SEQ_IN_INDEX";
 		Map<String, IndexInfo> indexes = new LinkedHashMap<>();
@@ -64,6 +79,9 @@ public class SchemaReader {
 				String label = column == null ? "(expression)" : column.toLowerCase(Locale.ROOT);
 				if (rs.getObject(4) != null) {
 					label += "(" + rs.getInt(4) + ")";
+				}
+				if ("D".equals(rs.getString(5))) {
+					label += " DESC";
 				}
 				String name = rs.getString(1);
 				boolean unique = rs.getInt(2) == 0;

@@ -118,6 +118,51 @@ class QuerySentinelFlowTests {
 	}
 
 	@Test
+	void indexFixReportsEffectOnOtherQueriesAndSize() throws Exception {
+		long target = register("by status", "SELECT id FROM orders WHERE status = 'PENDING' ORDER BY total_amount LIMIT 5",
+				List.of());
+		long same = register("count by status", "SELECT COUNT(*) FROM orders WHERE status = 'PENDING'", List.of());
+		register("other table", "SELECT id FROM users LIMIT 1", List.of());
+		post("/api/queries/" + target + "/baseline", 200);
+
+		JsonNode verification = verify(suggestion(target, "ADD_INDEX"));
+		assertThat(verification.get("impacts")).singleElement().satisfies(impact -> {
+			assertThat(impact.get("queryId").asLong()).isEqualTo(same);
+			assertThat(impact.get("status").asString()).isEqualTo("OK");
+			assertThat(impact.get("beforeRows").asLong()).isEqualTo(200_000);
+			assertThat(impact.get("afterRows").asLong()).isEqualTo(10_000);
+		});
+		assertThat(verification.get("indexSizeBytes").asLong()).isGreaterThan(1_000_000);
+	}
+
+	@Test
+	void historyKeepsChecksInOrder() throws Exception {
+		long id = register("history", "SELECT id FROM users WHERE email = 'user1@example.com'", List.of());
+		post("/api/queries/" + id + "/baseline", 200);
+		post("/api/queries/" + id + "/check", 200);
+		post("/api/queries/" + id + "/check", 200);
+		JsonNode history = get("/api/queries/" + id + "/history");
+		assertThat(history).hasSize(2).allSatisfy(point -> assertThat(point.get("rowsExamined").asLong()).isEqualTo(1));
+		assertThat(history.at("/0/checkedAt").asString()).isLessThan(history.at("/1/checkedAt").asString());
+	}
+
+	@Test
+	void redundantIndexIsReportedButNotDropped() throws Exception {
+		JsonNode items = null;
+		for (JsonNode table : get("/api/schema/indexes")) {
+			items = table.get("table").asString().equals("order_items") ? table : items;
+		}
+		assertThat(items.get("indexes")).filteredOn(index -> !index.get("coveredBy").isNull())
+			.singleElement()
+			.satisfies(index -> {
+				assertThat(index.get("name").asString()).isEqualTo("idx_order_items_order");
+				assertThat(index.get("coveredBy").asString()).isEqualTo("idx_order_items_order_product");
+				assertThat(index.get("dropDdl").asString())
+					.isEqualTo("ALTER TABLE `order_items` DROP INDEX `idx_order_items_order`");
+			});
+	}
+
+	@Test
 	void cacheSuggestionIsExplainedButNotVerifiable() throws Exception {
 		long id = register("top products",
 				"SELECT product_id, SUM(quantity) AS sold FROM order_items GROUP BY product_id ORDER BY sold DESC LIMIT 10",
