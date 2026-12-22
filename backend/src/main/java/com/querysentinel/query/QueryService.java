@@ -68,6 +68,17 @@ public class QueryService {
 		get(teamId, id).deactivate();
 	}
 
+	/** null은 정하지 않는다는 뜻이다. 다음 점검부터 적용된다. */
+	@Transactional
+	public MonitoredQuery configure(long teamId, long id, Double warnMs, Double failMs, String owner) {
+		if (warnMs != null && failMs != null && warnMs >= failMs) {
+			throw ApiException.badRequest("경고 시간은 실패 시간보다 짧아야 합니다.");
+		}
+		MonitoredQuery query = get(teamId, id);
+		query.configure(warnMs, failMs, owner == null || owner.isBlank() ? null : owner.strip());
+		return query;
+	}
+
 	/** 없는 테이블이나 컬럼은 측정 때가 아니라 등록할 때 알려준다. */
 	private void explain(TeamDatabase database, String sql) {
 		try (Connection connection = database.target().open(database.schema());

@@ -21,7 +21,7 @@ import org.springframework.web.client.RestClientException;
 @Component
 class AlertSender {
 
-	record Change(long queryId, String name, Status before, Status after, List<String> reasons) {
+	record Change(long queryId, String name, String owner, Status before, Status after, List<String> reasons) {
 	}
 
 	private static final Logger log = LoggerFactory.getLogger(AlertSender.class);
@@ -77,7 +77,8 @@ class AlertSender {
 			.stream()
 			.map(reason -> "\n- " + escape(reason.startsWith("쿼리를 실행하지 못했습니다") ? "쿼리를 실행하지 못했습니다." : reason))
 			.collect(Collectors.joining());
-		return "*" + escape(change.name()) + "*: " + LABELS.get(change.before()) + " → " + LABELS.get(change.after()) + reasons
+		return "*" + escape(change.name()) + "*: " + LABELS.get(change.before()) + " → " + LABELS.get(change.after())
+				+ (change.owner() == null ? "" : " (담당: " + escape(change.owner()) + ")") + reasons
 				+ "\n" + baseUrl + "/queries/" + change.queryId();
 	}
 

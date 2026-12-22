@@ -86,10 +86,10 @@ public class SuggestionService {
 		for (Draft draft : drafts) {
 			Suggestion kept = previous.stream().filter(suggestion -> suggestion.isSameFix(draft)).findFirst().orElse(null);
 			if (kept != null) {
-				kept.refresh(draft, current.getPlan());
+				kept.refresh(draft, current);
 			}
 			result.add(suggestions.save(kept != null ? kept
-					: new Suggestion(queryId, variant, draft, current.getPlan(),
+					: new Suggestion(queryId, variant, draft, current,
 							guard.check(sql, draft.ddl(), draft.rewrittenSql()))));
 		}
 		return result;
@@ -100,9 +100,10 @@ public class SuggestionService {
 			.orElseThrow(() -> ApiException.notFound("수정안을 찾을 수 없습니다: " + id));
 	}
 
-	public List<Suggestion> findActive(long teamId, long queryId) {
+	/** 지금 쓸 수 있는 수정안과, 이미 적용해 효과를 기록한 수정안 */
+	public List<Suggestion> findShown(long teamId, long queryId) {
 		queries.get(teamId, queryId);
-		return suggestions.findByQueryIdAndSupersededFalseOrderById(queryId);
+		return suggestions.findShown(queryId);
 	}
 
 	private static Optional<Measurement> slowest(List<Measurement> measured) {

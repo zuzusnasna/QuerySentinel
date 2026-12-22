@@ -1,5 +1,6 @@
 package com.querysentinel.advisor;
 
+import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.PlanRow;
 import com.querysentinel.common.JsonColumn;
 import jakarta.persistence.Column;
@@ -70,6 +71,11 @@ public class Suggestion {
 	/** 적용한 뒤 읽을 것으로 예상한 행 수. 예상할 수 없으면 null */
 	private Long predictedRows;
 
+	/** 수정안을 만들 때 본 측정값. 행을 일부만 셌으면 sourceRows는 null */
+	private Double sourceMs;
+
+	private Long sourceRows;
+
 	/** 수정안을 만들 때 본 EXPLAIN */
 	@Convert(converter = EvidenceColumn.class)
 	@Column(columnDefinition = "longtext")
@@ -87,7 +93,7 @@ public class Suggestion {
 
 	private LocalDateTime createdAt = LocalDateTime.now();
 
-	Suggestion(Long queryId, int variant, Draft draft, List<PlanRow> evidence, String guardReason) {
+	Suggestion(Long queryId, int variant, Draft draft, Measurement source, String guardReason) {
 		this.queryId = queryId;
 		this.variant = variant;
 		this.ruleCode = draft.ruleCode();
@@ -98,17 +104,23 @@ public class Suggestion {
 		this.rationale = draft.rationale();
 		this.expectedImprovement = draft.expectedImprovement();
 		this.predictedRows = draft.predictedRows();
-		this.evidence = evidence;
+		basedOn(source);
 		this.guardStatus = guardReason == null ? GuardStatus.PASSED : GuardStatus.REJECTED;
 		this.guardReason = guardReason;
 	}
 
 	/** 다시 분석했을 때 고칠 방법이 그대로면, 지금 데이터로 계산한 설명과 예상으로 바꾼다. */
-	void refresh(Draft draft, List<PlanRow> evidence) {
+	void refresh(Draft draft, Measurement source) {
 		this.rationale = draft.rationale();
 		this.expectedImprovement = draft.expectedImprovement();
 		this.predictedRows = draft.predictedRows();
-		this.evidence = evidence;
+		basedOn(source);
+	}
+
+	private void basedOn(Measurement source) {
+		this.evidence = source.getPlan();
+		this.sourceMs = source.getExecTimeMs();
+		this.sourceRows = source.isRowsPartial() ? null : source.getRowsExamined();
 	}
 
 	boolean isSameFix(Draft draft) {

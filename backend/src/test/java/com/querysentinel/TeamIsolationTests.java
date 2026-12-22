@@ -119,7 +119,8 @@ class TeamIsolationTests {
 	@Test
 	void everyIdOfAnotherTeamLooksMissing() throws Exception {
 		Map<String, Object> bodies = Map.of("PUT /api/users/{id}", Map.of("role", "VIEWER", "active", false),
-				"POST /api/users/{id}/password", Map.of("password", "taken-over-pw-1"));
+				"POST /api/users/{id}/password", Map.of("password", "taken-over-pw-1"), "PUT /api/queries/{id}/settings",
+				Map.of("failMs", 1), "PUT /api/queries/{id}/mute", Map.of("days", 1));
 		int tried = 0;
 		for (String endpoint : endpoints().keySet()) {
 			if (!endpoint.contains("{id}") || endpoint.contains("/api/teams/")) {
@@ -130,7 +131,7 @@ class TeamIsolationTests {
 			send("shop-admin", parts[0], path, bodies.get(endpoint), 404);
 			tried++;
 		}
-		assertThat(tried).isGreaterThanOrEqualTo(12);
+		assertThat(tried).isGreaterThanOrEqualTo(16);
 		send("admin", "GET", "/api/queries/" + defaultTeamIds.get("queries"), null, 200);
 	}
 
@@ -199,6 +200,8 @@ class TeamIsolationTests {
 		send("admin", "PUT", "/api/teams/" + shopTeam + "/alert", Map.of("webhookUrl", "http://169.254.169.254/"), 400);
 		send("admin", "PUT", "/api/teams/" + shopTeam + "/alert", Map.of("webhookUrl", "https://hooks.example.com/s3cret"), 200);
 		send("admin", "POST", "/api/teams", Map.of("name", "쇼핑"), 409);
+		send("shop-admin", "POST", "/api/teams/" + shopTeam + "/alert/test", null, 403);
+		send("admin", "POST", "/api/teams/1/alert/test", null, 409);
 
 		String teams = call("admin", "GET", "/api/teams", null, 200).getContentAsString();
 		assertThat(teams).contains("\"isDefault\":true", "\"schema\":\"shop\"", "\"alertSet\":true", "\"members\":1")

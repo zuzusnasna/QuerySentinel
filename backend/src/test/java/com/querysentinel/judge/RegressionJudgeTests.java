@@ -30,6 +30,18 @@ class RegressionJudgeTests {
 		assertThat(judge.judge(measured(1, before, "ref"), measured(1, after, "ref")).status()).isEqualTo(expected);
 	}
 
+	/** 정한 시간이 있으면 배율로 보지 않지만, 행 수와 전체 스캔은 그대로 본다. */
+	@ParameterizedTest
+	@CsvSource({ "10, 100, 200, , OK", "10, 201, 200, , WARN", "10, 301, 200, 300, FAIL", "1, 301, , 300, FAIL",
+			"10, 300, , 300, OK" })
+	void ownTimeLimitsReplaceTheTimeRatio(double before, double after, Double warnMs, Double failMs, Status expected) {
+		TimeLimits limits = new TimeLimits(warnMs, failMs);
+		assertThat(judge.judge(measured(before, 10, "ref"), measured(after, 10, "ref"), List.of(), limits).status())
+			.isEqualTo(expected);
+		assertThat(judge.judge(measured(1, 1000, "ref"), measured(1, 3000, "ref"), List.of(), limits).status())
+			.isEqualTo(Status.FAIL);
+	}
+
 	@Test
 	void fullScanDegradationFailsEvenWhenFast() {
 		Verdict verdict = judge.judge(measured(1, 10, "ref"), measured(1, 10, "ALL"));
@@ -68,8 +80,8 @@ class RegressionJudgeTests {
 
 		// 읽은 행이 그대로인지 알 수 없으므로 평소 오차라며 넘기지 않는다
 		List<Double> noisy = List.of(1.0, 1.1, 1.2, 1.3, 2.0);
-		assertThat(judge.judge(derived, derived(18, 2000), noisy).status()).isEqualTo(Status.WARN);
-		assertThat(judge.judge(measured(10, 10, "ref"), measured(18, 10, "ref"), noisy).status()).isEqualTo(Status.OK);
+		assertThat(judge.judge(derived, derived(18, 2000), noisy, TimeLimits.NONE).status()).isEqualTo(Status.WARN);
+		assertThat(judge.judge(measured(10, 10, "ref"), measured(18, 10, "ref"), noisy, TimeLimits.NONE).status()).isEqualTo(Status.OK);
 	}
 
 	private Measurement derived(double ms, long rows) {

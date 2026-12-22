@@ -5,6 +5,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import com.querysentinel.account.AccountService;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -60,6 +61,8 @@ class QuerySentinelFlowTests {
 		assertThat(state(id)).isEqualTo("NOT_CHECKED");
 		assertThat(post("/api/queries/" + id + "/check", 200).get("status").asString()).isEqualTo("OK");
 
+		send(MockMvcRequestBuilders.put("/api/queries/" + id + "/mute"), Map.of("days", 3), 409);
+		String appliedPath;
 		MySqlContainers.applySampleScript("drop-index");
 		try {
 			post("/api/checks/run", 200);
@@ -77,6 +80,15 @@ class QuerySentinelFlowTests {
 			assertThat(fix.get("ddl").asString()).isEqualTo(
 					"CREATE INDEX `idx_orders_user_created` ON `orders` (`user_id`, `created_at`)");
 
+			appliedPath = "/api/suggestions/" + fix.get("id").asLong() + "/applied";
+			assertThat(post(appliedPath, 409).get("detail").asString()).contains("아직 없습니다");
+
+			JsonNode mute = send(MockMvcRequestBuilders.put("/api/queries/" + id + "/mute"), Map.of("days", 3), 200);
+			assertThat(mute.get("status").asString()).isEqualTo("FAIL");
+			assertThat(get("/api/queries/" + id + "/comparison").at("/mute/by").asString()).isEqualTo("admin");
+			call(MockMvcRequestBuilders.delete("/api/queries/" + id + "/mute"), 204);
+			assertThat(get("/api/queries/" + id + "/comparison").get("mute").isNull()).isTrue();
+
 			String indexesBefore = MySqlContainers.rootSql("SHOW INDEX FROM sample.orders");
 			JsonNode verification = verify(fix);
 			assertThat(verification.get("status").asString()).isEqualTo("VERIFIED");
@@ -92,8 +104,16 @@ class QuerySentinelFlowTests {
 		finally {
 			MySqlContainers.applySampleScript("restore-index");
 		}
+		JsonNode applied = post(appliedPath, 200).get("applied");
+		assertThat(applied.get("rowsImprovementPct").asDouble()).isGreaterThan(99);
+		assertThat(applied.get("beforeRows").asLong()).isGreaterThanOrEqualTo(200_000);
 		assertThat(post("/api/queries/" + id + "/check", 200).get("status").asString()).isEqualTo("OK");
 		assertThat(post("/api/queries/" + id + "/suggestions", 200)).isEmpty();
+		// 더는 필요 없는 수정안이 됐어도 적용한 기록은 남는다
+		assertThat(get("/api/queries/" + id + "/suggestions")).singleElement().satisfies(kept -> {
+			assertThat(kept.get("superseded").asBoolean()).isTrue();
+			assertThat(kept.at("/applied/afterRows").asLong()).isLessThan(100);
+		});
 	}
 
 	@Test
@@ -287,6 +307,40 @@ class QuerySentinelFlowTests {
 		JsonNode check = post("/api/queries/" + id + "/check", 200);
 		assertThat(check.get("status").asString()).isEqualTo("FAIL");
 		assertThat(check.at("/reasons/0").asString()).contains("실행하지 못했습니다");
+	}
+
+	@Test
+	void ownTimeLimitIsUsedFromTheNextCheck() throws Exception {
+		long id = register("limited", "SELECT id FROM orders WHERE user_id = ?", List.of(7));
+		post("/api/queries/" + id + "/baseline", 200);
+		String settings = "/api/queries/" + id + "/settings";
+		send(MockMvcRequestBuilders.put(settings), Map.of("warnMs", 5, "failMs", 5), 400);
+		send(MockMvcRequestBuilders.put(settings), Map.of("failMs", 0), 400);
+		send(MockMvcRequestBuilders.put(settings), Map.of("failMs", 0.0001, "owner", " 김 "), 200);
+		assertThat(get("/api/queries/" + id).get("owner").asString()).isEqualTo("김");
+		JsonNode check = post("/api/queries/" + id + "/check", 200);
+		assertThat(check.get("status").asString()).isEqualTo("FAIL");
+		assertThat(check.at("/reasons/0").asString()).contains("실패 기준");
+		send(MockMvcRequestBuilders.put(settings), Map.of(), 200);
+		assertThat(post("/api/queries/" + id + "/check", 200).get("status").asString()).isEqualTo("OK");
+	}
+
+	@Test
+	void slowLogIsReadAsRawBody() throws Exception {
+		byte[] log = """
+				# Time: 2026-12-22T01:02:03.000000Z
+				# User@Host: app[app] @  [10.0.0.1]  Id:    11
+				# Query_time: 1.5  Lock_time: 0.000002 Rows_sent: 1  Rows_examined: 10
+				use sample;
+				SET timestamp=1766365323;
+				SELECT id FROM orders WHERE user_id = 5 AND status = 'PAID';
+				""".getBytes(StandardCharsets.UTF_8);
+		JsonNode group = json.readTree(call(MockMvcRequestBuilders.post("/api/slow-log")
+			.contentType(MediaType.APPLICATION_OCTET_STREAM)
+			.content(log), 200).getContentAsString()).at("/groups/0");
+		assertThat(group.get("otherSchema").asBoolean()).isFalse();
+		assertThat(group.at("/params/0/value").asInt()).isEqualTo(5);
+		assertThat(group.at("/params/1/masked").asBoolean()).isTrue();
 	}
 
 	@Test

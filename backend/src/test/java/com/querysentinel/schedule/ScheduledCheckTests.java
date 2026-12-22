@@ -31,6 +31,7 @@ import com.querysentinel.team.TeamService;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -59,8 +60,10 @@ class ScheduledCheckTests {
 
 	private final AlertSender alerts = mock();
 
+	private final AlertMutes mutes = mock();
+
 	private final ScheduledCheck scheduled = new ScheduledCheck(teams, databases, queries, checkService,
-			state, alertState, alerts,
+			state, alertState, alerts, mutes,
 			new QsProperties(null, null, null, new QsProperties.Measure(1, 1, 2), null, null, null, null));
 
 	@BeforeEach
@@ -77,10 +80,29 @@ class ScheduledCheckTests {
 	@Test
 	void alertsOnlyWhenStatusChanges() {
 		results(Status.OK, Status.FAIL);
-		List<AlertSender.Change> changes = List.of(new AlertSender.Change(1, "q", Status.OK, Status.FAIL, List.of("이유")));
+		List<AlertSender.Change> changes = List.of(new AlertSender.Change(1, "q", null, Status.OK, Status.FAIL, List.of("이유")));
 		when(alerts.send(1, changes)).thenReturn(true);
 		scheduled.run();
 		verify(alertState).delivered(changes);
+	}
+
+	@Test
+	void mutedProblemIsAlertedOnlyWhenItGetsWorseOrRecovers() {
+		when(mutes.ofTeam(1)).thenReturn(Map.of(1L, new AlertMutes.Mute(Status.WARN, LocalDateTime.MAX, "kim")));
+		results(Status.OK, Status.WARN);
+		when(state.slowLastTime(1)).thenReturn(Set.of(1L));
+		scheduled.run();
+		verify(alerts, never()).send(anyLong(), anyList());
+		verify(mutes, never()).unmute(anyLong());
+
+		results(Status.WARN, Status.FAIL);
+		scheduled.run();
+		verify(alerts).send(anyLong(), anyList());
+
+		results(Status.FAIL, Status.OK);
+		scheduled.run();
+		verify(alerts, times(2)).send(anyLong(), anyList());
+		verify(mutes).unmute(1L);
 	}
 
 	@Test
@@ -225,19 +247,19 @@ class ScheduledCheckTests {
 		server.start();
 		try {
 			sender("http://127.0.0.1:" + server.getAddress().getPort() + "/hook").send(1, List.of(new AlertSender.Change(3,
-					"<!channel> 주문", Status.OK, Status.FAIL, List.of("쿼리를 실행하지 못했습니다: secret-table"))));
+					"<!channel> 주문", "<@U1> 김", Status.OK, Status.FAIL, List.of("쿼리를 실행하지 못했습니다: secret-table"))));
 		}
 		finally {
 			server.stop(0);
 		}
-		assertThat(received.get()).contains("정상 → 실패", "&lt;!channel&gt;", "https://qs.example.com/queries/3")
+		assertThat(received.get()).contains("정상 → 실패", "&lt;!channel&gt;", "담당: &lt;@U1&gt; 김", "https://qs.example.com/queries/3")
 			.doesNotContain("secret-table", "<!channel>");
 	}
 
 	@Test
 	void brokenWebhookDoesNotFailTheCheck() {
 		assertThat(sender("http://127.0.0.1:1/none")
-			.send(1, List.of(new AlertSender.Change(1, "q", Status.OK, Status.WARN, List.of())))).isFalse();
+			.send(1, List.of(new AlertSender.Change(1, "q", null, Status.OK, Status.WARN, List.of())))).isFalse();
 		assertThat(sender("").send(1, List.of())).isFalse();
 	}
 

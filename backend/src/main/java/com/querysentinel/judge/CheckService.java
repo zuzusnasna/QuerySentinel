@@ -142,13 +142,13 @@ public class CheckService {
 			.toList();
 		try {
 			Measurement current = measureOnce(database, query, variant, Kind.CURRENT);
-			Verdict verdict = judge.judge(baseline, current, pastRatios);
+			Verdict verdict = judge.judge(baseline, current, pastRatios, TimeLimits.of(query));
 			if (verdict.isSlowOnlyByTime()) {
 				// 순간적인 부하를 회귀로 알리지 않도록 한 번 더 재고 빠른 쪽을 쓴다
 				Measurement again = measureOnce(database, query, variant, Kind.CURRENT);
 				if (again.getExecTimeMs() < current.getExecTimeMs()) {
 					current = again;
-					verdict = judge.judge(baseline, again, pastRatios);
+					verdict = judge.judge(baseline, again, pastRatios, TimeLimits.of(query));
 				}
 			}
 			return new Outcome(baseline, current, verdict);

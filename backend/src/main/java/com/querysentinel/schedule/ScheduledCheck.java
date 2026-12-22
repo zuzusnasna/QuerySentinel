@@ -21,6 +21,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,11 +58,14 @@ class ScheduledCheck {
 
 	private final AlertSender alerts;
 
+	private final AlertMutes mutes;
+
 	/** 도구 DB가 끊겨 점검을 못 한다고 알린 상태인지 */
 	private boolean toolOutageAlerted;
 
 	ScheduledCheck(TeamService teams, TeamDatabases databases, QueryService queries, CheckService checkService,
-			ScheduleState state, AlertState alertState, AlertSender alerts, QsProperties properties) {
+			ScheduleState state, AlertState alertState, AlertSender alerts, AlertMutes mutes, QsProperties properties) {
+		this.mutes = mutes;
 		this.databases = databases;
 		this.parallelServers = properties.measure().parallelServers();
 		this.teams = teams;
@@ -160,9 +164,14 @@ class ScheduledCheck {
 
 	private void alertChanges(long teamId, List<CheckResult> results) {
 		Map<Long, Status> alerted = alertState.all();
-		Map<Long, String> names = queries.findAll(teamId)
+		Map<Long, MonitoredQuery> monitored = queries.findAll(teamId)
 			.stream()
-			.collect(Collectors.toMap(MonitoredQuery::getId, MonitoredQuery::getName));
+			.collect(Collectors.toMap(MonitoredQuery::getId, Function.identity()));
+		Map<Long, AlertMutes.Mute> muted = mutes.ofTeam(teamId);
+		// 고쳐진 뒤 다시 나빠지면 새 문제이므로 끈 것을 푼다
+		results.stream()
+			.filter(result -> result.getStatus() == Status.OK && muted.containsKey(result.getQueryId()))
+			.forEach(result -> mutes.unmute(result.getQueryId()));
 		Set<Long> slowLastTime = state.slowLastTime(teamId);
 		Set<Long> slowNow = results.stream()
 			.filter(ScheduledCheck::isMildSlowdown)
@@ -172,8 +181,11 @@ class ScheduledCheck {
 		List<AlertSender.Change> changes = results.stream()
 			// 시간만 느려진 경고는 한 번 더 나와야 알린다
 			.filter(result -> !slowNow.contains(result.getQueryId()) || slowLastTime.contains(result.getQueryId()))
-			.filter(result -> names.containsKey(result.getQueryId()))
-			.map(result -> new AlertSender.Change(result.getQueryId(), names.get(result.getQueryId()),
+			.filter(result -> monitored.containsKey(result.getQueryId()))
+			.filter(result -> !muted.containsKey(result.getQueryId())
+					|| !muted.get(result.getQueryId()).covers(result.getStatus()))
+			.map(result -> new AlertSender.Change(result.getQueryId(), monitored.get(result.getQueryId()).getName(),
+					monitored.get(result.getQueryId()).getOwner(),
 					alerted.getOrDefault(result.getQueryId(), Status.OK), result.getStatus(), result.getReasons()))
 			.filter(change -> change.before() != change.after())
 			.toList();

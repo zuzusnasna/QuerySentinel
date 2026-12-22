@@ -13,6 +13,12 @@ public interface SuggestionRepository extends JpaRepository<Suggestion, Long> {
 			""")
 	Optional<Suggestion> findOfTeam(long id, long teamId);
 
+	@Query(value = """
+			SELECT s.* FROM suggestion s LEFT JOIN applied_fix f ON f.suggestion_id = s.id
+			WHERE s.query_id = :queryId AND (s.superseded = 0 OR f.suggestion_id IS NOT NULL) ORDER BY s.id
+			""", nativeQuery = true)
+	List<Suggestion> findShown(long queryId);
+
 	List<Suggestion> findByQueryIdAndSupersededFalseOrderById(Long queryId);
 
 }

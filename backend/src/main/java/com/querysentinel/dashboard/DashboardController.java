@@ -11,6 +11,7 @@ import com.querysentinel.measure.MeasurementResponse;
 import com.querysentinel.measure.PlanExplainer;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
+import com.querysentinel.schedule.AlertMutes;
 import com.querysentinel.team.TeamId;
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -37,8 +38,11 @@ class DashboardController {
 
 	private final HistoryReader histories;
 
+	private final AlertMutes mutes;
+
 	DashboardController(QueryService queries, MeasurementRepository measurements, CheckResultRepository checks,
-			HistoryReader histories) {
+			HistoryReader histories, AlertMutes mutes) {
+		this.mutes = mutes;
 		this.queries = queries;
 		this.measurements = measurements;
 		this.checks = checks;
@@ -57,10 +61,11 @@ class DashboardController {
 			.collect(Collectors.toMap(CheckResult::getQueryId, Function.identity()));
 		Map<Long, List<HistoryPoint>> history = histories.recent(ids);
 
+		Map<Long, AlertMutes.Mute> muted = mutes.ofTeam(teamId);
 		List<QueryStatus> statuses = all.stream()
 			.map(query -> QueryStatus.of(query,
 					Judged.of(baselines.getOrDefault(query.getId(), List.of()), latest.get(query.getId())),
-					history.getOrDefault(query.getId(), List.of())))
+					history.getOrDefault(query.getId(), List.of()), muted.get(query.getId())))
 			.toList();
 		return new Summary(count(statuses, State.OK), count(statuses, State.WARN), count(statuses, State.FAIL),
 				count(statuses, State.NOT_CHECKED) + count(statuses, State.NO_BASELINE), statuses);
@@ -78,7 +83,8 @@ class DashboardController {
 		return new Comparison(queries.get(teamId, id).sql(baseline == null ? 0 : baseline.getVariant()), baseline == null ? null : MeasurementResponse.from(baseline),
 				current == null ? null : MeasurementResponse.from(current),
 				check == null ? null : CheckResponse.from(check), missing,
-				current == null ? List.of() : PlanExplainer.explain(baseline.getPlan(), current.getPlan()));
+				current == null ? List.of() : PlanExplainer.explain(baseline.getPlan(), current.getPlan()),
+				mutes.ofTeam(teamId).get(id));
 	}
 
 	/** 최근 점검 30회를 오래된 순서로 준다. 비교 화면이 보여주는 파라미터 세트의 값만 이어 준다. */
@@ -137,23 +143,24 @@ class DashboardController {
 	}
 
 	record QueryStatus(long id, String name, State state, Double timeRatio, Double rowsRatio, List<String> reasons,
-			LocalDateTime checkedAt, Double baselineMs, List<HistoryPoint> history) {
+			LocalDateTime checkedAt, Double baselineMs, List<HistoryPoint> history, String owner, AlertMutes.Mute mute) {
 
-		private static QueryStatus of(MonitoredQuery query, Judged judged, List<HistoryPoint> history) {
+		private static QueryStatus of(MonitoredQuery query, Judged judged, List<HistoryPoint> history,
+				AlertMutes.Mute mute) {
 			Double baselineMs = judged.baseline() == null ? null : judged.baseline().getExecTimeMs();
 			CheckResult check = judged.check();
 			return check == null
 					? new QueryStatus(query.getId(), query.getName(), judged.state(), null, null, List.of(), null,
-							baselineMs, history)
+							baselineMs, history, query.getOwner(), mute)
 					: new QueryStatus(query.getId(), query.getName(), judged.state(), check.getTimeRatio(),
-							check.getRowsRatio(), check.getReasons(), check.getCheckedAt(), baselineMs, history);
+							check.getRowsRatio(), check.getReasons(), check.getCheckedAt(), baselineMs, history, query.getOwner(), mute);
 		}
 
 	}
 
 	/** @param sql 비교에 쓴 파라미터를 채운 쿼리 */
 	record Comparison(String sql, MeasurementResponse baseline, MeasurementResponse current, CheckResponse check,
-			List<IndexInfo> missingIndexes, List<String> planChanges) {
+			List<IndexInfo> missingIndexes, List<String> planChanges, AlertMutes.Mute mute) {
 	}
 
 }

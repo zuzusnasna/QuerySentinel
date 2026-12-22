@@ -20,11 +20,11 @@ public class RegressionJudge {
 	}
 
 	public Verdict judge(Measurement baseline, Measurement current) {
-		return judge(baseline, current, List.of());
+		return judge(baseline, current, List.of(), TimeLimits.NONE);
 	}
 
 	/** @param pastTimeRatios 실행 계획과 행 수가 그대로였던 지난 점검의 시간 배율 */
-	Verdict judge(Measurement baseline, Measurement current, List<Double> pastTimeRatios) {
+	Verdict judge(Measurement baseline, Measurement current, List<Double> pastTimeRatios, TimeLimits limits) {
 		List<String> reasons = new ArrayList<>();
 		Status status = Status.OK;
 		boolean planChanged = planChanged(baseline.getPlan(), current.getPlan());
@@ -36,7 +36,15 @@ public class RegressionJudge {
 
 		Double rowsRatio = current.rowsRatioTo(baseline);
 		double timeRatio = current.getExecTimeMs() / Math.max(baseline.getExecTimeMs(), 0.001);
-		if (baseline.getExecTimeMs() >= settings.minBaselineMs()) {
+		if (limits.isSet()) {
+			Status byLimit = limits.judge(current.getExecTimeMs());
+			if (byLimit != Status.OK) {
+				status = worse(status, byLimit);
+				reasons.add(String.format(Locale.ROOT, "실행 시간 %.1fms가 이 쿼리의 %s 기준 %.1fms를 넘었습니다.", current.getExecTimeMs(),
+						byLimit == Status.FAIL ? "실패" : "경고", byLimit == Status.FAIL ? limits.failMs() : limits.warnMs()));
+			}
+		}
+		else if (baseline.getExecTimeMs() >= settings.minBaselineMs()) {
 			boolean sameWork = !planChanged && rowsRatio != null && rowsRatio <= 1;
 			double warnRatio = sameWork ? TimeNoise.warnRatio(pastTimeRatios, settings) : settings.warnRatio();
 			Status byTime = byRatio(timeRatio, warnRatio);

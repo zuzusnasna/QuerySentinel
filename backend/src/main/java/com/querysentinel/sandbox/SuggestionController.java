@@ -1,5 +1,6 @@
 package com.querysentinel.sandbox;
 
+import com.querysentinel.advisor.AppliedFixes;
 import com.querysentinel.advisor.Suggestion;
 import com.querysentinel.advisor.SuggestionService;
 import com.querysentinel.measure.Measurement;
@@ -7,6 +8,7 @@ import com.querysentinel.measure.MeasurementRepository;
 import com.querysentinel.measure.MeasurementResponse;
 import com.querysentinel.measure.PlanRow;
 import com.querysentinel.team.TeamId;
+import java.security.Principal;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -30,8 +32,11 @@ class SuggestionController {
 
 	private final MeasurementRepository measurements;
 
+	private final AppliedFixes appliedFixes;
+
 	SuggestionController(SuggestionService suggestions, VerificationService verificationService,
-			VerificationRepository verifications, MeasurementRepository measurements) {
+			VerificationRepository verifications, MeasurementRepository measurements, AppliedFixes appliedFixes) {
+		this.appliedFixes = appliedFixes;
 		this.suggestions = suggestions;
 		this.verificationService = verificationService;
 		this.verifications = verifications;
@@ -45,13 +50,19 @@ class SuggestionController {
 
 	@GetMapping("/queries/{id}/suggestions")
 	List<SuggestionResponse> list(@TeamId long teamId, @PathVariable long id) {
-		return suggestions.findActive(teamId, id).stream().map(this::toResponse).toList();
+		return suggestions.findShown(teamId, id).stream().map(this::toResponse).toList();
 	}
 
 	@PostMapping("/suggestions/{id}/verify")
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	VerificationResponse verify(@TeamId long teamId, @PathVariable long id) {
 		return toResponse(teamId, verificationService.request(teamId, id));
+	}
+
+	/** 사람이 적용했다고 알려 주면 대상 DB에서 다시 재서 실제 효과를 남긴다. */
+	@PostMapping("/suggestions/{id}/applied")
+	SuggestionResponse applied(@TeamId long teamId, @PathVariable long id, Principal login) {
+		return toResponse(appliedFixes.record(teamId, id, login.getName()));
 	}
 
 	@GetMapping("/verifications/{id}")
@@ -65,7 +76,8 @@ class SuggestionController {
 			.orElse(null);
 		return new SuggestionResponse(s.getId(), s.getRuleCode(), s.getType(), s.getDdl(), s.getRewrittenSql(),
 				s.getCacheGuide(), s.getRationale(), s.getExpectedImprovement(), s.getPredictedRows(), s.getEvidence(),
-				s.getGuardStatus(), s.getGuardReason(), s.getCreatedAt(), verification);
+				s.getGuardStatus(), s.getGuardReason(), s.getCreatedAt(), verification, s.isSuperseded(),
+				appliedFixes.find(s.getId()).orElse(null));
 	}
 
 	private VerificationResponse toResponse(long teamId, Verification verification) {
@@ -91,7 +103,7 @@ class SuggestionController {
 	record SuggestionResponse(long id, String ruleCode, Suggestion.Type type, String ddl, String rewrittenSql,
 			String cacheGuide, String rationale, String expectedImprovement, Long predictedRows, List<PlanRow> evidence,
 			Suggestion.GuardStatus guardStatus, String guardReason, LocalDateTime createdAt,
-			VerificationResponse verification) {
+			VerificationResponse verification, boolean superseded, AppliedFixes.AppliedFix applied) {
 	}
 
 }

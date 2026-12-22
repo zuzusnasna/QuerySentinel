@@ -2,7 +2,9 @@ package com.querysentinel.query;
 
 import com.querysentinel.audit.AuditLog;
 import com.querysentinel.team.TeamId;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.Valid;
 import java.time.LocalDateTime;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -45,11 +48,22 @@ class QueryController {
 		return QueryResponse.from(service.get(teamId, id));
 	}
 
+	@PutMapping("/{id}/settings")
+	QueryResponse configure(@TeamId long teamId, @PathVariable long id, @Valid @RequestBody Settings request) {
+		MonitoredQuery query = service.configure(teamId, id, request.warnMs(), request.failMs(), request.owner());
+		AuditLog.note(query.getName() + " 경고 " + request.warnMs() + "ms, 실패 " + request.failMs() + "ms, 담당 " + query.getOwner());
+		return QueryResponse.from(query);
+	}
+
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void delete(@TeamId long teamId, @PathVariable long id) {
 		AuditLog.note(service.get(teamId, id).getName());
 		service.deactivate(teamId, id);
+	}
+
+	record Settings(@Positive @Max(600_000) Double warnMs, @Positive @Max(600_000) Double failMs,
+			@Size(max = 50) String owner) {
 	}
 
 	record RegisterRequest(@NotBlank @Size(max = 100) String name, @NotBlank @Size(max = 20000) String sql,
@@ -68,11 +82,12 @@ class QueryController {
 	}
 
 	record QueryResponse(long id, String name, String sql, List<Object> params, String executableSql,
-			int variantCount, LocalDateTime createdAt) {
+			int variantCount, Double warnMs, Double failMs, String owner, LocalDateTime createdAt) {
 
 		static QueryResponse from(MonitoredQuery query) {
 			return new QueryResponse(query.getId(), query.getName(), query.getSqlText(), query.getParams(),
-					query.getExecutableSql(), query.variants().size(), query.getCreatedAt());
+					query.getExecutableSql(), query.variants().size(), query.getWarnMs(), query.getFailMs(),
+					query.getOwner(), query.getCreatedAt());
 		}
 
 	}

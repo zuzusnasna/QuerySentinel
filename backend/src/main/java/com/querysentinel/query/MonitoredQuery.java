@@ -44,6 +44,14 @@ public class MonitoredQuery {
 	@Column(columnDefinition = "longtext")
 	private List<QueryVariant> extraVariants;
 
+	/** 이 시간을 넘으면 경고나 실패로 본다. 정하지 않았으면 null */
+	private Double warnMs;
+
+	private Double failMs;
+
+	/** 알림에 함께 적는 담당자 */
+	private String owner;
+
 	private boolean active = true;
 
 	private LocalDateTime createdAt = LocalDateTime.now();
@@ -69,6 +77,12 @@ public class MonitoredQuery {
 
 	public String sql(int variant) {
 		return variants().get(variant).sql();
+	}
+
+	void configure(Double warnMs, Double failMs, String owner) {
+		this.warnMs = warnMs;
+		this.failMs = failMs;
+		this.owner = owner;
 	}
 
 	void deactivate() {
