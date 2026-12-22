@@ -6,12 +6,15 @@ import { useSignOutStore } from './api/signOutStore.js'
 import { isManager, useSession } from './api/useSession.js'
 import { ErrorMessage, Loading } from './components/Feedback.jsx'
 import HealthBar, { ConnectionNotice } from './components/HealthBar.jsx'
+import Icon from './components/Icon.jsx'
 import PageBoundary from './components/PageBoundary.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 
 const AccountPage = lazy(() => import('./pages/AccountPage.jsx'))
 const AuditPage = lazy(() => import('./pages/AuditPage.jsx'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'))
+const DiagnosePage = lazy(() => import('./pages/DiagnosePage.jsx'))
+const DiagnosisPage = lazy(() => import('./pages/DiagnosisPage.jsx'))
 const IndexesPage = lazy(() => import('./pages/IndexesPage.jsx'))
 const QueriesPage = lazy(() => import('./pages/QueriesPage.jsx'))
 const QueryDetailPage = lazy(() => import('./pages/QueryDetailPage.jsx'))
@@ -49,26 +52,27 @@ export default function App() {
   }
 
   return (
-    <>
-      <header className="topbar">
-        <Link to="/" className="brand">QuerySentinel</Link>
+    <div className="shell">
+      <header className="sidebar">
+        <Link to="/" className="brand"><img src="/favicon.svg" alt="" width="28" height="28" />QuerySentinel</Link>
         {!mustChangePassword && (
-          <>
-            <nav aria-label="주 메뉴">
-              <NavLink to="/" end>검사 결과</NavLink>
-              <NavLink to="/queries" end>쿼리 관리</NavLink>
-              <NavLink to="/indexes">인덱스 점검</NavLink>
-              <NavLink to="/simulate">미리 시험하기</NavLink>
-              {isManager(role) && <NavLink to="/users">계정</NavLink>}
-              {isManager(role) && <NavLink to="/audit">작업 기록</NavLink>}
-              {role === 'OPERATOR' && <NavLink to="/teams">팀</NavLink>}
-            </nav>
-            <HealthBar />
-          </>
+          <nav aria-label="주 메뉴">
+            <NavItem to="/" icon="dashboard" end>대시보드</NavItem>
+            <NavItem to="/diagnose" icon="diagnose">진단</NavItem>
+            <NavItem to="/queries" icon="queries">쿼리 관리</NavItem>
+            <NavItem to="/indexes" icon="indexes">인덱스 점검</NavItem>
+            <NavItem to="/simulate" icon="simulate">미리 시험하기</NavItem>
+            {isManager(role) && <NavItem to="/users" icon="users">계정</NavItem>}
+            {isManager(role) && <NavItem to="/audit" icon="audit">작업 기록</NavItem>}
+            {role === 'OPERATOR' && <NavItem to="/teams" icon="teams">팀</NavItem>}
+          </nav>
         )}
         <div className="me">
-          {teamName && <span className="muted">{teamName}</span>}
-          {mustChangePassword ? username : <Link to="/account" aria-label={`내 계정 ${username}`}>{username}</Link>}
+          {!mustChangePassword && <HealthBar />}
+          <div className="who">
+            {mustChangePassword ? username : <Link to="/account" aria-label={`내 계정 ${username}`}>{username}</Link>}
+            {teamName && <span>{teamName}</span>}
+          </div>
           <button type="button" className="small" onClick={logout}>로그아웃</button>
         </div>
       </header>
@@ -80,6 +84,8 @@ export default function App() {
           <Suspense fallback={<Loading />}>
             {mustChangePassword ? <AccountPage session={session.data} /> : <Routes>
               <Route path="/" element={<DashboardPage />} />
+              <Route path="/diagnose" element={<DiagnosePage />} />
+              <Route path="/diagnose/:id" element={<DiagnosisPage />} />
               <Route path="/queries" element={<QueriesPage />} />
               <Route path="/queries/import" element={role === 'VIEWER' ? <p className="empty">쿼리를 등록할 권한이 없습니다. <Link to="/queries">쿼리 관리로 가기</Link></p> : <SlowLogPage />} />
               <Route path="/queries/:id" element={<QueryDetailPage />} />
@@ -89,11 +95,15 @@ export default function App() {
               {isManager(role) && <Route path="/users" element={<UsersPage />} />}
               {isManager(role) && <Route path="/audit" element={<AuditPage />} />}
               {role === 'OPERATOR' && <Route path="/teams" element={<TeamsPage />} />}
-              <Route path="*" element={<p className="empty">없는 화면입니다. <Link to="/">검사 결과로 가기</Link></p>} />
+              <Route path="*" element={<p className="empty">없는 화면입니다. <Link to="/">대시보드로 가기</Link></p>} />
             </Routes>}
           </Suspense>
         </PageBoundary>
       </main>
-    </>
+    </div>
   )
+}
+
+function NavItem({ icon, children, ...link }) {
+  return <NavLink {...link}><Icon name={icon} />{children}</NavLink>
 }

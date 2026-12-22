@@ -19,6 +19,8 @@ const ACTIONS = {
   'PUT /api/teams/{id}/connection': '팀 DB 연결',
   'PUT /api/teams/{id}/alert': '팀 알림 변경',
   'POST /api/teams/{id}/alert/test': '팀 시험 알림',
+  'POST /api/diagnoses/database': '연결된 DB 진단',
+  'POST /api/diagnoses/project': '프로젝트 진단',
   'POST /api/slow-log': '느린 쿼리 읽기',
   'POST /api/queries': '쿼리 등록',
   'DELETE /api/queries/{id}': '쿼리 삭제',

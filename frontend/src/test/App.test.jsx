@@ -32,7 +32,7 @@ describe('쿼리 상태', () => {
         ],
       },
     })
-    const rows = (await screen.findAllByRole('row')).slice(2)
+    const rows = (await screen.findAllByRole('row')).slice(1)
     expect(within(rows[0]).getByText('실패')).toBeTruthy()
     expect(within(rows[0]).getByText('전체 스캔으로 바뀜')).toBeTruthy()
     expect(within(rows[0]).getByText('20,000배')).toBeTruthy()
@@ -40,12 +40,14 @@ describe('쿼리 상태', () => {
     expect(within(rows[0]).getByText('50.0 ms')).toBeTruthy()
     expect(screen.getByText('종합 소견').nextSibling.textContent).toContain('느린 쿼리에 조치가 필요합니다. 전체 스캔으로 바뀜 나머지 1개는 정상입니다.')
 
+    // 맨 위 그래프에도 같은 쿼리의 링크가 있으므로 표 안에서만 본다
+    const listed = (name) => within(screen.getByRole('table')).queryByRole('link', { name })
     await userEvent.click(screen.getByRole('button', { name: '정상 1' }))
-    expect(screen.queryByRole('link', { name: '느린 쿼리' })).toBeNull()
+    expect(listed('느린 쿼리')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: '전체 2' }))
     await userEvent.type(screen.getByRole('searchbox'), '느린')
-    expect(screen.queryByRole('link', { name: '정상 쿼리' })).toBeNull()
-    expect(screen.getByRole('link', { name: '느린 쿼리' })).toBeTruthy()
+    expect(listed('정상 쿼리')).toBeNull()
+    expect(listed('느린 쿼리')).toBeTruthy()
   })
 
   it('쿼리가 없으면 등록을 안내한다', async () => {

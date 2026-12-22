@@ -49,7 +49,8 @@ export default function LoginPage({ session: { ssoName } }) {
 
   return (
     <main className="login">
-      <h1>QuerySentinel</h1>
+      <h1 className="brand"><img src="/favicon.svg" alt="" width="40" height="40" />QuerySentinel</h1>
+      <p>느린 조회와 빠진 인덱스를 찾고, 고치는 방법까지 확인합니다.</p>
       {notice && <p role="status">{notice}</p>}
       {ssoReason !== null && (
         <p className={`notice ${ssoReason === 'pending' ? 'warn' : 'fail'}`} role="alert">{SSO_ERRORS.get(ssoReason) ?? SSO_ERRORS.get('failed')}</p>

@@ -56,7 +56,7 @@ export default function QueryDetailPage() {
   return (
     <>
       <header className="page-head">
-        <Link to="/">검사 결과표로 돌아가기</Link>
+        <Link to="/">대시보드로 돌아가기</Link>
         <div className="row">
           <h1>{query.data.name}</h1>
           <div className="actions">

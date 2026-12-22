@@ -4,7 +4,9 @@ import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
 import { useCanEdit } from '../api/useSession.js'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
+import LatestDiagnosis from '../components/LatestDiagnosis.jsx'
 import Sparkline from '../components/Sparkline.jsx'
+import SpeedChart from '../components/SpeedChart.jsx'
 import StateBadge from '../components/StateBadge.jsx'
 import { formatCount, formatMs, formatRatio, formatTime } from '../format.js'
 import { STATES } from '../states.js'
@@ -27,6 +29,7 @@ export default function DashboardPage() {
   return (
     <>
       <Overview summary={summary.data} />
+      <LatestDiagnosis />
       <QueryTable queries={summary.data.queries} />
     </>
   )
@@ -38,27 +41,41 @@ function Overview({ summary }) {
   const canEdit = useCanEdit()
   const checkedAt = queries.map((query) => query.checkedAt).filter(Boolean).toSorted().at(-1)
 
+  const attention = fail + warn
   return (
-    <section>
-      <div className="row">
-        <h1>쿼리 검사 결과표</h1>
-        {canEdit && <button type="button" className="primary" onClick={() => checkAll.mutate()}
-          disabled={checkAll.isPending || queries.every((query) => query.state === 'NO_BASELINE')}>
-          {checkAll.isPending ? '점검 중' : '전체 다시 점검'}
-        </button>}
+    <section className="hero">
+      <div className="verdict">
+        <h1>{attention ? `쿼리 ${attention}개가 느려졌습니다` : unchecked === queries.length ? '점검을 시작하세요' : '느려진 쿼리가 없습니다'}</h1>
+        <dl className="opinion"><dt className="visually-hidden">종합 소견</dt><dd><Opinion summary={summary} /></dd></dl>
+        <Distribution counts={{ FAIL: fail, WARN: warn, OK: ok, NOT_CHECKED: unchecked }} />
+        <div className="row start">
+          {canEdit && <button type="button" className="primary" onClick={() => checkAll.mutate()}
+            disabled={checkAll.isPending || queries.every((query) => query.state === 'NO_BASELINE')}>
+            {checkAll.isPending ? '점검 중' : '전체 다시 점검'}
+          </button>}
+          <span>{checkedAt ? `마지막 점검 ${formatTime(checkedAt)}` : '점검 전'}</span>
+        </div>
+        <ErrorMessage error={checkAll.error} />
       </div>
-      <ErrorMessage error={checkAll.error} />
-      <div>
-        <dl className="sheet columns">
-          <div><dt>검사 일시</dt><dd>{checkedAt ? formatTime(checkedAt) : '점검 전'}</dd></div>
-          <div><dt>검사 항목</dt><dd>쿼리 {queries.length}개</dd></div>
-          <div><dt>판정</dt><dd>실패 {fail}, 경고 {warn}, 정상 {ok}{unchecked > 0 && `, 점검 안 됨 ${unchecked}`}</dd></div>
-        </dl>
-        <dl className="sheet">
-          <div><dt>종합 소견</dt><dd className="opinion"><Opinion summary={summary} /></dd></div>
-        </dl>
-      </div>
+      <SpeedChart queries={queries} />
     </section>
+  )
+}
+
+/** 상태별 쿼리 수를 한 막대로 나눈다. */
+function Distribution({ counts }) {
+  const shown = Object.entries(counts).filter(([, count]) => count > 0)
+  return (
+    <div className="distribution">
+      <div className="bar" aria-hidden="true">
+        {shown.map(([state, count]) => <span key={state} className={STATES[state].tone} style={{ flexGrow: count }} />)}
+      </div>
+      <dl>
+        {shown.map(([state, count]) => (
+          <div key={state}><dt className={STATES[state].tone}>{STATES[state].label}</dt><dd>{count}</dd></div>
+        ))}
+      </dl>
+    </div>
   )
 }
 
@@ -121,19 +138,12 @@ function QueryTable({ queries }) {
           <table className="stack">
             <thead>
               <tr>
-                <th scope="col" rowSpan={2}>검사 항목</th>
-                <th scope="colgroup" colSpan={2}>조회 행</th>
-                <th scope="colgroup" colSpan={3}>시간</th>
-                <th scope="col" rowSpan={2}>시간 추이</th>
-                <th scope="col" rowSpan={2}>점검 시각</th>
-                <th scope="col" rowSpan={2}>판정</th>
-              </tr>
-              <tr>
-                <th scope="col" className="number">결과</th>
-                <th scope="col" className="number">기준 대비</th>
-                <th scope="col" className="number">기준</th>
-                <th scope="col" className="number">결과</th>
-                <th scope="col" className="number">기준 대비</th>
+                <th scope="col">쿼리</th>
+                <th scope="col">상태</th>
+                <th scope="col" className="number">실행 시간</th>
+                <th scope="col" className="number">조회 행</th>
+                <th scope="col">시간 추이</th>
+                <th scope="col">점검 시각</th>
               </tr>
             </thead>
             <tbody>
@@ -152,40 +162,47 @@ function QueryRow({ query }) {
   // 기준을 다시 잰 뒤에는 옛 기준으로 점검한 값을 결과로 보이지 않는다
   const latest = checkedAt ? history.at(-1) : null
   const { tone } = STATES[state]
-  const mark = (ratio) => `number ${ratio >= 1.5 ? tone : ''}`
+  const mark = (ratio) => (ratio >= 1.5 ? tone : undefined)
   return (
     <tr>
       <th scope="row">
-        <Link className={`name ${tone}`} to={`/queries/${id}`}>{name}</Link>
+        <Link className="name" to={`/queries/${id}`}>{name}</Link>
         {reasons.map((reason) => <p key={reason} className="muted">{reason}</p>)}
         {owner && <p className="muted">담당 {owner}</p>}
         {mute && <p className="muted">{formatTime(mute.until)}까지 알림 끔</p>}
       </th>
-      <td data-label="조회 행" className={mark(rowsRatio)}>{rowsRatio == null ? '-' : formatCount(latest?.rowsExamined)}</td>
-      <td data-label="행 수 배율" className={mark(rowsRatio)}>{formatRatio(rowsRatio)}</td>
-      <td data-label="기준 시간" className="number">{formatMs(baselineMs)}</td>
-      <td data-label="시간" className={mark(timeRatio)}>{formatMs(latest?.execTimeMs)}</td>
-      <td data-label="시간 배율" className={mark(timeRatio)}>{formatRatio(timeRatio)}</td>
+      <td data-label="상태"><StateBadge state={state} /></td>
+      <td data-label="실행 시간" className="number">
+        <span className={mark(timeRatio)}>{formatMs(latest?.execTimeMs)}</span>
+        {baselineMs != null && <p className="muted">기준 {formatMs(baselineMs)}{timeRatio != null && <>, <span className={mark(timeRatio)}>{formatRatio(timeRatio)}</span></>}</p>}
+      </td>
+      <td data-label="조회 행" className="number">
+        <span className={mark(rowsRatio)}>{rowsRatio == null ? '-' : formatCount(latest?.rowsExamined)}</span>
+        {rowsRatio != null && <p className="muted">기준의 <span className={mark(rowsRatio)}>{formatRatio(rowsRatio)}</span></p>}
+      </td>
       <td data-label="시간 추이"><Sparkline history={history} /></td>
       <td data-label="점검 시각" className="time">{formatTime(checkedAt)}</td>
-      <td data-label="판정" className="nowrap"><StateBadge state={state} /></td>
     </tr>
   )
 }
 
 function Empty() {
   return (
-    <div className="split">
-      <section className="guide">
-        <h1>감시할 쿼리를 등록하세요</h1>
+    <section className="hero start">
+      <div className="verdict">
+        <h1>느린 조회와 빠진 인덱스를 찾습니다</h1>
+        <p>프로젝트나 DB를 넣으면 문제와 고치는 방법을 정리해 드립니다. 중요한 쿼리는 등록해 두면 느려질 때마다 알려 줍니다.</p>
+        <div className="row start">
+          <Link className="button primary" to="/diagnose">진단 시작하기</Link>
+        </div>
+      </div>
+      <div className="steps-card">
+        <h2>감시할 쿼리를 등록하세요</h2>
         <p>정상일 때를 기준으로 재 두면, 변경 뒤에 느려진 쿼리와 고치는 방법을 찾아 줍니다.</p>
-        <Link className="button primary" to="/queries">쿼리 등록하기</Link>
-      </section>
-      <section className="guide">
-        <h2>샘플로 먼저 보기</h2>
-        <p>프로젝트 루트에서 실행하면 샘플 쿼리 11개가 등록됩니다.</p>
+        <Link className="button" to="/queries">쿼리 등록하기</Link>
+        <p>샘플로 먼저 보려면 프로젝트 루트에서 실행하세요.</p>
         <pre>node --env-file=.env sample-app/register-queries.mjs</pre>
-      </section>
-    </div>
+      </div>
+    </section>
   )
 }

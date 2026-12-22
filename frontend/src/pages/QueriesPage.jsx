@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
 import { registerWithBaseline } from '../api/register.js'
 import { useAction } from '../api/useAction.js'
@@ -88,7 +88,9 @@ function parseParams(text) {
 }
 
 function RegisterForm() {
-  const [form, setForm] = useState({ name: '', sql: '', params: '' })
+  // 진단 결과에서 넘어오면 찾은 쿼리를 채워 둔다
+  const [search] = useSearchParams()
+  const [form, setForm] = useState({ name: '', sql: search.get('sql') ?? '', params: '' })
   const register = useAction(
     async ({ name, sql, params }) => {
       const [first, ...more] = parseSets(params)
