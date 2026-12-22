@@ -47,8 +47,9 @@ final class RewriteRule {
 		String ddl = usages.size() == 1
 				? supportingIndex(input.schema().get(usages.getFirst().table), usages.getFirst()).orElse(null) : null;
 		String rationale = String.join(" ", changes) + (ddl == null ? "" : " 바꾼 조건이 쓸 인덱스가 없어 함께 추가합니다.");
+		Long predicted = RowPrediction.rows(input, select, false);
 		return Optional.of(new Draft("UNWRAP_CONDITION", Type.REWRITE, ddl, select.toString(), null, rationale,
-				IndexRule.expected(input.current())));
+				RowPrediction.describe(input, predicted), predicted));
 	}
 
 	/** 바꾼 쿼리의 조건 컬럼으로 시작하는 인덱스가 하나도 없을 때만 새 인덱스를 낸다. */
@@ -97,7 +98,9 @@ final class RewriteRule {
 				String.format(Locale.ROOT,
 						"OFFSET %,d 때문에 버릴 행까지 모든 컬럼을 읽습니다. 기본 키만으로 먼저 건너뛴 뒤 필요한 %d행만 본문을 읽습니다. 다음 페이지만 넘기는 화면이라면 `WHERE %s > 마지막 값` 방식이 더 빠르지만 결과의 의미가 달라져 자동으로 제안하지 않습니다.",
 						offset(select), rowCount(select), key),
-				IndexRule.expected(input.current())));
+				String.format(Locale.ROOT, "건너뛸 %,d행은 인덱스로만 지나가고, 본문은 %d행만 읽을 것으로 예상합니다. 읽는 행 수는 비슷해도 한 행당 비용이 줄어 시간이 짧아집니다.",
+						offset(select), rowCount(select)),
+				null));
 	}
 
 	private static boolean isPlain(Expression expression) {

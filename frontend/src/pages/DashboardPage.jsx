@@ -165,8 +165,8 @@ function Empty() {
       <div className="hero-side">
         <div className="block plain">
           <h2>샘플로 먼저 보기</h2>
-          <p>프로젝트 루트에서 실행하면 샘플 쿼리 8개가 등록됩니다.</p>
-          <pre>node sample-app/register-queries.mjs</pre>
+          <p>프로젝트 루트에서 실행하면 샘플 쿼리 11개가 등록됩니다.</p>
+          <pre>node --env-file=.env sample-app/register-queries.mjs</pre>
         </div>
       </div>
     </section>

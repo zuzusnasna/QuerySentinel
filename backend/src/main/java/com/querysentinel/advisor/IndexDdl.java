@@ -18,13 +18,23 @@ final class IndexDdl {
 		return create(false, uniqueName(table, columns), table.name(), columns);
 	}
 
+	/** 같은 테이블에 인덱스 여러 개를 한 문장으로 더한다. */
+	static String addAll(TableInfo table, List<List<String>> indexes) {
+		return "ALTER TABLE `" + table.name() + "` " + indexes.stream()
+			.map(columns -> "ADD INDEX `" + uniqueName(table, columns) + "` " + columnList(columns))
+			.collect(Collectors.joining(", "));
+	}
+
 	static String recreate(IndexInfo index) {
 		return create(index.unique(), index.name(), index.table(), index.columns());
 	}
 
 	private static String create(boolean unique, String name, String table, List<String> columns) {
-		String columnList = columns.stream().map(IndexDdl::quoteColumn).collect(Collectors.joining(", "));
-		return "CREATE " + (unique ? "UNIQUE " : "") + "INDEX `" + name + "` ON `" + table + "` (" + columnList + ")";
+		return "CREATE " + (unique ? "UNIQUE " : "") + "INDEX `" + name + "` ON `" + table + "` " + columnList(columns);
+	}
+
+	private static String columnList(List<String> columns) {
+		return columns.stream().map(IndexDdl::quoteColumn).collect(Collectors.joining(", ", "(", ")"));
 	}
 
 	private static String quoteColumn(String column) {

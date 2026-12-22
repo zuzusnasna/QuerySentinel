@@ -12,10 +12,15 @@ import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
 import com.querysentinel.query.SelectParser;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +43,8 @@ public class SuggestionService {
 
 	private final String targetSchema;
 
+	private final int timeoutSeconds;
+
 	SuggestionService(QueryService queries, MeasurementRepository measurements, SuggestionRepository suggestions,
 			SchemaReader schemaReader, RuleAdvisor advisor, SuggestionGuard guard, SqlDatabase targetDatabase,
 			QsProperties properties) {
@@ -49,23 +56,27 @@ public class SuggestionService {
 		this.guard = guard;
 		this.targetDatabase = targetDatabase;
 		this.targetSchema = properties.target().schema();
+		this.timeoutSeconds = properties.measure().timeoutSeconds();
 	}
 
 	/** 지금 상태로 다시 분석한다. 이미 있던 같은 수정안은 검증 결과와 함께 남기고, 더는 나오지 않는 것은 내린다. */
 	@Transactional
 	public List<Suggestion> generate(long queryId) {
 		MonitoredQuery query = queries.get(queryId);
-		Measurement baseline = latest(queryId, Kind.BASELINE);
-		Measurement current = latest(queryId, Kind.CURRENT);
-		if (current == null || (baseline != null && baseline.getId() > current.getId())) {
-			current = baseline;
-		}
+		List<Measurement> baselines = measurements.findLatest(Kind.BASELINE, List.of(queryId));
+		Measurement current = Stream
+			.concat(measurements.findLatest(Kind.CURRENT, List.of(queryId)).stream(), slowest(baselines).stream())
+			.max(Comparator.comparing(Measurement::getMeasuredAt))
+			.orElse(null);
 		if (current == null) {
 			throw ApiException.conflict("측정 결과가 없습니다. 먼저 기준을 측정하세요.");
 		}
 
-		List<Draft> drafts = advisor
-			.advise(new AdvisorInput(query.getExecutableSql(), readSchema(query), baseline, current));
+		int variant = current.getVariant();
+		String sql = query.sql(variant);
+		Measurement baseline = baselines.stream().filter(each -> each.getVariant() == variant).findFirst().orElse(null);
+
+		List<Draft> drafts = advisor.advise(new AdvisorInput(sql, readSchema(sql), baseline, current, matchingRows(sql)));
 		List<Suggestion> previous = suggestions.findByQueryIdAndSupersededFalseOrderById(queryId);
 		previous.stream()
 			.filter(suggestion -> drafts.stream().noneMatch(suggestion::isSameFix))
@@ -75,8 +86,8 @@ public class SuggestionService {
 		for (Draft draft : drafts) {
 			Suggestion kept = previous.stream().filter(suggestion -> suggestion.isSameFix(draft)).findFirst().orElse(null);
 			result.add(kept != null ? kept
-					: suggestions.save(new Suggestion(queryId, draft, current.getPlan(),
-							guard.check(query.getExecutableSql(), draft.ddl(), draft.rewrittenSql()))));
+					: suggestions.save(new Suggestion(queryId, variant, draft, current.getPlan(),
+							guard.check(sql, draft.ddl(), draft.rewrittenSql()))));
 		}
 		return result;
 	}
@@ -90,13 +101,31 @@ public class SuggestionService {
 		return suggestions.findByQueryIdAndSupersededFalseOrderById(queryId);
 	}
 
-	private Measurement latest(long queryId, Kind kind) {
-		return measurements.findFirstByQueryIdAndKindOrderByIdDesc(queryId, kind).orElse(null);
+	private static Optional<Measurement> slowest(List<Measurement> measured) {
+		return measured.stream().max(Comparator.comparingDouble(Measurement::getExecTimeMs));
 	}
 
-	private Map<String, TableInfo> readSchema(MonitoredQuery query) {
+	/** 예상 조회 행 수를 계산하려고 조건에 맞는 행을 센다. 세지 못해도 수정안은 만든다. */
+	private Long matchingRows(String sql) {
+		String count = RowPrediction.countSql(SelectParser.parse(sql).select());
+		if (count == null) {
+			return null;
+		}
+		try (Connection connection = targetDatabase.open(); Statement statement = connection.createStatement()) {
+			connection.setCatalog(targetSchema);
+			statement.setQueryTimeout(timeoutSeconds);
+			try (ResultSet rs = statement.executeQuery(count)) {
+				return rs.next() ? rs.getLong(1) : null;
+			}
+		}
+		catch (SQLException e) {
+			return null;
+		}
+	}
+
+	private Map<String, TableInfo> readSchema(String sql) {
 		try (Connection connection = targetDatabase.open()) {
-			return schemaReader.read(connection, targetSchema, SelectParser.parse(query.getExecutableSql()).tables());
+			return schemaReader.read(connection, targetSchema, SelectParser.parse(sql).tables());
 		}
 		catch (SQLException e) {
 			throw new IllegalStateException("대상 스키마를 읽지 못했습니다.", e);

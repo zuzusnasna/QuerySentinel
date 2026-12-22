@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import { api } from '../api/client.js'
 import CodeBlock from '../components/CodeBlock.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
@@ -10,6 +11,8 @@ export default function IndexesPage() {
   if (tables.isError) return <ErrorMessage error={tables.error} onRetry={tables.refetch} />
 
   const redundant = tables.data.flatMap((table) => table.indexes.filter((index) => index.coveredBy).map((index) => ({ ...index, table: table.table })))
+
+  const hidden = tables.data.flatMap((table) => table.hidden.map((index) => ({ ...index, table: table.table })))
 
   return (
     <>
@@ -23,12 +26,39 @@ export default function IndexesPage() {
           <h3>{index.table}.{index.name}</h3>
           <p className="prose">
             <code>({index.columns.join(', ')})</code>는 <code>{index.coveredBy}</code>의 앞부분에 이미 들어 있습니다.
-            {index.usedBy.length > 0 && ` 최근 측정에서 이 인덱스를 쓴 쿼리: ${index.usedBy.join(', ')}. 지운 뒤 다시 점검하세요.`}
+            {index.usedBy.length > 0 && ` 최근 측정에서 이 인덱스를 쓴 쿼리: ${index.usedBy.join(', ')}.`}
           </p>
-          <CodeBlock label="정리할 DDL" code={`${index.dropDdl};`} />
-          <p className="muted">이 도구는 인덱스를 지우지 않습니다. FORCE INDEX처럼 이름을 직접 쓰는 쿼리가 있는지 확인하고 실행하세요.</p>
+          <ol className="steps">
+            <li>
+              <p>먼저 숨깁니다. 옵티마이저만 쓰지 않게 되고 데이터는 남아 있어 바로 되돌릴 수 있습니다.</p>
+              <CodeBlock label="숨기는 DDL" code={`${index.cleanup.hideDdl};`} />
+              <Link to={`/simulate?ddl=${encodeURIComponent(index.cleanup.hideDdl)}`}>대상 DB에 쓰기 전에 샌드박스에서 시험하기</Link>
+            </li>
+            <li>
+              <p>며칠 지켜보며 <Link to="/">전체 다시 점검</Link>으로 느려진 쿼리가 없는지 확인합니다. 문제가 있으면 되돌립니다.</p>
+              <CodeBlock label="되돌리는 DDL" code={`${index.cleanup.showDdl};`} />
+            </li>
+            <li>
+              <p>문제가 없으면 지웁니다.</p>
+              <CodeBlock label="지우는 DDL" code={`${index.cleanup.dropDdl};`} />
+            </li>
+          </ol>
+          <p className="muted">이 도구는 대상 DB를 바꾸지 않습니다. FORCE INDEX처럼 이름을 직접 쓰는 쿼리는 숨긴 인덱스에서 오류가 납니다.</p>
         </article>
       ))}
+
+      {hidden.length > 0 && (
+        <section>
+          <h2>숨겨 둔 인덱스</h2>
+          <p className="prose">옵티마이저가 쓰지 않지만 쓰기와 디스크 비용은 그대로 듭니다. 확인이 끝났으면 지우거나 되돌리세요.</p>
+          {hidden.map((index) => (
+            <article key={`${index.table}.${index.name}`} className="split">
+              <CodeBlock label={`${index.name} 지우기`} code={`${index.cleanup.dropDdl};`} />
+              <CodeBlock label={`${index.name} 되돌리기`} code={`${index.cleanup.showDdl};`} />
+            </article>
+          ))}
+        </section>
+      )}
 
       <section>
         <h2>테이블별 인덱스</h2>

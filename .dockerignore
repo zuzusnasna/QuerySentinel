@@ -1,0 +1,11 @@
+**
+!backend/gradlew
+!backend/build.gradle
+!backend/settings.gradle
+!backend/gradle
+!backend/src
+!frontend
+frontend/node_modules
+frontend/dist
+**/.env
+**/.env.*

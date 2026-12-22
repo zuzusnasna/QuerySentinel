@@ -44,6 +44,22 @@ public class SchemaReader {
 		return names;
 	}
 
+	/** 숨겨 둔(INVISIBLE) 인덱스. 옵티마이저가 쓰지 않으므로 read의 결과에는 없다. 테이블 이름 → 인덱스 이름들 */
+	public Map<String, List<String>> hiddenIndexes(Connection connection, String schema) throws SQLException {
+		String sql = "SELECT DISTINCT TABLE_NAME, INDEX_NAME FROM information_schema.STATISTICS "
+				+ "WHERE TABLE_SCHEMA = ? AND IS_VISIBLE = 'NO' ORDER BY TABLE_NAME, INDEX_NAME";
+		Map<String, List<String>> hidden = new LinkedHashMap<>();
+		try (PreparedStatement statement = connection.prepareStatement(sql)) {
+			statement.setString(1, schema);
+			try (ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					hidden.computeIfAbsent(rs.getString(1), table -> new ArrayList<>()).add(rs.getString(2));
+				}
+			}
+		}
+		return hidden;
+	}
+
 	private Long estimatedRows(Connection connection, String schema, String table) throws SQLException {
 		String sql = "SELECT TABLE_ROWS FROM information_schema.TABLES "
 				+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE'";

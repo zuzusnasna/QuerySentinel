@@ -12,6 +12,7 @@ import PlanTable from '../components/PlanTable.jsx'
 import StateBadge from '../components/StateBadge.jsx'
 import SuggestionCard from '../components/SuggestionCard.jsx'
 import TrendChart from '../components/TrendChart.jsx'
+import VariantTable from '../components/VariantTable.jsx'
 import { formatCount, formatMs, formatRatio, formatTime } from '../format.js'
 import { buildReport } from '../report.js'
 import { STATES } from '../states.js'
@@ -66,7 +67,8 @@ export default function QueryDetailPage() {
       </header>
       <ErrorMessage error={check.error ?? baseline.error} />
       <Verdict data={data} state={state} />
-      <CodeBlock label="감시 중인 쿼리" code={query.data.executableSql} />
+      <CodeBlock label="감시 중인 쿼리" code={data.sql} />
+      <VariantTable variants={data.check?.variants} />
       <Plans data={data} />
 
       {data.baseline && history.data?.length > 0 && (
@@ -114,6 +116,7 @@ function Plans({ data }) {
   return (
     <section>
       <h2>{data.check?.planChanged ? '실행 계획이 바뀌었습니다' : '실행 계획'}</h2>
+      {data.planChanges?.length > 0 && <ul className="points">{data.planChanges.map((change) => <li key={change}>{change}</li>)}</ul>}
       {data.current
         ? <PlanComparison before={data.baseline} after={data.current} beforeLabel="기준" afterLabel="현재" />
         : <PlanTable plan={data.baseline.plan} caption="기준 실행 계획" />}

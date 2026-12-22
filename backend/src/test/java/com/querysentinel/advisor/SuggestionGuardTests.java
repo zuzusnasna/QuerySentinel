@@ -14,7 +14,7 @@ class SuggestionGuardTests {
 	@ParameterizedTest
 	@ValueSource(strings = { "CREATE INDEX idx_a ON orders (user_id)",
 			"create unique index `idx_a` on `orders` (`user_id`, `created_at` DESC, memo(20))",
-			"ALTER TABLE orders ADD INDEX idx_a (user_id)" })
+			"ALTER TABLE orders ADD INDEX idx_a (user_id)", "ALTER TABLE orders ADD INDEX a (id), ADD KEY b (user_id)" })
 	void allowsAddingIndexToQueriedTable(String ddl) {
 		assertThat(guard.check(QUERY, ddl, null)).isNull();
 	}

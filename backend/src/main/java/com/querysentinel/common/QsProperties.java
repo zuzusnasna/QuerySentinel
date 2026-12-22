@@ -3,7 +3,8 @@ package com.querysentinel.common;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("querysentinel")
-public record QsProperties(Target target, Sandbox sandbox, Measure measure, Judge judge) {
+public record QsProperties(String password, Target target, Sandbox sandbox, Measure measure, Judge judge, Growth growth,
+		Schedule schedule) {
 
 	public record Target(String url, String username, String password, String schema) {
 	}
@@ -12,6 +13,14 @@ public record QsProperties(Target target, Sandbox sandbox, Measure measure, Judg
 	}
 
 	public record Measure(int samples, int timeoutSeconds) {
+	}
+
+	/** @param alertWebhookUrl 비어 있으면 알리지 않는다. @param retentionDays 0이면 지우지 않는다 */
+	public record Schedule(String checkCron, String alertWebhookUrl, String baseUrl, int retentionDays) {
+	}
+
+	/** 데이터 증가 예측: 늘린 뒤의 테이블 상한과, 예상 시간이 이만큼이면 경고/실패로 보는 기준 */
+	public record Growth(long maxRows, double warnMs, double failMs) {
 	}
 
 	public record Judge(double warnRatio, double failRatio, double minBaselineMs, long minRows) {

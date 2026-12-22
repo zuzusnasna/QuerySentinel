@@ -1,5 +1,6 @@
 export function formatMs(ms) {
   if (ms == null) return '-'
+  if (ms >= 1000) return `${(ms / 1000).toFixed(2)} 초`
   return `${ms.toFixed(ms < 10 ? 2 : 1)} ms`
 }
 

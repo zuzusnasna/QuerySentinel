@@ -1,11 +1,23 @@
-/** 서버가 준 오류 설명(detail)을 메시지로 담아 던진다. */
+export const UNAUTHORIZED = 'querysentinel:unauthorized'
+
+/** 서버가 쿠키로 준 CSRF 토큰. 상태를 바꾸는 요청에는 헤더로 돌려보내야 한다. */
+function csrfHeader() {
+  const token = document.cookie.split('; ').find((each) => each.startsWith('XSRF-TOKEN='))
+  return token ? { 'X-XSRF-TOKEN': decodeURIComponent(token.slice('XSRF-TOKEN='.length)) } : {}
+}
+
+/** 서버가 준 오류 설명(detail)을 메시지로 담아 던진다. body가 URLSearchParams면 폼으로 보낸다. */
 async function request(method, path, body) {
+  const form = body instanceof URLSearchParams
   let response
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: {
+        ...(body === undefined || form ? {} : { 'Content-Type': 'application/json' }),
+        ...(method === 'GET' ? {} : csrfHeader()),
+      },
+      body: body === undefined || form ? body : JSON.stringify(body),
     })
   } catch {
     throw new Error('백엔드에 연결할 수 없습니다. 서버가 켜져 있는지 확인하세요.')
@@ -18,12 +30,23 @@ async function request(method, path, body) {
     // 프록시가 돌려준 HTML 같은 응답은 아래에서 상태 코드로 알린다
   }
   if (!response.ok) {
+    if (response.status === 401 && !data?.detail) {
+      window.dispatchEvent(new Event(UNAUTHORIZED))
+      throw new Error('로그인이 끝났습니다. 다시 로그인하세요.')
+    }
     throw new Error(data?.detail ?? `백엔드가 응답하지 않습니다 (HTTP ${response.status}).`)
   }
   return data
 }
 
 export const api = {
+  session: () => request('GET', '/session'),
+  login: async (password) => {
+    // 로그인 요청에도 CSRF 토큰이 필요하다. 세션을 물으면 쿠키가 온다
+    await request('GET', '/session')
+    return request('POST', '/login', new URLSearchParams({ username: 'admin', password }))
+  },
+  logout: () => request('POST', '/logout'),
   health: () => request('GET', '/health/dependencies'),
   summary: () => request('GET', '/dashboard/summary'),
   checkAll: () => request('POST', '/checks/run'),
@@ -39,4 +62,7 @@ export const api = {
   generateSuggestions: (id) => request('POST', `/queries/${id}/suggestions`),
   indexes: () => request('GET', '/schema/indexes'),
   verify: (suggestionId) => request('POST', `/suggestions/${suggestionId}/verify`),
+  experiments: (kind) => request('GET', `/experiments?kind=${kind}`),
+  tryDdl: (ddl) => request('POST', '/experiments/ddl', { ddl }),
+  tryGrowth: (factor) => request('POST', '/experiments/growth', { factor }),
 }

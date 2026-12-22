@@ -37,11 +37,14 @@ PR/CI 단계에서 **쿼리 성능 회귀를 자동으로 잡고, 고치는 방�
 | 화면 | 볼 수 있는 것 |
 |---|---|
 | 쿼리 상태 `/` | 가장 심하게 느려진 쿼리, 상태 필터와 이름 검색, 최근 점검의 시간 추이 |
-| 쿼리 상세 `/queries/{id}` | 전후 비교, 점검 추이(최근 30회), 수정안과 샌드박스 검증, PR에 붙여 넣을 Markdown 리포트 복사 |
-| 쿼리 관리 `/queries` | 쿼리 등록과 삭제 |
-| 인덱스 점검 `/indexes` | 테이블별 인덱스와 그것을 쓰는 감시 쿼리, 중복 인덱스와 정리 DDL(도구가 실행하지 않음) |
+| 쿼리 상세 `/queries/{id}` | 전후 비교와 실행 계획 해설, 파라미터별 결과, 점검 추이(최근 30회), 수정안과 샌드박스 검증, Markdown 리포트 복사 |
+| 쿼리 관리 `/queries` | 쿼리 등록과 삭제. 파라미터를 최대 5세트까지 적으면 모두 재고 가장 나쁜 결과로 판정 |
+| 인덱스 점검 `/indexes` | 테이블별 인덱스와 그것을 쓰는 감시 쿼리, 중복 인덱스를 숨기기 → 확인 → 삭제 순서로 정리하는 DDL(도구가 실행하지 않음) |
+| 미리 시험하기 `/simulate` | 스키마를 바꾸거나 데이터가 2~10배로 늘면 감시 쿼리가 어떻게 되는지 샌드박스에서 실측 |
 
-인덱스 수정안을 검증할 때는 같은 테이블을 쓰는 다른 감시 쿼리가 느려지지 않는지와 인덱스 크기도 함께 잽니다. 쓰기 속도에 주는 영향은 재지 않습니다.
+인덱스 수정안을 검증할 때는 다른 감시 쿼리에 주는 영향, 인덱스 크기, 1,000행을 넣는 시간(커밋 제외)도 함께 잽니다. 결과에는 예상 행 수와 실측의 차이, 측정이 흔들린 범위, 적용 전 주의점, 되돌리는 DDL이 붙습니다.
+
+데이터 증가 시험은 기존 행을 복사하고 정수 기본 키만 새로 붙입니다. 값의 종류는 늘지 않으므로 실제 증가 양상과 다를 수 있고, 다른 유니크 인덱스가 있는 테이블은 늘리지 못합니다(결과에 표시).
 
 ## 1차 완성 기준
 
@@ -54,7 +57,7 @@ PR/CI 단계에서 **쿼리 성능 회귀를 자동으로 잡고, 고치는 방�
 
 5. 합성 데이터셋과 평가 세트로 기본 모델과 파인튜닝 모델을 비교한 결과가 문서로 남는다. (학습은 RunPod GPU 사용 가능, 외부에는 합성 데이터만 올림)
 
-1차에서 하지 않는 것: GitHub PR 연동, 운영 DB 직접 연결과 상시 감시, MySQL 외 DB, 수정안 자동 적용, 실제 기업 데이터로 하는 학습, 재학습 자동화, 다중 사용자·권한 관리.
+1차에서 하지 않는 것: GitHub PR 연동, 운영 DB 직접 연결과 상시 감시, MySQL 외 DB, 수정안 자동 적용, 실제 기업 데이터로 하는 학습, 재학습 자동화, 다중 사용자·권한 관리(로그인은 공용 비밀번호 하나).
 
 ## Tech Stack
 
@@ -73,7 +76,8 @@ QuerySentinel/
 ├── frontend/                # React + Vite (대시보드)
 ├── sample-app/              # 감시 대상 샘플 스키마·데이터·쿼리, 인덱스 삭제/복구 스크립트
 ├── docker/
-│   ├── docker-compose.yml   # 도구 MySQL, 샌드박스 MySQL, Ollama(선택)
+│   ├── Dockerfile           # 화면과 API를 담은 배포 이미지
+│   ├── docker-compose.yml   # 도구 MySQL, 샌드박스 MySQL, 앱(--profile app), Ollama(--profile llm)
 │   └── sandbox-init/        # 대상·샌드박스 계정 권한과 샘플 데이터 초기화
 ├── docs/
 │   └── intent/              # 확정된 의도와 범위
@@ -93,7 +97,8 @@ QuerySentinel/
 
 - `qs_target`은 `sample`을 읽기만 합니다. `qs_sandbox`는 `sample`을 읽고 `sandbox_*`에만 쓸 수 있습니다. 수정안이 대상 스키마를 바꾸는 경로는 권한에서 막혀 있습니다.
 - 수정안은 실행 직전에 허용 목록 검사(`SuggestionGuard`)를 거칩니다. 원래 쿼리에 있는 테이블에 인덱스를 추가하는 문장 하나와 단일 `SELECT`만 통과합니다.
-- 인증이 없어서 백엔드는 `127.0.0.1`에서만 접속을 받습니다. 다른 PC에 열려면 인증을 먼저 붙여야 합니다.
+- `/api`는 로그인해야 쓸 수 있고, 상태를 바꾸는 요청에는 CSRF 토큰이 필요합니다. 비밀번호를 1분에 10번 틀리면 잠시 로그인을 막습니다. 기본은 `127.0.0.1`에서만 접속을 받습니다.
+- 샌드박스 작업은 한 번에 하나씩 돌고, 끝나면 임시 스키마를 지웁니다. 스키마 변경 시험도 허용 목록(`SchemaChange`)을 통과한 한 문장만 실행합니다.
 
 판정 기준과 측정 횟수는 `backend/src/main/resources/application.properties`의 `querysentinel.*`에서 바꿉니다.
 
@@ -102,7 +107,7 @@ QuerySentinel/
 | 실패 | 시간 또는 조회 행 수가 3배 이상, 접근 유형이 전체 스캔(`ALL`)으로 악화, 쿼리 실행 실패 |
 | 경고 | 시간 또는 조회 행 수가 1.5배 이상 |
 
-기준 시간이 5ms 미만이면 시간은 보지 않고, 현재 조회 행 수가 100행 미만이면 행 수는 보지 않습니다. 실행 계획과 행 수가 그대로인데 시간만 느려졌으면 한 번 더 재서 빠른 쪽으로 판정합니다.
+기준 시간이 5ms 미만이면 시간은 보지 않고, 현재 조회 행 수가 100행 미만이면 행 수는 보지 않습니다. 실행 계획과 행 수가 그대로인데 시간만 느려졌으면 한 번 더 재서 빠른 쪽으로 판정합니다. 점검이 5번 이상 쌓이면 그 쿼리의 평소 시간 오차 안에서는 경고하지 않습니다.
 
 ## 1. Prerequisites
 
@@ -131,6 +136,7 @@ Copy-Item .env.example .env
 
 | 변수 | 용도 |
 |---|---|
+| `QS_PASSWORD` | 화면 로그인 비밀번호(12자 이상) |
 | `MYSQL_ROOT_PASSWORD` | 도구 DB root 비밀번호 |
 | `MYSQL_PASSWORD` | Spring Boot가 쓰는 `qs_app` 계정 비밀번호 |
 | `SANDBOX_MYSQL_ROOT_PASSWORD` | 샌드박스 DB root 비밀번호 |
@@ -228,8 +234,8 @@ Vite 개발 서버: `http://localhost:5173` (`/api` 요청은 백엔드로 전�
 백엔드와 프론트를 켠 뒤 프로젝트 루트에서 실행합니다.
 
 ```powershell
-# 1. 샘플 쿼리 8개를 등록하고 기준을 측정
-node sample-app/register-queries.mjs
+# 1. 샘플 쿼리 11개를 등록하고 기준을 측정
+node --env-file=.env sample-app/register-queries.mjs
 
 # 2. 누군가 인덱스를 지운 상황을 재현
 docker exec querysentinel-sandbox-mysql sh /sample-app/apply.sh drop-index
@@ -249,12 +255,48 @@ docker exec querysentinel-sandbox-mysql sh /sample-app/apply.sh restore-index
 
 검증한 수정안은 `GET /api/dataset/export`에서 JSONL로 받습니다.
 
-## 8. 포트 정리
+## 8. 서비스로 띄우기
+
+`.env`를 채운 뒤 프로젝트 루트에서 실행합니다. 화면과 API가 한 컨테이너로 뜹니다.
+
+```bash
+docker compose -f docker/docker-compose.yml --profile app up -d --build
+```
+
+`http://localhost:8080`에서 `QS_PASSWORD`로 로그인합니다. 다른 PC에 열 때는 HTTPS를 처리하는 리버스 프록시를 앞에 두고 `X-Forwarded-Proto`를 넘깁니다. 이 헤더가 있어야 세션 쿠키에 `Secure`가 붙습니다.
+
+| 환경변수 | 기본값(컨테이너) | 용도 |
+|---|---|---|
+| `QS_CHECK_CRON` | `0 7 * * * *` | 정기 점검 시각(초 분 시 일 월 요일, 한국 시간). `-`이면 끔. IDE로 실행할 때는 꺼져 있음 |
+| `QS_ALERT_WEBHOOK_URL` | 없음 | 정기 점검에서 상태가 바뀐 쿼리를 알릴 Slack 수신 웹훅. SQL과 파라미터, 오류 원문은 보내지 않음 |
+| `QS_BASE_URL` | `http://localhost:8080` | 알림에 넣을 화면 주소 |
+| `QS_RETENTION_DAYS` | `90` | 점검 이력 보관 일수. 매일 03:30에 지난 이력을 지움(기준과 마지막 점검은 남김). `0`이면 지우지 않음 |
+| `QS_BIND`, `QS_PORT` | `127.0.0.1`, `8080` | 접속을 받을 주소와 포트 |
+| `QS_TARGET_URL`, `QS_TARGET_SCHEMA`, `QS_SANDBOX_URL` | 샘플 DB | 감시할 MySQL 8.4의 JDBC 주소와 스키마. 샌드박스 주소는 **같은 인스턴스**여야 함 |
+
+### 우리 DB에 연결하기
+
+측정과 샌드박스는 테이블을 복제하고 느린 쿼리를 여러 번 실행합니다. **운영 DB에 직접 붙이지 말고**, 운영 데이터를 복원한 스테이징 인스턴스에 연결하세요. 그 인스턴스에 계정 두 개를 만듭니다.
+
+```sql
+CREATE USER 'qs_target'@'%' IDENTIFIED BY '...';   -- TARGET_MYSQL_PASSWORD
+CREATE USER 'qs_sandbox'@'%' IDENTIFIED BY '...';  -- SANDBOX_MYSQL_PASSWORD
+GRANT SELECT ON 내스키마.* TO 'qs_target'@'%';
+GRANT SELECT ON 내스키마.* TO 'qs_sandbox'@'%';
+GRANT ALL PRIVILEGES ON `sandbox\_%`.* TO 'qs_sandbox'@'%';
+GRANT SELECT ON performance_schema.events_statements_history TO 'qs_target'@'%';
+GRANT SELECT ON performance_schema.events_statements_history TO 'qs_sandbox'@'%';
+```
+
+이력은 도구 DB의 `querysentinel` 스키마에 있습니다. 업데이트 전에 `mysqldump`로 백업하세요. 스키마 변경은 앱이 뜰 때 Flyway가 적용합니다.
+
+## 9. 포트 정리
 
 | 서비스 | 로컬 포트 |
 |---|---:|
 | Frontend (Vite) | `5173` |
 | Backend (Spring Boot) | `8081` |
+| 배포 이미지 (`--profile app`) | `8080` |
 | 도구 MySQL | `3308` |
 | 샌드박스 MySQL | `3309` |
 | Ollama (`--profile llm`일 때만) | `11434` |
@@ -263,14 +305,14 @@ docker exec querysentinel-sandbox-mysql sh /sample-app/apply.sh restore-index
 
 ```yaml
 ports:
-  - "3309:3306"
+  - "127.0.0.1:3309:3306"
 ```
 
 ```properties
 spring.datasource.url=jdbc:mysql://localhost:3309/querysentinel?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
 ```
 
-## 9. MySQL 접속 확인
+## 10. MySQL 접속 확인
 
 ```powershell
 docker exec -it querysentinel-mysql mysql -uqs_app -p querysentinel

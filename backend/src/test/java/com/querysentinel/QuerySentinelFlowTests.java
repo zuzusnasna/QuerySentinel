@@ -1,6 +1,8 @@
 package com.querysentinel;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -133,6 +135,99 @@ class QuerySentinelFlowTests {
 			assertThat(impact.get("afterRows").asLong()).isEqualTo(10_000);
 		});
 		assertThat(verification.get("indexSizeBytes").asLong()).isGreaterThan(1_000_000);
+		assertThat(verification.get("writeBeforeMs").asDouble()).isPositive();
+		assertThat(verification.get("writeAfterMs").asDouble()).isPositive();
+		assertThat(verification.at("/report/rollbackDdl").asString()).startsWith("ALTER TABLE `orders` DROP INDEX `idx_orders_status");
+		assertThat(verification.at("/report/findings").toString()).contains("예상은 약 5행", "정렬 작업이 없어졌습니다");
+	}
+
+	@Test
+	void orAndCorrelatedSubqueryFixesAreVerified() throws Exception {
+		long or = register("or", "SELECT id, total_amount FROM orders WHERE order_no = '20260012345' OR total_amount = 1", List.of());
+		post("/api/queries/" + or + "/baseline", 200);
+		JsonNode merged = verify(suggestion(or, "OR_INDEXES"));
+		assertThat(merged.get("status").asString()).as(merged.toString()).isEqualTo("VERIFIED");
+		assertThat(merged.get("rowsImprovementPct").asDouble()).isGreaterThan(99);
+
+		long subquery = register("subquery",
+				"SELECT p.id, (SELECT COUNT(*) FROM order_items i WHERE i.product_id = p.id AND i.quantity > 1) AS sold, "
+						+ "(SELECT MAX(i.unit_price) FROM order_items i WHERE i.product_id = p.id) AS top FROM products p WHERE p.id <= 3",
+				List.of());
+		post("/api/queries/" + subquery + "/baseline", 200);
+		JsonNode joined = verify(suggestion(subquery, "JOIN_SUBQUERY"));
+		assertThat(joined.get("status").asString()).as(joined.toString()).isEqualTo("VERIFIED");
+		assertThat(joined.get("resultEquivalent").asBoolean()).isTrue();
+		assertThat(joined.at("/after/rowsPartial").asBoolean()).isTrue();
+		assertThat(joined.get("rowsImprovementPct").isNull()).isTrue();
+	}
+
+	@Test
+	void slowestParameterSetIsMeasuredAndShown() throws Exception {
+		long id = send(MockMvcRequestBuilders.post("/api/queries"), Map.of("name", "sets", "sql",
+				"SELECT COUNT(*) FROM orders WHERE user_id <= ?", "params", List.of(1), "moreParams", List.of(List.of(15000))),
+				201)
+			.get("id")
+			.asLong();
+		post("/api/queries/" + id + "/baseline", 200);
+		JsonNode check = post("/api/queries/" + id + "/check", 200);
+		assertThat(check.get("variants")).hasSize(2);
+		assertThat(check.at("/variants/1/params/0").asInt()).isEqualTo(15000);
+		assertThat(get("/api/queries/" + id + "/comparison").at("/baseline/rowsExamined").asLong()).isGreaterThan(100_000);
+		assertThat(get("/api/queries/" + id + "/comparison").get("sql").asString()).endsWith("15000");
+		assertThat(get("/api/queries/" + id + "/history").at("/0/rowsExamined").asLong()).isGreaterThan(100_000);
+		send(MockMvcRequestBuilders.post("/api/queries"), Map.of("name", "same", "sql",
+				"SELECT id FROM orders WHERE id = ?", "params", List.of(1), "moreParams", List.of(List.of(1))), 400);
+	}
+
+	@Test
+	void ddlIsTriedInSandboxBeforeItHappens() throws Exception {
+		long id = register("recent", RECENT_ORDERS, List.of(1234));
+		String before = MySqlContainers.rootSql("SHOW INDEX FROM sample.orders");
+		JsonNode result = experiment("ddl", Map.of("ddl", "DROP INDEX idx_orders_user_created ON orders"));
+		assertThat(result.get("status").asString()).as(result.toString()).isEqualTo("DONE");
+		assertThat(result.at("/impacts/0/queryId").asLong()).isEqualTo(id);
+		assertThat(result.at("/impacts/0/status").asString()).isEqualTo("FAIL");
+		assertThat(result.at("/impacts/0/reasons").toString()).contains("조회 행 수", "idx_orders_created");
+		assertThat(result.get("indexSizeBytes").asLong()).isNegative();
+		assertThat(MySqlContainers.rootSql("SHOW INDEX FROM sample.orders")).isEqualTo(before);
+
+		JsonNode broken = experiment("ddl", Map.of("ddl", "ALTER TABLE orders DROP COLUMN total_amount"));
+		assertThat(broken.at("/impacts/0/reasons/0").asString()).contains("실행하지 못했습니다", "total_amount");
+		JsonNode missing = experiment("ddl", Map.of("ddl", "DROP INDEX no_such_index ON orders"));
+		assertThat(missing.get("status").asString()).isEqualTo("FAILED");
+		assertThat(MySqlContainers.rootSql("SHOW DATABASES LIKE 'sandbox%'")).isEmpty();
+
+		send(MockMvcRequestBuilders.post("/api/experiments/ddl"), Map.of("ddl", "DROP TABLE orders"), 400);
+		send(MockMvcRequestBuilders.post("/api/experiments/ddl"), Map.of("ddl", "DROP INDEX a ON no_such"), 400);
+		send(MockMvcRequestBuilders.post("/api/experiments/ddl"), Map.of("ddl", "DROP INDEX a ON users"), 409);
+	}
+
+	@Test
+	void slowQueryIsNotRepeatedMoreThanNeeded() throws Exception {
+		long id = register("slow", "SELECT COUNT(*) FROM products a JOIN products b ON a.price + b.price > ? AND a.name <> b.name", List.of(-1));
+		JsonNode baseline = post("/api/queries/" + id + "/baseline", 200);
+		double spent = baseline.get("execTimeMs").asDouble() * (baseline.get("sampleCount").asInt() - 1);
+		assertThat(spent).isLessThan(4000);
+		assertThat(baseline.get("sampleCount").asInt()).isBetween(1, 5);
+	}
+
+	@Test
+	void growthShowsWhichQueriesSlowDown() throws Exception {
+		long stable = register("by id", "SELECT name FROM products WHERE id = 5", List.of());
+		long scan = register("scan", "SELECT COUNT(*) FROM products WHERE name LIKE '%9'", List.of());
+		JsonNode result = experiment("growth", Map.of("factor", 3));
+		assertThat(result.get("status").asString()).as(result.toString()).isEqualTo("DONE");
+		for (JsonNode impact : result.get("impacts")) {
+			long expected = impact.get("queryId").asLong() == scan ? impact.get("beforeRows").asLong() * 3 : 1;
+			assertThat(impact.get("afterRows").asLong()).as(impact.toString()).isEqualTo(expected);
+		}
+		assertThat(result.get("impacts")).hasSize(2).anyMatch(impact -> impact.get("queryId").asLong() == stable);
+		send(MockMvcRequestBuilders.post("/api/experiments/growth"), Map.of("factor", 100), 400);
+	}
+
+	private JsonNode experiment(String kind, Object body) throws Exception {
+		long id = send(MockMvcRequestBuilders.post("/api/experiments/" + kind), body, 202).get("id").asLong();
+		return await("/api/experiments/" + id);
 	}
 
 	@Test
@@ -157,7 +252,9 @@ class QuerySentinelFlowTests {
 			.satisfies(index -> {
 				assertThat(index.get("name").asString()).isEqualTo("idx_order_items_order");
 				assertThat(index.get("coveredBy").asString()).isEqualTo("idx_order_items_order_product");
-				assertThat(index.get("dropDdl").asString())
+				assertThat(index.at("/cleanup/hideDdl").asString())
+					.isEqualTo("ALTER TABLE `order_items` ALTER INDEX `idx_order_items_order` INVISIBLE");
+				assertThat(index.at("/cleanup/dropDdl").asString())
 					.isEqualTo("ALTER TABLE `order_items` DROP INDEX `idx_order_items_order`");
 			});
 	}
@@ -253,15 +350,19 @@ class QuerySentinelFlowTests {
 
 	private JsonNode verify(JsonNode suggestion) throws Exception {
 		long id = post("/api/suggestions/" + suggestion.get("id").asLong() + "/verify", 202).get("id").asLong();
+		return await("/api/verifications/" + id);
+	}
+
+	private JsonNode await(String path) throws Exception {
 		long deadline = System.currentTimeMillis() + 60_000;
 		while (System.currentTimeMillis() < deadline) {
-			JsonNode verification = get("/api/verifications/" + id);
-			if (!List.of("PENDING", "RUNNING").contains(verification.get("status").asString())) {
-				return verification;
+			JsonNode job = get(path);
+			if (!List.of("PENDING", "RUNNING").contains(job.get("status").asString())) {
+				return job;
 			}
 			Thread.sleep(200);
 		}
-		throw new AssertionError("verification did not finish");
+		throw new AssertionError(path + " did not finish");
 	}
 
 	private String state(long id) throws Exception {
@@ -287,7 +388,7 @@ class QuerySentinelFlowTests {
 	}
 
 	private MockHttpServletResponse call(MockHttpServletRequestBuilder request, int status) throws Exception {
-		MockHttpServletResponse response = mvc.perform(request).andReturn().getResponse();
+		MockHttpServletResponse response = mvc.perform(request.with(user("admin")).with(csrf())).andReturn().getResponse();
 		response.setCharacterEncoding("UTF-8");
 		assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(status);
 		return response;

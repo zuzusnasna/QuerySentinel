@@ -58,7 +58,7 @@ final class CacheRule {
 		String expected = String.format(Locale.ROOT,
 				"캐시가 맞으면 호출마다 DB 시간 %.1fms와 %,d행 읽기가 사라집니다. 실제 효과는 적중률에 달려 있어 샌드박스로 검증하지 않습니다.",
 				current.getExecTimeMs(), current.getRowsExamined());
-		return Optional.of(new Draft("CACHE_RESULT", Type.CACHE, null, null, guide, rationale, expected));
+		return Optional.of(new Draft("CACHE_RESULT", Type.CACHE, null, null, guide, rationale, expected, null));
 	}
 
 	private static String hash(String sql) {

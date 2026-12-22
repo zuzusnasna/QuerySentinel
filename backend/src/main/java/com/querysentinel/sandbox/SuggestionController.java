@@ -2,6 +2,7 @@ package com.querysentinel.sandbox;
 
 import com.querysentinel.advisor.Suggestion;
 import com.querysentinel.advisor.SuggestionService;
+import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.MeasurementRepository;
 import com.querysentinel.measure.MeasurementResponse;
 import com.querysentinel.measure.PlanRow;
@@ -59,25 +60,35 @@ class SuggestionController {
 
 	private SuggestionResponse toResponse(Suggestion s) {
 		VerificationResponse verification = verifications.findFirstBySuggestionIdOrderByIdDesc(s.getId())
-			.map(this::toResponse)
+			.map(latest -> toResponse(s, latest))
 			.orElse(null);
 		return new SuggestionResponse(s.getId(), s.getRuleCode(), s.getType(), s.getDdl(), s.getRewrittenSql(),
-				s.getCacheGuide(), s.getRationale(), s.getExpectedImprovement(), s.getEvidence(), s.getGuardStatus(),
-				s.getGuardReason(), s.getCreatedAt(), verification);
+				s.getCacheGuide(), s.getRationale(), s.getExpectedImprovement(), s.getPredictedRows(), s.getEvidence(),
+				s.getGuardStatus(), s.getGuardReason(), s.getCreatedAt(), verification);
 	}
 
-	private VerificationResponse toResponse(Verification v) {
-		return new VerificationResponse(v.getId(), v.getSuggestionId(), v.getStatus(), measurement(v.getBeforeId()),
-				measurement(v.getAfterId()), v.getTimeImprovementPct(), v.getRowsImprovementPct(),
-				v.getResultEquivalent(), v.getImpacts(), v.getIndexSizeBytes(), v.getMessage(), v.getCreatedAt(), v.getFinishedAt());
+	private VerificationResponse toResponse(Verification verification) {
+		return toResponse(suggestions.get(verification.getSuggestionId()), verification);
 	}
 
-	private MeasurementResponse measurement(Long id) {
-		return id == null ? null : measurements.findById(id).map(MeasurementResponse::from).orElse(null);
+	private VerificationResponse toResponse(Suggestion suggestion, Verification v) {
+		Measurement before = measurement(v.getBeforeId());
+		Measurement after = measurement(v.getAfterId());
+		boolean measured = before != null && after != null;
+		return new VerificationResponse(v.getId(), v.getSuggestionId(), v.getStatus(),
+				measured ? MeasurementResponse.from(before) : null, measured ? MeasurementResponse.from(after) : null,
+				v.getTimeImprovementPct(), v.getRowsImprovementPct(), v.getResultEquivalent(), v.getImpacts(),
+				v.getIndexSizeBytes(), v.getWriteBeforeMs(), v.getWriteAfterMs(),
+				measured ? VerificationReport.of(suggestion, v, before, after) : null, v.getMessage(), v.getCreatedAt(),
+				v.getFinishedAt());
+	}
+
+	private Measurement measurement(Long id) {
+		return id == null ? null : measurements.findById(id).orElse(null);
 	}
 
 	record SuggestionResponse(long id, String ruleCode, Suggestion.Type type, String ddl, String rewrittenSql,
-			String cacheGuide, String rationale, String expectedImprovement, List<PlanRow> evidence,
+			String cacheGuide, String rationale, String expectedImprovement, Long predictedRows, List<PlanRow> evidence,
 			Suggestion.GuardStatus guardStatus, String guardReason, LocalDateTime createdAt,
 			VerificationResponse verification) {
 	}

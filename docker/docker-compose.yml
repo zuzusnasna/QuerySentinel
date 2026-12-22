@@ -1,4 +1,39 @@
 services:
+  # 화면과 API. `--profile app`을 붙였을 때만 빌드하고 띄운다(개발 중에는 IDE와 Vite로 실행).
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: querysentinel
+    container_name: querysentinel-app
+    profiles: ["app"]
+    restart: unless-stopped
+    environment:
+      QS_PASSWORD: ${QS_PASSWORD:?Set QS_PASSWORD in .env}
+      QS_CHECK_CRON: ${QS_CHECK_CRON:-0 7 * * * *}
+      QS_ALERT_WEBHOOK_URL: ${QS_ALERT_WEBHOOK_URL:-}
+      QS_BASE_URL: ${QS_BASE_URL:-http://localhost:8080}
+      QS_RETENTION_DAYS: ${QS_RETENTION_DAYS:-90}
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/querysentinel?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      QS_TARGET_URL: ${QS_TARGET_URL:-jdbc:mysql://sandbox-mysql:3306/sample?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+      QS_TARGET_SCHEMA: ${QS_TARGET_SCHEMA:-sample}
+      TARGET_MYSQL_PASSWORD: ${TARGET_MYSQL_PASSWORD:?Set TARGET_MYSQL_PASSWORD in .env}
+      QS_SANDBOX_URL: ${QS_SANDBOX_URL:-jdbc:mysql://sandbox-mysql:3306/?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+      SANDBOX_MYSQL_PASSWORD: ${SANDBOX_MYSQL_PASSWORD:?Set SANDBOX_MYSQL_PASSWORD in .env}
+      TZ: Asia/Seoul
+    ports:
+      - "${QS_BIND:-127.0.0.1}:${QS_PORT:-8080}:8081"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
   # 도구 자체가 쓰는 DB (쿼리 목록, 측정 결과, 수정안 이력 저장)
   mysql:
     image: mysql:8.4
@@ -11,11 +46,11 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
       TZ: Asia/Seoul
     ports:
-      - "3308:3306"
+      - "127.0.0.1:3308:3306"
     volumes:
       - querysentinel_mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot --password=\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot --password=\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -34,13 +69,13 @@ services:
       TARGET_MYSQL_PASSWORD: ${TARGET_MYSQL_PASSWORD:?Set TARGET_MYSQL_PASSWORD in .env}
       TZ: Asia/Seoul
     ports:
-      - "3309:3306"
+      - "127.0.0.1:3309:3306"
     volumes:
       - querysentinel_sandbox_mysql_data:/var/lib/mysql
       - ./sandbox-init:/docker-entrypoint-initdb.d:ro
       - ../sample-app:/sample-app:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot --password=\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot --password=\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -54,7 +89,7 @@ services:
     profiles: ["llm"]
     restart: unless-stopped
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     volumes:
       - querysentinel_ollama_data:/root/.ollama
 

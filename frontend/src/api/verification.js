@@ -1,1 +1,1 @@
-export const isInProgress = (verification) => ['PENDING', 'RUNNING'].includes(verification?.status)
+export const isInProgress = (job) => ['PENDING', 'RUNNING'].includes(job?.status)

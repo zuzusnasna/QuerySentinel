@@ -68,6 +68,11 @@ public class Verification {
 
 	private Long indexSizeBytes;
 
+	/** 인덱스를 더하기 전후에 1,000행을 넣는 시간. 잴 수 없는 테이블이면 null */
+	private Double writeBeforeMs;
+
+	private Double writeAfterMs;
+
 	private LocalDateTime createdAt = LocalDateTime.now();
 
 	private LocalDateTime finishedAt;
@@ -84,18 +89,22 @@ public class Verification {
 		this.beforeId = before.getId();
 		this.afterId = after.getId();
 		this.timeImprovementPct = improvement(before.getExecTimeMs(), after.getExecTimeMs());
-		this.rowsImprovementPct = improvement(before.getRowsExamined(), after.getRowsExamined());
+		this.rowsImprovementPct = before.isRowsPartial() || after.isRowsPartial() ? null
+				: improvement(before.getRowsExamined(), after.getRowsExamined());
 		this.resultEquivalent = resultEquivalent;
 		if (Boolean.FALSE.equals(resultEquivalent)) {
 			finish(Status.FAILED, "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.");
 			return;
 		}
 		boolean improved = timeImprovementPct >= MIN_IMPROVEMENT_PCT
-				|| (rowsImprovementPct >= MIN_IMPROVEMENT_PCT && timeImprovementPct > -MIN_IMPROVEMENT_PCT);
+				|| (rowsImprovementPct != null && rowsImprovementPct >= MIN_IMPROVEMENT_PCT && timeImprovementPct > -MIN_IMPROVEMENT_PCT);
 		finish(improved ? Status.VERIFIED : Status.NO_IMPROVEMENT, null);
 	}
 
-	void recordIndexCost(List<QueryImpact> impacts, long indexSizeBytes) {
+	void recordIndexCost(List<QueryImpact> impacts, long indexSizeBytes, Double writeBeforeMs,
+			Double writeAfterMs) {
+		this.writeBeforeMs = writeBeforeMs;
+		this.writeAfterMs = writeAfterMs;
 		this.impacts = impacts;
 		this.indexSizeBytes = indexSizeBytes;
 	}

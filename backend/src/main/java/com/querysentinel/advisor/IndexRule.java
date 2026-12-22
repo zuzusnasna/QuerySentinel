@@ -3,9 +3,9 @@ package com.querysentinel.advisor;
 import com.querysentinel.advisor.Suggestion.Type;
 import com.querysentinel.advisor.TableUsage.SortColumn;
 import com.querysentinel.measure.IndexInfo;
-import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.PlanRow;
 import com.querysentinel.measure.TableInfo;
+import com.querysentinel.query.SelectParser;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -43,7 +43,8 @@ final class IndexRule {
 					String.format("기준 측정 때 이 쿼리가 쓰던 인덱스 %s(%s)가 지금은 %s 테이블에 없습니다. 같은 정의로 다시 만듭니다.",
 							index.name(), String.join(", ", index.columns()), index.table()),
 					String.format(Locale.ROOT, "기준 측정값(%.2fms, %,d행 조회) 수준으로 돌아갈 것으로 예상합니다.",
-							input.baseline().getExecTimeMs(), input.baseline().getRowsExamined())));
+							input.baseline().getExecTimeMs(), input.baseline().getRowsExamined()),
+					input.baseline().getRowsExamined()));
 		}
 		return drafts;
 	}
@@ -58,9 +59,11 @@ final class IndexRule {
 			boolean driving = isDriving(input.current().getPlan(), row);
 			candidate(input.schema().get(usage.table), usage, driving).ifPresent(columns -> {
 				String ddl = IndexDdl.create(input.schema().get(usage.table), columns);
+				boolean sorted = usage.range.isEmpty() && !usage.sort.isEmpty();
+				Long predicted = RowPrediction.rows(input, SelectParser.parse(input.sql()).select(), sorted);
 				drafts.add(new Draft("ADD_INDEX", Type.INDEX, ddl, null, null,
 						reason(usage, row, columns, driving) + " 인덱스가 늘면 이 테이블의 쓰기 비용과 디스크 사용량도 늘어납니다.",
-						expected(input.current())));
+						RowPrediction.describe(input, predicted), predicted));
 			});
 		}
 		return drafts;
@@ -139,11 +142,6 @@ final class IndexRule {
 
 	private static String formatRows(Long rows) {
 		return rows == null ? "?" : String.format(Locale.ROOT, "%,d", rows);
-	}
-
-	static String expected(Measurement current) {
-		return String.format(Locale.ROOT, "지금은 %,d행을 읽어 %,d행을 돌려줍니다. 읽는 행 수가 줄어드는 폭은 샌드박스 검증으로 확인하세요.",
-				current.getRowsExamined(), current.getRowsReturned());
 	}
 
 }

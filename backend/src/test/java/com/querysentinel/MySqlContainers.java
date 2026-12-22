@@ -11,6 +11,8 @@ import org.testcontainers.utility.MountableFile;
 /** 도구 DB와 샌드박스 DB. 샌드박스는 저장소의 초기화 스크립트와 샘플 데이터를 그대로 쓴다. */
 final class MySqlContainers {
 
+	static final String PASSWORD = "test-password-1";
+
 	private static final MySQLContainer TOOL = new MySQLContainer("mysql:8.4").withDatabaseName("querysentinel");
 
 	private static final GenericContainer<?> SANDBOX = new GenericContainer<>("mysql:8.4").withExposedPorts(3306)
@@ -32,6 +34,7 @@ final class MySqlContainers {
 
 	static void register(DynamicPropertyRegistry registry) {
 		String sandboxUrl = "jdbc:mysql://" + SANDBOX.getHost() + ":" + SANDBOX.getMappedPort(3306);
+		registry.add("querysentinel.password", () -> PASSWORD);
 		registry.add("spring.datasource.url", TOOL::getJdbcUrl);
 		registry.add("spring.datasource.username", TOOL::getUsername);
 		registry.add("spring.datasource.password", TOOL::getPassword);

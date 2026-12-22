@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.Valid;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,8 +29,7 @@ class QueryController {
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	QueryResponse register(@Valid @RequestBody RegisterRequest request) {
-		List<Object> params = request.params() == null ? List.of() : request.params();
-		return QueryResponse.from(service.register(request.name(), request.sql(), params));
+		return QueryResponse.from(service.register(request.name(), request.sql(), request.paramSets()));
 	}
 
 	@GetMapping
@@ -49,15 +49,26 @@ class QueryController {
 	}
 
 	record RegisterRequest(@NotBlank @Size(max = 100) String name, @NotBlank @Size(max = 20000) String sql,
-			List<Object> params) {
+			List<Object> params, @Size(max = 4) List<List<Object>> moreParams) {
+
+		/** params가 대표 세트이고, moreParams는 같은 쿼리를 추가로 재 볼 값이다. */
+		List<List<Object>> paramSets() {
+			List<List<Object>> sets = new ArrayList<>();
+			sets.add(params == null ? List.of() : params);
+			if (moreParams != null) {
+				moreParams.forEach(set -> sets.add(set == null ? List.of() : set));
+			}
+			return sets;
+		}
+
 	}
 
 	record QueryResponse(long id, String name, String sql, List<Object> params, String executableSql,
-			LocalDateTime createdAt) {
+			int variantCount, LocalDateTime createdAt) {
 
 		static QueryResponse from(MonitoredQuery query) {
 			return new QueryResponse(query.getId(), query.getName(), query.getSqlText(), query.getParams(),
-					query.getExecutableSql(), query.getCreatedAt());
+					query.getExecutableSql(), query.variants().size(), query.getCreatedAt());
 		}
 
 	}

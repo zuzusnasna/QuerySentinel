@@ -10,12 +10,24 @@ import com.querysentinel.measure.MeasurementRepository;
 import com.querysentinel.measure.QueryMeasurer;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.springframework.stereotype.Service;
 
 @Service
 public class CheckService {
+
+	private static final Comparator<Measurement> SLOWEST = Comparator.comparingDouble(Measurement::getExecTimeMs);
+
+	/** 판정이 같으면 기준이 더 느린 세트를 고른다. 점검할 때마다 대표가 바뀌지 않게 하기 위해서다. */
+	private static final Comparator<Outcome> WORST = Comparator
+		.comparing((Outcome outcome) -> outcome.verdict().status())
+		.thenComparing(Outcome::baseline, SLOWEST);
 
 	private final QueryService queries;
 
@@ -31,6 +43,9 @@ public class CheckService {
 
 	private final String targetSchema;
 
+	/** 측정이 겹치면 서로 느려져 회귀처럼 보이므로 한 번에 하나만 잰다. */
+	private final ReentrantLock measuring = new ReentrantLock();
+
 	CheckService(QueryService queries, QueryMeasurer measurer, RegressionJudge judge,
 			MeasurementRepository measurements, CheckResultRepository checks, SqlDatabase targetDatabase,
 			QsProperties properties) {
@@ -43,62 +58,116 @@ public class CheckService {
 		this.targetSchema = properties.target().schema();
 	}
 
+	/** 모든 파라미터 세트를 재고 가장 느린 것을 돌려준다. 하나라도 실패하면 아무것도 저장하지 않는다. */
 	public Measurement measureBaseline(long queryId) {
 		MonitoredQuery query = queries.get(queryId);
+		measuring.lock();
 		try {
-			return measurements.save(measureOnce(query, Kind.BASELINE));
+			List<Measurement> measured = IntStream.range(0, query.variants().size())
+				.mapToObj(variant -> measureOnce(query, variant, Kind.BASELINE))
+				.toList();
+			return measurements.saveAll(measured).stream().max(SLOWEST).orElseThrow();
 		}
 		catch (MeasurementFailedException e) {
 			throw ApiException.conflict("기준을 측정하지 못했습니다: " + e.getMessage());
+		}
+		finally {
+			measuring.unlock();
 		}
 	}
 
 	public CheckResult check(long queryId) {
 		MonitoredQuery query = queries.get(queryId);
-		Measurement baseline = measurements.findFirstByQueryIdAndKindOrderByIdDesc(queryId, Kind.BASELINE)
-			.orElseThrow(() -> ApiException.conflict("기준 측정이 없습니다. 먼저 기준을 측정하세요."));
-		return check(query, baseline);
+		List<Measurement> baselines = measurements.findLatest(Kind.BASELINE, List.of(queryId));
+		if (baselines.isEmpty()) {
+			throw ApiException.conflict("기준 측정이 없습니다. 먼저 기준을 측정하세요.");
+		}
+		measuring.lock();
+		try {
+			return check(query, baselines);
+		}
+		finally {
+			measuring.unlock();
+		}
 	}
 
 	/** 기준이 있는 쿼리만 점검한다. 하나가 실행에 실패해도 나머지는 계속 점검한다. */
 	public List<CheckResult> checkAll() {
-		List<CheckResult> results = new ArrayList<>();
-		for (MonitoredQuery query : queries.findAll()) {
-			measurements.findFirstByQueryIdAndKindOrderByIdDesc(query.getId(), Kind.BASELINE)
-				.ifPresent(baseline -> results.add(check(query, baseline)));
+		if (!measuring.tryLock()) {
+			throw ApiException.conflict("다른 점검이 진행 중입니다. 끝난 뒤 다시 실행하세요.");
 		}
-		return results;
+		try {
+			return checkEach();
+		}
+		finally {
+			measuring.unlock();
+		}
 	}
 
-	private CheckResult check(MonitoredQuery query, Measurement baseline) {
+	private List<CheckResult> checkEach() {
+		List<MonitoredQuery> all = queries.findAll();
+		Map<Long, List<Measurement>> baselines = measurements
+			.findLatest(Kind.BASELINE, all.stream().map(MonitoredQuery::getId).toList())
+			.stream()
+			.collect(Collectors.groupingBy(Measurement::getQueryId));
+		return all.stream()
+			.filter(query -> baselines.containsKey(query.getId()))
+			.map(query -> check(query, baselines.get(query.getId())))
+			.toList();
+	}
+
+	/** 파라미터 세트를 모두 점검하고 가장 나쁜 것으로 판정한다. */
+	private CheckResult check(MonitoredQuery query, List<Measurement> baselines) {
+		List<CheckResult> past = checks.findTop30ByQueryIdOrderByIdDesc(query.getId());
+		List<Outcome> outcomes = baselines.stream().map(baseline -> checkVariant(query, baseline, past)).toList();
+		Outcome worst = outcomes.stream().max(WORST).orElseThrow();
+		Long currentId = worst.current() == null ? null : measurements.save(worst.current()).getId();
+		return checks.save(new CheckResult(query.getId(), worst.baseline().getId(), currentId,
+				worst.baseline().getVariant(), worst.verdict(),
+				outcomes.stream().map(outcome -> outcome.toResult(query)).toList()));
+	}
+
+	private Outcome checkVariant(MonitoredQuery query, Measurement baseline, List<CheckResult> past) {
+		int variant = baseline.getVariant();
+		List<Double> pastRatios = past.stream()
+			.filter(check -> check.getCheckedAt().isAfter(baseline.getMeasuredAt()))
+			.flatMap(check -> check.variantResult(variant).stream())
+			.map(VariantResult::pureTimeRatio)
+			.filter(Objects::nonNull)
+			.toList();
 		try {
-			Measurement current = measureOnce(query, Kind.CURRENT);
-			if (isSlowOnlyByTime(baseline, current)) {
+			Measurement current = measureOnce(query, variant, Kind.CURRENT);
+			Verdict verdict = judge.judge(baseline, current, pastRatios);
+			if (verdict.isSlowOnlyByTime()) {
 				// 순간적인 부하를 회귀로 알리지 않도록 한 번 더 재고 빠른 쪽을 쓴다
-				Measurement again = measureOnce(query, Kind.CURRENT);
-				current = again.getExecTimeMs() < current.getExecTimeMs() ? again : current;
+				Measurement again = measureOnce(query, variant, Kind.CURRENT);
+				if (again.getExecTimeMs() < current.getExecTimeMs()) {
+					current = again;
+					verdict = judge.judge(baseline, again, pastRatios);
+				}
 			}
-			current = measurements.save(current);
-			return checks.save(new CheckResult(query.getId(), baseline.getId(), current.getId(),
-					judge.judge(baseline, current)));
+			return new Outcome(baseline, current, verdict);
 		}
 		catch (MeasurementFailedException e) {
-			Verdict failed = new Verdict(Status.FAIL, List.of("쿼리를 실행하지 못했습니다: " + e.getMessage()), null, null,
-					false);
-			return checks.save(new CheckResult(query.getId(), baseline.getId(), null, failed));
+			return new Outcome(baseline, null, Verdict.notExecutable(e.getMessage()));
 		}
 	}
 
-	/** 실행 계획과 조회 행 수는 그대로인데 시간만 느려졌는지 */
-	private boolean isSlowOnlyByTime(Measurement baseline, Measurement current) {
-		Verdict verdict = judge.judge(baseline, current);
-		return verdict.status() != Status.OK && !verdict.planChanged()
-				&& current.getRowsExamined() <= baseline.getRowsExamined();
+	private Measurement measureOnce(MonitoredQuery query, int variant, Kind kind) {
+		return new Measurement(query.getId(), variant, kind,
+				measurer.measure(targetDatabase, targetSchema, query.sql(variant)));
 	}
 
-	private Measurement measureOnce(MonitoredQuery query, Kind kind) {
-		return new Measurement(query.getId(), kind,
-				measurer.measure(targetDatabase, targetSchema, query.getExecutableSql()));
+	/** @param current 실행하지 못했으면 null */
+	private record Outcome(Measurement baseline, Measurement current, Verdict verdict) {
+
+		VariantResult toResult(MonitoredQuery query) {
+			return new VariantResult(baseline.getVariant(), query.variants().get(baseline.getVariant()).params(),
+					verdict.status(), verdict.planChanged(), baseline.getExecTimeMs(),
+					current == null ? null : current.getExecTimeMs(), baseline.getRowsExamined(),
+					current == null ? null : current.getRowsExamined());
+		}
+
 	}
 
 }

@@ -1,14 +1,15 @@
-import { Link } from 'react-router'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
 import { isInProgress } from '../api/verification.js'
-import { formatBytes, formatCount, formatImprovement, formatMs } from '../format.js'
+import { formatImprovement } from '../format.js'
 import BeforeAfterBars from './BeforeAfterBars.jsx'
 import CodeBlock from './CodeBlock.jsx'
 import { ErrorMessage } from './Feedback.jsx'
+import ImpactTable from './ImpactTable.jsx'
 import PlanComparison from './PlanComparison.jsx'
 import PlanTable from './PlanTable.jsx'
-import StateBadge, { Badge } from './StateBadge.jsx'
+import { Badge } from './StateBadge.jsx'
+import StorageCost from './StorageCost.jsx'
 import { RESULTS, suggestionTitle } from '../suggestions.js'
 
 export default function SuggestionCard({ suggestion }) {
@@ -52,7 +53,7 @@ export default function SuggestionCard({ suggestion }) {
 }
 
 function Verification({ verification }) {
-  const { before, after, message, resultEquivalent, impacts, indexSizeBytes, status } = verification
+  const { before, after, message, resultEquivalent, impacts, report, status } = verification
   const labels = { beforeLabel: '적용 전', afterLabel: '적용 후' }
   return (
     <section className="verification" aria-label="샌드박스 검증 결과">
@@ -74,41 +75,31 @@ function Verification({ verification }) {
           <PlanComparison before={before} after={after} {...labels} />
         </>
       )}
+      {report && (
+        <div className="split">
+          <Points title="실측으로 확인한 점" points={report.findings} />
+          <Points title="적용하기 전에" points={report.cautions} />
+        </div>
+      )}
       {resultEquivalent && <p className="muted">재작성한 쿼리가 원래 쿼리와 같은 행을 돌려주는 것을 확인했습니다. 행 순서는 비교하지 않습니다.</p>}
-      {indexSizeBytes != null && <p>이 인덱스는 디스크를 약 <strong>{formatBytes(indexSizeBytes)}</strong> 더 씁니다. 쓰기 속도에 주는 영향은 재지 않았습니다.</p>}
-      {impacts && <Impacts impacts={impacts} />}
+      <StorageCost {...verification} />
+      {report?.rollbackDdl && <CodeBlock label="되돌릴 때 쓸 DDL" code={`${report.rollbackDdl};`} />}
+      {impacts?.length === 0 && <p className="muted">같은 테이블만 쓰는 다른 감시 쿼리가 없어 영향을 비교하지 않았습니다.</p>}
+      {impacts?.length > 0 && (
+        <>
+          <ImpactTable impacts={impacts} caption="같은 테이블을 쓰는 다른 쿼리에 준 영향" />
+          <p className="muted">실행 계획과 조회 행 수가 그대로면 시간 차이는 측정 오차로 보고 정상으로 표시합니다.</p>
+        </>
+      )}
     </section>
   )
 }
 
-function Impacts({ impacts }) {
-  if (impacts.length === 0) return <p className="muted">같은 테이블만 쓰는 다른 감시 쿼리가 없어 영향을 비교하지 않았습니다.</p>
+function Points({ title, points }) {
   return (
-    <>
-      <div className="table-scroll">
-        <table className="stack">
-          <caption>같은 테이블을 쓰는 다른 쿼리에 준 영향</caption>
-          <thead>
-            <tr>
-              <th scope="col">쿼리</th>
-              <th scope="col">판정</th>
-              <th scope="col" className="number">시간</th>
-              <th scope="col" className="number">조회 행</th>
-            </tr>
-          </thead>
-          <tbody>
-            {impacts.map((impact) => (
-              <tr key={impact.queryId}>
-                <td data-label="쿼리"><Link to={`/queries/${impact.queryId}`}>{impact.name}</Link></td>
-                <td data-label="판정"><StateBadge state={impact.status} /></td>
-                <td data-label="시간" className="number">{formatMs(impact.beforeMs)} → {formatMs(impact.afterMs)}</td>
-                <td data-label="조회 행" className="number">{formatCount(impact.beforeRows)} → {formatCount(impact.afterRows)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="muted">실행 계획과 조회 행 수가 그대로면 시간 차이는 측정 오차로 보고 정상으로 표시합니다.</p>
-    </>
+    <div>
+      <h4>{title}</h4>
+      <ul className="points">{points.map((point) => <li key={point}>{point}</li>)}</ul>
+    </div>
   )
 }

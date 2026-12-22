@@ -1,8 +1,9 @@
 package com.querysentinel.advisor;
 
+import com.querysentinel.common.DdlSyntax;
 import com.querysentinel.query.InvalidSqlException;
 import com.querysentinel.query.SelectParser;
-import java.util.Locale;
+import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -14,19 +15,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class SuggestionGuard {
 
-	private static final String NAME = "(?:`[A-Za-z0-9_$]+`|[A-Za-z0-9_$]+)";
-
-	private static final String COLUMN = NAME + "(?:\\s*\\(\\s*\\d+\\s*\\))?(?:\\s+(?:ASC|DESC))?";
-
-	private static final String COLUMNS = "\\(\\s*" + COLUMN + "(?:\\s*,\\s*" + COLUMN + ")*\\s*\\)";
-
-	private static final Pattern CREATE_INDEX = Pattern
-		.compile("CREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+" + NAME + "\\s+ON\\s+(" + NAME + ")\\s*" + COLUMNS,
-				Pattern.CASE_INSENSITIVE);
-
-	private static final Pattern ADD_INDEX = Pattern
-		.compile("ALTER\\s+TABLE\\s+(" + NAME + ")\\s+ADD\\s+(?:UNIQUE\\s+)?INDEX\\s+" + NAME + "\\s*" + COLUMNS,
-				Pattern.CASE_INSENSITIVE);
+	private static final Pattern ALTER_ADD_INDEX = DdlSyntax.alterTable(DdlSyntax.ADD_INDEX);
 
 	/** @return 거부 사유. 통과하면 null */
 	public String check(String originalSql, String ddl, String rewrittenSql) {
@@ -54,11 +43,12 @@ public class SuggestionGuard {
 		return null;
 	}
 
-	private String indexedTable(String ddl) {
-		for (Pattern pattern : new Pattern[] { CREATE_INDEX, ADD_INDEX }) {
+	/** 인덱스를 추가하는 문장이면 그 테이블 이름, 아니면 null */
+	public String indexedTable(String ddl) {
+		for (Pattern pattern : List.of(DdlSyntax.CREATE_INDEX, ALTER_ADD_INDEX)) {
 			Matcher matcher = pattern.matcher(ddl.strip());
 			if (matcher.matches()) {
-				return matcher.group(1).replace("`", "").toLowerCase(Locale.ROOT);
+				return DdlSyntax.tableName(matcher.group(1));
 			}
 		}
 		return null;

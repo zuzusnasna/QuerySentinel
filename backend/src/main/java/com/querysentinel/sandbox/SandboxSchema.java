@@ -15,9 +15,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** 검증마다 쓰는 임시 스키마(sandbox_번호)를 만들고 지운다. 대상 스키마에서는 읽기만 한다. */
+/** 작업마다 쓰는 임시 스키마(sandbox_이름)를 만들고 지운다. 대상 스키마에서는 읽기만 한다. */
 @Component
-class SandboxSchema {
+public class SandboxSchema {
 
 	private static final Logger log = LoggerFactory.getLogger(SandboxSchema.class);
 
@@ -35,8 +35,9 @@ class SandboxSchema {
 		this.maxCloneRows = properties.sandbox().maxCloneRows();
 	}
 
-	String create(long verificationId, Collection<String> tables) throws SQLException {
-		String schema = PREFIX + verificationId;
+	/** @param key 스키마 이름 뒤에 붙는 작업 구분자. 검증은 숫자, 실험은 e와 숫자 */
+	public String create(String key, Collection<String> tables) throws SQLException {
+		String schema = PREFIX + key;
 		try (Connection connection = database.open(); Statement statement = connection.createStatement()) {
 			for (String table : tables) {
 				requireCloneable(connection, table);
@@ -46,7 +47,7 @@ class SandboxSchema {
 			for (String table : tables) {
 				String source = quote(sourceSchema) + "." + quote(table);
 				String copy = quote(schema) + "." + quote(table);
-				String columns = storedColumns(connection, table);
+				String columns = String.join(", ", RowMultiplier.storedColumns(connection, sourceSchema, table));
 				statement.execute("CREATE TABLE " + copy + " LIKE " + source);
 				statement.execute("INSERT INTO " + copy + " (" + columns + ") SELECT " + columns + " FROM " + source);
 			}
@@ -55,7 +56,7 @@ class SandboxSchema {
 		return schema;
 	}
 
-	void applyDdl(String schema, String ddl, Collection<String> tables) throws SQLException {
+	public void applyDdl(String schema, String ddl, Collection<String> tables) throws SQLException {
 		try (Connection connection = database.open(); Statement statement = connection.createStatement()) {
 			connection.setCatalog(schema);
 			statement.execute(ddl);
@@ -64,7 +65,7 @@ class SandboxSchema {
 	}
 
 	/** 테이블들의 보조 인덱스 크기 합. 통계 캐시를 끄고 읽는다. */
-	long indexBytes(String schema) throws SQLException {
+	public long indexBytes(String schema) throws SQLException {
 		try (Connection connection = database.open(); Statement statement = connection.createStatement()) {
 			statement.execute("SET SESSION information_schema_stats_expiry = 0");
 			try (ResultSet rs = statement.executeQuery(
@@ -75,8 +76,8 @@ class SandboxSchema {
 		}
 	}
 
-	void drop(long verificationId) {
-		dropSchema(PREFIX + verificationId);
+	void drop(String key) {
+		dropSchema(PREFIX + key);
 	}
 
 	/** 서버가 검증 도중 꺼졌을 때 남은 임시 스키마를 지운다. */
@@ -92,7 +93,7 @@ class SandboxSchema {
 		catch (SQLException e) {
 			log.warn("남은 샌드박스 스키마를 확인하지 못했습니다.", e);
 		}
-		leftovers.stream().filter(name -> name.matches(PREFIX + "\\d+")).forEach(this::dropSchema);
+		leftovers.stream().filter(name -> name.matches(PREFIX + "e?\\d+")).forEach(this::dropSchema);
 	}
 
 	private void dropSchema(String schema) {
@@ -122,29 +123,12 @@ class SandboxSchema {
 		}
 	}
 
-	/** 생성 컬럼에는 값을 넣을 수 없어 뺀다. */
-	private String storedColumns(Connection connection, String table) throws SQLException {
-		String sql = "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
-				+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND GENERATION_EXPRESSION = '' ORDER BY ORDINAL_POSITION";
-		List<String> columns = new ArrayList<>();
-		try (PreparedStatement statement = connection.prepareStatement(sql)) {
-			statement.setString(1, sourceSchema);
-			statement.setString(2, table);
-			try (ResultSet rs = statement.executeQuery()) {
-				while (rs.next()) {
-					columns.add(quote(rs.getString(1)));
-				}
-			}
-		}
-		return String.join(", ", columns);
-	}
-
 	private void analyze(Statement statement, String schema, Collection<String> tables) throws SQLException {
 		statement.execute("ANALYZE TABLE "
 				+ tables.stream().map(table -> quote(schema) + "." + quote(table)).collect(Collectors.joining(", ")));
 	}
 
-	private static String quote(String identifier) {
+	static String quote(String identifier) {
 		return "`" + identifier.replace("`", "``") + "`";
 	}
 

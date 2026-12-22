@@ -35,5 +35,20 @@
   {
     "name": "인기 상품 상위 10개",
     "sql": "SELECT product_id, SUM(quantity) AS sold FROM order_items GROUP BY product_id ORDER BY sold DESC, product_id LIMIT 10"
+  },
+  {
+    "name": "기간별 주문 합계",
+    "sql": "SELECT COUNT(*) AS cnt, SUM(total_amount) AS amount FROM orders WHERE created_at >= ? AND created_at < ?",
+    "params": ["2026-03-15", "2026-03-16"],
+    "moreParams": [["2026-01-01", "2026-07-01"]]
+  },
+  {
+    "name": "주문 번호 또는 금액으로 찾기 (OR)",
+    "sql": "SELECT id, order_no, total_amount FROM orders WHERE order_no = ? OR total_amount = ?",
+    "params": ["20260012345", 1]
+  },
+  {
+    "name": "상품별 판매량 (서브쿼리)",
+    "sql": "SELECT p.id, p.name, (SELECT COUNT(*) FROM order_items i WHERE i.product_id = p.id AND i.quantity > 1) AS sold FROM products p WHERE p.id <= 20"
   }
 ]

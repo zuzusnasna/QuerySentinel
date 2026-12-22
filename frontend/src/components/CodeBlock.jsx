@@ -1,6 +1,7 @@
+import { breakLines } from '../sql.js'
 import CopyButton from './CopyButton.jsx'
 
-const KEYWORDS = /('(?:[^'\\]|\\.|'')*')|\b(SELECT|FROM|WHERE|JOIN|LEFT|INNER|ON|USING|AND|OR|NOT|IN|EXISTS|BETWEEN|LIKE|GROUP BY|ORDER BY|HAVING|LIMIT|OFFSET|AS|ASC|DESC|DISTINCT|UNION|CREATE|UNIQUE|INDEX|ALTER|TABLE|DROP|ADD)\b/g
+const KEYWORDS = /('(?:[^'\\]|\\.|'')*')|\b(SELECT|FROM|WHERE|JOIN|LEFT|INNER|ON|USING|AND|OR|NOT|IN|EXISTS|BETWEEN|LIKE|GROUP BY|ORDER BY|HAVING|LIMIT|OFFSET|AS|ASC|DESC|DISTINCT|UNION|CREATE|UNIQUE|INDEX|ALTER|TABLE|DROP|ADD|RENAME|MODIFY|COLUMN|VISIBLE|INVISIBLE|COALESCE|COUNT|SUM|AVG|MIN|MAX|IS|TRUE|NULL|ALL)\b/g
 
 export default function CodeBlock({ label, code, sql = true }) {
   return (
@@ -9,7 +10,7 @@ export default function CodeBlock({ label, code, sql = true }) {
         <span>{label}</span>
         <CopyButton text={code} name={`${label} 복사`} />
       </div>
-      <pre>{sql ? highlight(code) : code}</pre>
+      <pre>{sql ? highlight(breakLines(code)) : code}</pre>
     </div>
   )
 }

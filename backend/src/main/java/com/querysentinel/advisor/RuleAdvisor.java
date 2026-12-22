@@ -17,6 +17,8 @@ class RuleAdvisor {
 		var rewrite = RewriteRule.unwrapConditions(input);
 		rewrite.ifPresent(drafts::add);
 		RewriteRule.deferDeepOffset(input).ifPresent(drafts::add);
+		OrRule.advise(input).ifPresent(drafts::add);
+		SubqueryRule.joinAggregates(input).ifPresent(drafts::add);
 		if (rewrite.isEmpty()) {
 			var usages = QueryShapeAnalyzer.analyze(SelectParser.parse(input.sql()).select(), input.schema());
 			drafts.addAll(IndexRule.addMissing(input, usages));
@@ -29,7 +31,7 @@ class RuleAdvisor {
 		// 복구할 인덱스와 새 인덱스가 같은 컬럼이면 먼저 나온 복구안만 남긴다
 		Map<String, Draft> unique = new LinkedHashMap<>();
 		for (Draft draft : drafts) {
-			String columns = draft.ddl() == null ? "" : draft.ddl().substring(draft.ddl().indexOf(" ON "));
+			String columns = indexedColumns(draft.ddl());
 			unique.putIfAbsent(columns + "|" + draft.rewrittenSql() + "|" + draft.cacheGuide(), draft);
 		}
 		return List.copyOf(unique.values());
@@ -39,6 +41,12 @@ class RuleAdvisor {
 	private static boolean aggregatesWholeTable(String sql) {
 		return SelectParser.parse(sql).select() instanceof PlainSelect select && select.getWhere() == null
 				&& select.getGroupBy() != null;
+	}
+
+	/** 인덱스 이름만 다르고 테이블과 컬럼이 같은 문장을 같은 것으로 보기 위한 값 */
+	private static String indexedColumns(String ddl) {
+		int on = ddl == null ? -1 : ddl.indexOf(" ON ");
+		return on < 0 ? String.valueOf(ddl) : ddl.substring(on);
 	}
 
 }

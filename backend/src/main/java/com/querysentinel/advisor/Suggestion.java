@@ -43,6 +43,9 @@ public class Suggestion {
 
 	private Long queryId;
 
+	/** 수정안을 만들 때 본 파라미터 세트 */
+	private int variant;
+
 	private String ruleCode;
 
 	@Enumerated(EnumType.STRING)
@@ -64,6 +67,9 @@ public class Suggestion {
 	@Column(columnDefinition = "longtext")
 	private String expectedImprovement;
 
+	/** 적용한 뒤 읽을 것으로 예상한 행 수. 예상할 수 없으면 null */
+	private Long predictedRows;
+
 	/** 수정안을 만들 때 본 EXPLAIN */
 	@Convert(converter = EvidenceColumn.class)
 	@Column(columnDefinition = "longtext")
@@ -81,8 +87,9 @@ public class Suggestion {
 
 	private LocalDateTime createdAt = LocalDateTime.now();
 
-	Suggestion(Long queryId, Draft draft, List<PlanRow> evidence, String guardReason) {
+	Suggestion(Long queryId, int variant, Draft draft, List<PlanRow> evidence, String guardReason) {
 		this.queryId = queryId;
+		this.variant = variant;
 		this.ruleCode = draft.ruleCode();
 		this.type = draft.type();
 		this.ddl = draft.ddl();
@@ -90,6 +97,7 @@ public class Suggestion {
 		this.cacheGuide = draft.cacheGuide();
 		this.rationale = draft.rationale();
 		this.expectedImprovement = draft.expectedImprovement();
+		this.predictedRows = draft.predictedRows();
 		this.evidence = evidence;
 		this.guardStatus = guardReason == null ? GuardStatus.PASSED : GuardStatus.REJECTED;
 		this.guardReason = guardReason;

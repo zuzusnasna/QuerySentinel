@@ -1,0 +1,58 @@
+package com.querysentinel.experiment;
+
+import com.querysentinel.experiment.Experiment.Kind;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/experiments")
+class ExperimentController {
+
+	private final ExperimentService service;
+
+	ExperimentController(ExperimentService service) {
+		this.service = service;
+	}
+
+	@PostMapping("/ddl")
+	@ResponseStatus(HttpStatus.ACCEPTED)
+	Experiment ddl(@Valid @RequestBody DdlRequest request) {
+		return service.tryDdl(request.ddl());
+	}
+
+	@PostMapping("/growth")
+	@ResponseStatus(HttpStatus.ACCEPTED)
+	Experiment growth(@Valid @RequestBody GrowthRequest request) {
+		return service.tryGrowth(request.factor());
+	}
+
+	/** 최근 10개를 새것부터 준다. */
+	@GetMapping
+	List<Experiment> recent(@RequestParam Kind kind) {
+		return service.recent(kind);
+	}
+
+	@GetMapping("/{id}")
+	Experiment get(@PathVariable long id) {
+		return service.get(id);
+	}
+
+	record DdlRequest(@NotBlank String ddl) {
+	}
+
+	record GrowthRequest(@Min(2) @Max(10) int factor) {
+	}
+
+}

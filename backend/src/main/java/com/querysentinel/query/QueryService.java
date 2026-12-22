@@ -25,20 +25,29 @@ public class QueryService {
 		this.targetSchema = properties.target().schema();
 	}
 
-	public MonitoredQuery register(String name, String sql, List<Object> params) {
+	/** @param paramSets 파라미터 세트. 비어 있으면 파라미터가 없는 쿼리로 본다 */
+	public MonitoredQuery register(String name, String sql, List<List<Object>> paramSets) {
 		String trimmedName = name.strip();
 		if (repository.existsByNameAndActiveTrue(trimmedName)) {
 			throw ApiException.conflict("같은 이름의 쿼리가 이미 있습니다: " + trimmedName);
 		}
-		String executable;
+		List<QueryVariant> variants = (paramSets.isEmpty() ? List.of(List.<Object>of()) : paramSets).stream()
+			.map(params -> new QueryVariant(params, executable(sql, params)))
+			.toList();
+		if (variants.stream().map(QueryVariant::sql).distinct().count() < variants.size()) {
+			throw ApiException.badRequest("같은 파라미터 세트가 두 번 있습니다.");
+		}
+		variants.forEach(variant -> explainOnTarget(variant.sql()));
+		return repository.save(new MonitoredQuery(trimmedName, sql.strip(), variants));
+	}
+
+	private static String executable(String sql, List<Object> params) {
 		try {
-			executable = SelectParser.parse(SqlText.bind(sql, params)).sql();
+			return SelectParser.parse(SqlText.bind(sql, params)).sql();
 		}
 		catch (InvalidSqlException e) {
 			throw ApiException.badRequest(e.getMessage());
 		}
-		explainOnTarget(executable);
-		return repository.save(new MonitoredQuery(trimmedName, sql.strip(), params, executable));
 	}
 
 	public List<MonitoredQuery> findAll() {

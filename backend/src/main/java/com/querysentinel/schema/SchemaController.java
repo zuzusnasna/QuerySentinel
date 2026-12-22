@@ -3,15 +3,22 @@ package com.querysentinel.schema;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.common.SqlDatabase;
 import com.querysentinel.measure.IndexInfo;
-import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.Measurement.Kind;
+import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.MeasurementRepository;
 import com.querysentinel.measure.SchemaReader;
+import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BinaryOperator;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -40,52 +47,74 @@ class SchemaController {
 
 	@GetMapping("/api/schema/indexes")
 	List<TableIndexes> indexes() throws SQLException {
-		List<MonitoredQuery> monitored = queries.findAll();
+		Map<String, Measurement> latest = latestByQueryName();
 		try (Connection connection = targetDatabase.open()) {
+			Map<String, List<String>> hidden = schemaReader.hiddenIndexes(connection, targetSchema);
 			return schemaReader.read(connection, targetSchema, schemaReader.tableNames(connection, targetSchema))
 				.values()
 				.stream()
-				.map(table -> {
-					var redundant = RedundantIndexFinder.find(table);
-					return new TableIndexes(table.name(), table.estimatedRows(), table.indexes().stream().map(index -> {
-						IndexInfo coveredBy = redundant.stream()
-							.filter(each -> each.index() == index)
-							.map(RedundantIndexFinder.Redundant::coveredBy)
-							.findFirst()
-							.orElse(null);
-						return new IndexRow(index.name(), index.unique(), index.columns(), usedBy(monitored, index),
-								coveredBy == null ? null : coveredBy.name(),
-								coveredBy == null ? null : "ALTER TABLE `" + table.name() + "` DROP INDEX `" + index.name() + "`");
-					}).toList());
-				})
+				.map(table -> toResponse(table, latest, hidden.getOrDefault(table.name(), List.of())))
 				.toList();
 		}
 	}
 
-	/** 가장 최근 측정의 실행 계획에서 이 인덱스를 쓴 감시 쿼리. 인덱스 이름은 다른 테이블과 겹칠 수 있다. */
-	private List<String> usedBy(List<MonitoredQuery> monitored, IndexInfo index) {
-		return monitored.stream()
-			.filter(query -> Stream.of(Kind.CURRENT, Kind.BASELINE)
-				.map(kind -> measurements.findFirstByQueryIdAndKindOrderByIdDesc(query.getId(), kind).orElse(null))
-				.filter(measurement -> measurement != null)
-				.max((a, b) -> Long.compare(a.getId(), b.getId()))
-				.filter(measurement -> uses(measurement, index))
-				.isPresent())
-			.map(MonitoredQuery::getName)
+	private static TableIndexes toResponse(TableInfo table, Map<String, Measurement> latest, List<String> hidden) {
+		Map<IndexInfo, IndexInfo> coveredBy = RedundantIndexFinder.find(table)
+			.stream()
+			.collect(Collectors.toMap(RedundantIndexFinder.Redundant::index, RedundantIndexFinder.Redundant::coveredBy));
+		List<IndexRow> rows = table.indexes().stream().map(index -> {
+			IndexInfo cover = coveredBy.get(index);
+			return new IndexRow(index.name(), index.unique(), index.columns(), usedBy(latest, index),
+					cover == null ? null : cover.name(), cover == null ? null : cleanup(table.name(), index.name()));
+		}).toList();
+		return new TableIndexes(table.name(), table.estimatedRows(), rows,
+				hidden.stream().map(name -> new HiddenIndex(name, cleanup(table.name(), name))).toList());
+	}
+
+	private static Cleanup cleanup(String table, String index) {
+		String alter = "ALTER TABLE `" + table + "` ";
+		return new Cleanup(alter + "ALTER INDEX `" + index + "` INVISIBLE", alter + "ALTER INDEX `" + index + "` VISIBLE",
+				alter + "DROP INDEX `" + index + "`");
+	}
+
+	/** 감시 쿼리 이름 → 기준과 현재 가운데 더 최근 측정 */
+	private Map<String, Measurement> latestByQueryName() {
+		List<MonitoredQuery> monitored = queries.findAll();
+		List<Long> ids = monitored.stream().map(MonitoredQuery::getId).toList();
+		Map<Long, Measurement> byId = Stream.of(Kind.BASELINE, Kind.CURRENT)
+			.flatMap(kind -> measurements.findLatest(kind, ids).stream())
+			.collect(Collectors.toMap(Measurement::getQueryId, Function.identity(),
+					BinaryOperator.maxBy(Comparator.comparing(Measurement::getId))));
+		Map<String, Measurement> byName = new LinkedHashMap<>();
+		monitored.stream()
+			.filter(query -> byId.containsKey(query.getId()))
+			.forEach(query -> byName.put(query.getName(), byId.get(query.getId())));
+		return byName;
+	}
+
+	/** 인덱스 이름은 다른 테이블과 겹칠 수 있어, 그 측정이 본 인덱스인지도 확인한다. */
+	private static List<String> usedBy(Map<String, Measurement> latest, IndexInfo index) {
+		return latest.entrySet()
+			.stream()
+			.filter(entry -> entry.getValue().getIndexes().contains(index)
+					&& entry.getValue().getPlan().stream().anyMatch(row -> index.name().equals(row.key())))
+			.map(Map.Entry::getKey)
 			.toList();
 	}
 
-	private static boolean uses(Measurement measurement, IndexInfo index) {
-		return measurement.getIndexes().contains(index)
-				&& measurement.getPlan().stream().anyMatch(row -> index.name().equals(row.key()));
+	record TableIndexes(String table, long estimatedRows, List<IndexRow> indexes, List<HiddenIndex> hidden) {
 	}
 
-	record TableIndexes(String table, long estimatedRows, List<IndexRow> indexes) {
-	}
-
-	/** coveredBy와 dropDdl은 중복일 때만 있다. 이 도구가 실행하지는 않는다. */
+	/** coveredBy와 cleanup은 중복일 때만 있다. */
 	record IndexRow(String name, boolean unique, List<String> columns, List<String> usedBy, String coveredBy,
-			String dropDdl) {
+			Cleanup cleanup) {
+	}
+
+	record HiddenIndex(String name, Cleanup cleanup) {
+	}
+
+	/** 숨기기 → 확인 → 삭제 순서로 쓰는 문장. 이 도구가 실행하지는 않는다. */
+	record Cleanup(String hideDdl, String showDdl, String dropDdl) {
 	}
 
 }

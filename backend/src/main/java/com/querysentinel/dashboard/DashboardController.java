@@ -3,20 +3,21 @@ package com.querysentinel.dashboard;
 import com.querysentinel.judge.CheckResponse;
 import com.querysentinel.judge.CheckResult;
 import com.querysentinel.judge.CheckResultRepository;
-import com.querysentinel.judge.Status;
 import com.querysentinel.measure.IndexInfo;
 import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.Measurement.Kind;
 import com.querysentinel.measure.MeasurementRepository;
 import com.querysentinel.measure.MeasurementResponse;
+import com.querysentinel.measure.PlanExplainer;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,73 +34,92 @@ class DashboardController {
 
 	private final CheckResultRepository checks;
 
-	DashboardController(QueryService queries, MeasurementRepository measurements, CheckResultRepository checks) {
+	private final HistoryReader histories;
+
+	DashboardController(QueryService queries, MeasurementRepository measurements, CheckResultRepository checks,
+			HistoryReader histories) {
 		this.queries = queries;
 		this.measurements = measurements;
 		this.checks = checks;
+		this.histories = histories;
 	}
 
 	@GetMapping("/dashboard/summary")
 	Summary summary() {
-		List<QueryStatus> statuses = queries.findAll().stream().map(this::toStatus).toList();
+		List<MonitoredQuery> all = queries.findAll();
+		List<Long> ids = all.stream().map(MonitoredQuery::getId).toList();
+		Map<Long, List<Measurement>> baselines = measurements.findLatest(Kind.BASELINE, ids)
+			.stream()
+			.collect(Collectors.groupingBy(Measurement::getQueryId));
+		Map<Long, CheckResult> latest = checks.findLatest(ids)
+			.stream()
+			.collect(Collectors.toMap(CheckResult::getQueryId, Function.identity()));
+		Map<Long, List<HistoryPoint>> history = histories.recent(ids);
+
+		List<QueryStatus> statuses = all.stream()
+			.map(query -> QueryStatus.of(query,
+					Judged.of(baselines.getOrDefault(query.getId(), List.of()), latest.get(query.getId())),
+					history.getOrDefault(query.getId(), List.of())))
+			.toList();
 		return new Summary(count(statuses, State.OK), count(statuses, State.WARN), count(statuses, State.FAIL),
 				count(statuses, State.NOT_CHECKED) + count(statuses, State.NO_BASELINE), statuses);
 	}
 
 	@GetMapping("/queries/{id}/comparison")
 	Comparison comparison(@PathVariable long id) {
-		queries.get(id);
-		Measurement baseline = baseline(id);
-		CheckResult check = latestCheck(id, baseline);
+		Judged judged = judged(id);
+		Measurement baseline = judged.baseline();
+		CheckResult check = judged.check();
 		Measurement current = check == null || check.getCurrentId() == null ? null
 				: measurements.findById(check.getCurrentId()).orElse(null);
 		List<IndexInfo> missing = baseline == null || current == null ? List.of()
 				: baseline.getIndexes().stream().filter(index -> !current.getIndexes().contains(index)).toList();
-		return new Comparison(baseline == null ? null : MeasurementResponse.from(baseline),
+		return new Comparison(queries.get(id).sql(baseline == null ? 0 : baseline.getVariant()), baseline == null ? null : MeasurementResponse.from(baseline),
 				current == null ? null : MeasurementResponse.from(current),
-				check == null ? null : CheckResponse.from(check), missing);
+				check == null ? null : CheckResponse.from(check), missing,
+				current == null ? List.of() : PlanExplainer.explain(baseline.getPlan(), current.getPlan()));
 	}
 
-	/** 최근 점검 30회를 오래된 순서로 준다. 실행하지 못한 점검은 시간과 행 수가 null이다. */
+	/** 최근 점검 30회를 오래된 순서로 준다. 비교 화면이 보여주는 파라미터 세트의 값만 이어 준다. */
 	@GetMapping("/queries/{id}/history")
 	List<HistoryPoint> history(@PathVariable long id) {
-		queries.get(id);
-		return recentChecks(id);
+		Judged judged = judged(id);
+		int variant = judged.baseline() == null ? 0 : judged.baseline().getVariant();
+		List<HistoryPoint> headline = histories.recent(List.of(id)).getOrDefault(id, List.of());
+		List<CheckResult> recent = checks.findTop30ByQueryIdOrderByIdDesc(id).reversed();
+		return IntStream.range(0, recent.size())
+			.mapToObj(i -> recent.get(i)
+				.variantResult(variant)
+				.map(result -> new HistoryPoint(result.status(), result.currentMs(), result.currentRows(),
+						recent.get(i).getCheckedAt()))
+				.orElseGet(() -> headline.get(i)))
+			.toList();
 	}
 
-	private List<HistoryPoint> recentChecks(long queryId) {
-		List<CheckResult> recent = checks.findTop30ByQueryIdOrderByIdDesc(queryId).reversed();
-		Map<Long, Measurement> byId = measurements
-			.findAllById(recent.stream().map(CheckResult::getCurrentId).filter(Objects::nonNull).toList())
-			.stream()
-			.collect(Collectors.toMap(Measurement::getId, Function.identity()));
-		return recent.stream().map(check -> {
-			Measurement measured = check.getCurrentId() == null ? null : byId.get(check.getCurrentId());
-			return new HistoryPoint(check.getStatus(), measured == null ? null : measured.getExecTimeMs(),
-					measured == null ? null : measured.getRowsExamined(), check.getCheckedAt());
-		}).toList();
+	private Judged judged(long queryId) {
+		queries.get(queryId);
+		return Judged.of(measurements.findLatest(Kind.BASELINE, List.of(queryId)),
+				checks.findFirstByQueryIdOrderByIdDesc(queryId).orElse(null));
 	}
 
-	private QueryStatus toStatus(MonitoredQuery query) {
-		Measurement baseline = baseline(query.getId());
-		CheckResult check = latestCheck(query.getId(), baseline);
-		State state = baseline == null ? State.NO_BASELINE
-				: check == null ? State.NOT_CHECKED : State.valueOf(check.getStatus().name());
-		return new QueryStatus(query.getId(), query.getName(), state, check == null ? null : check.getTimeRatio(),
-				check == null ? null : check.getRowsRatio(), check == null ? List.of() : check.getReasons(),
-				check == null ? null : check.getCheckedAt(), baseline == null ? null : baseline.getExecTimeMs(),
-				recentChecks(query.getId()));
-	}
+	/** 화면이 대표로 보여줄 기준과, 그 기준으로 낸 판정. 없으면 각각 null */
+	private record Judged(Measurement baseline, CheckResult check) {
 
-	private Measurement baseline(long queryId) {
-		return measurements.findFirstByQueryIdAndKindOrderByIdDesc(queryId, Kind.BASELINE).orElse(null);
-	}
+		/** 기준을 다시 잰 뒤에는 옛 기준으로 낸 판정을 보여주지 않는다. */
+		static Judged of(List<Measurement> baselines, CheckResult latest) {
+			return baselines.stream()
+				.filter(baseline -> latest != null && baseline.getId().equals(latest.getBaselineId()))
+				.findFirst()
+				.map(baseline -> new Judged(baseline, latest))
+				.orElseGet(() -> new Judged(
+						baselines.stream().max(Comparator.comparingDouble(Measurement::getExecTimeMs)).orElse(null), null));
+		}
 
-	/** 기준을 다시 잰 뒤에는 옛 기준으로 낸 판정을 보여주지 않는다. */
-	private CheckResult latestCheck(long queryId, Measurement baseline) {
-		return checks.findFirstByQueryIdOrderByIdDesc(queryId)
-			.filter(check -> baseline != null && check.getBaselineId().equals(baseline.getId()))
-			.orElse(null);
+		State state() {
+			return baseline == null ? State.NO_BASELINE
+					: check == null ? State.NOT_CHECKED : State.valueOf(check.getStatus().name());
+		}
+
 	}
 
 	private static long count(List<QueryStatus> statuses, State state) {
@@ -117,13 +137,22 @@ class DashboardController {
 
 	record QueryStatus(long id, String name, State state, Double timeRatio, Double rowsRatio, List<String> reasons,
 			LocalDateTime checkedAt, Double baselineMs, List<HistoryPoint> history) {
+
+		private static QueryStatus of(MonitoredQuery query, Judged judged, List<HistoryPoint> history) {
+			Double baselineMs = judged.baseline() == null ? null : judged.baseline().getExecTimeMs();
+			CheckResult check = judged.check();
+			return check == null
+					? new QueryStatus(query.getId(), query.getName(), judged.state(), null, null, List.of(), null,
+							baselineMs, history)
+					: new QueryStatus(query.getId(), query.getName(), judged.state(), check.getTimeRatio(),
+							check.getRowsRatio(), check.getReasons(), check.getCheckedAt(), baselineMs, history);
+		}
+
 	}
 
-	record HistoryPoint(Status status, Double execTimeMs, Long rowsExamined, LocalDateTime checkedAt) {
-	}
-
-	record Comparison(MeasurementResponse baseline, MeasurementResponse current, CheckResponse check,
-			List<IndexInfo> missingIndexes) {
+	/** @param sql 비교에 쓴 파라미터를 채운 쿼리 */
+	record Comparison(String sql, MeasurementResponse baseline, MeasurementResponse current, CheckResponse check,
+			List<IndexInfo> missingIndexes, List<String> planChanges) {
 	}
 
 }

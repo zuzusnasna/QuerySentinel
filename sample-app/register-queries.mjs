@@ -1,19 +1,36 @@
 // 샘플 쿼리를 등록하고 기준을 측정한다. 백엔드가 떠 있어야 한다.
-// 사용법: node sample-app/register-queries.mjs [http://localhost:8081]
+// 사용법: node --env-file=.env sample-app/register-queries.mjs [http://localhost:8081]
 import { readFile } from 'node:fs/promises'
 
 const api = `${process.argv[2] ?? 'http://localhost:8081'}/api`
+const cookies = new Map()
 
-async function post(path, body) {
+async function request(method, path, body) {
   const response = await fetch(api + path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: body && JSON.stringify(body),
+    method,
+    headers: {
+      ...(body instanceof URLSearchParams ? {} : { 'Content-Type': 'application/json' }),
+      Cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join('; '),
+      'X-XSRF-TOKEN': cookies.get('XSRF-TOKEN') ?? '',
+    },
+    body: body instanceof URLSearchParams ? body : body && JSON.stringify(body),
   })
-  const data = await response.json()
-  if (!response.ok) throw Object.assign(new Error(data.detail), { status: response.status })
+  for (const cookie of response.headers.getSetCookie()) {
+    const [, name, value] = cookie.match(/^([^=]+)=([^;]*)/)
+    cookies.set(name, value)
+  }
+  const text = await response.text()
+  const data = text ? JSON.parse(text) : null
+  if (!response.ok) throw Object.assign(new Error(data?.detail ?? `HTTP ${response.status}`), { status: response.status })
   return data
 }
+
+const post = (path, body) => request('POST', path, body)
+
+if (!process.env.QS_PASSWORD) throw new Error('QS_PASSWORD가 없습니다. node --env-file=.env로 실행하세요.')
+await request('GET', '/session')
+await post('/login', new URLSearchParams({ username: 'admin', password: process.env.QS_PASSWORD }))
+await request('GET', '/session')
 
 const queries = JSON.parse(await readFile(new URL('./queries.json', import.meta.url), 'utf8'))
 for (const query of queries) {

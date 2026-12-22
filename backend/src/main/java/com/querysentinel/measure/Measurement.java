@@ -35,12 +35,20 @@ public class Measurement {
 
 	private Long queryId;
 
+	/** 몇 번째 파라미터 세트로 쟀는지 */
+	private int variant;
+
 	@Enumerated(EnumType.STRING)
 	@JdbcTypeCode(SqlTypes.VARCHAR)
 	private Kind kind;
 
 	/** 실행 시간 중앙값 */
 	private double execTimeMs;
+
+	/** 반복 측정이 흔들린 범위. 이 값을 저장하기 전의 측정은 null */
+	private Double minTimeMs;
+
+	private Double maxTimeMs;
 
 	private long rowsExamined;
 
@@ -64,9 +72,16 @@ public class Measurement {
 	private LocalDateTime measuredAt = LocalDateTime.now();
 
 	public Measurement(Long queryId, Kind kind, MeasuredValues values) {
+		this(queryId, 0, kind, values);
+	}
+
+	public Measurement(Long queryId, int variant, Kind kind, MeasuredValues values) {
 		this.queryId = queryId;
+		this.variant = variant;
 		this.kind = kind;
 		this.execTimeMs = values.execTimeMs();
+		this.minTimeMs = values.minTimeMs();
+		this.maxTimeMs = values.maxTimeMs();
 		this.rowsExamined = values.rowsExamined();
 		this.rowsReturned = values.rowsReturned();
 		this.plan = values.plan();
@@ -91,6 +106,11 @@ public class Measurement {
 			});
 		}
 
+	}
+
+	/** MySQL은 파생 테이블이나 서브쿼리를 임시 결과로 만들며 읽은 행을 ROWS_EXAMINED에 넣지 않는다. */
+	public boolean isRowsPartial() {
+		return plan.stream().anyMatch(row -> "DERIVED".equals(row.selectType()) || "MATERIALIZED".equals(row.selectType()));
 	}
 
 }

@@ -27,6 +27,9 @@ public class QueryMeasurer {
 			+ "WHERE THREAD_ID = PS_CURRENT_THREAD_ID() AND EVENT_NAME = 'statement/sql/select' "
 			+ "ORDER BY EVENT_ID DESC LIMIT 1";
 
+	/** 느린 쿼리를 여러 번 돌려 DB에 부담을 주지 않도록, 반복 측정에 쓴 시간이 이만큼 되면 멈춘다. */
+	private static final double SAMPLING_BUDGET_MS = 3000;
+
 	/** 동시에 재면 서로의 시간을 늘리므로 한 번에 하나만 측정한다. */
 	private final ReentrantLock lock = new ReentrantLock(true);
 
@@ -79,21 +82,23 @@ public class QueryMeasurer {
 		long rowsReturned = run(statement, parsed.sql());
 		double[] times = new double[settings.samples()];
 		long[] rows = new long[settings.samples()];
-		for (int i = 0; i < settings.samples(); i++) {
+		int count = 0;
+		for (double spent = 0; count < settings.samples() && spent < SAMPLING_BUDGET_MS; count++) {
 			run(statement, parsed.sql());
 			try (ResultSet rs = statement.executeQuery(LAST_SELECT)) {
 				if (!rs.next()) {
 					throw new SQLException("performance_schema에서 실행 기록을 찾지 못했습니다.");
 				}
-				rows[i] = rs.getLong(1);
-				times[i] = rs.getDouble(2);
+				rows[count] = rs.getLong(1);
+				times[count] = rs.getDouble(2);
+				spent += times[count];
 			}
 		}
-		Arrays.sort(times);
-		Arrays.sort(rows);
-		int middle = settings.samples() / 2;
-		return new MeasuredValues(times[middle], rows[middle], rowsReturned, plan, analyze(statement, parsed.sql()),
-				indexes, settings.samples());
+		Arrays.sort(times, 0, count);
+		Arrays.sort(rows, 0, count);
+		int middle = count / 2;
+		return new MeasuredValues(times[middle], times[0], times[count - 1], rows[middle], rowsReturned, plan,
+				analyze(statement, parsed.sql()), indexes, count);
 	}
 
 	private List<PlanRow> explain(Statement statement, String sql) throws SQLException {

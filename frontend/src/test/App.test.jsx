@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import App from '../App.jsx'
 import { buildReport } from '../report.js'
+import { breakLines } from '../sql.js'
 
 const HEALTH = { tool: 'UP', target: 'UP', sandbox: 'DOWN' }
 
@@ -26,12 +27,12 @@ function renderApp(path, routes) {
   const calls = []
   vi.stubGlobal('fetch', async (url, { method, body }) => {
     const key = `${method} ${url.replace('/api', '')}`
-    calls.push([key, body && JSON.parse(body)])
-    let result = { 'GET /health/dependencies': HEALTH, ...routes }[key]
+    calls.push([key, body instanceof URLSearchParams ? Object.fromEntries(body) : body && JSON.parse(body)])
+    let result = { 'GET /session': { authenticated: true }, 'GET /health/dependencies': HEALTH, ...routes }[key]
     if (result === undefined) throw new Error(`unexpected call: ${key}`)
     if (typeof result === 'function') result = result()
     const [status, data] = Array.isArray(result) && typeof result[0] === 'number' ? result : [200, result]
-    return new Response(JSON.stringify(data), { status })
+    return new Response(status === 204 ? null : JSON.stringify(data), { status })
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
@@ -84,6 +85,7 @@ describe('쿼리 상세', () => {
   const detail = {
     'GET /queries/2': { id: 2, name: '느린 쿼리', executableSql: 'SELECT id FROM orders WHERE user_id = 1' },
     'GET /queries/2/comparison': {
+      sql: 'SELECT id FROM orders WHERE user_id = 1',
       baseline: measurement(ref, 0.2, 10),
       current: measurement(scan, 50, 200000),
       check: { status: 'FAIL', reasons: ['조회 행 수가 늘었습니다.'], timeRatio: 250, rowsRatio: 20000, checkedAt: '2026-12-22T10:01:00' },
@@ -116,7 +118,8 @@ describe('쿼리 상세', () => {
         return [suggestion({
           verification: {
             id: 9, status: 'VERIFIED', before: measurement(scan, 50, 200000), after: measurement(ref, 0.2, 10),
-            timeImprovementPct: 99.6, rowsImprovementPct: 99.995, resultEquivalent: null, message: null, indexSizeBytes: 5 * 1024 * 1024,
+            timeImprovementPct: 99.6, rowsImprovementPct: 99.995, resultEquivalent: null, message: null, indexSizeBytes: 5 * 1024 * 1024, writeBeforeMs: 10, writeAfterMs: 14,
+            report: { findings: ['예상은 약 10행, 실측은 10행입니다.'], cautions: ['운영 테이블이 크면 주의하세요.'], rollbackDdl: 'ALTER TABLE `orders` DROP INDEX `idx_user`' },
             impacts: [{ queryId: 5, name: '이웃 쿼리', status: 'WARN', beforeMs: 10, afterMs: 20, beforeRows: 100, afterRows: 100 }],
           },
         })]
@@ -127,7 +130,10 @@ describe('쿼리 상세', () => {
     const result = await screen.findByRole('region', { name: '샌드박스 검증 결과' }, { timeout: 3000 })
     expect(within(result).getByText('99.6% 감소')).toBeTruthy()
     expect(within(result).getByText('99.9% 감소')).toBeTruthy()
-    expect(within(result).getByText('5.0 MB')).toBeTruthy()
+    expect(within(result).getByText('5.0 MB 늘어남')).toBeTruthy()
+    expect(within(result).getByText('10.0 ms → 14.0 ms')).toBeTruthy()
+    expect(within(result).getByText(/예상은 약 10행/)).toBeTruthy()
+    expect(within(result).getByRole('button', { name: '되돌릴 때 쓸 DDL 복사' })).toBeTruthy()
     const impact = within(result).getByRole('row', { name: /이웃 쿼리/ })
     expect(within(impact).getByText('경고')).toBeTruthy()
     expect(calls.filter(([key]) => key === 'POST /suggestions/7/verify')).toHaveLength(1)
@@ -179,9 +185,16 @@ describe('쿼리 관리', () => {
     expect(await screen.findByText('새 쿼리 보기')).toBeTruthy()
     const posts = calls.filter(([key]) => key.startsWith('POST'))
     expect(posts).toEqual([
-      ['POST /queries', { name: '새 쿼리', sql: 'SELECT id FROM orders WHERE id = ?', params: [5] }],
+      ['POST /queries', { name: '새 쿼리', sql: 'SELECT id FROM orders WHERE id = ?', params: [5], moreParams: [] }],
       ['POST /queries/3/baseline', undefined],
     ])
+  })
+
+  it('줄마다 파라미터 세트 하나로 보낸다', async () => {
+    const calls = renderApp('/queries', { 'GET /queries': [], 'POST /queries': [201, { id: 3, name: '새 쿼리' }], 'POST /queries/3/baseline': measurement(ref, 1, 1) })
+    await fill('[[5]{enter}[[6]{enter}')
+    expect(await screen.findByText('새 쿼리 보기')).toBeTruthy()
+    expect(calls.find(([key]) => key === 'POST /queries')[1]).toMatchObject({ params: [5], moreParams: [[6]] })
   })
 
   it('파라미터가 JSON 배열이 아니면 보내지 않고 입력을 남긴다', async () => {
@@ -199,22 +212,98 @@ describe('인덱스 점검', () => {
       'GET /schema/indexes': [{
         table: 'items', estimatedRows: 1000,
         indexes: [
-          { name: 'idx_a', unique: false, columns: ['a'], usedBy: ['주문 항목'], coveredBy: 'idx_ab', dropDdl: 'ALTER TABLE `items` DROP INDEX `idx_a`' },
-          { name: 'idx_ab', unique: false, columns: ['a', 'b'], usedBy: [], coveredBy: null, dropDdl: null },
+          { name: 'idx_a', unique: false, columns: ['a'], usedBy: ['주문 항목'], coveredBy: 'idx_ab', cleanup: { hideDdl: 'HIDE a', showDdl: 'SHOW a', dropDdl: 'DROP a' } },
+          { name: 'idx_ab', unique: false, columns: ['a', 'b'], usedBy: [], coveredBy: null, cleanup: null },
         ],
+        hidden: [{ name: 'idx_old', cleanup: { hideDdl: 'x', showDdl: 'SHOW old', dropDdl: 'DROP old' } }],
       }],
     })
     expect(await screen.findByRole('heading', { name: '중복 인덱스 1개를 정리할 수 있습니다' })).toBeTruthy()
     expect(screen.getByText(/최근 측정에서 이 인덱스를 쓴 쿼리: 주문 항목/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: '정리할 DDL 복사' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /샌드박스에서 시험하기/ }).getAttribute('href')).toBe('/simulate?ddl=HIDE%20a')
+    expect(screen.getByRole('button', { name: '지우는 DDL 복사' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'idx_old 되돌리기 복사' })).toBeTruthy()
+  })
+})
+
+describe('로그인', () => {
+  it('로그인해야 데이터를 부르고, 세션이 끝나면 다시 로그인 화면으로 간다', async () => {
+    let expired = false
+    document.cookie = 'XSRF-TOKEN=token'
+    const calls = renderApp('/queries', {
+      'GET /session': { authenticated: false },
+      'POST /login': [204, null],
+      'GET /queries': () => (expired ? [401, null] : [{ id: 1, name: '주문', sql: 'SELECT 1', createdAt: 'x' }]),
+      'DELETE /queries/1': [401, null],
+    })
+    await userEvent.type(await screen.findByLabelText('비밀번호'), 'long-password')
+    expect(calls.some(([key]) => key === 'GET /queries')).toBe(false)
+    await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+    expect(await screen.findByRole('link', { name: '주문' })).toBeTruthy()
+    expect(calls).toContainEqual(['POST /login', { username: 'admin', password: 'long-password' }])
+
+    expired = true
+    vi.stubGlobal('confirm', () => true)
+    await userEvent.click(screen.getByRole('button', { name: '주문 삭제' }))
+    expect(await screen.findByLabelText('비밀번호')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: '주문' })).toBeNull()
+  })
+
+  it('비밀번호가 틀리면 이유를 보여준다', async () => {
+    renderApp('/', { 'GET /session': { authenticated: false }, 'POST /login': [401, { detail: '비밀번호가 맞지 않습니다.' }] })
+    await userEvent.type(await screen.findByLabelText('비밀번호'), 'wrong')
+    await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('비밀번호가 맞지 않습니다.')
+  })
+})
+
+describe('미리 시험하기', () => {
+  const done = {
+    id: 1, kind: 'DDL', ddl: 'DROP INDEX a ON orders', factor: null, status: 'DONE', notes: ['20개만 쟀습니다.'], message: null,
+    indexSizeBytes: -5 * 1024 * 1024, writeBeforeMs: null, writeAfterMs: null, finishedAt: '2026-12-22T10:00:00',
+    impacts: [{ queryId: 2, name: '최근 주문', status: 'FAIL', beforeMs: 1, afterMs: null, beforeRows: 10, afterRows: null, reasons: ['쿼리를 실행하지 못했습니다'] }],
+  }
+
+  it('링크로 받은 DDL을 시험하고 영향을 보여준다', async () => {
+    let polls = 0
+    const calls = renderApp('/simulate?ddl=DROP%20INDEX%20a%20ON%20orders', {
+      'GET /experiments?kind=DDL': () => {
+        polls += 1
+        return [[], [{ ...done, status: 'RUNNING', impacts: null }]][polls - 1] ?? [done]
+      },
+      'POST /experiments/ddl': [202, { ...done, status: 'PENDING' }],
+    })
+    await userEvent.click(await screen.findByRole('button', { name: '영향 시험하기' }))
+    expect((await screen.findByRole('button', { name: '시험 중' })).disabled).toBe(true)
+    const row = await screen.findByRole('row', { name: /최근 주문/ }, { timeout: 3000 })
+    expect(within(row).getByText('실패')).toBeTruthy()
+    expect(screen.getByText('5.0 MB 줄어듦')).toBeTruthy()
+    expect(screen.getByText('20개만 쟀습니다.')).toBeTruthy()
+    expect(calls).toContainEqual(['POST /experiments/ddl', { ddl: 'DROP INDEX a ON orders' }])
+  })
+
+  it('데이터 증가는 배수를 숫자로 보낸다', async () => {
+    const calls = renderApp('/simulate?kind=GROWTH', { 'GET /experiments?kind=GROWTH': [], 'POST /experiments/growth': [409, { detail: '진행 중' }] })
+    await userEvent.click(await screen.findByRole('button', { name: '늘려서 재기' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('진행 중')
+    expect(calls).toContainEqual(['POST /experiments/growth', { factor: 5 }])
+  })
+})
+
+describe('SQL 줄바꿈', () => {
+  it('절마다 줄을 바꾸고 괄호 안과 문자열은 그대로 둔다', () => {
+    expect(breakLines("SELECT a, (SELECT 1 FROM t) FROM x LEFT JOIN y ON y.a = x.a WHERE b = 'it''s FROM here' ORDER BY a LIMIT 1"))
+      .toBe("SELECT a, (SELECT 1 FROM t)\nFROM x\nLEFT JOIN y ON y.a = x.a\nWHERE b = 'it''s FROM here'\nORDER BY a\nLIMIT 1")
+    expect(breakLines('SELECT 1\nFROM t')).toBe('SELECT 1\nFROM t')
   })
 })
 
 describe('리포트', () => {
   it('검증한 수정안만 실측값과 함께 싣는다', () => {
     const report = buildReport(
-      { name: '느린 쿼리', executableSql: 'SELECT 1' },
+      { name: '느린 쿼리' },
       {
+        sql: 'SELECT 1',
         baseline: measurement(ref, 0.2, 10), current: measurement(scan, 50, 200000), missingIndexes: [],
         check: { status: 'FAIL', reasons: ['행이 늘었습니다.'], timeRatio: 250, rowsRatio: 20000 },
       },

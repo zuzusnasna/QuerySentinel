@@ -62,7 +62,7 @@ class DatasetController {
 	private Row toRow(Verification verification) {
 		Suggestion suggestion = suggestions.findById(verification.getSuggestionId()).orElseThrow();
 		MonitoredQuery query = queries.getIncludingInactive(suggestion.getQueryId());
-		return new Row(query.getExecutableSql(), measurement(verification.getBeforeId()), suggestion.getType(),
+		return new Row(query.sql(suggestion.getVariant()), measurement(verification.getBeforeId()), suggestion.getType(),
 				suggestion.getDdl(), suggestion.getRewrittenSql(), suggestion.getRationale(), verification.getStatus(),
 				measurement(verification.getAfterId()), verification.getTimeImprovementPct(),
 				verification.getRowsImprovementPct());

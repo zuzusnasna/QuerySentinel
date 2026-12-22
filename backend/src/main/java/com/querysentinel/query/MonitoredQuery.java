@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -36,19 +37,48 @@ public class MonitoredQuery {
 	@Column(columnDefinition = "longtext")
 	private String executableSql;
 
+	/** 추가로 재는 파라미터 세트. 없으면 null */
+	@Convert(converter = VariantsColumn.class)
+	@Column(columnDefinition = "longtext")
+	private List<QueryVariant> extraVariants;
+
 	private boolean active = true;
 
 	private LocalDateTime createdAt = LocalDateTime.now();
 
-	public MonitoredQuery(String name, String sqlText, List<Object> params, String executableSql) {
+	/** @param variants 하나 이상. 첫 번째가 대표 세트다 */
+	public MonitoredQuery(String name, String sqlText, List<QueryVariant> variants) {
 		this.name = name;
 		this.sqlText = sqlText;
-		this.params = params;
-		this.executableSql = executableSql;
+		this.params = variants.getFirst().params();
+		this.executableSql = variants.getFirst().sql();
+		this.extraVariants = variants.size() == 1 ? null : variants.subList(1, variants.size());
+	}
+
+	/** 대표 세트를 포함한 모든 파라미터 세트. 순서가 곧 variant 번호다. */
+	public List<QueryVariant> variants() {
+		List<QueryVariant> all = new ArrayList<>(List.of(new QueryVariant(params, executableSql)));
+		if (extraVariants != null) {
+			all.addAll(extraVariants);
+		}
+		return all;
+	}
+
+	public String sql(int variant) {
+		return variants().get(variant).sql();
 	}
 
 	void deactivate() {
 		this.active = false;
+	}
+
+	static class VariantsColumn extends JsonColumn<List<QueryVariant>> {
+
+		VariantsColumn() {
+			super(new TypeReference<>() {
+			});
+		}
+
 	}
 
 	static class ParamsColumn extends JsonColumn<List<Object>> {

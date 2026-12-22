@@ -17,6 +17,7 @@ export default function QueriesPage() {
           <h1>감시할 쿼리를 등록하세요</h1>
           <p>등록하면 바로 기준을 측정합니다. 지금이 정상 상태일 때 등록하세요.</p>
           <p>애플리케이션의 쿼리를 그대로 붙여 넣고, <code>?</code> 자리에 넣을 값을 순서대로 적습니다. SELECT 하나만 받습니다.</p>
+          <p>값에 따라 느려질 수 있는 쿼리는 여러 줄로 적으세요. 점검할 때마다 모두 재고 가장 나쁜 결과로 판정합니다.</p>
         </div>
         <RegisterForm />
       </div>
@@ -41,7 +42,7 @@ export default function QueriesPage() {
                 {queries.data.map((query) => (
                   <tr key={query.id}>
                     <td data-label="이름"><Link className="name" to={`/queries/${query.id}`}>{query.name}</Link></td>
-                    <td data-label="SQL"><code className="sql-line">{query.sql}</code></td>
+                    <td data-label="SQL"><div><code className="sql-line">{query.sql}</code>{query.variantCount > 1 && <p className="muted">파라미터 {query.variantCount}세트</p>}</div></td>
                     <td data-label="등록" className="nowrap">{formatTime(query.createdAt)}</td>
                     <td>
                       <button
@@ -65,15 +66,20 @@ export default function QueriesPage() {
   )
 }
 
+/** 한 줄이 파라미터 세트 하나다. */
+function parseSets(text) {
+  const lines = text.split('\n').filter((line) => line.trim())
+  return lines.length === 0 ? [[]] : lines.map(parseParams)
+}
+
 function parseParams(text) {
-  if (!text.trim()) return []
   let params
   try {
     params = JSON.parse(text)
   } catch {
     params = null
   }
-  if (!Array.isArray(params)) throw new Error('파라미터는 JSON 배열로 쓰세요. 예: [1234, "PAID"]')
+  if (!Array.isArray(params)) throw new Error('파라미터는 한 줄에 JSON 배열 하나로 쓰세요. 예: [1234, "PAID"]')
   return params
 }
 
@@ -81,7 +87,8 @@ function RegisterForm() {
   const [form, setForm] = useState({ name: '', sql: '', params: '' })
   const register = useAction(
     async ({ name, sql, params }) => {
-      const query = await api.register({ name, sql, params: parseParams(params) })
+      const [first, ...more] = parseSets(params)
+      const query = await api.register({ name, sql, params: first, moreParams: more })
       try {
         await api.baseline(query.id)
       } catch (error) {
@@ -110,8 +117,8 @@ function RegisterForm() {
           placeholder="SELECT id, total_amount FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 20" />
       </label>
       <label>
-        파라미터 (? 순서대로, JSON 배열)
-        <input name="params" value={form.params} onChange={change} spellCheck={false} placeholder="[1234]" />
+        파라미터 (? 순서대로 JSON 배열, 한 줄에 한 세트, 최대 5줄)
+        <textarea name="params" value={form.params} onChange={change} rows={2} spellCheck={false} placeholder={'[1234]\n[98765]'} />
       </label>
       <div className="row start">
         <button type="submit" className="primary" disabled={register.isPending}>

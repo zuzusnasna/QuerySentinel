@@ -1,0 +1,80 @@
+package com.querysentinel.schedule;
+
+import com.querysentinel.common.QsProperties;
+import com.querysentinel.judge.Status;
+import java.net.URI;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+/** Slack이나 Mattermost의 수신 웹훅으로 알린다. 외부로 나가므로 SQL과 파라미터, 오류 원문은 싣지 않는다. */
+@Component
+class AlertSender {
+
+	record Change(long queryId, String name, Status before, Status after, List<String> reasons) {
+	}
+
+	private static final Logger log = LoggerFactory.getLogger(AlertSender.class);
+
+	private static final Map<Status, String> LABELS = Map.of(Status.OK, "정상", Status.WARN, "경고", Status.FAIL, "실패");
+
+	private final String webhookUrl;
+
+	private final String baseUrl;
+
+	private final RestClient client;
+
+	AlertSender(QsProperties properties) {
+		this.webhookUrl = properties.schedule().alertWebhookUrl();
+		this.baseUrl = properties.schedule().baseUrl();
+		SimpleClientHttpRequestFactory requests = new SimpleClientHttpRequestFactory();
+		requests.setConnectTimeout(Duration.ofSeconds(5));
+		requests.setReadTimeout(Duration.ofSeconds(10));
+		this.client = RestClient.builder().requestFactory(requests).build();
+	}
+
+	/** 알림에 실패해도 점검 결과는 이미 저장돼 있으므로 로그만 남긴다. 주소는 비밀이라 로그에 쓰지 않는다. */
+	void send(List<Change> changes) {
+		if (webhookUrl == null || webhookUrl.isBlank()) {
+			return;
+		}
+		try {
+			client.post()
+				.uri(URI.create(webhookUrl))
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("text", message(changes)))
+				.retrieve()
+				.toBodilessEntity();
+		}
+		catch (RestClientException | IllegalArgumentException e) {
+			log.warn("알림을 보내지 못했습니다 ({})", e.getClass().getSimpleName());
+		}
+	}
+
+	String message(List<Change> changes) {
+		return changes.stream().map(this::line).collect(Collectors.joining("\n\n", "쿼리 상태가 바뀌었습니다.\n\n", ""));
+	}
+
+	private String line(Change change) {
+		String reasons = change.after() == Status.OK ? "" : change.reasons()
+			.stream()
+			.map(reason -> "\n- " + escape(reason.startsWith("쿼리를 실행하지 못했습니다") ? "쿼리를 실행하지 못했습니다." : reason))
+			.collect(Collectors.joining());
+		return "*" + escape(change.name()) + "*: " + LABELS.get(change.before()) + " → " + LABELS.get(change.after()) + reasons
+				+ "\n" + baseUrl + "/queries/" + change.queryId();
+	}
+
+	/** 쿼리 이름으로 멘션이나 링크를 만들 수 없게 한다. */
+	private static String escape(String text) {
+		return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+	}
+
+}

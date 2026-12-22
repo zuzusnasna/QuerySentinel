@@ -8,10 +8,12 @@ import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.Measurement.Kind;
 import com.querysentinel.measure.PlanRow;
 import com.querysentinel.measure.TableInfo;
+import com.querysentinel.query.SelectParser;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.sf.jsqlparser.statement.select.Select;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -39,7 +41,8 @@ class RuleAdvisorTests {
 
 	@ParameterizedTest
 	@CsvSource(delimiter = '|', textBlock = """
-			SELECT * FROM orders WHERE user_id = 1 OR status = 'PAID'
+			SELECT * FROM orders WHERE user_id = 1 OR memo = 'x'
+			SELECT * FROM orders WHERE user_id = 1 OR user_id = 2
 			SELECT * FROM orders WHERE order_no LIKE '%A'
 			SELECT * FROM orders WHERE memo = 'x'
 			SELECT * FROM orders WHERE id = 1
@@ -116,8 +119,84 @@ class RuleAdvisorTests {
 	void suggestsCacheOnlyWhenReadsCannotBeReduced(String sql, boolean expected) {
 		Measurement heavy = new Measurement(1L, Kind.CURRENT,
 				new MeasuredValues(300, 200_000, 5, List.of(fullScan("orders")), null, List.of(), 5));
-		assertThat(advisor.advise(new AdvisorInput(sql, schema(), null, heavy)).stream()
+		assertThat(advisor.advise(new AdvisorInput(sql, schema(), null, heavy, null)).stream()
 			.anyMatch(draft -> draft.ruleCode().equals("CACHE_RESULT"))).isEqualTo(expected);
+	}
+
+	@Test
+	void addsOneIndexPerOrBranch() {
+		var drafts = advise("SELECT id FROM orders WHERE (user_id = 1 OR order_no = 'A') AND id > 5",
+				List.of(fullScan("orders")), null);
+		assertThat(drafts).filteredOn(draft -> draft.ruleCode().equals("OR_INDEXES"))
+			.singleElement()
+			.extracting(Draft::ddl)
+			.isEqualTo("ALTER TABLE `orders` ADD INDEX `idx_orders_user_id` (`user_id`), ADD INDEX `idx_orders_order_no` (`order_no`)");
+	}
+
+	@Test
+	void splitsOrWhenEveryBranchAlreadyHasIndex() {
+		var drafts = advise("SELECT user_id FROM orders WHERE (id = 1 OR id2 = 2) AND status = 'PAID'",
+				List.of(fullScan("orders")), null);
+		assertThat(drafts).filteredOn(draft -> draft.ruleCode().equals("SPLIT_OR"))
+			.singleElement()
+			.extracting(Draft::rewrittenSql)
+			.isEqualTo("SELECT user_id FROM orders WHERE (id = 1) AND status = 'PAID' UNION ALL "
+					+ "SELECT user_id FROM orders WHERE (id2 = 2) AND status = 'PAID' AND (id = 1) IS NOT TRUE");
+	}
+
+	@Test
+	void joinsAggregatedSubquery() {
+		var drafts = advise(
+				"SELECT o.id, (SELECT COUNT(*) FROM items i WHERE i.order_id = o.id AND i.id > 3) AS cnt FROM orders o WHERE o.user_id = 1",
+				List.of(fullScan("o"), dependent("i")), null);
+		assertThat(drafts).filteredOn(draft -> draft.ruleCode().equals("JOIN_SUBQUERY"))
+			.singleElement()
+			.extracting(Draft::rewrittenSql)
+			.isEqualTo("SELECT o.id, COALESCE(qs_agg1.qs_value, 0) AS cnt FROM orders o "
+					+ "LEFT JOIN (SELECT i.order_id AS qs_key, COUNT(*) AS qs_value FROM items i WHERE i.id > 3 GROUP BY i.order_id) AS qs_agg1 "
+					+ "ON qs_agg1.qs_key = o.id WHERE o.user_id = 1");
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			SELECT o.id, (SELECT COUNT(*) FROM items i WHERE i.order_id = o.id) c FROM orders o LIMIT 5
+			SELECT o.id, (SELECT COUNT(*) FROM items i WHERE i.order_id > o.id) c FROM orders o
+			SELECT o.id, (SELECT i.id FROM items i WHERE i.order_id = o.id LIMIT 1) c FROM orders o
+			SELECT o.id, (SELECT COUNT(o.user_id) FROM items i WHERE i.order_id = o.id) c FROM orders o
+			""")
+	void keepsSubqueryThatCannotBeJoinedSafely(String sql) {
+		assertThat(advise(sql, List.of(fullScan("o"), dependent("i")), null))
+			.noneMatch(draft -> draft.ruleCode().equals("JOIN_SUBQUERY"));
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			SELECT id FROM orders WHERE user_id = 1                                 | 7
+			SELECT id FROM orders WHERE user_id = 1 ORDER BY created_at LIMIT 1     | 1
+			SELECT id FROM orders WHERE user_id > 1 ORDER BY created_at LIMIT 1     | 7
+			""")
+	void predictsRowsAfterFix(String sql, long rows) {
+		assertThat(advise(sql, List.of(fullScan("orders")), null)).singleElement().satisfies(draft -> {
+			assertThat(draft.predictedRows()).isEqualTo(rows);
+			assertThat(draft.expectedImprovement()).contains("1,000행", "약 " + rows + "행");
+		});
+	}
+
+	@Test
+	void countsRowsOnlyWhenOneTableIsRead() {
+		assertThat(RowPrediction.countSql(select("SELECT id FROM orders WHERE user_id = 1")))
+			.isEqualTo("SELECT COUNT(*) FROM orders WHERE user_id = 1");
+		assertThat(RowPrediction.countSql(select("SELECT p.id, (SELECT COUNT(*) FROM items i WHERE i.id = p.id) c FROM products p WHERE p.id < 9")))
+			.isNull();
+		assertThat(RowPrediction.countSql(select("SELECT o.id FROM orders o JOIN items i ON i.order_id = o.id WHERE o.id = 1"))).isNull();
+	}
+
+	private static Select select(String sql) {
+		return SelectParser.parse(sql).select();
+	}
+
+	private static PlanRow dependent(String alias) {
+		return new PlanRow("DEPENDENT SUBQUERY", alias, "ref", "k", "k", 1L, 100.0, null);
 	}
 
 	@Test
@@ -126,7 +205,7 @@ class RuleAdvisorTests {
 	}
 
 	private List<Draft> advise(String sql, List<PlanRow> plan, Measurement baseline) {
-		List<Draft> drafts = advisor.advise(new AdvisorInput(sql, schema(), baseline, measurement(plan, List.of())));
+		List<Draft> drafts = advisor.advise(new AdvisorInput(sql, schema(), baseline, measurement(plan, List.of()), 7L));
 		SuggestionGuard guard = new SuggestionGuard();
 		assertThat(drafts).allSatisfy(draft -> assertThat(guard.check(sql, draft.ddl(), draft.rewrittenSql())).isNull());
 		return drafts;
@@ -143,6 +222,7 @@ class RuleAdvisorTests {
 	private static Map<String, TableInfo> schema() {
 		Map<String, String> orders = new LinkedHashMap<>();
 		orders.put("id", "bigint");
+		orders.put("id2", "bigint");
 		orders.put("order_no", "varchar");
 		orders.put("user_id", "bigint");
 		orders.put("status", "varchar");
@@ -153,8 +233,11 @@ class RuleAdvisorTests {
 	}
 
 	private static TableInfo table(String name, Map<String, String> columns) {
-		return new TableInfo(name, 1000, columns,
-				List.of(new IndexInfo(name, "PRIMARY", true, new ArrayList<>(List.of("id")))));
+		List<IndexInfo> indexes = new ArrayList<>(List.of(new IndexInfo(name, "PRIMARY", true, List.of("id"))));
+		if (columns.containsKey("id2")) {
+			indexes.add(new IndexInfo(name, "idx_id2", false, List.of("id2")));
+		}
+		return new TableInfo(name, 1000, columns, indexes);
 	}
 
 }
