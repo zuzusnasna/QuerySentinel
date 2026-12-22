@@ -68,6 +68,12 @@ class StaticReviewTests {
 	}
 
 	@Test
+	void quotedNamesDoNotBreakTheCodeInTheReason() {
+		assertThat(StaticReview.review("SELECT `id` FROM `orders` WHERE DATE(`created_at`) = ?", SCHEMA)).extracting(StaticIssue::reason)
+			.anySatisfy(reason -> assertThat(reason).startsWith("`DATE(created_at) = ?`"));
+	}
+
+	@Test
 	void computedStatesAreNotWrappedColumns() {
 		assertThat(codes("SELECT id FROM orders WHERE user_id = ? AND ? = (CASE WHEN status = 'PAID' THEN 1 ELSE 0 END)"))
 			.doesNotContain("FUNCTION_ON_COLUMN");

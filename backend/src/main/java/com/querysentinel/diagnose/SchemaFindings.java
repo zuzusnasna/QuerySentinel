@@ -65,7 +65,7 @@ final class SchemaFindings {
 	}
 
 	private static Finding finding(Severity severity, String code, String title, String table, String reason, String fix, String ddl) {
-		return new Finding(severity, code, title, table, reason, fix, ddl, null, List.of(), 0);
+		return new Finding(severity, code, title, table, null, reason, fix, ddl, null, List.of(), 0);
 	}
 
 }

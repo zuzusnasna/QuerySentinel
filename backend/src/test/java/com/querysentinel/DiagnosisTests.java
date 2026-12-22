@@ -60,6 +60,7 @@ class DiagnosisTests {
 		assertThat(report.get("tables").asInt()).isGreaterThan(3);
 		assertThat(report.toString()).contains("DATE(`created_at`) = ?").doesNotContain("SECRET-VALUE", "GRANT");
 		JsonNode finding = finding(report, "FUNCTION_ON_COLUMN");
+		assertThat(finding.get("tableRows").asLong()).isPositive();
 		assertThat(finding.get("places").get(0).get("stats").get("calls").asLong()).isPositive();
 
 		// 권한이 없던 기존 설치에서도 멈추지 않고, 무엇이 더 필요한지 알려준다

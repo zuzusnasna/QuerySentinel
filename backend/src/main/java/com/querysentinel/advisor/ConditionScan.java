@@ -137,7 +137,7 @@ final class ConditionScan {
 			case LikeExpression like -> {
 				wrapped(like, like.getLeftExpression());
 				if (!like.isNot() && startsWithWildcard(like.getRightExpression())) {
-					wildcards.add(like.toString());
+					wildcards.add(plain(like));
 				}
 			}
 			case ComparisonOperator comparison -> {
@@ -170,6 +170,11 @@ final class ConditionScan {
 	}
 
 	/** CASE로 상태를 계산하는 조건은 컬럼을 그대로 두는 꼴로 바꿀 수 없어 넘어간다. */
+	/** 이유 문장에서 `로 감싸므로 이름을 감싼 `는 뺀다 */
+	private static String plain(Expression condition) {
+		return condition.toString().replace("`", "");
+	}
+
 	private void wrapped(Expression condition, Expression side) {
 		if (side instanceof ParenthesedExpressionList<?> group && group.size() == 1) {
 			wrapped(condition, group.get(0));
@@ -178,7 +183,7 @@ final class ConditionScan {
 		boolean plain = side instanceof Column || side instanceof Select || side instanceof CaseExpression
 				|| side instanceof ParenthesedExpressionList<?> list && list.stream().allMatch(Column.class::isInstance);
 		if (!plain && containsColumn(side)) {
-			wrapped.add(condition.toString());
+			wrapped.add(plain(condition));
 		}
 	}
 

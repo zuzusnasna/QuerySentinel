@@ -77,6 +77,21 @@ public class AppliedFixes {
 			.optional();
 	}
 
+	public record RecentFix(long queryId, String name, double beforeMs, double afterMs, LocalDateTime appliedAt) {
+	}
+
+	/** 팀이 최근에 적용해 전후를 모두 잰 수정안 */
+	public List<RecentFix> recent(long teamId) {
+		return jdbc.sql("""
+				SELECT q.id AS query_id, q.name, f.before_ms, f.after_ms, f.applied_at
+				FROM applied_fix f
+				JOIN suggestion s ON s.id = f.suggestion_id
+				JOIN monitored_query q ON q.id = s.query_id
+				WHERE q.team_id = ? AND q.active AND f.before_ms IS NOT NULL
+				ORDER BY f.applied_at DESC LIMIT 3
+				""").param(teamId).query(RecentFix.class).list();
+	}
+
 	/** 적용한 뒤의 쿼리를 대상 DB에서 재서 남긴다. 다시 부르면 다시 재서 바꾼다. */
 	public Suggestion record(long teamId, long suggestionId, String username) {
 		Suggestion suggestion = suggestions.get(teamId, suggestionId);

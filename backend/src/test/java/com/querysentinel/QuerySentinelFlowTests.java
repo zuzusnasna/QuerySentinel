@@ -106,6 +106,10 @@ class QuerySentinelFlowTests {
 		}
 		JsonNode applied = post(appliedPath, 200).get("applied");
 		assertThat(applied.get("rowsImprovementPct").asDouble()).isGreaterThan(99);
+		assertThat(get("/api/dashboard/summary").get("fixes")).anySatisfy(fix -> {
+			assertThat(fix.get("queryId").asLong()).isEqualTo(id);
+			assertThat(fix.get("afterMs").asDouble()).isLessThan(fix.get("beforeMs").asDouble());
+		});
 		assertThat(applied.get("beforeRows").asLong()).isGreaterThanOrEqualTo(200_000);
 		assertThat(post("/api/queries/" + id + "/check", 200).get("status").asString()).isEqualTo("OK");
 		assertThat(post("/api/queries/" + id + "/suggestions", 200)).isEmpty();

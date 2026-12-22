@@ -128,8 +128,13 @@ final class FindingCollector {
 			.map(Each::query)
 			.map(query -> new Place(query.source(), query.line(), query.sql(), query.stats()))
 			.collect(Collectors.toCollection(LinkedHashSet::new));
-		return new Finding(lead.severity(), lead.code(), lead.title(), lead.table(), lead.reason(), lead.fix(), ddl, lead.rewrittenSql(),
+		return new Finding(lead.severity(), lead.code(), lead.title(), lead.table(), rows(lead.table()), lead.reason(), lead.fix(), ddl, lead.rewrittenSql(),
 				places.stream().limit(MAX_PLACES).toList(), places.size());
+	}
+
+	private Long rows(String table) {
+		TableInfo info = schema.get(table);
+		return info == null || info.estimatedRows() == StaticReview.UNKNOWN_ROWS ? null : info.estimatedRows();
 	}
 
 	private static double totalMs(Finding finding) {

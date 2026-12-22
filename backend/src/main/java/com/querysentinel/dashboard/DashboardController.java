@@ -1,5 +1,6 @@
 package com.querysentinel.dashboard;
 
+import com.querysentinel.advisor.AppliedFixes;
 import com.querysentinel.judge.CheckResponse;
 import com.querysentinel.judge.CheckResult;
 import com.querysentinel.judge.CheckResultRepository;
@@ -40,8 +41,11 @@ class DashboardController {
 
 	private final AlertMutes mutes;
 
+	private final AppliedFixes fixes;
+
 	DashboardController(QueryService queries, MeasurementRepository measurements, CheckResultRepository checks,
-			HistoryReader histories, AlertMutes mutes) {
+			HistoryReader histories, AlertMutes mutes, AppliedFixes fixes) {
+		this.fixes = fixes;
 		this.mutes = mutes;
 		this.queries = queries;
 		this.measurements = measurements;
@@ -68,7 +72,7 @@ class DashboardController {
 					history.getOrDefault(query.getId(), List.of()), muted.get(query.getId())))
 			.toList();
 		return new Summary(count(statuses, State.OK), count(statuses, State.WARN), count(statuses, State.FAIL),
-				count(statuses, State.NOT_CHECKED) + count(statuses, State.NO_BASELINE), statuses);
+				count(statuses, State.NOT_CHECKED) + count(statuses, State.NO_BASELINE), statuses, fixes.recent(teamId));
 	}
 
 	@GetMapping("/queries/{id}/comparison")
@@ -139,7 +143,8 @@ class DashboardController {
 
 	}
 
-	record Summary(long ok, long warn, long fail, long unchecked, List<QueryStatus> queries) {
+	record Summary(long ok, long warn, long fail, long unchecked, List<QueryStatus> queries,
+			List<AppliedFixes.RecentFix> fixes) {
 	}
 
 	record QueryStatus(long id, String name, State state, Double timeRatio, Double rowsRatio, List<String> reasons,
