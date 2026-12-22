@@ -37,11 +37,14 @@ public class AuditLog {
 		RequestContextHolder.currentRequestAttributes().setAttribute(NOTE, detail, RequestAttributes.SCOPE_REQUEST);
 	}
 
-	/** 작업은 이미 끝났으므로, 기록하지 못해도 응답은 바꾸지 않고 서버 로그에 남긴다. */
-	public void record(String username, String action, String detail, int status, String ip) {
+	/**
+	 * 작업은 이미 끝났으므로, 기록하지 못해도 응답은 바꾸지 않고 서버 로그에 남긴다.
+	 * @param teamId 작업한 사람의 팀. 누구인지 알 수 없는 로그인 실패면 null
+	 */
+	public void record(Long teamId, String username, String action, String detail, int status, String ip) {
 		try {
-			jdbc.sql("INSERT INTO audit_log (at, username, action, detail, status, ip) VALUES (?, ?, ?, ?, ?, ?)")
-				.params(LocalDateTime.now(), username, action,
+			jdbc.sql("INSERT INTO audit_log (at, team_id, username, action, detail, status, ip) VALUES (?, ?, ?, ?, ?, ?, ?)")
+				.params(LocalDateTime.now(), teamId, username, action,
 						detail != null && detail.length() > MAX_DETAIL ? detail.substring(0, MAX_DETAIL) : detail, status, ip)
 				.update();
 		}
@@ -50,12 +53,15 @@ public class AuditLog {
 		}
 	}
 
-	/** 새것부터 한 쪽. @param before 이 번호보다 앞선 기록만. @param username 비어 있으면 모두 */
-	List<Entry> find(Long before, String username) {
+	/** 한 팀의 기록을 새것부터 한 쪽. @param unknownToo 팀을 알 수 없는 로그인 실패도 줄지. @param before 이 번호보다 앞선 기록만. @param username 비어 있으면 모두 */
+	List<Entry> find(long teamId, boolean unknownToo, Long before, String username) {
 		return jdbc.sql("""
 				SELECT id, at, username, action, detail, status, ip FROM audit_log
-				WHERE id < :before AND (:username = '' OR username = :username)
+				WHERE id < :before AND (team_id = :teamId OR (:unknownToo AND team_id IS NULL))
+				  AND (:username = '' OR username = :username)
 				ORDER BY id DESC LIMIT :page""")
+			.param("teamId", teamId)
+			.param("unknownToo", unknownToo)
 			.param("before", before == null ? Long.MAX_VALUE : before)
 			.param("username", username)
 			.param("page", PAGE)

@@ -1,7 +1,7 @@
 package com.querysentinel.sandbox;
 
 import com.querysentinel.common.QsProperties;
-import com.querysentinel.common.SqlDatabase;
+import com.querysentinel.team.TeamDatabase;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -23,31 +23,25 @@ public class SandboxSchema {
 
 	private static final String PREFIX = "sandbox_";
 
-	private final SqlDatabase database;
-
-	private final String sourceSchema;
-
 	private final long maxCloneRows;
 
-	SandboxSchema(SqlDatabase sandboxDatabase, QsProperties properties) {
-		this.database = sandboxDatabase;
-		this.sourceSchema = properties.target().schema();
+	SandboxSchema(QsProperties properties) {
 		this.maxCloneRows = properties.sandbox().maxCloneRows();
 	}
 
 	/** @param key 스키마 이름 뒤에 붙는 작업 구분자. 검증은 숫자, 실험은 e와 숫자 */
-	public String create(String key, Collection<String> tables) throws SQLException {
+	public String create(TeamDatabase database, String key, Collection<String> tables) throws SQLException {
 		String schema = PREFIX + key;
-		try (Connection connection = database.open(); Statement statement = connection.createStatement()) {
+		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 			for (String table : tables) {
-				requireCloneable(connection, table);
+				requireCloneable(connection, database.schema(), table);
 			}
 			statement.execute("DROP DATABASE IF EXISTS " + quote(schema));
 			statement.execute("CREATE DATABASE " + quote(schema));
 			for (String table : tables) {
-				String source = quote(sourceSchema) + "." + quote(table);
+				String source = quote(database.schema()) + "." + quote(table);
 				String copy = quote(schema) + "." + quote(table);
-				String columns = String.join(", ", RowMultiplier.storedColumns(connection, sourceSchema, table));
+				String columns = String.join(", ", RowMultiplier.storedColumns(connection, database.schema(), table));
 				statement.execute("CREATE TABLE " + copy + " LIKE " + source);
 				statement.execute("INSERT INTO " + copy + " (" + columns + ") SELECT " + columns + " FROM " + source);
 			}
@@ -56,17 +50,16 @@ public class SandboxSchema {
 		return schema;
 	}
 
-	public void applyDdl(String schema, String ddl, Collection<String> tables) throws SQLException {
-		try (Connection connection = database.open(); Statement statement = connection.createStatement()) {
-			connection.setCatalog(schema);
+	public void applyDdl(TeamDatabase database, String schema, String ddl, Collection<String> tables) throws SQLException {
+		try (Connection connection = database.sandbox().open(schema); Statement statement = connection.createStatement()) {
 			statement.execute(ddl);
 			analyze(statement, schema, tables);
 		}
 	}
 
 	/** 테이블들의 보조 인덱스 크기 합. 통계 캐시를 끄고 읽는다. */
-	public long indexBytes(String schema) throws SQLException {
-		try (Connection connection = database.open(); Statement statement = connection.createStatement()) {
+	public long indexBytes(TeamDatabase database, String schema) throws SQLException {
+		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 			statement.execute("SET SESSION information_schema_stats_expiry = 0");
 			try (ResultSet rs = statement.executeQuery(
 					"SELECT SUM(INDEX_LENGTH) FROM information_schema.TABLES WHERE TABLE_SCHEMA = '" + schema + "'")) {
@@ -76,14 +69,14 @@ public class SandboxSchema {
 		}
 	}
 
-	void drop(String key) {
-		dropSchema(PREFIX + key);
+	void drop(TeamDatabase database, String key) {
+		dropSchema(database, PREFIX + key);
 	}
 
 	/** 서버가 검증 도중 꺼졌을 때 남은 임시 스키마를 지운다. */
-	void dropLeftovers() {
+	void dropLeftovers(TeamDatabase database) {
 		List<String> leftovers = new ArrayList<>();
-		try (Connection connection = database.open();
+		try (Connection connection = database.sandbox().open();
 				Statement statement = connection.createStatement();
 				ResultSet rs = statement.executeQuery("SHOW DATABASES LIKE 'sandbox\\_%'")) {
 			while (rs.next()) {
@@ -93,11 +86,11 @@ public class SandboxSchema {
 		catch (SQLException e) {
 			log.warn("남은 샌드박스 스키마를 확인하지 못했습니다.", e);
 		}
-		leftovers.stream().filter(name -> name.matches(PREFIX + "e?\\d+")).forEach(this::dropSchema);
+		leftovers.stream().filter(name -> name.matches(PREFIX + "e?\\d+")).forEach(schema -> dropSchema(database, schema));
 	}
 
-	private void dropSchema(String schema) {
-		try (Connection connection = database.open(); Statement statement = connection.createStatement()) {
+	private void dropSchema(TeamDatabase database, String schema) {
+		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 			statement.execute("DROP DATABASE IF EXISTS " + quote(schema));
 		}
 		catch (SQLException | RuntimeException e) {
@@ -105,7 +98,7 @@ public class SandboxSchema {
 		}
 	}
 
-	private void requireCloneable(Connection connection, String table) throws SQLException {
+	private void requireCloneable(Connection connection, String sourceSchema, String table) throws SQLException {
 		String sql = "SELECT TABLE_ROWS FROM information_schema.TABLES "
 				+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE'";
 		try (PreparedStatement statement = connection.prepareStatement(sql)) {

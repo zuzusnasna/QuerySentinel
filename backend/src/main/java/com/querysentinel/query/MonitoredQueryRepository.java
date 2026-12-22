@@ -6,10 +6,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 interface MonitoredQueryRepository extends JpaRepository<MonitoredQuery, Long> {
 
-	List<MonitoredQuery> findByActiveTrueOrderById();
+	List<MonitoredQuery> findByTeamIdAndActiveTrueOrderById(long teamId);
 
-	Optional<MonitoredQuery> findByIdAndActiveTrue(Long id);
+	Optional<MonitoredQuery> findByIdAndTeamIdAndActiveTrue(long id, long teamId);
 
-	boolean existsByNameAndActiveTrue(String name);
+	Optional<MonitoredQuery> findByIdAndTeamId(long id, long teamId);
+
+	boolean existsByTeamIdAndNameAndActiveTrue(long teamId, String name);
 
 }

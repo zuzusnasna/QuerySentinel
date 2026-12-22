@@ -1,5 +1,6 @@
 package com.querysentinel.experiment;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.querysentinel.common.JsonColumn;
 import com.querysentinel.common.StringListColumn;
 import com.querysentinel.sandbox.QueryImpact;
@@ -45,6 +46,9 @@ public class Experiment {
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
+
+	@JsonIgnore
+	private Long teamId;
 
 	@Enumerated(EnumType.STRING)
 	@JdbcTypeCode(SqlTypes.VARCHAR)
@@ -100,7 +104,8 @@ public class Experiment {
 		return experiment;
 	}
 
-	void assignTo(String instanceId) {
+	void assignTo(long teamId, String instanceId) {
+		this.teamId = teamId;
 		this.instanceId = instanceId;
 	}
 

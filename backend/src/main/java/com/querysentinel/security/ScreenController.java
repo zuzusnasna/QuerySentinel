@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 class ScreenController {
 
-	@GetMapping({ "/queries", "/queries/{id}", "/indexes", "/simulate", "/account", "/users", "/audit" })
+	@GetMapping({ "/queries", "/queries/{id}", "/indexes", "/simulate", "/account", "/users", "/audit", "/teams" })
 	String screen() {
 		return "forward:/index.html";
 	}

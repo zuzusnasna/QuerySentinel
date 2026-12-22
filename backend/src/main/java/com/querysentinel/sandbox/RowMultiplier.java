@@ -1,6 +1,6 @@
 package com.querysentinel.sandbox;
 
-import com.querysentinel.common.SqlDatabase;
+import com.querysentinel.team.TeamDatabase;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -26,15 +26,9 @@ public class RowMultiplier {
 
 	private static final int WRITE_SAMPLES = 5;
 
-	private final SqlDatabase database;
-
-	RowMultiplier(SqlDatabase sandboxDatabase) {
-		this.database = sandboxDatabase;
-	}
-
 	/** @return 늘렸으면 참. 기본 키가 정수 하나가 아니거나 다른 유니크 인덱스가 있으면 늘릴 수 없다. */
-	public boolean multiply(String schema, String table, int factor) throws SQLException {
-		try (Connection connection = database.open(); Statement statement = connection.createStatement()) {
+	public boolean multiply(TeamDatabase database, String schema, String table, int factor) throws SQLException {
+		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 			CopyPlan plan = plan(connection, schema, table);
 			if (plan == null) {
 				return false;
@@ -48,8 +42,8 @@ public class RowMultiplier {
 	}
 
 	/** 1,000행을 넣는 시간의 중앙값(커밋 제외). 넣은 행은 되돌린다. 잴 수 없는 테이블이면 null */
-	public Double insertMs(String schema, String table) throws SQLException {
-		try (Connection connection = database.open(); Statement statement = connection.createStatement()) {
+	public Double insertMs(TeamDatabase database, String schema, String table) throws SQLException {
+		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 			CopyPlan plan = plan(connection, schema, table);
 			if (plan == null) {
 				return null;

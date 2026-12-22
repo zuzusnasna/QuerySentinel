@@ -1,0 +1,139 @@
+package com.querysentinel.team;
+
+import com.querysentinel.common.ApiException;
+import com.querysentinel.common.DatabaseUnavailableException;
+import com.querysentinel.common.QsProperties;
+import com.querysentinel.common.SqlDatabase;
+import jakarta.annotation.PreDestroy;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.stereotype.Component;
+
+/** 팀마다 자기 DB에만 연결한다. 연결은 처음 쓸 때 만들어 다시 쓴다. */
+@Component
+public class TeamDatabases {
+
+	private record Opened(int version, TeamDatabase database) {
+	}
+
+	private final TeamRepository teams;
+
+	private final SecretBox secrets;
+
+	private final TeamDatabase defaultDatabase;
+
+	private final Map<Long, Opened> opened = new HashMap<>();
+
+	TeamDatabases(TeamRepository teams, SecretBox secrets, QsProperties properties) {
+		this.teams = teams;
+		this.secrets = secrets;
+		var target = properties.target();
+		var sandbox = properties.sandbox();
+		this.defaultDatabase = new TeamDatabase(
+				new SqlDatabase("target", target.url(), target.username(), target.password()), target.schema(),
+				new SqlDatabase("sandbox", sandbox.url(), sandbox.username(), sandbox.password()));
+	}
+
+	public boolean isConnected(long teamId) {
+		return teamId == Team.DEFAULT_ID || teams.findById(teamId).map(Team::getHost).isPresent();
+	}
+
+	/** DB가 있는 모든 팀 */
+	public List<Long> connected() {
+		return teams.findAllByOrderById()
+			.stream()
+			.filter(team -> team.isDefault() || team.getHost() != null)
+			.map(Team::getId)
+			.toList();
+	}
+
+	/** 연결하지 않은 팀이면 409. 기본 팀의 DB로 대신하지 않는다. */
+	public TeamDatabase of(long teamId) {
+		if (teamId == Team.DEFAULT_ID) {
+			return defaultDatabase;
+		}
+		Team team = teams.findById(teamId)
+			.filter(found -> found.getHost() != null)
+			.orElseThrow(() -> ApiException.conflict("이 팀에 연결된 DB가 없습니다. 운영 담당자에게 DB 연결을 요청하세요."));
+		return current(team);
+	}
+
+	/** 다른 서버에서 연결을 바꿨을 수 있어, 저장된 버전이 더 새것이면 다시 연결한다. */
+	private synchronized TeamDatabase current(Team team) {
+		Opened known = opened.get(team.getId());
+		if (known != null && known.version() >= team.getConnectionVersion()) {
+			return known.database();
+		}
+		TeamDatabase database = connect(new ConnectionSettings(team.getHost(), team.getPort(), team.getSchemaName(),
+				team.getTargetUsername(), secrets.open(team.getTargetPassword(), purpose(team, "target")),
+				team.getSandboxUsername(), secrets.open(team.getSandboxPassword(), purpose(team, "sandbox"))));
+		opened.put(team.getId(), new Opened(team.getConnectionVersion(), database));
+		if (known != null) {
+			known.database().close();
+		}
+		return database;
+	}
+
+	static String purpose(Team team, String field) {
+		return "team:" + team.getId() + ":" + field;
+	}
+
+	private static TeamDatabase connect(ConnectionSettings settings) {
+		return new TeamDatabase(
+				new SqlDatabase("target", settings.url(), settings.targetUsername(), settings.targetPassword()),
+				settings.schema(),
+				new SqlDatabase("sandbox", settings.url(), settings.sandboxUsername(), settings.sandboxPassword()));
+	}
+
+	/** 두 계정으로 실제로 접속해, 측정과 샌드박스에 필요한 권한이 있는지 본다. SANDBOX 잠금 안에서 부른다. */
+	void verify(ConnectionSettings settings) {
+		try (TeamDatabase database = connect(settings)) {
+			verifyReads(database.target(), settings.schema(), "대상");
+			verifyReads(database.sandbox(), settings.schema(), "샌드박스");
+			try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
+				statement.execute("DROP DATABASE IF EXISTS sandbox_0");
+				statement.execute("CREATE DATABASE sandbox_0");
+				statement.execute("DROP DATABASE sandbox_0");
+			}
+			catch (SQLException e) {
+				throw ApiException.badRequest("샌드박스 계정이 sandbox_* 스키마를 만들 수 없습니다: " + e.getMessage());
+			}
+		}
+		catch (DatabaseUnavailableException e) {
+			throw ApiException.badRequest("DB에 연결할 수 없습니다: " + NestedExceptionUtils.getMostSpecificCause(e).getMessage());
+		}
+	}
+
+	private static void verifyReads(SqlDatabase database, String schema, String account) {
+		try (Connection connection = database.open();
+				PreparedStatement tables = connection.prepareStatement(
+						"SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'");
+				Statement statement = connection.createStatement()) {
+			tables.setString(1, schema);
+			try (ResultSet rs = tables.executeQuery()) {
+				rs.next();
+				if (rs.getInt(1) == 0) {
+					throw ApiException.badRequest(account + " 계정으로 볼 수 있는 테이블이 " + schema + " 스키마에 없습니다.");
+				}
+			}
+			statement.execute("SELECT 1 FROM performance_schema.events_statements_history LIMIT 1");
+		}
+		catch (SQLException e) {
+			throw ApiException.badRequest(account + " 계정의 권한이 부족합니다: " + e.getMessage());
+		}
+	}
+
+	@PreDestroy
+	synchronized void close() {
+		defaultDatabase.close();
+		opened.values().forEach(each -> each.database().close());
+	}
+
+}

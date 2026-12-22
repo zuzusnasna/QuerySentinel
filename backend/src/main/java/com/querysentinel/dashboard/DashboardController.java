@@ -11,6 +11,7 @@ import com.querysentinel.measure.MeasurementResponse;
 import com.querysentinel.measure.PlanExplainer;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
+import com.querysentinel.team.TeamId;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -45,8 +46,8 @@ class DashboardController {
 	}
 
 	@GetMapping("/dashboard/summary")
-	Summary summary() {
-		List<MonitoredQuery> all = queries.findAll();
+	Summary summary(@TeamId long teamId) {
+		List<MonitoredQuery> all = queries.findAll(teamId);
 		List<Long> ids = all.stream().map(MonitoredQuery::getId).toList();
 		Map<Long, List<Measurement>> baselines = measurements.findLatest(Kind.BASELINE, ids)
 			.stream()
@@ -66,15 +67,15 @@ class DashboardController {
 	}
 
 	@GetMapping("/queries/{id}/comparison")
-	Comparison comparison(@PathVariable long id) {
-		Judged judged = judged(id);
+	Comparison comparison(@TeamId long teamId, @PathVariable long id) {
+		Judged judged = judged(teamId, id);
 		Measurement baseline = judged.baseline();
 		CheckResult check = judged.check();
 		Measurement current = check == null || check.getCurrentId() == null ? null
 				: measurements.findById(check.getCurrentId()).orElse(null);
 		List<IndexInfo> missing = baseline == null || current == null ? List.of()
 				: baseline.getIndexes().stream().filter(index -> !current.getIndexes().contains(index)).toList();
-		return new Comparison(queries.get(id).sql(baseline == null ? 0 : baseline.getVariant()), baseline == null ? null : MeasurementResponse.from(baseline),
+		return new Comparison(queries.get(teamId, id).sql(baseline == null ? 0 : baseline.getVariant()), baseline == null ? null : MeasurementResponse.from(baseline),
 				current == null ? null : MeasurementResponse.from(current),
 				check == null ? null : CheckResponse.from(check), missing,
 				current == null ? List.of() : PlanExplainer.explain(baseline.getPlan(), current.getPlan()));
@@ -82,8 +83,8 @@ class DashboardController {
 
 	/** 최근 점검 30회를 오래된 순서로 준다. 비교 화면이 보여주는 파라미터 세트의 값만 이어 준다. */
 	@GetMapping("/queries/{id}/history")
-	List<HistoryPoint> history(@PathVariable long id) {
-		Judged judged = judged(id);
+	List<HistoryPoint> history(@TeamId long teamId, @PathVariable long id) {
+		Judged judged = judged(teamId, id);
 		int variant = judged.baseline() == null ? 0 : judged.baseline().getVariant();
 		List<HistoryPoint> headline = histories.recent(List.of(id)).getOrDefault(id, List.of());
 		List<CheckResult> recent = checks.findTop30ByQueryIdOrderByIdDesc(id).reversed();
@@ -96,8 +97,8 @@ class DashboardController {
 			.toList();
 	}
 
-	private Judged judged(long queryId) {
-		queries.get(queryId);
+	private Judged judged(long teamId, long queryId) {
+		queries.get(teamId, queryId);
 		return Judged.of(measurements.findLatest(Kind.BASELINE, List.of(queryId)),
 				checks.findFirstByQueryIdOrderByIdDesc(queryId).orElse(null));
 	}

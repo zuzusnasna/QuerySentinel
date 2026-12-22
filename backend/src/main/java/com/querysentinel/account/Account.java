@@ -20,6 +20,8 @@ class Account {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
+	private Long teamId;
+
 	private String username;
 
 	/** SSO 계정이면 null */
@@ -43,15 +45,16 @@ class Account {
 
 	private LocalDateTime lastLoginAt;
 
-	Account(String username, String passwordHash, Role role, boolean mustChangePassword) {
+	Account(long teamId, String username, String passwordHash, Role role, boolean mustChangePassword) {
+		this.teamId = teamId;
 		this.username = username;
 		this.passwordHash = passwordHash;
 		this.role = role;
 		this.mustChangePassword = mustChangePassword;
 	}
 
-	static Account sso(String username, String issuer, String subject, Role role, boolean active) {
-		Account account = new Account(username, null, role, false);
+	static Account sso(long teamId, String username, String issuer, String subject, Role role, boolean active) {
+		Account account = new Account(teamId, username, null, role, false);
 		account.ssoIssuer = issuer;
 		account.ssoSubject = subject;
 		account.active = active;
@@ -73,7 +76,8 @@ class Account {
 		this.sessionVersion++;
 	}
 
-	void change(Role role, boolean active) {
+	void change(long teamId, Role role, boolean active) {
+		this.teamId = teamId;
 		this.role = role;
 		this.active = active;
 		this.sessionVersion++;

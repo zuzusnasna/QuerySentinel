@@ -1,7 +1,9 @@
 package com.querysentinel.schedule;
 
+import com.querysentinel.common.ApiException;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.judge.Status;
+import com.querysentinel.team.TeamService;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
@@ -15,7 +17,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-/** Slack이나 Mattermost의 수신 웹훅으로 알린다. 외부로 나가므로 SQL과 파라미터, 오류 원문은 싣지 않는다. */
+/** 팀마다 정해 둔 Slack이나 Mattermost의 수신 웹훅으로 알린다. 외부로 나가므로 SQL과 파라미터, 오류 원문은 싣지 않는다. */
 @Component
 class AlertSender {
 
@@ -26,14 +28,14 @@ class AlertSender {
 
 	private static final Map<Status, String> LABELS = Map.of(Status.OK, "정상", Status.WARN, "경고", Status.FAIL, "실패");
 
-	private final String webhookUrl;
+	private final TeamService teams;
 
 	private final String baseUrl;
 
 	private final RestClient client;
 
-	AlertSender(QsProperties properties) {
-		this.webhookUrl = properties.schedule().alertWebhookUrl();
+	AlertSender(TeamService teams, QsProperties properties) {
+		this.teams = teams;
 		this.baseUrl = properties.schedule().baseUrl();
 		SimpleClientHttpRequestFactory requests = new SimpleClientHttpRequestFactory();
 		requests.setConnectTimeout(Duration.ofSeconds(5));
@@ -41,20 +43,17 @@ class AlertSender {
 		this.client = RestClient.builder().requestFactory(requests).build();
 	}
 
-	boolean isEnabled() {
-		return webhookUrl != null && !webhookUrl.isBlank();
-	}
-
-	boolean send(List<Change> changes) {
-		return send(message(changes));
+	boolean send(long teamId, List<Change> changes) {
+		return send(teamId, message(changes));
 	}
 
 	/** 전송에 실패하면 false. 주소는 비밀이라 로그에 쓰지 않는다. */
-	boolean send(String text) {
-		if (!isEnabled()) {
-			return false;
-		}
+	boolean send(long teamId, String text) {
 		try {
+			String webhookUrl = teams.alertWebhook(teamId);
+			if (webhookUrl.isBlank()) {
+				return false;
+			}
 			client.post()
 				.uri(URI.create(webhookUrl))
 				.contentType(MediaType.APPLICATION_JSON)
@@ -63,8 +62,8 @@ class AlertSender {
 				.toBodilessEntity();
 			return true;
 		}
-		catch (RestClientException | IllegalArgumentException e) {
-			log.warn("알림을 보내지 못했습니다 ({})", e.getClass().getSimpleName());
+		catch (RestClientException | IllegalArgumentException | ApiException e) {
+			log.warn("팀 {}의 알림을 보내지 못했습니다 ({})", teamId, e.getClass().getSimpleName());
 			return false;
 		}
 	}

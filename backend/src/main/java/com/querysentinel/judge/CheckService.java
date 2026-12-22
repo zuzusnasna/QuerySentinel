@@ -2,8 +2,6 @@ package com.querysentinel.judge;
 
 import com.querysentinel.common.ApiException;
 import com.querysentinel.common.ClusterLock;
-import com.querysentinel.common.QsProperties;
-import com.querysentinel.common.SqlDatabase;
 import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.Measurement.Kind;
 import com.querysentinel.measure.MeasurementFailedException;
@@ -11,6 +9,8 @@ import com.querysentinel.measure.MeasurementRepository;
 import com.querysentinel.measure.QueryMeasurer;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
+import com.querysentinel.team.TeamDatabase;
+import com.querysentinel.team.TeamDatabases;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
@@ -40,9 +40,7 @@ public class CheckService {
 
 	private final CheckResultRepository checks;
 
-	private final SqlDatabase targetDatabase;
-
-	private final String targetSchema;
+	private final TeamDatabases databases;
 
 	/** 화면에서 누른 점검이 차례를 기다리는 시간. 길면 요청이 쌓여 다른 화면까지 느려진다 */
 	private static final Duration MAX_WAIT = Duration.ofSeconds(20);
@@ -51,24 +49,24 @@ public class CheckService {
 	private final ClusterLock locks;
 
 	CheckService(QueryService queries, QueryMeasurer measurer, RegressionJudge judge,
-			MeasurementRepository measurements, CheckResultRepository checks, SqlDatabase targetDatabase,
-			ClusterLock locks, QsProperties properties) {
+			MeasurementRepository measurements, CheckResultRepository checks, TeamDatabases databases,
+			ClusterLock locks) {
 		this.locks = locks;
 		this.queries = queries;
 		this.measurer = measurer;
 		this.judge = judge;
 		this.measurements = measurements;
 		this.checks = checks;
-		this.targetDatabase = targetDatabase;
-		this.targetSchema = properties.target().schema();
+		this.databases = databases;
 	}
 
 	/** 모든 파라미터 세트를 재고 가장 느린 것을 돌려준다. 하나라도 실패하면 아무것도 저장하지 않는다. */
-	public Measurement measureBaseline(long queryId) {
-		MonitoredQuery query = queries.get(queryId);
+	public Measurement measureBaseline(long teamId, long queryId) {
+		MonitoredQuery query = queries.get(teamId, queryId);
 		try (ClusterLock.Held turn = turn(MAX_WAIT)) {
+			TeamDatabase database = databases.of(teamId);
 			List<Measurement> measured = IntStream.range(0, query.variants().size())
-				.mapToObj(variant -> measureOnce(query, variant, Kind.BASELINE))
+				.mapToObj(variant -> measureOnce(database, query, variant, Kind.BASELINE))
 				.toList();
 			return measurements.saveAll(measured).stream().max(SLOWEST).orElseThrow();
 		}
@@ -77,21 +75,24 @@ public class CheckService {
 		}
 	}
 
-	public CheckResult check(long queryId) {
-		MonitoredQuery query = queries.get(queryId);
+	public CheckResult check(long teamId, long queryId) {
+		MonitoredQuery query = queries.get(teamId, queryId);
 		List<Measurement> baselines = measurements.findLatest(Kind.BASELINE, List.of(queryId));
 		if (baselines.isEmpty()) {
 			throw ApiException.conflict("기준 측정이 없습니다. 먼저 기준을 측정하세요.");
 		}
 		try (ClusterLock.Held turn = turn(MAX_WAIT)) {
-			return check(query, baselines);
+			return check(databases.of(teamId), query, baselines);
 		}
 	}
 
-	/** 기준이 있는 쿼리만 점검한다. 하나가 실행에 실패해도 나머지는 계속 점검한다. */
-	public List<CheckResult> checkAll() {
-		try (ClusterLock.Held turn = turn(Duration.ZERO)) {
-			return checkEach();
+	/**
+	 * 한 팀에서 기준이 있는 쿼리만 점검한다. 하나가 실행에 실패해도 나머지는 계속 점검한다.
+	 * @param wait 다른 점검이 끝나기를 기다릴 시간
+	 */
+	public List<CheckResult> checkAll(long teamId, Duration wait) {
+		try (ClusterLock.Held turn = turn(wait)) {
+			return checkEach(teamId);
 		}
 	}
 
@@ -103,22 +104,26 @@ public class CheckService {
 		return turn;
 	}
 
-	private List<CheckResult> checkEach() {
-		List<MonitoredQuery> all = queries.findAll();
+	private List<CheckResult> checkEach(long teamId) {
+		List<MonitoredQuery> all = queries.findAll(teamId);
 		Map<Long, List<Measurement>> baselines = measurements
 			.findLatest(Kind.BASELINE, all.stream().map(MonitoredQuery::getId).toList())
 			.stream()
 			.collect(Collectors.groupingBy(Measurement::getQueryId));
+		if (baselines.isEmpty()) {
+			return List.of();
+		}
+		TeamDatabase database = databases.of(teamId);
 		return all.stream()
 			.filter(query -> baselines.containsKey(query.getId()))
-			.map(query -> check(query, baselines.get(query.getId())))
+			.map(query -> check(database, query, baselines.get(query.getId())))
 			.toList();
 	}
 
 	/** 파라미터 세트를 모두 점검하고 가장 나쁜 것으로 판정한다. */
-	private CheckResult check(MonitoredQuery query, List<Measurement> baselines) {
+	private CheckResult check(TeamDatabase database, MonitoredQuery query, List<Measurement> baselines) {
 		List<CheckResult> past = checks.findTop30ByQueryIdOrderByIdDesc(query.getId());
-		List<Outcome> outcomes = baselines.stream().map(baseline -> checkVariant(query, baseline, past)).toList();
+		List<Outcome> outcomes = baselines.stream().map(baseline -> checkVariant(database, query, baseline, past)).toList();
 		Outcome worst = outcomes.stream().max(WORST).orElseThrow();
 		Long currentId = worst.current() == null ? null : measurements.save(worst.current()).getId();
 		return checks.save(new CheckResult(query.getId(), worst.baseline().getId(), currentId,
@@ -126,7 +131,8 @@ public class CheckService {
 				outcomes.stream().map(outcome -> outcome.toResult(query)).toList()));
 	}
 
-	private Outcome checkVariant(MonitoredQuery query, Measurement baseline, List<CheckResult> past) {
+	private Outcome checkVariant(TeamDatabase database, MonitoredQuery query, Measurement baseline,
+			List<CheckResult> past) {
 		int variant = baseline.getVariant();
 		List<Double> pastRatios = past.stream()
 			.filter(check -> check.getCheckedAt().isAfter(baseline.getMeasuredAt()))
@@ -135,11 +141,11 @@ public class CheckService {
 			.filter(Objects::nonNull)
 			.toList();
 		try {
-			Measurement current = measureOnce(query, variant, Kind.CURRENT);
+			Measurement current = measureOnce(database, query, variant, Kind.CURRENT);
 			Verdict verdict = judge.judge(baseline, current, pastRatios);
 			if (verdict.isSlowOnlyByTime()) {
 				// 순간적인 부하를 회귀로 알리지 않도록 한 번 더 재고 빠른 쪽을 쓴다
-				Measurement again = measureOnce(query, variant, Kind.CURRENT);
+				Measurement again = measureOnce(database, query, variant, Kind.CURRENT);
 				if (again.getExecTimeMs() < current.getExecTimeMs()) {
 					current = again;
 					verdict = judge.judge(baseline, again, pastRatios);
@@ -152,9 +158,9 @@ public class CheckService {
 		}
 	}
 
-	private Measurement measureOnce(MonitoredQuery query, int variant, Kind kind) {
+	private Measurement measureOnce(TeamDatabase database, MonitoredQuery query, int variant, Kind kind) {
 		return new Measurement(query.getId(), variant, kind,
-				measurer.measure(targetDatabase, targetSchema, query.sql(variant)));
+				measurer.measure(database.target(), database.schema(), query.sql(variant)));
 	}
 
 	/** @param current 실행하지 못했으면 null */

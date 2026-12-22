@@ -1,9 +1,12 @@
 package com.querysentinel.sandbox;
 
+import com.querysentinel.common.ApiException;
 import com.querysentinel.common.ClusterLock;
 import com.querysentinel.common.ClusterLock.Name;
 import com.querysentinel.common.DatabaseUnavailableException;
 import com.querysentinel.measure.MeasurementFailedException;
+import com.querysentinel.team.TeamDatabase;
+import com.querysentinel.team.TeamDatabases;
 import jakarta.annotation.PreDestroy;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -22,7 +25,7 @@ public class SandboxRunner {
 
 	public interface Work {
 
-		void run() throws SQLException;
+		void run(TeamDatabase database) throws SQLException;
 
 	}
 
@@ -39,9 +42,12 @@ public class SandboxRunner {
 
 	private final SandboxSchema sandbox;
 
+	private final TeamDatabases databases;
+
 	private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
-	SandboxRunner(ClusterLock locks, SandboxSchema sandbox) {
+	SandboxRunner(ClusterLock locks, SandboxSchema sandbox, TeamDatabases databases) {
+		this.databases = databases;
 		this.locks = locks;
 		this.sandbox = sandbox;
 	}
@@ -52,13 +58,23 @@ public class SandboxRunner {
 		worker.execute(() -> {
 			try (ClusterLock.Held turn = locks.tryAcquire(Name.SANDBOX, MAX_WAIT)) {
 				if (turn != null) {
-					sandbox.dropLeftovers();
+					databases.connected().forEach(this::dropLeftovers);
 				}
 			}
 			catch (DatabaseUnavailableException e) {
-				log.warn("DB에 연결하지 못해 남은 스키마를 정리하지 못했습니다.");
+				log.warn("도구 DB에 연결하지 못해 남은 스키마를 정리하지 못했습니다.");
 			}
 		});
+	}
+
+	/** 한 팀의 DB가 꺼져 있어도 나머지는 정리한다. */
+	private void dropLeftovers(long teamId) {
+		try {
+			sandbox.dropLeftovers(databases.of(teamId));
+		}
+		catch (DatabaseUnavailableException | ApiException e) {
+			log.warn("팀 {}의 DB에 남은 스키마를 정리하지 못했습니다: {}", teamId, e.getMessage());
+		}
 	}
 
 	public void submit(Runnable task) {
@@ -66,22 +82,22 @@ public class SandboxRunner {
 	}
 
 	/** 차례가 오면 작업을 실행하고, 끝나면 성공과 실패에 상관없이 임시 스키마를 지운다. 성공하면 비어 있다. */
-	public Optional<Failure> run(String key, Runnable started, Work work) {
+	public Optional<Failure> run(long teamId, String key, Runnable started, Work work) {
 		try (ClusterLock.Held turn = locks.tryAcquire(Name.SANDBOX, MAX_WAIT)) {
 			if (turn == null) {
 				return Optional.of(new Failure(false, "앞선 작업이 끝나지 않아 실행하지 못했습니다. 다시 실행하세요."));
 			}
 			started.run();
-			return runAlone(key, work);
+			return runAlone(databases.of(teamId), key, work);
 		}
-		catch (DatabaseUnavailableException e) {
+		catch (DatabaseUnavailableException | ApiException e) {
 			return Optional.of(new Failure(false, "실행하지 못했습니다: " + e.getMessage()));
 		}
 	}
 
-	private Optional<Failure> runAlone(String key, Work work) {
+	private Optional<Failure> runAlone(TeamDatabase database, String key, Work work) {
 		try {
-			work.run();
+			work.run(database);
 			return Optional.empty();
 		}
 		catch (SandboxSkippedException e) {
@@ -95,7 +111,7 @@ public class SandboxRunner {
 			return Optional.of(new Failure(false, "서버 오류가 발생했습니다. 로그를 확인하세요."));
 		}
 		finally {
-			sandbox.drop(key);
+			sandbox.drop(database, key);
 		}
 	}
 

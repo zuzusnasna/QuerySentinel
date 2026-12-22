@@ -50,7 +50,7 @@ class OperationsTests {
 		assertThat(get("/api/dataset/export").statusCode()).isEqualTo(401);
 		assertThat(get("/actuator/env").statusCode()).isIn(401, 403, 404);
 		assertThat(get("/actuator/health").statusCode()).isEqualTo(200);
-		assertThat(get("/api/session").body()).isEqualTo("{\"authenticated\":false,\"username\":null,\"role\":null,\"mustChangePassword\":false,\"sso\":false,\"ssoName\":null}");
+		assertThat(get("/api/session").body()).isEqualTo("{\"authenticated\":false,\"username\":null,\"role\":null,\"mustChangePassword\":false,\"sso\":false,\"ssoName\":null,\"teamName\":null}");
 
 		assertThat(login("wrong-password").statusCode()).isEqualTo(401);
 		HttpResponse<String> loggedIn = login(MySqlContainers.PASSWORD);
@@ -58,7 +58,7 @@ class OperationsTests {
 		assertThat(loggedIn.headers().allValues("Set-Cookie")).anySatisfy(cookie -> assertThat(cookie)
 			.startsWith("SESSION")
 			.contains("HttpOnly", "SameSite=Lax"));
-		assertThat(get("/api/session").body()).contains("\"username\":\"admin\"", "\"role\":\"ADMIN\"");
+		assertThat(get("/api/session").body()).contains("\"username\":\"admin\"", "\"role\":\"OPERATOR\"", "\"teamName\":\"기본 팀\"");
 		assertThat(get("/api/queries").statusCode()).isEqualTo(200);
 
 		assertThat(post("/api/checks/run", "", false).statusCode()).isEqualTo(403);
@@ -92,7 +92,7 @@ class OperationsTests {
 
 		assertThat(viewer.login("kim", "my-own-password").statusCode()).isEqualTo(204);
 		assertThat(viewer.get("/api/queries").statusCode()).isEqualTo(200);
-		for (String adminOnly : List.of("/api/users", "/api/audit", "/api/dataset/export")) {
+		for (String adminOnly : List.of("/api/users", "/api/audit", "/api/dataset/export", "/api/teams")) {
 			assertThat(viewer.get(adminOnly).statusCode()).as(adminOnly).isEqualTo(403);
 		}
 		assertThat(viewer.json("POST", "/api/checks/run", "").statusCode()).isEqualTo(403);
@@ -115,7 +115,7 @@ class OperationsTests {
 					"admin PUT /api/users/{id} 409", "(없는 계정) POST /api/login 401");
 		assertThat(get("/api/audit?username=kim").body()).contains("POST /api/checks/run")
 			.doesNotContain("password\":", "my-own-password", "temporary-pw-1");
-		assertThat(jdbc.sql("SELECT detail FROM audit_log WHERE action = 'POST /api/users' AND status = 201")
+		assertThat(jdbc.sql("SELECT detail FROM audit_log WHERE action = 'POST /api/users' AND status = 201 AND detail LIKE 'kim%'")
 			.query(String.class)
 			.single()).isEqualTo("kim VIEWER");
 	}
@@ -136,7 +136,7 @@ class OperationsTests {
 
 	@Test
 	void cleanupKeepsBaselineAndLatestCheck() {
-		jdbc.sql("INSERT INTO monitored_query (name, sql_text, params, executable_sql, active, created_at) VALUES ('old', 'SELECT 1', '[]', 'SELECT 1', 1, NOW())")
+		jdbc.sql("INSERT INTO monitored_query (team_id, name, sql_text, params, executable_sql, active, created_at) VALUES (1, 'old', 'SELECT 1', '[]', 'SELECT 1', 1, NOW())")
 			.update();
 		long query = jdbc.sql("SELECT id FROM monitored_query WHERE name = 'old'").query(Long.class).single();
 		long baseline = measurement(query, "BASELINE");

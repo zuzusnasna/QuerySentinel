@@ -6,6 +6,7 @@ import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.MeasurementRepository;
 import com.querysentinel.measure.MeasurementResponse;
 import com.querysentinel.measure.PlanRow;
+import com.querysentinel.team.TeamId;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -38,24 +39,24 @@ class SuggestionController {
 	}
 
 	@PostMapping("/queries/{id}/suggestions")
-	List<SuggestionResponse> generate(@PathVariable long id) {
-		return suggestions.generate(id).stream().map(this::toResponse).toList();
+	List<SuggestionResponse> generate(@TeamId long teamId, @PathVariable long id) {
+		return suggestions.generate(teamId, id).stream().map(this::toResponse).toList();
 	}
 
 	@GetMapping("/queries/{id}/suggestions")
-	List<SuggestionResponse> list(@PathVariable long id) {
-		return suggestions.findActive(id).stream().map(this::toResponse).toList();
+	List<SuggestionResponse> list(@TeamId long teamId, @PathVariable long id) {
+		return suggestions.findActive(teamId, id).stream().map(this::toResponse).toList();
 	}
 
 	@PostMapping("/suggestions/{id}/verify")
 	@ResponseStatus(HttpStatus.ACCEPTED)
-	VerificationResponse verify(@PathVariable long id) {
-		return toResponse(verificationService.request(id));
+	VerificationResponse verify(@TeamId long teamId, @PathVariable long id) {
+		return toResponse(teamId, verificationService.request(teamId, id));
 	}
 
 	@GetMapping("/verifications/{id}")
-	VerificationResponse verification(@PathVariable long id) {
-		return toResponse(verificationService.get(id));
+	VerificationResponse verification(@TeamId long teamId, @PathVariable long id) {
+		return toResponse(teamId, verificationService.get(teamId, id));
 	}
 
 	private SuggestionResponse toResponse(Suggestion s) {
@@ -67,8 +68,8 @@ class SuggestionController {
 				s.getGuardStatus(), s.getGuardReason(), s.getCreatedAt(), verification);
 	}
 
-	private VerificationResponse toResponse(Verification verification) {
-		return toResponse(suggestions.get(verification.getSuggestionId()), verification);
+	private VerificationResponse toResponse(long teamId, Verification verification) {
+		return toResponse(suggestions.get(teamId, verification.getSuggestionId()), verification);
 	}
 
 	private VerificationResponse toResponse(Suggestion suggestion, Verification v) {

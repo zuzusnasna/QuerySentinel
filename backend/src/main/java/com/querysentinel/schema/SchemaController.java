@@ -1,7 +1,5 @@
 package com.querysentinel.schema;
 
-import com.querysentinel.common.QsProperties;
-import com.querysentinel.common.SqlDatabase;
 import com.querysentinel.measure.IndexInfo;
 import com.querysentinel.measure.Measurement.Kind;
 import com.querysentinel.measure.Measurement;
@@ -10,6 +8,9 @@ import com.querysentinel.measure.SchemaReader;
 import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
+import com.querysentinel.team.TeamDatabase;
+import com.querysentinel.team.TeamDatabases;
+import com.querysentinel.team.TeamId;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Comparator;
@@ -26,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class SchemaController {
 
-	private final SqlDatabase targetDatabase;
+	private final TeamDatabases databases;
 
 	private final SchemaReader schemaReader;
 
@@ -34,23 +35,21 @@ class SchemaController {
 
 	private final MeasurementRepository measurements;
 
-	private final String targetSchema;
-
-	SchemaController(SqlDatabase targetDatabase, SchemaReader schemaReader, QueryService queries,
-			MeasurementRepository measurements, QsProperties properties) {
-		this.targetDatabase = targetDatabase;
+	SchemaController(TeamDatabases databases, SchemaReader schemaReader, QueryService queries,
+			MeasurementRepository measurements) {
+		this.databases = databases;
 		this.schemaReader = schemaReader;
 		this.queries = queries;
 		this.measurements = measurements;
-		this.targetSchema = properties.target().schema();
 	}
 
 	@GetMapping("/api/schema/indexes")
-	List<TableIndexes> indexes() throws SQLException {
-		Map<String, Measurement> latest = latestByQueryName();
-		try (Connection connection = targetDatabase.open()) {
-			Map<String, List<String>> hidden = schemaReader.hiddenIndexes(connection, targetSchema);
-			return schemaReader.read(connection, targetSchema, schemaReader.tableNames(connection, targetSchema))
+	List<TableIndexes> indexes(@TeamId long teamId) throws SQLException {
+		Map<String, Measurement> latest = latestByQueryName(teamId);
+		TeamDatabase database = databases.of(teamId);
+		try (Connection connection = database.target().open()) {
+			Map<String, List<String>> hidden = schemaReader.hiddenIndexes(connection, database.schema());
+			return schemaReader.read(connection, database.schema(), schemaReader.tableNames(connection, database.schema()))
 				.values()
 				.stream()
 				.map(table -> toResponse(table, latest, hidden.getOrDefault(table.name(), List.of())))
@@ -78,8 +77,8 @@ class SchemaController {
 	}
 
 	/** 감시 쿼리 이름 → 기준과 현재 가운데 더 최근 측정 */
-	private Map<String, Measurement> latestByQueryName() {
-		List<MonitoredQuery> monitored = queries.findAll();
+	private Map<String, Measurement> latestByQueryName(long teamId) {
+		List<MonitoredQuery> monitored = queries.findAll(teamId);
 		List<Long> ids = monitored.stream().map(MonitoredQuery::getId).toList();
 		Map<Long, Measurement> byId = Stream.of(Kind.BASELINE, Kind.CURRENT)
 			.flatMap(kind -> measurements.findLatest(kind, ids).stream())

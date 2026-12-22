@@ -1,12 +1,14 @@
 package com.querysentinel.account;
 
 import com.querysentinel.common.ApiException;
+import com.querysentinel.team.TeamService;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Limit;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,6 +23,8 @@ public class AccountService implements UserDetailsService {
 
 	private static final Pattern USERNAME = Pattern.compile("[a-z0-9][a-z0-9._@+-]{1,49}");
 
+	private static final int PAGE = 50;
+
 	private static final int MIN_PASSWORD_LENGTH = 12;
 
 	/** BCrypt가 받는 최대 길이 */
@@ -30,7 +34,10 @@ public class AccountService implements UserDetailsService {
 
 	private final PasswordEncoder encoder;
 
-	AccountService(AccountRepository accounts, PasswordEncoder encoder) {
+	private final TeamService teams;
+
+	AccountService(AccountRepository accounts, PasswordEncoder encoder, TeamService teams) {
+		this.teams = teams;
 		this.accounts = accounts;
 		this.encoder = encoder;
 	}
@@ -45,10 +52,10 @@ public class AccountService implements UserDetailsService {
 		String hash = encode(FIRST_ADMIN, password);
 		if (admin.isPresent()) {
 			admin.get().changePassword(hash, false);
-			admin.get().change(Role.ADMIN, true);
+			admin.get().change(admin.get().getTeamId(), Role.OPERATOR, true);
 		}
 		else {
-			accounts.save(new Account(FIRST_ADMIN, hash, Role.ADMIN, false));
+			accounts.save(new Account(TeamService.DEFAULT_TEAM, FIRST_ADMIN, hash, Role.OPERATOR, false));
 		}
 	}
 
@@ -60,14 +67,20 @@ public class AccountService implements UserDetailsService {
 			.orElseThrow(() -> new UsernameNotFoundException("없는 계정입니다."));
 	}
 
-	/** 로그인한 뒤 비밀번호, 역할, 사용 여부가 바뀌었으면 비어 있다. */
+	/** 로그인한 뒤 비밀번호, 역할, 팀, 사용 여부가 바뀌었으면 비어 있다. */
 	Optional<Account> current(LoginUser user) {
 		return accounts.findByUsername(user.getUsername())
-			.filter(account -> account.isActive() && account.getSessionVersion() == user.sessionVersion());
+			.filter(account -> account.isActive() && account.getSessionVersion() == user.sessionVersion()
+					&& account.getTeamId() == user.getTeamId());
 	}
 
 	public boolean exists(String username) {
 		return accounts.findByUsername(normalize(username)).isPresent();
+	}
+
+	/** 작업 기록에 남길 팀. 없는 계정이면 비어 있다. */
+	public Optional<Long> teamOf(String username) {
+		return accounts.findByUsername(normalize(username)).map(Account::getTeamId);
 	}
 
 	@Transactional
@@ -75,12 +88,20 @@ public class AccountService implements UserDetailsService {
 		accounts.findByUsername(username).ifPresent(Account::loggedIn);
 	}
 
-	List<Account> findAll() {
-		return accounts.findAllByOrderByUsername();
+	/** @param teamId 운영 권한만 고를 수 있다. null이면 볼 수 있는 모든 팀 */
+	List<Account> search(LoginUser actor, Long teamId, String text, boolean pending, String after) {
+		String pattern = "%" + normalize(text).replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+		return accounts.search(actor.isOperator() ? teamId : Long.valueOf(actor.getTeamId()), pattern, pending, after,
+				Limit.of(PAGE));
 	}
 
-	/** 관리자가 정한 비밀번호는 임시다. 처음 로그인하면 본인이 바꿔야 한다. */
-	Account create(String username, String password, Role role) {
+	/**
+	 * 관리자가 정한 비밀번호는 임시다. 처음 로그인하면 본인이 바꿔야 한다.
+	 * @param teamId null이면 만드는 사람의 팀
+	 */
+	Account create(LoginUser actor, String username, String password, Role role, Long teamId) {
+		long team = teamId == null ? actor.getTeamId() : teamId;
+		requireAllowed(actor, team, role);
 		String name = normalize(username);
 		if (!USERNAME.matcher(name).matches()) {
 			throw ApiException.badRequest("아이디는 영문 소문자, 숫자, . _ @ + - 로 2~50자여야 합니다.");
@@ -89,7 +110,7 @@ public class AccountService implements UserDetailsService {
 			throw ApiException.conflict("이미 있는 아이디입니다: " + name);
 		}
 		try {
-			return accounts.save(new Account(name, encode(name, password), role, true));
+			return accounts.save(new Account(team, name, encode(name, password), role, true));
 		}
 		catch (DataIntegrityViolationException e) {
 			throw ApiException.conflict("이미 있는 아이디입니다: " + name);
@@ -97,20 +118,22 @@ public class AccountService implements UserDetailsService {
 	}
 
 	@Transactional
-	Account change(long id, Role role, boolean active) {
-		List<Account> admins = accounts.findByRoleAndActiveTrue(Role.ADMIN);
-		Account account = get(id);
-		boolean losesAdmin = role != Role.ADMIN || !active;
-		if (losesAdmin && admins.size() == 1 && admins.getFirst().getId() == id) {
-			throw ApiException.conflict("마지막 관리자는 역할을 바꾸거나 중지할 수 없습니다. 다른 관리자를 먼저 만드세요.");
+	Account change(LoginUser actor, long id, Role role, boolean active, Long teamId) {
+		List<Account> operators = accounts.findByRoleAndActiveTrue(Role.OPERATOR);
+		Account account = manageable(actor, id);
+		long team = teamId == null ? account.getTeamId() : teamId;
+		requireAllowed(actor, team, role);
+		boolean losesOperator = role != Role.OPERATOR || !active;
+		if (losesOperator && operators.size() == 1 && operators.getFirst().getId() == id) {
+			throw ApiException.conflict("마지막 운영 계정은 역할을 바꾸거나 중지할 수 없습니다. 다른 운영 계정을 먼저 만드세요.");
 		}
-		account.change(role, active);
+		account.change(team, role, active);
 		return account;
 	}
 
 	@Transactional
-	Account resetPassword(long id, String password) {
-		Account account = get(id);
+	Account resetPassword(LoginUser actor, long id, String password) {
+		Account account = manageable(actor, id);
 		requirePassword(account);
 		account.changePassword(encode(account.getUsername(), password), true);
 		return account;
@@ -138,14 +161,15 @@ public class AccountService implements UserDetailsService {
 	}
 
 	/**
-	 * SSO로 들어온 사람의 계정. 처음이면 만든다. 이름이 같은 비밀번호 계정이 있어도 합치지 않는다. SSO의 이름과 이메일은
+	 * SSO로 들어온 사람의 계정. 처음이면 기본 팀에 만든다. 이름이 같은 비밀번호 계정이 있어도 합치지 않는다. SSO의 이름과 이메일은
 	 * 바뀔 수 있어, 합치면 남의 계정으로 들어갈 수 있기 때문이다.
-	 * @param role 처음 온 사람의 권한. null이면 관리자가 승인할 때까지 쓸 수 없다
+	 * @param role 처음 온 사람의 권한. null이거나 팀이 둘 이상이면, 어느 팀 사람인지 확인하고 승인할 때까지
+	 * 쓸 수 없다
 	 */
 	Account ssoAccount(String issuer, String subject, String preferredName, Role role) {
 		return accounts.findBySsoIssuerAndSsoSubject(issuer, subject).orElseGet(() -> {
-			Account created = Account.sso(freeName(preferredName), issuer, subject, role == null ? Role.VIEWER : role,
-					role != null);
+			Account created = Account.sso(TeamService.DEFAULT_TEAM, freeName(preferredName), issuer, subject,
+					role == null ? Role.VIEWER : role, role != null && teams.hasOnlyDefault());
 			try {
 				return accounts.save(created);
 			}
@@ -168,8 +192,22 @@ public class AccountService implements UserDetailsService {
 		return name;
 	}
 
-	private Account get(long id) {
-		return accounts.findById(id).orElseThrow(() -> ApiException.notFound("계정을 찾을 수 없습니다: " + id));
+	/** 팀 관리자는 자기 팀 계정만 볼 수 있고, 운영 계정은 바꿀 수 없다. 비밀번호를 재설정해 운영 권한을 얻는 일을 막는다. */
+	private Account manageable(LoginUser actor, long id) {
+		Account account = accounts.findById(id)
+			.filter(found -> actor.isOperator() || found.getTeamId() == actor.getTeamId())
+			.orElseThrow(() -> ApiException.notFound("계정을 찾을 수 없습니다: " + id));
+		if (account.getRole() == Role.OPERATOR && !actor.isOperator()) {
+			throw ApiException.forbidden("운영 계정은 운영 권한이 있는 사람만 바꿀 수 있습니다.");
+		}
+		return account;
+	}
+
+	private void requireAllowed(LoginUser actor, long teamId, Role role) {
+		if (!actor.isOperator() && (teamId != actor.getTeamId() || role == Role.OPERATOR)) {
+			throw ApiException.forbidden("다른 팀을 지정하거나 운영 권한을 주는 일은 운영 권한이 있는 사람만 할 수 있습니다.");
+		}
+		teams.name(teamId);
 	}
 
 	private String encode(String username, String password) {

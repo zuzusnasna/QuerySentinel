@@ -3,6 +3,7 @@ package com.querysentinel.security;
 import com.querysentinel.account.AccountFilter;
 import com.querysentinel.account.AccountService;
 import com.querysentinel.account.LoginLimiter;
+import com.querysentinel.account.LoginUser;
 import com.querysentinel.account.SsoLogin;
 import com.querysentinel.audit.AuditFilter;
 import com.querysentinel.audit.AuditLog;
@@ -16,6 +17,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -49,11 +51,13 @@ class SecurityConfig {
 				.requestMatchers("/api/account/**")
 				.authenticated()
 				.requestMatchers("/api/users/**", "/api/audit/**", "/api/dataset/**")
-				.hasRole("ADMIN")
+				.hasAnyRole("ADMIN", "OPERATOR")
+				.requestMatchers("/api/teams/**")
+				.hasRole("OPERATOR")
 				.requestMatchers(HttpMethod.GET, "/api/**")
 				.authenticated()
 				.requestMatchers("/api/**")
-				.hasAnyRole("EDITOR", "ADMIN")
+				.hasAnyRole("EDITOR", "ADMIN", "OPERATOR")
 				.requestMatchers("/actuator/health")
 				.permitAll()
 				.requestMatchers("/actuator/**")
@@ -71,14 +75,14 @@ class SecurityConfig {
 					limiter.succeeded(user.getName(), request.getRemoteAddr());
 					request.getSession().setMaxInactiveInterval(SIGNED_IN_SECONDS);
 					accounts.loggedIn(user.getName());
-					audit.record(user.getName(), LOGIN, null, HttpStatus.NO_CONTENT.value(), request.getRemoteAddr());
+					audit.record(team(user), user.getName(), LOGIN, null, HttpStatus.NO_CONTENT.value(), request.getRemoteAddr());
 					response.setStatus(HttpServletResponse.SC_NO_CONTENT);
 				})
 				.failureHandler((request, response, error) -> {
 					String username = request.getParameter("username") == null ? "" : request.getParameter("username");
 					limiter.failed(username, request.getRemoteAddr());
 					// 아이디 칸에 비밀번호를 잘못 넣는 일이 있어, 있는 계정일 때만 이름을 남긴다
-					audit.record(accounts.exists(username) ? username.strip().toLowerCase() : "(없는 계정)", LOGIN, null,
+					audit.record(accounts.teamOf(username).orElse(null), accounts.exists(username) ? username.strip().toLowerCase() : "(없는 계정)", LOGIN, null,
 							HttpStatus.UNAUTHORIZED.value(), request.getRemoteAddr());
 					Problems.write(response, HttpStatus.UNAUTHORIZED, "아이디나 비밀번호가 맞지 않습니다.");
 				}))
@@ -89,7 +93,7 @@ class SecurityConfig {
 				.successHandler((request, response, user) -> {
 					request.getSession().setMaxInactiveInterval(SIGNED_IN_SECONDS);
 					accounts.loggedIn(user.getName());
-					audit.record(user.getName(), SSO_LOGIN, null, HttpStatus.NO_CONTENT.value(), request.getRemoteAddr());
+					audit.record(team(user), user.getName(), SSO_LOGIN, null, HttpStatus.NO_CONTENT.value(), request.getRemoteAddr());
 					response.sendRedirect("/");
 				})
 				.failureHandler((request, response, error) -> {
@@ -98,13 +102,13 @@ class SecurityConfig {
 					if (reason.equals("failed")) {
 						log.warn("SSO 로그인 실패: {}", error.getMessage());
 					}
-					audit.record("(SSO)", SSO_LOGIN, reason, HttpStatus.UNAUTHORIZED.value(), request.getRemoteAddr());
+					audit.record(null, "(SSO)", SSO_LOGIN, reason, HttpStatus.UNAUTHORIZED.value(), request.getRemoteAddr());
 					response.sendRedirect("/?sso=" + reason);
 				}))
 			.logout(logout -> logout.logoutUrl("/api/logout")
 				.logoutSuccessHandler((request, response, user) -> {
 					if (user != null) {
-						audit.record(user.getName(), "POST /api/logout", null, HttpStatus.NO_CONTENT.value(),
+						audit.record(team(user), user.getName(), "POST /api/logout", null, HttpStatus.NO_CONTENT.value(),
 								request.getRemoteAddr());
 					}
 					response.setStatus(HttpServletResponse.SC_NO_CONTENT);
@@ -116,6 +120,10 @@ class SecurityConfig {
 			.addFilterBefore(new AccountFilter(accounts), ExceptionTranslationFilter.class)
 			.addFilterBefore(new AuditFilter(audit), ExceptionTranslationFilter.class)
 			.build();
+	}
+
+	private static Long team(Authentication login) {
+		return login.getPrincipal() instanceof LoginUser user ? user.getTeamId() : null;
 	}
 
 	@Bean

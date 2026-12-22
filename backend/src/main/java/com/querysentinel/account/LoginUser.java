@@ -12,10 +12,22 @@ public class LoginUser extends User {
 
 	private final int sessionVersion;
 
+	private final long teamId;
+
 	LoginUser(Account account) {
 		super(account.getUsername(), account.isSso() ? "" : account.getPasswordHash(), account.isActive(), true, true, true,
 				List.of(new SimpleGrantedAuthority("ROLE_" + account.getRole())));
 		this.sessionVersion = account.getSessionVersion();
+		this.teamId = account.getTeamId();
+	}
+
+	/** 이 사람이 볼 수 있는 유일한 팀. {@link com.querysentinel.team.TeamId}가 읽는다. */
+	public long getTeamId() {
+		return teamId;
+	}
+
+	public boolean isOperator() {
+		return getAuthorities().contains(new SimpleGrantedAuthority("ROLE_" + Role.OPERATOR));
 	}
 
 	int sessionVersion() {

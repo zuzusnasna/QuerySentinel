@@ -36,6 +36,19 @@ public class SqlDatabase implements AutoCloseable {
 		}
 	}
 
+	/** 스키마를 정한 연결. MySQL 드라이버의 Statement는 만들어질 때의 스키마를 쓰므로, 반드시 만들기 전에 정한다. */
+	public Connection open(String schema) throws SQLException {
+		Connection connection = open();
+		try {
+			connection.setCatalog(schema);
+			return connection;
+		}
+		catch (SQLException e) {
+			connection.close();
+			throw e;
+		}
+	}
+
 	@Override
 	public void close() {
 		dataSource.close();

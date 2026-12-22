@@ -24,6 +24,8 @@ public class MonitoredQuery {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
+	private Long teamId;
+
 	private String name;
 
 	@Column(columnDefinition = "longtext")
@@ -47,7 +49,8 @@ public class MonitoredQuery {
 	private LocalDateTime createdAt = LocalDateTime.now();
 
 	/** @param variants 하나 이상. 첫 번째가 대표 세트다 */
-	public MonitoredQuery(String name, String sqlText, List<QueryVariant> variants) {
+	public MonitoredQuery(long teamId, String name, String sqlText, List<QueryVariant> variants) {
+		this.teamId = teamId;
 		this.name = name;
 		this.sqlText = sqlText;
 		this.params = variants.getFirst().params();

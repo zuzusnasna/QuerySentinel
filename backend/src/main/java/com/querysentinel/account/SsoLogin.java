@@ -30,7 +30,7 @@ public class SsoLogin implements OAuth2UserService<OidcUserRequest, OidcUser> {
 		this.accounts = accounts;
 		String role = properties.sso().defaultRole();
 		this.defaultRole = role == null || role.isBlank() ? null : Role.valueOf(role.strip());
-		if (defaultRole == Role.ADMIN) {
+		if (defaultRole == Role.ADMIN || defaultRole == Role.OPERATOR) {
 			throw new IllegalStateException("QS_SSO_DEFAULT_ROLE에는 VIEWER나 EDITOR만 쓸 수 있습니다.");
 		}
 	}

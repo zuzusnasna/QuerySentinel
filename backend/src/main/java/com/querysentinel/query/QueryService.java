@@ -1,8 +1,8 @@
 package com.querysentinel.query;
 
 import com.querysentinel.common.ApiException;
-import com.querysentinel.common.QsProperties;
-import com.querysentinel.common.SqlDatabase;
+import com.querysentinel.team.TeamDatabase;
+import com.querysentinel.team.TeamDatabases;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -10,25 +10,23 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** 감시 쿼리. 팀이 다르면 없는 것으로 답한다. 측정, 수정안, 검증도 모두 여기서 팀을 확인한다. */
 @Service
 public class QueryService {
 
 	private final MonitoredQueryRepository repository;
 
-	private final SqlDatabase targetDatabase;
+	private final TeamDatabases databases;
 
-	private final String targetSchema;
-
-	QueryService(MonitoredQueryRepository repository, SqlDatabase targetDatabase, QsProperties properties) {
+	QueryService(MonitoredQueryRepository repository, TeamDatabases databases) {
 		this.repository = repository;
-		this.targetDatabase = targetDatabase;
-		this.targetSchema = properties.target().schema();
+		this.databases = databases;
 	}
 
 	/** @param paramSets 파라미터 세트. 비어 있으면 파라미터가 없는 쿼리로 본다 */
-	public MonitoredQuery register(String name, String sql, List<List<Object>> paramSets) {
+	public MonitoredQuery register(long teamId, String name, String sql, List<List<Object>> paramSets) {
 		String trimmedName = name.strip();
-		if (repository.existsByNameAndActiveTrue(trimmedName)) {
+		if (repository.existsByTeamIdAndNameAndActiveTrue(teamId, trimmedName)) {
 			throw ApiException.conflict("같은 이름의 쿼리가 이미 있습니다: " + trimmedName);
 		}
 		List<QueryVariant> variants = (paramSets.isEmpty() ? List.of(List.<Object>of()) : paramSets).stream()
@@ -37,8 +35,9 @@ public class QueryService {
 		if (variants.stream().map(QueryVariant::sql).distinct().count() < variants.size()) {
 			throw ApiException.badRequest("같은 파라미터 세트가 두 번 있습니다.");
 		}
-		variants.forEach(variant -> explainOnTarget(variant.sql()));
-		return repository.save(new MonitoredQuery(trimmedName, sql.strip(), variants));
+		TeamDatabase database = databases.of(teamId);
+		variants.forEach(variant -> explain(database, variant.sql()));
+		return repository.save(new MonitoredQuery(teamId, trimmedName, sql.strip(), variants));
 	}
 
 	private static String executable(String sql, List<Object> params) {
@@ -50,29 +49,29 @@ public class QueryService {
 		}
 	}
 
-	public List<MonitoredQuery> findAll() {
-		return repository.findByActiveTrueOrderById();
+	public List<MonitoredQuery> findAll(long teamId) {
+		return repository.findByTeamIdAndActiveTrueOrderById(teamId);
 	}
 
-	public MonitoredQuery get(long id) {
-		return repository.findByIdAndActiveTrue(id)
+	public MonitoredQuery get(long teamId, long id) {
+		return repository.findByIdAndTeamIdAndActiveTrue(id, teamId)
 			.orElseThrow(() -> ApiException.notFound("쿼리를 찾을 수 없습니다: " + id));
 	}
 
 	/** 삭제한 쿼리의 지난 기록을 읽을 때 쓴다. */
-	public MonitoredQuery getIncludingInactive(long id) {
-		return repository.findById(id).orElseThrow(() -> ApiException.notFound("쿼리를 찾을 수 없습니다: " + id));
+	public MonitoredQuery getIncludingInactive(long teamId, long id) {
+		return repository.findByIdAndTeamId(id, teamId).orElseThrow(() -> ApiException.notFound("쿼리를 찾을 수 없습니다: " + id));
 	}
 
 	@Transactional
-	public void deactivate(long id) {
-		get(id).deactivate();
+	public void deactivate(long teamId, long id) {
+		get(teamId, id).deactivate();
 	}
 
 	/** 없는 테이블이나 컬럼은 측정 때가 아니라 등록할 때 알려준다. */
-	private void explainOnTarget(String sql) {
-		try (Connection connection = targetDatabase.open(); Statement statement = connection.createStatement()) {
-			connection.setCatalog(targetSchema);
+	private void explain(TeamDatabase database, String sql) {
+		try (Connection connection = database.target().open(database.schema());
+				Statement statement = connection.createStatement()) {
 			statement.setQueryTimeout(10);
 			statement.execute("EXPLAIN " + sql);
 		}

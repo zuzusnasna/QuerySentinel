@@ -1,6 +1,5 @@
 package com.querysentinel.sandbox;
 
-import com.querysentinel.common.SqlDatabase;
 import com.querysentinel.judge.Status;
 import com.querysentinel.judge.Verdict;
 import com.querysentinel.measure.Measurement;
@@ -10,6 +9,7 @@ import com.querysentinel.measure.PlanExplainer;
 import com.querysentinel.measure.QueryMeasurer;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.SelectParser;
+import com.querysentinel.team.TeamDatabase;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -36,11 +36,8 @@ public class ImpactProbe {
 
 	private final QueryMeasurer measurer;
 
-	private final SqlDatabase sandboxDatabase;
-
-	ImpactProbe(QueryMeasurer measurer, SqlDatabase sandboxDatabase) {
+	ImpactProbe(QueryMeasurer measurer) {
 		this.measurer = measurer;
-		this.sandboxDatabase = sandboxDatabase;
 	}
 
 	public static Set<String> tables(MonitoredQuery query) {
@@ -48,12 +45,12 @@ public class ImpactProbe {
 	}
 
 	/** 바꾸기 전부터 실행되지 않는 쿼리는 비교할 수 없어 뺀다. */
-	public List<Before> measure(Collection<MonitoredQuery> queries, String schema) {
+	public List<Before> measure(TeamDatabase database, Collection<MonitoredQuery> queries, String schema) {
 		List<Before> measured = new ArrayList<>();
 		for (MonitoredQuery query : queries) {
 			for (int variant = 0; variant < query.variants().size(); variant++) {
 				try {
-					measured.add(new Before(query, measureOnce(query, variant, schema)));
+					measured.add(new Before(query, measureOnce(database, query, variant, schema)));
 				}
 				catch (MeasurementFailedException e) {
 					log.warn("쿼리 {}의 영향을 재지 못했습니다: {}", query.getId(), e.getMessage());
@@ -64,11 +61,11 @@ public class ImpactProbe {
 	}
 
 	/** 쿼리마다 가장 나빠진 파라미터 세트 하나로 요약하고, 나쁜 것부터 돌려준다. */
-	public List<QueryImpact> compare(List<Before> before, String schema,
+	public List<QueryImpact> compare(TeamDatabase database, List<Before> before, String schema,
 			BiFunction<Measurement, Measurement, Verdict> judge) {
 		List<QueryImpact> worst = new ArrayList<>();
 		for (Before each : before) {
-			QueryImpact impact = compare(each, schema, judge);
+			QueryImpact impact = compare(database, each, schema, judge);
 			QueryImpact known = worst.stream().filter(other -> other.queryId() == impact.queryId()).findFirst().orElse(null);
 			if (known == null) {
 				worst.add(impact);
@@ -80,11 +77,12 @@ public class ImpactProbe {
 		return worst.stream().sorted(SEVERITY.reversed()).toList();
 	}
 
-	private QueryImpact compare(Before before, String schema, BiFunction<Measurement, Measurement, Verdict> judge) {
+	private QueryImpact compare(TeamDatabase database, Before before, String schema,
+			BiFunction<Measurement, Measurement, Verdict> judge) {
 		MonitoredQuery query = before.query();
 		Measurement was = before.measured();
 		try {
-			Measurement now = measureOnce(query, was.getVariant(), schema);
+			Measurement now = measureOnce(database, query, was.getVariant(), schema);
 			Verdict verdict = judge.apply(was, now);
 			List<String> details = new ArrayList<>(verdict.reasons());
 			details.addAll(PlanExplainer.explain(was.getPlan(), now.getPlan()));
@@ -99,9 +97,9 @@ public class ImpactProbe {
 		}
 	}
 
-	private Measurement measureOnce(MonitoredQuery query, int variant, String schema) {
+	private Measurement measureOnce(TeamDatabase database, MonitoredQuery query, int variant, String schema) {
 		return new Measurement(query.getId(), variant, Kind.SANDBOX_BEFORE,
-				measurer.measure(sandboxDatabase, schema, query.sql(variant)));
+				measurer.measure(database.sandbox(), schema, query.sql(variant)));
 	}
 
 	/** 데이터는 그대로이므로, 실행 계획이 같고 조회 행 수가 늘지 않았으면 시간 차이는 스키마 변경이 아니라 측정 오차로 본다. */

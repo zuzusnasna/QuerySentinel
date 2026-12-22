@@ -2,6 +2,7 @@ package com.querysentinel.experiment;
 
 import com.querysentinel.audit.AuditLog;
 import com.querysentinel.experiment.Experiment.Kind;
+import com.querysentinel.team.TeamId;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -29,27 +30,27 @@ class ExperimentController {
 
 	@PostMapping("/ddl")
 	@ResponseStatus(HttpStatus.ACCEPTED)
-	Experiment ddl(@Valid @RequestBody DdlRequest request) {
+	Experiment ddl(@TeamId long teamId, @Valid @RequestBody DdlRequest request) {
 		AuditLog.note(request.ddl());
-		return service.tryDdl(request.ddl());
+		return service.tryDdl(teamId, request.ddl());
 	}
 
 	@PostMapping("/growth")
 	@ResponseStatus(HttpStatus.ACCEPTED)
-	Experiment growth(@Valid @RequestBody GrowthRequest request) {
+	Experiment growth(@TeamId long teamId, @Valid @RequestBody GrowthRequest request) {
 		AuditLog.note(request.factor() + "배");
-		return service.tryGrowth(request.factor());
+		return service.tryGrowth(teamId, request.factor());
 	}
 
 	/** 최근 10개를 새것부터 준다. */
 	@GetMapping
-	List<Experiment> recent(@RequestParam Kind kind) {
-		return service.recent(kind);
+	List<Experiment> recent(@TeamId long teamId, @RequestParam Kind kind) {
+		return service.recent(teamId, kind);
 	}
 
 	@GetMapping("/{id}")
-	Experiment get(@PathVariable long id) {
-		return service.get(id);
+	Experiment get(@TeamId long teamId, @PathVariable long id) {
+		return service.get(teamId, id);
 	}
 
 	record DdlRequest(@NotBlank String ddl) {

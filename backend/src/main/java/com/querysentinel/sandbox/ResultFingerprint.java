@@ -17,8 +17,7 @@ record ResultFingerprint(long rows, long hashSum) {
 
 	static ResultFingerprint of(SqlDatabase database, String schema, String sql, int timeoutSeconds)
 			throws SQLException {
-		try (Connection connection = database.open(); Statement statement = connection.createStatement()) {
-			connection.setCatalog(schema);
+		try (Connection connection = database.open(schema); Statement statement = connection.createStatement()) {
 			statement.setQueryTimeout(timeoutSeconds);
 			statement.setFetchSize(Integer.MIN_VALUE);
 			try (ResultSet rs = statement.executeQuery(sql)) {

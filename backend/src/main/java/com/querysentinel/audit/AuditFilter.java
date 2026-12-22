@@ -1,5 +1,6 @@
 package com.querysentinel.audit;
 
+import com.querysentinel.account.LoginUser;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -42,17 +43,18 @@ public class AuditFilter extends OncePerRequestFilter {
 			chain.doFilter(request, response);
 		}
 		finally {
-			record(login.getName(), request, response.getStatus());
+			record(login, request, response.getStatus());
 		}
 	}
 
-	private void record(String username, HttpServletRequest request, int status) {
+	private void record(Authentication login, HttpServletRequest request, int status) {
 		Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
 		String path = request.getRequestURI();
 		String action = request.getMethod() + " " + (pattern == null ? path : pattern);
 		Object note = request.getAttribute(AuditLog.NOTE);
 		String target = pattern == null || pattern.toString().equals(path) ? null : path;
-		auditLog.record(username, action.substring(0, Math.min(action.length(), MAX_ACTION)),
+		Long teamId = login.getPrincipal() instanceof LoginUser user ? user.getTeamId() : null;
+		auditLog.record(teamId, login.getName(), action.substring(0, Math.min(action.length(), MAX_ACTION)),
 				note != null ? note.toString() : target, status, request.getRemoteAddr());
 	}
 

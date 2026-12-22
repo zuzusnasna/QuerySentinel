@@ -1,6 +1,7 @@
 package com.querysentinel.query;
 
 import com.querysentinel.audit.AuditLog;
+import com.querysentinel.team.TeamId;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.Valid;
@@ -29,26 +30,26 @@ class QueryController {
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	QueryResponse register(@Valid @RequestBody RegisterRequest request) {
+	QueryResponse register(@TeamId long teamId, @Valid @RequestBody RegisterRequest request) {
 		AuditLog.note(request.name());
-		return QueryResponse.from(service.register(request.name(), request.sql(), request.paramSets()));
+		return QueryResponse.from(service.register(teamId, request.name(), request.sql(), request.paramSets()));
 	}
 
 	@GetMapping
-	List<QueryResponse> list() {
-		return service.findAll().stream().map(QueryResponse::from).toList();
+	List<QueryResponse> list(@TeamId long teamId) {
+		return service.findAll(teamId).stream().map(QueryResponse::from).toList();
 	}
 
 	@GetMapping("/{id}")
-	QueryResponse get(@PathVariable long id) {
-		return QueryResponse.from(service.get(id));
+	QueryResponse get(@TeamId long teamId, @PathVariable long id) {
+		return QueryResponse.from(service.get(teamId, id));
 	}
 
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void delete(@PathVariable long id) {
-		AuditLog.note(service.get(id).getName());
-		service.deactivate(id);
+	void delete(@TeamId long teamId, @PathVariable long id) {
+		AuditLog.note(service.get(teamId, id).getName());
+		service.deactivate(teamId, id);
 	}
 
 	record RegisterRequest(@NotBlank @Size(max = 100) String name, @NotBlank @Size(max = 20000) String sql,

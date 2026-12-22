@@ -22,6 +22,9 @@ import com.querysentinel.measure.QueryMeasurer;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
 import com.querysentinel.query.QueryVariant;
+import com.querysentinel.team.TeamDatabase;
+import com.querysentinel.team.TeamDatabases;
+import java.time.Duration;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,19 +40,22 @@ class CheckServiceTests {
 
 	private final CheckResultRepository checks = mock();
 
-	private final QsProperties properties = new QsProperties(null, new QsProperties.Target(null, null, null, "sample"), null,
+	private final QsProperties properties = new QsProperties(null, null, null,
 			null, new QsProperties.Judge(1.5, 3.0, 5, 100), null, null, null);
 
 	private final ClusterLock locks = mock();
 
+	private final TeamDatabases databases = mock();
+
 	private final CheckService service = new CheckService(queries, measurer, new RegressionJudge(properties),
-			measurements, checks, null, locks, properties);
+			measurements, checks, databases, locks);
 
 	@BeforeEach
 	void baselineIs30ms() {
 		when(locks.tryAcquire(any(), any())).thenReturn(() -> {
 		});
-		when(queries.get(anyLong())).thenReturn(new MonitoredQuery("q", "SELECT ?", List.of(new QueryVariant(List.of(1), "SELECT 1"), new QueryVariant(List.of(2), "SELECT 2"))));
+		when(databases.of(1)).thenReturn(new TeamDatabase(null, "sample", null));
+		when(queries.get(anyLong(), anyLong())).thenReturn(new MonitoredQuery(1, "q", "SELECT ?", List.of(new QueryVariant(List.of(1), "SELECT 1"), new QueryVariant(List.of(2), "SELECT 2"))));
 		baselines(new Measurement(1L, Kind.BASELINE, values(30, 1000)));
 		when(measurements.save(any())).thenAnswer(call -> call.getArgument(0));
 		when(checks.save(any())).thenAnswer(call -> call.getArgument(0));
@@ -58,22 +64,22 @@ class CheckServiceTests {
 	@Test
 	void doesNotMeasureWhileAnotherServerIsChecking() {
 		when(locks.tryAcquire(any(), any())).thenReturn(null);
-		assertThatThrownBy(() -> service.check(1)).isInstanceOf(ApiException.class);
-		assertThatThrownBy(service::checkAll).isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> service.check(1, 1)).isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> service.checkAll(1, Duration.ZERO)).isInstanceOf(ApiException.class);
 		verify(measurer, times(0)).measure(any(), any(), any());
 	}
 
 	@Test
 	void slowOnceWithSamePlanIsMeasuredAgain() {
 		when(measurer.measure(any(), any(), any())).thenReturn(values(50, 1000), values(31, 1000));
-		assertThat(service.check(1).getStatus()).isEqualTo(Status.OK);
+		assertThat(service.check(1, 1).getStatus()).isEqualTo(Status.OK);
 		verify(measurements, times(1)).save(any());
 	}
 
 	@Test
 	void slowTwiceIsReportedWithFasterTime() {
 		when(measurer.measure(any(), any(), any())).thenReturn(values(60, 1000), values(200, 1000));
-		CheckResult result = service.check(1);
+		CheckResult result = service.check(1, 1);
 		assertThat(result.getStatus()).isEqualTo(Status.WARN);
 		assertThat(result.getTimeRatio()).isEqualTo(2);
 	}
@@ -81,7 +87,7 @@ class CheckServiceTests {
 	@Test
 	void moreRowsIsReportedWithoutMeasuringAgain() {
 		when(measurer.measure(any(), any(), any())).thenReturn(values(50, 5000));
-		assertThat(service.check(1).getStatus()).isEqualTo(Status.FAIL);
+		assertThat(service.check(1, 1).getStatus()).isEqualTo(Status.FAIL);
 		verify(measurer, times(1)).measure(any(), any(), any());
 	}
 
@@ -91,7 +97,7 @@ class CheckServiceTests {
 				new Measurement(1L, 1, Kind.BASELINE, values(10, 1000)));
 		when(measurer.measure(any(), any(), eq("SELECT 1"))).thenReturn(values(30, 1000));
 		when(measurer.measure(any(), any(), eq("SELECT 2"))).thenReturn(values(90, 9000));
-		CheckResult result = service.check(1);
+		CheckResult result = service.check(1, 1);
 		assertThat(result.getStatus()).isEqualTo(Status.FAIL);
 		assertThat(result.getVariant()).isEqualTo(1);
 		assertThat(result.getVariants()).extracting(VariantResult::status).containsExactly(Status.OK, Status.FAIL);
@@ -103,7 +109,7 @@ class CheckServiceTests {
 		when(checks.findTop30ByQueryIdOrderByIdDesc(any()))
 			.thenReturn(Stream.of(30.0, 31.0, 29.0, 50.0, 30.0).map(this::pastCheck).toList());
 		when(measurer.measure(any(), any(), any())).thenReturn(values(50, 1000));
-		CheckResult result = service.check(1);
+		CheckResult result = service.check(1, 1);
 		assertThat(result.getStatus()).isEqualTo(Status.OK);
 		assertThat(result.getReasons()).singleElement().asString().contains("평소 오차");
 	}

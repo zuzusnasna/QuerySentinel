@@ -10,6 +10,7 @@ import com.querysentinel.query.QueryService;
 import com.querysentinel.sandbox.Verification;
 import com.querysentinel.sandbox.Verification.Status;
 import com.querysentinel.sandbox.VerificationRepository;
+import com.querysentinel.team.TeamId;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.http.ContentDisposition;
@@ -46,10 +47,10 @@ class DatasetController {
 	}
 
 	@GetMapping("/api/dataset/export")
-	ResponseEntity<String> export() {
-		String lines = verifications.findByStatusInOrderById(MEASURED)
+	ResponseEntity<String> export(@TeamId long teamId) {
+		String lines = verifications.findOfTeam(teamId, MEASURED)
 			.stream()
-			.map(this::toRow)
+			.map(verification -> toRow(teamId, verification))
 			.map(row -> jsonMapper.writeValueAsString(row) + "\n")
 			.collect(Collectors.joining());
 		return ResponseEntity.ok()
@@ -59,9 +60,9 @@ class DatasetController {
 			.body(lines);
 	}
 
-	private Row toRow(Verification verification) {
-		Suggestion suggestion = suggestions.findById(verification.getSuggestionId()).orElseThrow();
-		MonitoredQuery query = queries.getIncludingInactive(suggestion.getQueryId());
+	private Row toRow(long teamId, Verification verification) {
+		Suggestion suggestion = suggestions.findOfTeam(verification.getSuggestionId(), teamId).orElseThrow();
+		MonitoredQuery query = queries.getIncludingInactive(teamId, suggestion.getQueryId());
 		return new Row(query.sql(suggestion.getVariant()), measurement(verification.getBeforeId()), suggestion.getType(),
 				suggestion.getDdl(), suggestion.getRewrittenSql(), suggestion.getRationale(), verification.getStatus(),
 				measurement(verification.getAfterId()), verification.getTimeImprovementPct(),

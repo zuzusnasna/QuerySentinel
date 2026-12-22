@@ -7,7 +7,6 @@ import com.querysentinel.common.ApiException;
 import com.querysentinel.common.AppInstance;
 import com.querysentinel.common.ClusterLock;
 import com.querysentinel.common.QsProperties;
-import com.querysentinel.common.SqlDatabase;
 import com.querysentinel.judge.RegressionJudge;
 import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.Measurement.Kind;
@@ -17,6 +16,7 @@ import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
 import com.querysentinel.query.SelectParser;
 import com.querysentinel.sandbox.Verification.Status;
+import com.querysentinel.team.TeamDatabase;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.List;
@@ -53,8 +53,6 @@ public class VerificationService {
 
 	private final SandboxSchema sandbox;
 
-	private final SqlDatabase sandboxDatabase;
-
 	private final ImpactProbe impactProbe;
 
 	private final RowMultiplier rows;
@@ -66,7 +64,7 @@ public class VerificationService {
 	VerificationService(SuggestionService suggestions, QueryService queries, SuggestionGuard guard,
 			VerificationRepository verifications, MeasurementRepository measurements, QueryMeasurer measurer,
 			ClusterLock locks, AppInstance instance,
-			SandboxRunner runner, SandboxSchema sandbox, SqlDatabase sandboxDatabase, ImpactProbe impactProbe,
+			SandboxRunner runner, SandboxSchema sandbox, ImpactProbe impactProbe,
 			RowMultiplier rows, RegressionJudge judge, QsProperties properties) {
 		this.suggestions = suggestions;
 		this.queries = queries;
@@ -78,7 +76,6 @@ public class VerificationService {
 		this.instance = instance;
 		this.runner = runner;
 		this.sandbox = sandbox;
-		this.sandboxDatabase = sandboxDatabase;
 		this.impactProbe = impactProbe;
 		this.rows = rows;
 		this.judge = judge;
@@ -97,9 +94,9 @@ public class VerificationService {
 		}
 	}
 
-	public Verification request(long suggestionId) {
-		Suggestion suggestion = suggestions.get(suggestionId);
-		MonitoredQuery query = queries.get(suggestion.getQueryId());
+	public Verification request(long teamId, long suggestionId) {
+		Suggestion suggestion = suggestions.get(teamId, suggestionId);
+		MonitoredQuery query = queries.get(teamId, suggestion.getQueryId());
 		if (suggestion.getType() == Suggestion.Type.CACHE) {
 			throw ApiException.conflict("캐싱 수정안은 샌드박스에서 검증할 수 없습니다.");
 		}
@@ -122,7 +119,7 @@ public class VerificationService {
 		if (latest != null && Status.IN_PROGRESS.contains(latest.getStatus())) {
 			return latest;
 		}
-		if (verifications.countByStatusIn(Status.IN_PROGRESS) >= MAX_WAITING) {
+		if (verifications.countOfTeam(query.getTeamId(), Status.IN_PROGRESS) >= MAX_WAITING) {
 			throw ApiException.tooManyRequests("기다리는 검증이 " + MAX_WAITING + "개입니다. 끝난 뒤 다시 실행하세요.");
 		}
 		Verification verification = verifications.save(new Verification(suggestionId, instance.id()));
@@ -130,65 +127,76 @@ public class VerificationService {
 		return verification;
 	}
 
-	public Verification get(long id) {
-		return verifications.findById(id).orElseThrow(() -> ApiException.notFound("검증을 찾을 수 없습니다: " + id));
+	public Verification get(long teamId, long id) {
+		Verification verification = verifications.findById(id).orElseThrow(() -> notFound(id));
+		try {
+			suggestions.get(teamId, verification.getSuggestionId());
+			return verification;
+		}
+		catch (ApiException otherTeam) {
+			throw notFound(id);
+		}
+	}
+
+	private static ApiException notFound(long id) {
+		return ApiException.notFound("검증을 찾을 수 없습니다: " + id);
 	}
 
 	private void run(long id, Suggestion suggestion, MonitoredQuery query) {
-		Verification verification = get(id);
-		runner.run(String.valueOf(id), () -> {
+		Verification verification = verifications.findById(id).orElseThrow();
+		runner.run(query.getTeamId(), String.valueOf(id), () -> {
 			verification.start();
 			verifications.save(verification);
-		}, () -> verify(verification, suggestion, query))
+		}, database -> verify(database, verification, suggestion, query))
 			.ifPresent(failure -> verification.finish(failure.skipped() ? Status.SKIPPED : Status.FAILED,
 					failure.message()));
 		verifications.save(verification);
 	}
 
-	private void verify(Verification verification, Suggestion suggestion, MonitoredQuery query) throws SQLException {
+	private void verify(TeamDatabase database, Verification verification, Suggestion suggestion, MonitoredQuery query) throws SQLException {
 		String original = query.sql(suggestion.getVariant());
 		String fixed = suggestion.getRewrittenSql() == null ? original : suggestion.getRewrittenSql();
 		Set<String> tables = SelectParser.parse(original).tables();
 
-		String schema = sandbox.create(String.valueOf(verification.getId()), tables);
-		Measurement before = measure(suggestion, Kind.SANDBOX_BEFORE, schema, original);
+		String schema = sandbox.create(database, String.valueOf(verification.getId()), tables);
+		Measurement before = measure(database, suggestion, Kind.SANDBOX_BEFORE, schema, original);
 		if (suggestion.getDdl() != null) {
-			applyIndex(verification, schema, suggestion.getDdl(), query, tables);
+			applyIndex(database, verification, schema, suggestion.getDdl(), query, tables);
 		}
-		Measurement after = measure(suggestion, Kind.SANDBOX_AFTER, schema, fixed);
+		Measurement after = measure(database, suggestion, Kind.SANDBOX_AFTER, schema, fixed);
 
 		Boolean equivalent = null;
 		if (suggestion.getRewrittenSql() != null) {
-			equivalent = ResultFingerprint.of(sandboxDatabase, schema, original, timeoutSeconds)
-				.equals(ResultFingerprint.of(sandboxDatabase, schema, fixed, timeoutSeconds));
+			equivalent = ResultFingerprint.of(database.sandbox(), schema, original, timeoutSeconds)
+				.equals(ResultFingerprint.of(database.sandbox(), schema, fixed, timeoutSeconds));
 		}
 		verification.complete(before, after, equivalent);
 	}
 
 	/** 인덱스를 더하면서, 같은 테이블만 쓰는 다른 감시 쿼리의 전후와 인덱스 크기, 쓰기 시간도 잰다. */
-	private void applyIndex(Verification verification, String schema, String ddl, MonitoredQuery query,
+	private void applyIndex(TeamDatabase database, Verification verification, String schema, String ddl, MonitoredQuery query,
 			Set<String> tables) throws SQLException {
-		List<MonitoredQuery> others = queries.findAll()
+		List<MonitoredQuery> others = queries.findAll(query.getTeamId())
 			.stream()
 			.filter(other -> !other.getId().equals(query.getId()))
 			.filter(other -> tables.containsAll(ImpactProbe.tables(other)))
 			.limit(MAX_IMPACT_QUERIES)
 			.toList();
 		String indexed = guard.indexedTable(ddl);
-		List<ImpactProbe.Before> before = impactProbe.measure(others, schema);
-		Double writeBefore = rows.insertMs(schema, indexed);
-		long sizeBefore = sandbox.indexBytes(schema);
+		List<ImpactProbe.Before> before = impactProbe.measure(database, others, schema);
+		Double writeBefore = rows.insertMs(database, schema, indexed);
+		long sizeBefore = sandbox.indexBytes(database, schema);
 
-		sandbox.applyDdl(schema, ddl, tables);
+		sandbox.applyDdl(database, schema, ddl, tables);
 
 		verification.recordIndexCost(
-				impactProbe.compare(before, schema, (was, now) -> ImpactProbe.ignoringNoise(judge.judge(was, now))),
-				sandbox.indexBytes(schema) - sizeBefore, writeBefore, rows.insertMs(schema, indexed));
+				impactProbe.compare(database, before, schema, (was, now) -> ImpactProbe.ignoringNoise(judge.judge(was, now))),
+				sandbox.indexBytes(database, schema) - sizeBefore, writeBefore, rows.insertMs(database, schema, indexed));
 	}
 
-	private Measurement measure(Suggestion suggestion, Kind kind, String schema, String sql) {
+	private Measurement measure(TeamDatabase database, Suggestion suggestion, Kind kind, String schema, String sql) {
 		return measurements.save(new Measurement(suggestion.getQueryId(), suggestion.getVariant(), kind,
-				measurer.measure(sandboxDatabase, schema, sql)));
+				measurer.measure(database.sandbox(), schema, sql)));
 	}
 
 }

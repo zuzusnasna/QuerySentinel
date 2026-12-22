@@ -23,29 +23,35 @@ class ScheduleState {
 	}
 
 	/** 지난번에 시간만 느려져 경고가 된 쿼리 */
-	Set<Long> slowLastTime() {
-		return StringUtils.commaDelimitedListToSet(read("slow")).stream().map(Long::valueOf).collect(Collectors.toSet());
+	Set<Long> slowLastTime(long teamId) {
+		return StringUtils.commaDelimitedListToSet(read("slow", teamId)).stream().map(Long::valueOf).collect(Collectors.toSet());
 	}
 
-	void slowLastTime(Set<Long> queryIds) {
-		write("slow", StringUtils.collectionToCommaDelimitedString(queryIds));
+	void slowLastTime(long teamId, Set<Long> queryIds) {
+		write("slow", teamId, StringUtils.collectionToCommaDelimitedString(queryIds));
 	}
 
 	/** 점검을 못 한다고 알린 상태인지 */
-	boolean outageAlerted() {
-		return !read("outage").isEmpty();
+	boolean outageAlerted(long teamId) {
+		return !read("outage", teamId).isEmpty();
 	}
 
-	void outageAlerted(boolean alerted) {
-		write("outage", alerted ? "yes" : "");
+	void outageAlerted(long teamId, boolean alerted) {
+		write("outage", teamId, alerted ? "yes" : "");
 	}
 
-	private String read(String name) {
-		return jdbc.sql("SELECT value FROM schedule_state WHERE name = ?").param(name).query(String.class).single();
+	private String read(String name, long teamId) {
+		return jdbc.sql("SELECT value FROM schedule_state WHERE name = ?")
+			.param(name + ":" + teamId)
+			.query(String.class)
+			.optional()
+			.orElse("");
 	}
 
-	private void write(String name, String value) {
-		jdbc.sql("UPDATE schedule_state SET value = ?, updated_at = NOW(3) WHERE name = ?").params(value, name).update();
+	private void write(String name, long teamId, String value) {
+		jdbc.sql("REPLACE INTO schedule_state (name, value, updated_at) VALUES (?, ?, NOW(3))")
+			.params(name + ":" + teamId, value)
+			.update();
 	}
 
 }

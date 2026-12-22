@@ -2,7 +2,6 @@ package com.querysentinel.advisor;
 
 import com.querysentinel.common.ApiException;
 import com.querysentinel.common.QsProperties;
-import com.querysentinel.common.SqlDatabase;
 import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.Measurement.Kind;
 import com.querysentinel.measure.MeasurementRepository;
@@ -11,6 +10,8 @@ import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
 import com.querysentinel.query.SelectParser;
+import com.querysentinel.team.TeamDatabase;
+import com.querysentinel.team.TeamDatabases;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -39,14 +40,12 @@ public class SuggestionService {
 
 	private final SuggestionGuard guard;
 
-	private final SqlDatabase targetDatabase;
-
-	private final String targetSchema;
+	private final TeamDatabases databases;
 
 	private final int timeoutSeconds;
 
 	SuggestionService(QueryService queries, MeasurementRepository measurements, SuggestionRepository suggestions,
-			SchemaReader schemaReader, RuleAdvisor advisor, SuggestionGuard guard, SqlDatabase targetDatabase,
+			SchemaReader schemaReader, RuleAdvisor advisor, SuggestionGuard guard, TeamDatabases databases,
 			QsProperties properties) {
 		this.queries = queries;
 		this.measurements = measurements;
@@ -54,15 +53,14 @@ public class SuggestionService {
 		this.schemaReader = schemaReader;
 		this.advisor = advisor;
 		this.guard = guard;
-		this.targetDatabase = targetDatabase;
-		this.targetSchema = properties.target().schema();
+		this.databases = databases;
 		this.timeoutSeconds = properties.measure().timeoutSeconds();
 	}
 
 	/** 지금 상태로 다시 분석한다. 이미 있던 같은 수정안은 검증 결과와 함께 남기고, 더는 나오지 않는 것은 내린다. */
 	@Transactional
-	public List<Suggestion> generate(long queryId) {
-		MonitoredQuery query = queries.get(queryId);
+	public List<Suggestion> generate(long teamId, long queryId) {
+		MonitoredQuery query = queries.get(teamId, queryId);
 		List<Measurement> baselines = measurements.findLatest(Kind.BASELINE, List.of(queryId));
 		Measurement current = Stream
 			.concat(measurements.findLatest(Kind.CURRENT, List.of(queryId)).stream(), slowest(baselines).stream())
@@ -76,7 +74,9 @@ public class SuggestionService {
 		String sql = query.sql(variant);
 		Measurement baseline = baselines.stream().filter(each -> each.getVariant() == variant).findFirst().orElse(null);
 
-		List<Draft> drafts = advisor.advise(new AdvisorInput(sql, readSchema(sql), baseline, current, matchingRows(sql)));
+		TeamDatabase database = databases.of(teamId);
+		List<Draft> drafts = advisor.advise(new AdvisorInput(sql, readSchema(database, sql), baseline, current,
+				matchingRows(database, sql)));
 		List<Suggestion> previous = suggestions.findByQueryIdAndSupersededFalseOrderById(queryId);
 		previous.stream()
 			.filter(suggestion -> drafts.stream().noneMatch(suggestion::isSameFix))
@@ -95,12 +95,13 @@ public class SuggestionService {
 		return result;
 	}
 
-	public Suggestion get(long id) {
-		return suggestions.findById(id).orElseThrow(() -> ApiException.notFound("수정안을 찾을 수 없습니다: " + id));
+	public Suggestion get(long teamId, long id) {
+		return suggestions.findOfTeam(id, teamId)
+			.orElseThrow(() -> ApiException.notFound("수정안을 찾을 수 없습니다: " + id));
 	}
 
-	public List<Suggestion> findActive(long queryId) {
-		queries.get(queryId);
+	public List<Suggestion> findActive(long teamId, long queryId) {
+		queries.get(teamId, queryId);
 		return suggestions.findByQueryIdAndSupersededFalseOrderById(queryId);
 	}
 
@@ -109,13 +110,13 @@ public class SuggestionService {
 	}
 
 	/** 예상 조회 행 수를 계산하려고 조건에 맞는 행을 센다. 세지 못해도 수정안은 만든다. */
-	private Long matchingRows(String sql) {
+	private Long matchingRows(TeamDatabase database, String sql) {
 		String count = RowPrediction.countSql(SelectParser.parse(sql).select());
 		if (count == null) {
 			return null;
 		}
-		try (Connection connection = targetDatabase.open(); Statement statement = connection.createStatement()) {
-			connection.setCatalog(targetSchema);
+		try (Connection connection = database.target().open(database.schema());
+				Statement statement = connection.createStatement()) {
 			statement.setQueryTimeout(timeoutSeconds);
 			try (ResultSet rs = statement.executeQuery(count)) {
 				return rs.next() ? rs.getLong(1) : null;
@@ -126,9 +127,9 @@ public class SuggestionService {
 		}
 	}
 
-	private Map<String, TableInfo> readSchema(String sql) {
-		try (Connection connection = targetDatabase.open()) {
-			return schemaReader.read(connection, targetSchema, SelectParser.parse(sql).tables());
+	private Map<String, TableInfo> readSchema(TeamDatabase database, String sql) {
+		try (Connection connection = database.target().open()) {
+			return schemaReader.read(connection, database.schema(), SelectParser.parse(sql).tables());
 		}
 		catch (SQLException e) {
 			throw new IllegalStateException("대상 스키마를 읽지 못했습니다.", e);
