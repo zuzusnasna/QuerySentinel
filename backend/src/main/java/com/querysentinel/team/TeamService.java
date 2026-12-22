@@ -2,6 +2,7 @@ package com.querysentinel.team;
 
 import com.querysentinel.common.ApiException;
 import com.querysentinel.common.ClusterLock;
+import com.querysentinel.common.DatabaseUnavailableException;
 import com.querysentinel.common.QsProperties;
 import java.time.Duration;
 import java.util.HashMap;
@@ -85,7 +86,7 @@ public class TeamService {
 	/** 쓰고 있는 임시 스키마가 옛 DB에 남지 않게, 샌드박스 작업이 없을 때만 바꾼다. */
 	Team connect(long id, ConnectionSettings settings) {
 		requireOwnSettings(id);
-		try (ClusterLock.Held turn = locks.tryAcquire(ClusterLock.Name.SANDBOX, Duration.ofSeconds(10))) {
+		try (ClusterLock.Held turn = locks.tryAcquire(ClusterLock.Name.SANDBOX, sandboxServer(id), Duration.ofSeconds(10))) {
 			if (turn == null) {
 				throw ApiException.conflict("샌드박스 작업이 진행 중입니다. 끝난 뒤 다시 저장하세요.");
 			}
@@ -95,6 +96,19 @@ public class TeamService {
 			databases.verify(settings);
 			team.connect(settings, target, sandbox);
 			return teams.save(team);
+		}
+	}
+
+	/** 임시 스키마가 남을 수 있는 지금 DB 서버. 연결한 적이 없거나 꺼져 있으면 기다릴 작업도 없다. */
+	private String sandboxServer(long id) {
+		if (!databases.isConnected(id)) {
+			return ClusterLock.GLOBAL;
+		}
+		try {
+			return databases.of(id).target().serverId();
+		}
+		catch (DatabaseUnavailableException | ApiException e) {
+			return ClusterLock.GLOBAL;
 		}
 	}
 

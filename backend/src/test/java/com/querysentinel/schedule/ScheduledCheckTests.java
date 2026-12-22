@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -18,11 +19,14 @@ import static org.mockito.Mockito.when;
 import com.querysentinel.common.ApiException;
 import com.querysentinel.common.DatabaseUnavailableException;
 import com.querysentinel.common.QsProperties;
+import com.querysentinel.common.SqlDatabase;
 import com.querysentinel.judge.CheckResult;
 import com.querysentinel.judge.CheckService;
 import com.querysentinel.judge.Status;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
+import com.querysentinel.team.TeamDatabase;
+import com.querysentinel.team.TeamDatabases;
 import com.querysentinel.team.TeamService;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
@@ -30,6 +34,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +46,8 @@ import org.springframework.dao.DataAccessResourceFailureException;
 class ScheduledCheckTests {
 
 	private final TeamService teams = mock();
+
+	private final TeamDatabases databases = mock();
 
 	private final QueryService queries = mock();
 
@@ -49,12 +59,15 @@ class ScheduledCheckTests {
 
 	private final AlertSender alerts = mock();
 
-	private final ScheduledCheck scheduled = new ScheduledCheck(teams, queries, checkService, state, alertState, alerts);
+	private final ScheduledCheck scheduled = new ScheduledCheck(teams, databases, queries, checkService,
+			state, alertState, alerts,
+			new QsProperties(null, null, null, new QsProperties.Measure(1, 1, 2), null, null, null, null));
 
 	@BeforeEach
 	void oneQuery() {
 		when(state.claim()).thenReturn(true);
 		when(teams.ids()).thenReturn(List.of(1L));
+		server(1, "server-a");
 		MonitoredQuery query = mock();
 		when(query.getId()).thenReturn(1L);
 		when(query.getName()).thenReturn("q");
@@ -111,6 +124,7 @@ class ScheduledCheckTests {
 	void oneTeamsOutageDoesNotStopOrReachAnotherTeam() {
 		results(Status.OK, Status.FAIL);
 		when(teams.ids()).thenReturn(List.of(2L, 1L));
+		server(2, "server-a");
 		DatabaseUnavailableException down = mock();
 		doThrow(down).when(checkService).checkAll(eq(2L), any());
 		scheduled.run();
@@ -118,6 +132,49 @@ class ScheduledCheckTests {
 		verify(alerts).send(eq(1L), anyList());
 		verify(alerts, never()).send(eq(2L), anyList());
 		verify(alerts, never()).send(eq(1L), anyString());
+	}
+
+	@Test
+	void teamsOnDifferentServersAreCheckedTogetherAndOnTheSameServerInTurn() {
+		when(teams.ids()).thenReturn(List.of(1L, 2L, 3L));
+		server(2, "server-b");
+		server(3, "server-a");
+		CountDownLatch bothServers = new CountDownLatch(2);
+		Set<String> running = ConcurrentHashMap.newKeySet();
+		List<String> problems = new CopyOnWriteArrayList<>();
+		doAnswer(call -> {
+			long team = call.getArgument(0);
+			String server = team == 2 ? "server-b" : "server-a";
+			if (!running.add(server)) {
+				problems.add(server + "에서 동시에 측정");
+			}
+			bothServers.countDown();
+			if (!bothServers.await(5, TimeUnit.SECONDS)) {
+				problems.add("서버가 다른데 기다림");
+			}
+			running.remove(server);
+			return List.of();
+		}).when(checkService).checkAll(anyLong(), any());
+
+		scheduled.run();
+
+		assertThat(problems).isEmpty();
+		verify(checkService, times(3)).checkAll(anyLong(), any());
+	}
+
+	@Test
+	void unreachableTeamIsStillReported() {
+		DatabaseUnavailableException down = mock();
+		when(databases.of(1)).thenThrow(down);
+		doThrow(down).when(checkService).checkAll(eq(1L), any());
+		scheduled.run();
+		verify(alerts).send(eq(1L), contains("하지 못했습니다"));
+	}
+
+	private void server(long teamId, String serverId) {
+		SqlDatabase target = mock();
+		when(target.serverId()).thenReturn(serverId);
+		when(databases.of(teamId)).thenReturn(new TeamDatabase(target, "sample", null));
 	}
 
 	@Test

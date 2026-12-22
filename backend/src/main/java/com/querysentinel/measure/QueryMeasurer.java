@@ -50,7 +50,7 @@ public class QueryMeasurer {
 
 	public MeasuredValues measure(SqlDatabase database, String schema, String sql) {
 		SelectParser.Parsed parsed = SelectParser.parse(sql);
-		try (ClusterLock.Held turn = locks.tryAcquire(ClusterLock.Name.MEASURE, MAX_WAIT)) {
+		try (ClusterLock.Held turn = locks.tryAcquire(ClusterLock.Name.MEASURE, database.serverId(), MAX_WAIT)) {
 			if (turn == null) {
 				throw ApiException.conflict("다른 측정이 끝나지 않습니다. 잠시 뒤 다시 실행하세요.");
 			}

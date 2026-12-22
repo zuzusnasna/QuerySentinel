@@ -3,7 +3,9 @@ package com.querysentinel.common;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 
 /**
  * 도구 DB가 아닌 접속(대상, 샌드박스). DataSource 빈으로 등록하면 JPA의 기본 DataSource 설정이
@@ -46,6 +48,19 @@ public class SqlDatabase implements AutoCloseable {
 		catch (SQLException e) {
 			connection.close();
 			throw e;
+		}
+	}
+
+	/** MySQL 서버의 고유 번호. 주소를 다르게 적었어도 같은 서버인지 알 수 있다. */
+	public String serverId() {
+		try (Connection connection = open();
+				Statement statement = connection.createStatement();
+				ResultSet rs = statement.executeQuery("SELECT @@server_uuid")) {
+			rs.next();
+			return rs.getString(1);
+		}
+		catch (SQLException e) {
+			throw new DatabaseUnavailableException(dataSource.getPoolName(), e);
 		}
 	}
 

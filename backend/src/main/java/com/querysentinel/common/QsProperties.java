@@ -24,7 +24,8 @@ public record QsProperties(String password, Target target, Sandbox sandbox, Meas
 	public record Sandbox(String url, String username, String password, long maxCloneRows) {
 	}
 
-	public record Measure(int samples, int timeoutSeconds) {
+	/** @param parallelServers 앱 한 대가 동시에 측정하는 DB 서버 수. 같은 DB 서버에서는 늘 하나씩 잰다 */
+	public record Measure(int samples, int timeoutSeconds, int parallelServers) {
 	}
 
 	/** @param alertWebhookUrl 비어 있으면 알리지 않는다. 보관 일수는 0이면 지우지 않는다 */

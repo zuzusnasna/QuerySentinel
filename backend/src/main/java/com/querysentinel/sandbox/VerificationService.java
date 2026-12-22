@@ -105,7 +105,7 @@ public class VerificationService {
 		if (rejected != null) {
 			throw ApiException.conflict("안전장치가 차단한 수정안입니다: " + rejected);
 		}
-		try (ClusterLock.Held turn = locks.tryAcquire(ClusterLock.Name.REQUEST, Duration.ofSeconds(5))) {
+		try (ClusterLock.Held turn = locks.tryAcquire(ClusterLock.Name.REQUEST, ClusterLock.GLOBAL, Duration.ofSeconds(5))) {
 			if (turn == null) {
 				throw ApiException.tooManyRequests("요청이 몰렸습니다. 잠시 뒤 다시 실행하세요.");
 			}

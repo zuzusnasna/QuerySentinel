@@ -10,6 +10,8 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
@@ -17,7 +19,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * 서버를 여러 대 띄워도 한 곳에서만 하도록, 도구 DB의 GET_LOCK으로 잠근다. 서버가 죽으면 연결이 끊겨 저절로 풀린다.
- * 같은 서버 안의 순서는 먼저 정하므로, 기다리는 요청이 많아도 연결은 이름마다 하나만 쓴다.
+ * 범위(scope)가 다르면 동시에 잡을 수 있다. 같은 앱 안의 순서는 먼저 정하므로, 기다리는 요청이 많아도 연결은 이름과
+ * 범위마다 하나만 쓴다.
  */
 @Component
 public class ClusterLock {
@@ -35,23 +38,30 @@ public class ClusterLock {
 
 	}
 
-	private final Map<Name, ReentrantLock> local = new EnumMap<>(Name.class);
+	/** 범위가 없는 잠금 */
+	public static final String GLOBAL = "";
+
+	private final Map<String, ReentrantLock> local = new ConcurrentHashMap<>();
+
+	/** 이름마다 동시에 쓸 연결 수. 이름별로 나눠, CHECK를 잡은 작업들이 MEASURE에 쓸 연결까지 차지해 서로 기다리는 일을 막는다. */
+	private final Map<Name, Semaphore> permits = new EnumMap<>(Name.class);
 
 	private final HikariDataSource connections;
 
-	ClusterLock(DataSourceProperties tool) {
+	ClusterLock(DataSourceProperties tool, QsProperties properties) {
+		int parallel = properties.measure().parallelServers();
 		HikariConfig config = new HikariConfig();
 		config.setPoolName("lock");
 		config.setJdbcUrl(tool.determineUrl());
 		config.setUsername(tool.determineUsername());
 		config.setPassword(tool.determinePassword());
-		config.setMaximumPoolSize(Name.values().length);
+		config.setMaximumPoolSize(Name.values().length * parallel);
 		config.setMinimumIdle(0);
 		config.setConnectionTimeout(5000);
 		config.setInitializationFailTimeout(-1);
 		this.connections = new HikariDataSource(config);
 		for (Name name : Name.values()) {
-			local.put(name, new ReentrantLock(true));
+			permits.put(name, new Semaphore(parallel, true));
 		}
 	}
 
@@ -63,41 +73,47 @@ public class ClusterLock {
 
 	}
 
-	/** @return 그동안 잡지 못했으면 null */
-	public Held tryAcquire(Name name, Duration wait) {
+	/** @param scope 같은 이름이라도 범위가 다르면 따로 잠근다. @return 그동안 잡지 못했으면 null */
+	public Held tryAcquire(Name name, String scope, Duration wait) {
 		long deadline = System.nanoTime() + wait.toNanos();
-		ReentrantLock mine = local.get(name);
-		boolean waited;
+		ReentrantLock mine = local.computeIfAbsent(name + ":" + scope, key -> new ReentrantLock(true));
+		Semaphore permit = permits.get(name);
+		boolean locked = false;
+		boolean permitted = false;
+		Held held = null;
 		try {
-			waited = mine.tryLock(wait.toNanos(), TimeUnit.NANOSECONDS);
+			locked = mine.tryLock(wait.toNanos(), TimeUnit.NANOSECONDS);
+			permitted = locked && permit.tryAcquire(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+			if (permitted) {
+				held = acquireShared(name, scope, Duration.ofNanos(Math.max(0, deadline - System.nanoTime())), () -> {
+					permit.release();
+					mine.unlock();
+				});
+			}
+			return held;
 		}
 		catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
-			waited = false;
-		}
-		if (!waited) {
 			return null;
-		}
-		Held held = null;
-		try {
-			held = acquireShared(name, Duration.ofNanos(Math.max(0, deadline - System.nanoTime())), mine);
-			return held;
 		}
 		catch (SQLException e) {
 			throw new DatabaseUnavailableException("도구", e);
 		}
 		finally {
-			if (held == null) {
+			if (held == null && permitted) {
+				permit.release();
+			}
+			if (held == null && locked) {
 				mine.unlock();
 			}
 		}
 	}
 
-	private Held acquireShared(Name name, Duration wait, ReentrantLock mine) throws SQLException {
+	private Held acquireShared(Name name, String scope, Duration wait, Runnable releaseLocal) throws SQLException {
 		Connection connection = connections.getConnection();
 		boolean acquired = false;
 		try {
-			acquired = call(connection, "SELECT GET_LOCK(LEFT(CONCAT('qs:', ?, ':', DATABASE()), 64), ?)", name,
+			acquired = call(connection, "SELECT GET_LOCK(CONCAT('qs:', ?, ':', MD5(CONCAT(?, ':', DATABASE()))), ?)", name, scope,
 					wait.toMillis() / 1000.0);
 		}
 		finally {
@@ -107,18 +123,18 @@ public class ClusterLock {
 		}
 		return !acquired ? null : () -> {
 			try {
-				release(connection, name);
+				release(connection, name, scope);
 			}
 			finally {
-				mine.unlock();
+				releaseLocal.run();
 			}
 		};
 	}
 
 	/** 풀지 못한 연결을 되돌려 놓으면 잠긴 채로 남으므로 버린다. 연결이 끊기면 DB가 푼다. */
-	private void release(Connection connection, Name name) {
+	private void release(Connection connection, Name name, String scope) {
 		try (connection) {
-			if (!call(connection, "SELECT RELEASE_LOCK(LEFT(CONCAT('qs:', ?, ':', DATABASE()), 64))", name, null)) {
+			if (!call(connection, "SELECT RELEASE_LOCK(CONCAT('qs:', ?, ':', MD5(CONCAT(?, ':', DATABASE()))))", name, scope, null)) {
 				connections.evictConnection(connection);
 			}
 		}
@@ -127,11 +143,12 @@ public class ClusterLock {
 		}
 	}
 
-	private static boolean call(Connection connection, String sql, Name name, Double seconds) throws SQLException {
+	private static boolean call(Connection connection, String sql, Name name, String scope, Double seconds) throws SQLException {
 		try (PreparedStatement statement = connection.prepareStatement(sql)) {
 			statement.setString(1, name.name());
+			statement.setString(2, scope);
 			if (seconds != null) {
-				statement.setDouble(2, seconds);
+				statement.setDouble(3, seconds);
 			}
 			try (ResultSet rs = statement.executeQuery()) {
 				return rs.next() && rs.getInt(1) == 1;

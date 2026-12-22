@@ -92,15 +92,15 @@ public class TeamDatabases {
 				new SqlDatabase("sandbox", settings.url(), settings.sandboxUsername(), settings.sandboxPassword()));
 	}
 
-	/** 두 계정으로 실제로 접속해, 측정과 샌드박스에 필요한 권한이 있는지 본다. SANDBOX 잠금 안에서 부른다. */
+	/** 두 계정으로 실제로 접속해, 측정과 샌드박스에 필요한 권한이 있는지 본다. */
 	void verify(ConnectionSettings settings) {
 		try (TeamDatabase database = connect(settings)) {
 			verifyReads(database.target(), settings.schema(), "대상");
 			verifyReads(database.sandbox(), settings.schema(), "샌드박스");
 			try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 				statement.execute("DROP DATABASE IF EXISTS sandbox_0");
-				statement.execute("CREATE DATABASE sandbox_0");
-				statement.execute("DROP DATABASE sandbox_0");
+				statement.execute("CREATE DATABASE IF NOT EXISTS sandbox_0");
+				statement.execute("DROP DATABASE IF EXISTS sandbox_0");
 			}
 			catch (SQLException e) {
 				throw ApiException.badRequest("샌드박스 계정이 sandbox_* 스키마를 만들 수 없습니다: " + e.getMessage());

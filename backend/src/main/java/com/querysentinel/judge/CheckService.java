@@ -10,7 +10,7 @@ import com.querysentinel.measure.QueryMeasurer;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
 import com.querysentinel.team.TeamDatabase;
-import com.querysentinel.team.TeamDatabases;
+import com.querysentinel.team.TeamTurns;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
@@ -40,33 +40,28 @@ public class CheckService {
 
 	private final CheckResultRepository checks;
 
-	private final TeamDatabases databases;
-
 	/** 화면에서 누른 점검이 차례를 기다리는 시간. 길면 요청이 쌓여 다른 화면까지 느려진다 */
 	private static final Duration MAX_WAIT = Duration.ofSeconds(20);
 
-	/** 측정이 겹치면 서로 느려져 회귀처럼 보이므로 모든 서버를 통틀어 한 번에 하나만 잰다. */
-	private final ClusterLock locks;
+	/** 측정이 겹치면 서로 느려져 회귀처럼 보이므로 같은 DB 서버에서는 한 번에 하나만 잰다. */
+	private final TeamTurns turns;
 
 	CheckService(QueryService queries, QueryMeasurer measurer, RegressionJudge judge,
-			MeasurementRepository measurements, CheckResultRepository checks, TeamDatabases databases,
-			ClusterLock locks) {
-		this.locks = locks;
+			MeasurementRepository measurements, CheckResultRepository checks, TeamTurns turns) {
+		this.turns = turns;
 		this.queries = queries;
 		this.measurer = measurer;
 		this.judge = judge;
 		this.measurements = measurements;
 		this.checks = checks;
-		this.databases = databases;
 	}
 
 	/** 모든 파라미터 세트를 재고 가장 느린 것을 돌려준다. 하나라도 실패하면 아무것도 저장하지 않는다. */
 	public Measurement measureBaseline(long teamId, long queryId) {
 		MonitoredQuery query = queries.get(teamId, queryId);
-		try (ClusterLock.Held turn = turn(MAX_WAIT)) {
-			TeamDatabase database = databases.of(teamId);
+		try (TeamTurns.Turn turn = turn(teamId, MAX_WAIT)) {
 			List<Measurement> measured = IntStream.range(0, query.variants().size())
-				.mapToObj(variant -> measureOnce(database, query, variant, Kind.BASELINE))
+				.mapToObj(variant -> measureOnce(turn.database(), query, variant, Kind.BASELINE))
 				.toList();
 			return measurements.saveAll(measured).stream().max(SLOWEST).orElseThrow();
 		}
@@ -81,8 +76,8 @@ public class CheckService {
 		if (baselines.isEmpty()) {
 			throw ApiException.conflict("기준 측정이 없습니다. 먼저 기준을 측정하세요.");
 		}
-		try (ClusterLock.Held turn = turn(MAX_WAIT)) {
-			return check(databases.of(teamId), query, baselines);
+		try (TeamTurns.Turn turn = turn(teamId, MAX_WAIT)) {
+			return check(turn.database(), query, baselines);
 		}
 	}
 
@@ -91,33 +86,38 @@ public class CheckService {
 	 * @param wait 다른 점검이 끝나기를 기다릴 시간
 	 */
 	public List<CheckResult> checkAll(long teamId, Duration wait) {
-		try (ClusterLock.Held turn = turn(wait)) {
-			return checkEach(teamId);
+		// 잴 것이 없으면 DB가 없는 팀이어도 오류가 아니다
+		if (baselines(teamId).isEmpty()) {
+			return List.of();
+		}
+		try (TeamTurns.Turn turn = turn(teamId, wait)) {
+			return checkEach(teamId, turn.database());
 		}
 	}
 
-	private ClusterLock.Held turn(Duration wait) {
-		ClusterLock.Held turn = locks.tryAcquire(ClusterLock.Name.CHECK, wait);
+	private TeamTurns.Turn turn(long teamId, Duration wait) {
+		TeamTurns.Turn turn = turns.tryAcquire(ClusterLock.Name.CHECK, teamId, wait);
 		if (turn == null) {
 			throw ApiException.conflict("다른 점검이 진행 중입니다. 끝난 뒤 다시 실행하세요.");
 		}
 		return turn;
 	}
 
-	private List<CheckResult> checkEach(long teamId) {
-		List<MonitoredQuery> all = queries.findAll(teamId);
-		Map<Long, List<Measurement>> baselines = measurements
-			.findLatest(Kind.BASELINE, all.stream().map(MonitoredQuery::getId).toList())
+	private List<CheckResult> checkEach(long teamId, TeamDatabase database) {
+		Map<Long, List<Measurement>> baselines = baselines(teamId);
+		return queries.findAll(teamId)
 			.stream()
-			.collect(Collectors.groupingBy(Measurement::getQueryId));
-		if (baselines.isEmpty()) {
-			return List.of();
-		}
-		TeamDatabase database = databases.of(teamId);
-		return all.stream()
 			.filter(query -> baselines.containsKey(query.getId()))
 			.map(query -> check(database, query, baselines.get(query.getId())))
 			.toList();
+	}
+
+	/** 기준이 있는 쿼리의 번호 → 파라미터 세트별 기준 */
+	private Map<Long, List<Measurement>> baselines(long teamId) {
+		return measurements
+			.findLatest(Kind.BASELINE, queries.findAll(teamId).stream().map(MonitoredQuery::getId).toList())
+			.stream()
+			.collect(Collectors.groupingBy(Measurement::getQueryId));
 	}
 
 	/** 파라미터 세트를 모두 점검하고 가장 나쁜 것으로 판정한다. */

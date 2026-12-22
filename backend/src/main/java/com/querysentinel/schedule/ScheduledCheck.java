@@ -2,16 +2,25 @@ package com.querysentinel.schedule;
 
 import com.querysentinel.common.ApiException;
 import com.querysentinel.common.DatabaseUnavailableException;
+import com.querysentinel.common.QsProperties;
 import com.querysentinel.judge.CheckResult;
 import com.querysentinel.judge.CheckService;
 import com.querysentinel.judge.Status;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
+import com.querysentinel.team.TeamDatabases;
 import com.querysentinel.team.TeamService;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,7 +28,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** 정해진 시각마다 팀을 차례로 점검하고, 마지막으로 알린 상태와 달라진 쿼리만 알린다. 점검 자체를 못 하게 돼도 한 번 알린다. */
+/** 정해진 시각마다 모든 팀을 점검하고, 마지막으로 알린 상태와 달라진 쿼리만 알린다. 점검 자체를 못 하게 돼도 한 번 알린다. */
 @Component
 class ScheduledCheck {
 
@@ -34,6 +43,10 @@ class ScheduledCheck {
 
 	private final TeamService teams;
 
+	private final TeamDatabases databases;
+
+	private final int parallelServers;
+
 	private final QueryService queries;
 
 	private final CheckService checkService;
@@ -47,8 +60,10 @@ class ScheduledCheck {
 	/** 도구 DB가 끊겨 점검을 못 한다고 알린 상태인지 */
 	private boolean toolOutageAlerted;
 
-	ScheduledCheck(TeamService teams, QueryService queries, CheckService checkService, ScheduleState state,
-			AlertState alertState, AlertSender alerts) {
+	ScheduledCheck(TeamService teams, TeamDatabases databases, QueryService queries, CheckService checkService,
+			ScheduleState state, AlertState alertState, AlertSender alerts, QsProperties properties) {
+		this.databases = databases;
+		this.parallelServers = properties.measure().parallelServers();
 		this.teams = teams;
 		this.queries = queries;
 		this.checkService = checkService;
@@ -68,14 +83,52 @@ class ScheduledCheck {
 			toolOutage(e);
 			return;
 		}
-		for (long teamId : mine) {
-			try {
-				check(teamId);
+		try {
+			checkByServer(mine);
+		}
+		catch (DataAccessException e) {
+			toolOutage(e);
+		}
+	}
+
+	/** DB 서버가 다른 팀은 동시에, 같은 팀끼리는 차례로 점검하고 모두 끝날 때까지 기다린다. */
+	private void checkByServer(List<Long> teamIds) {
+		Map<String, List<Long>> byServer = new LinkedHashMap<>();
+		List<String> servers = runAll(teamIds.stream().map(teamId -> (Callable<String>) () -> server(teamId)).toList());
+		for (int i = 0; i < teamIds.size(); i++) {
+			byServer.computeIfAbsent(servers.get(i), server -> new ArrayList<>()).add(teamIds.get(i));
+		}
+		runAll(byServer.values().stream().map(group -> (Callable<Void>) () -> {
+			group.forEach(this::check);
+			return null;
+		}).toList());
+	}
+
+	/** 연결할 수 없는 팀은 다른 팀을 막지 않게 따로 둔다. */
+	private String server(long teamId) {
+		try {
+			return databases.of(teamId).target().serverId();
+		}
+		catch (DatabaseUnavailableException | ApiException e) {
+			return "team:" + teamId;
+		}
+	}
+
+	/** 모두 끝난 뒤 순서대로 결과를 준다. 하나가 실패하면 나머지가 끝난 뒤 그 오류를 던진다. */
+	private <T> List<T> runAll(List<Callable<T>> tasks) {
+		try (ExecutorService workers = Executors.newFixedThreadPool(parallelServers)) {
+			List<T> results = new ArrayList<>();
+			for (Future<T> done : workers.invokeAll(tasks)) {
+				results.add(done.get());
 			}
-			catch (DataAccessException e) {
-				toolOutage(e);
-				return;
-			}
+			return results;
+		}
+		catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("정기 점검이 중단됐습니다.", e);
+		}
+		catch (ExecutionException e) {
+			throw e.getCause() instanceof RuntimeException cause ? cause : new IllegalStateException(e.getCause());
 		}
 	}
 
