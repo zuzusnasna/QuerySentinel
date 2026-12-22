@@ -45,6 +45,38 @@ class RegressionJudgeTests {
 		assertThat(verdict.planChanged()).isFalse();
 	}
 
+	@ParameterizedTest
+	@CsvSource({ "44.8, 80, 10, OK", // 가장 빠른 실행이 기준 범위 안이다
+			"61, 80, 10, WARN", // 모든 실행이 기준보다 느리다
+			"44.8, 160, 10, FAIL", // 3배는 범위와 관계없이 실패다
+			"44.8, 80, 11, WARN" }) // 읽는 행이 늘었으면 오차가 아니다
+	void overlappingRangesWithSameWorkAreNoise(double min, double median, long rows, Status expected) {
+		PlanRow row = new PlanRow("SIMPLE", "orders", "ref", null, null, 10L, 100.0, null);
+		Measurement baseline = new Measurement(1L, Kind.BASELINE,
+				new MeasuredValues(52, 48, 60, 10, 1, List.of(row), null, List.of(), 5));
+		Measurement current = new Measurement(1L, Kind.CURRENT,
+				new MeasuredValues(median, min, median + 1, rows, 1, List.of(row), null, List.of(), 5));
+		assertThat(judge.judge(baseline, current).status()).isEqualTo(expected);
+	}
+
+	@Test
+	void undercountedRowsOfDerivedTablesAreNotCompared() {
+		Measurement derived = derived(10, 2000);
+		Verdict sameTime = judge.judge(measured(10, 400_000, "ref"), derived);
+		assertThat(sameTime.rowsRatio()).isNull();
+		assertThat(judge.judge(derived, measured(10, 400_000, "ref")).status()).isEqualTo(Status.OK);
+
+		// 읽은 행이 그대로인지 알 수 없으므로 평소 오차라며 넘기지 않는다
+		List<Double> noisy = List.of(1.0, 1.1, 1.2, 1.3, 2.0);
+		assertThat(judge.judge(derived, derived(18, 2000), noisy).status()).isEqualTo(Status.WARN);
+		assertThat(judge.judge(measured(10, 10, "ref"), measured(18, 10, "ref"), noisy).status()).isEqualTo(Status.OK);
+	}
+
+	private Measurement derived(double ms, long rows) {
+		PlanRow row = new PlanRow("DERIVED", "orders", "ref", null, null, rows, 100.0, null);
+		return new Measurement(1L, Kind.CURRENT, new MeasuredValues(ms, rows, 1, List.of(row), null, List.of(), 5));
+	}
+
 	private Measurement measured(double ms, long rows, String accessType) {
 		PlanRow row = new PlanRow("SIMPLE", "orders", accessType, null, null, rows, 100.0, null);
 		return new Measurement(1L, Kind.CURRENT, new MeasuredValues(ms, rows, 1, List.of(row), null, List.of(), 5));

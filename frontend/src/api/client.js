@@ -41,12 +41,18 @@ async function request(method, path, body) {
 
 export const api = {
   session: () => request('GET', '/session'),
-  login: async (password) => {
+  login: async ({ username, password }) => {
     // 로그인 요청에도 CSRF 토큰이 필요하다. 세션을 물으면 쿠키가 온다
     await request('GET', '/session')
-    return request('POST', '/login', new URLSearchParams({ username: 'admin', password }))
+    return request('POST', '/login', new URLSearchParams({ username, password }))
   },
   logout: () => request('POST', '/logout'),
+  changePassword: (passwords) => request('POST', '/account/password', passwords),
+  users: () => request('GET', '/users'),
+  createUser: (user) => request('POST', '/users', user),
+  changeUser: ({ id, role, active }) => request('PUT', `/users/${id}`, { role, active }),
+  resetPassword: ({ id, password }) => request('POST', `/users/${id}/password`, { password }),
+  audit: ({ before, username }) => request('GET', `/audit?${new URLSearchParams({ ...(before && { before }), username })}`),
   health: () => request('GET', '/health/dependencies'),
   summary: () => request('GET', '/dashboard/summary'),
   checkAll: () => request('POST', '/checks/run'),

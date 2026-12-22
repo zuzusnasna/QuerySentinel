@@ -1,0 +1,59 @@
+package com.querysentinel.audit;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerMapping;
+
+/** 로그인한 사용자가 상태를 바꾸려 한 요청과 데이터 내보내기를 결과와 함께 남긴다. 로그인은 SecurityConfig가 남긴다. */
+public class AuditFilter extends OncePerRequestFilter {
+
+	private static final String EXPORT = "/api/dataset/export";
+
+	private static final int MAX_ACTION = 100;
+
+	private final AuditLog auditLog;
+
+	public AuditFilter(AuditLog auditLog) {
+		this.auditLog = auditLog;
+	}
+
+	@Override
+	protected boolean shouldNotFilter(HttpServletRequest request) {
+		String path = request.getRequestURI();
+		return !path.startsWith("/api/") || (request.getMethod().equals("GET") && !path.equals(EXPORT));
+	}
+
+	@Override
+	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+			throws ServletException, IOException {
+		Authentication login = SecurityContextHolder.getContext().getAuthentication();
+		if (login == null || login instanceof AnonymousAuthenticationToken) {
+			chain.doFilter(request, response);
+			return;
+		}
+		try {
+			chain.doFilter(request, response);
+		}
+		finally {
+			record(login.getName(), request, response.getStatus());
+		}
+	}
+
+	private void record(String username, HttpServletRequest request, int status) {
+		Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+		String path = request.getRequestURI();
+		String action = request.getMethod() + " " + (pattern == null ? path : pattern);
+		Object note = request.getAttribute(AuditLog.NOTE);
+		String target = pattern == null || pattern.toString().equals(path) ? null : path;
+		auditLog.record(username, action.substring(0, Math.min(action.length(), MAX_ACTION)),
+				note != null ? note.toString() : target, status, request.getRemoteAddr());
+	}
+
+}

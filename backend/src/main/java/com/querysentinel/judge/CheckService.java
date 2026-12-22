@@ -162,10 +162,11 @@ public class CheckService {
 	private record Outcome(Measurement baseline, Measurement current, Verdict verdict) {
 
 		VariantResult toResult(MonitoredQuery query) {
+			boolean comparable = current == null || current.rowsRatioTo(baseline) != null;
 			return new VariantResult(baseline.getVariant(), query.variants().get(baseline.getVariant()).params(),
 					verdict.status(), verdict.planChanged(), baseline.getExecTimeMs(),
-					current == null ? null : current.getExecTimeMs(), baseline.getRowsExamined(),
-					current == null ? null : current.getRowsExamined());
+					current == null ? null : current.getExecTimeMs(), comparable ? baseline.getRowsExamined() : null,
+					current == null || !comparable ? null : current.getRowsExamined());
 		}
 
 	}

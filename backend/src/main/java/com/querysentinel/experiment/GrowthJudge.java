@@ -29,7 +29,7 @@ class GrowthJudge {
 	/** @param factor 데이터를 몇 배로 늘렸는지 */
 	Verdict judge(int factor, Measurement before, Measurement after) {
 		double timeRatio = after.getExecTimeMs() / Math.max(before.getExecTimeMs(), 0.001);
-		double rowsRatio = (double) after.getRowsExamined() / Math.max(before.getRowsExamined(), 1);
+		Double rowsRatio = after.rowsRatioTo(before);
 		Status status = timeRatio < MIN_RATIO || after.getExecTimeMs() < settings.warnMs() ? Status.OK
 				: after.getExecTimeMs() < settings.failMs() ? Status.WARN : Status.FAIL;
 
@@ -43,7 +43,10 @@ class GrowthJudge {
 		return new Verdict(status, reasons, timeRatio, rowsRatio, false);
 	}
 
-	private static String scaling(int factor, double rowsRatio, Measurement after) {
+	private static String scaling(int factor, Double rowsRatio, Measurement after) {
+		if (rowsRatio == null) {
+			return "MySQL이 임시 결과를 만들며 읽은 행을 세지 않아 조회 행 수는 비교하지 않았습니다. 시간으로만 판단했습니다.";
+		}
 		if (rowsRatio < 1.2) {
 			return "데이터가 늘어도 읽는 행은 거의 그대로입니다. 필요한 행만 찾아 읽습니다.";
 		}

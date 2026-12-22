@@ -95,7 +95,7 @@ class CheckServiceTests {
 
 	private CheckResult pastCheck(double ms) {
 		return new CheckResult(1L, 1L, 1L, 0, new Verdict(Status.OK, List.of(), 1.0, 1.0, false),
-				List.of(new VariantResult(0, List.of(), Status.OK, false, 30, ms, 1000, 1000L)));
+				List.of(new VariantResult(0, List.of(), Status.OK, false, 30, ms, 1000L, 1000L)));
 	}
 
 	private void baselines(Measurement... measured) {

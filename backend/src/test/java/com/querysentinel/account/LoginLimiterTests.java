@@ -1,4 +1,4 @@
-package com.querysentinel.security;
+package com.querysentinel.account;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -23,26 +23,37 @@ class LoginLimiterTests {
 	@Test
 	void blocksAfterRepeatedFailuresUntilWindowEnds() {
 		fail(LoginLimiter.MAX_FAILURES - 1);
-		assertThat(limiter.isBlocked()).isFalse();
+		assertThat(limiter.isBlocked("kim")).isFalse();
 		fail(1);
-		assertThat(limiter.isBlocked()).isTrue();
+		assertThat(limiter.isBlocked("kim")).isTrue();
 		when(clock.instant()).thenReturn(Instant.EPOCH.plus(LoginLimiter.WINDOW));
-		assertThat(limiter.isBlocked()).isFalse();
+		assertThat(limiter.isBlocked("kim")).isFalse();
 		fail(1);
-		assertThat(limiter.isBlocked()).isFalse();
+		assertThat(limiter.isBlocked("kim")).isFalse();
 	}
 
 	@Test
 	void successClearsFailures() {
 		fail(LoginLimiter.MAX_FAILURES - 1);
-		limiter.succeeded();
+		limiter.succeeded("kim");
 		fail(1);
-		assertThat(limiter.isBlocked()).isFalse();
+		assertThat(limiter.isBlocked("kim")).isFalse();
+	}
+
+	@Test
+	void oneBlockedAccountDoesNotBlockOthersButGuessingManyNamesDoes() {
+		fail(LoginLimiter.MAX_FAILURES);
+		assertThat(limiter.isBlocked(" KIM ")).isTrue();
+		assertThat(limiter.isBlocked("lee")).isFalse();
+		for (int i = 0; i < LoginLimiter.MAX_TOTAL_FAILURES; i++) {
+			limiter.failed("guess" + i);
+		}
+		assertThat(limiter.isBlocked("lee")).isTrue();
 	}
 
 	private void fail(int times) {
 		for (int i = 0; i < times; i++) {
-			limiter.failed();
+			limiter.failed("kim");
 		}
 	}
 

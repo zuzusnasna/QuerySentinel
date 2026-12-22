@@ -19,14 +19,23 @@ class HistoryCleanup {
 
 	private final int retentionDays;
 
+	private final int auditRetentionDays;
+
 	HistoryCleanup(JdbcClient jdbc, QsProperties properties) {
 		this.jdbc = jdbc;
 		this.retentionDays = properties.schedule().retentionDays();
+		this.auditRetentionDays = properties.schedule().auditRetentionDays();
 	}
 
 	@Scheduled(cron = "0 30 3 * * *", zone = "Asia/Seoul")
 	@Transactional
 	public void run() {
+		if (auditRetentionDays > 0) {
+			int audits = jdbc.sql("DELETE FROM audit_log WHERE at < ?")
+				.param(LocalDateTime.now().minusDays(auditRetentionDays))
+				.update();
+			log.info("오래된 작업 기록 정리: {}건", audits);
+		}
 		if (retentionDays <= 0) {
 			return;
 		}

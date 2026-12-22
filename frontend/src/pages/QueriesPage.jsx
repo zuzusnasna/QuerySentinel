@@ -3,16 +3,18 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
+import { useCanEdit } from '../api/useSession.js'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import { formatTime } from '../format.js'
 
 export default function QueriesPage() {
   const queries = useQuery({ queryKey: ['queries'], queryFn: api.queries })
   const remove = useAction(api.remove)
+  const canEdit = useCanEdit()
 
   return (
     <>
-      <div className="split form-split">
+      {canEdit && <div className="split form-split">
         <div className="block ok">
           <h1>감시할 쿼리를 등록하세요</h1>
           <p>등록하면 바로 기준을 측정합니다. 지금이 정상 상태일 때 등록하세요.</p>
@@ -20,7 +22,7 @@ export default function QueriesPage() {
           <p>값에 따라 느려질 수 있는 쿼리는 여러 줄로 적으세요. 점검할 때마다 모두 재고 가장 나쁜 결과로 판정합니다.</p>
         </div>
         <RegisterForm />
-      </div>
+      </div>}
       <section>
         <h2>감시 중인 쿼리</h2>
         <ErrorMessage error={remove.error} />
@@ -45,7 +47,7 @@ export default function QueriesPage() {
                     <td data-label="SQL"><div><code className="sql-line">{query.sql}</code>{query.variantCount > 1 && <p className="muted">파라미터 {query.variantCount}세트</p>}</div></td>
                     <td data-label="등록" className="nowrap">{formatTime(query.createdAt)}</td>
                     <td>
-                      <button
+                      {canEdit && <button
                         type="button"
                         className="small"
                         aria-label={`${query.name} 삭제`}
@@ -53,7 +55,7 @@ export default function QueriesPage() {
                         onClick={() => window.confirm(`'${query.name}' 감시를 그만둘까요?`) && remove.mutate(query.id)}
                       >
                         삭제
-                      </button>
+                      </button>}
                     </td>
                   </tr>
                 ))}

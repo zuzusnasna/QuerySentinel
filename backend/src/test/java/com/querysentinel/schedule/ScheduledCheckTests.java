@@ -2,15 +2,20 @@ package com.querysentinel.schedule;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.querysentinel.common.ApiException;
+import com.querysentinel.common.DatabaseUnavailableException;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.judge.CheckResult;
-import com.querysentinel.judge.CheckResultRepository;
 import com.querysentinel.judge.CheckService;
 import com.querysentinel.judge.Status;
 import com.querysentinel.query.MonitoredQuery;
@@ -19,6 +24,7 @@ import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,11 +35,11 @@ class ScheduledCheckTests {
 
 	private final CheckService checkService = mock();
 
-	private final CheckResultRepository checks = mock();
+	private final AlertState alertState = mock();
 
 	private final AlertSender alerts = mock();
 
-	private final ScheduledCheck scheduled = new ScheduledCheck(queries, checkService, checks, alerts);
+	private final ScheduledCheck scheduled = new ScheduledCheck(queries, checkService, alertState, alerts);
 
 	@BeforeEach
 	void oneQuery() {
@@ -46,22 +52,58 @@ class ScheduledCheckTests {
 	@Test
 	void alertsOnlyWhenStatusChanges() {
 		results(Status.OK, Status.FAIL);
+		List<AlertSender.Change> changes = List.of(new AlertSender.Change(1, "q", Status.OK, Status.FAIL, List.of("이유")));
+		when(alerts.send(changes)).thenReturn(true);
 		scheduled.run();
-		verify(alerts).send(List.of(new AlertSender.Change(1, "q", Status.OK, Status.FAIL, List.of("이유"))));
+		verify(alertState).delivered(changes);
+	}
+
+	@Test
+	void undeliveredChangeIsNotRecordedSoItIsSentAgain() {
+		results(Status.OK, Status.FAIL);
+		scheduled.run();
+		scheduled.run();
+		verify(alerts, times(2)).send(anyList());
+		verify(alertState, never()).delivered(any());
+	}
+
+	@Test
+	void slowdownByTimeAloneIsAlertedOnlyWhenItRepeats() {
+		results(Status.OK, Status.WARN);
+		scheduled.run();
+		verify(alerts, never()).send(anyList());
+		scheduled.run();
+		verify(alerts, times(1)).send(anyList());
+	}
+
+	@Test
+	void outageIsAlertedOnceAndThenRecovery() {
+		when(alerts.send(anyString())).thenReturn(true);
+		DatabaseUnavailableException down = mock();
+		when(checkService.checkAll()).thenThrow(down);
+		scheduled.run();
+		scheduled.run();
+		verify(alerts, times(1)).send(contains("하지 못했습니다"));
+
+		results(Status.OK, Status.OK);
+		scheduled.run();
+		verify(alerts, times(1)).send(contains("다시 할 수 있게"));
+		verify(alerts, never()).send(anyList());
 	}
 
 	@Test
 	void staysQuietWhileTheSameProblemContinues() {
 		results(Status.FAIL, Status.FAIL);
 		scheduled.run();
-		verify(alerts, never()).send(any());
+		verify(alerts, never()).send(anyList());
 	}
 
 	@Test
 	void skipsWhenAnotherCheckIsRunning() {
 		when(checkService.checkAll()).thenThrow(ApiException.conflict("진행 중"));
 		scheduled.run();
-		verify(alerts, never()).send(any());
+		verify(alerts, never()).send(anyList());
+		verify(alerts, never()).send(anyString());
 	}
 
 	@Test
@@ -87,20 +129,20 @@ class ScheduledCheckTests {
 
 	@Test
 	void brokenWebhookDoesNotFailTheCheck() {
-		sender("http://127.0.0.1:1/none").send(List.of(new AlertSender.Change(1, "q", Status.OK, Status.WARN, List.of())));
-		sender("").send(List.of());
+		assertThat(sender("http://127.0.0.1:1/none")
+			.send(List.of(new AlertSender.Change(1, "q", Status.OK, Status.WARN, List.of())))).isFalse();
+		assertThat(sender("").send(List.of())).isFalse();
 	}
 
 	private static AlertSender sender(String url) {
 		return new AlertSender(new QsProperties(null, null, null, null, null, null,
-				new QsProperties.Schedule("-", url, "https://qs.example.com", 90)));
+				new QsProperties.Schedule("-", url, "https://qs.example.com", 90, 365)));
 	}
 
 	private void results(Status before, Status after) {
-		List<CheckResult> previous = List.of(result(before));
 		List<CheckResult> current = List.of(result(after));
-		when(checks.findLatest(any())).thenReturn(previous);
-		when(checkService.checkAll()).thenReturn(current);
+		when(alertState.all()).thenReturn(Map.of(1L, before));
+		doReturn(current).when(checkService).checkAll();
 	}
 
 	private static CheckResult result(Status status) {

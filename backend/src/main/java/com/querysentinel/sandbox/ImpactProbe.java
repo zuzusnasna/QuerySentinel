@@ -88,8 +88,10 @@ public class ImpactProbe {
 			Verdict verdict = judge.apply(was, now);
 			List<String> details = new ArrayList<>(verdict.reasons());
 			details.addAll(PlanExplainer.explain(was.getPlan(), now.getPlan()));
+			boolean comparable = now.rowsRatioTo(was) != null;
 			return new QueryImpact(query.getId(), query.getName(), verdict.status(), was.getExecTimeMs(),
-					now.getExecTimeMs(), was.getRowsExamined(), now.getRowsExamined(), details);
+					now.getExecTimeMs(), comparable ? was.getRowsExamined() : null,
+					comparable ? now.getRowsExamined() : null, details);
 		}
 		catch (MeasurementFailedException e) {
 			return new QueryImpact(query.getId(), query.getName(), Status.FAIL, was.getExecTimeMs(), null,
@@ -102,7 +104,7 @@ public class ImpactProbe {
 				measurer.measure(sandboxDatabase, schema, query.sql(variant)));
 	}
 
-	/** 실행 계획과 조회 행 수가 그대로면, 시간 차이는 스키마 변경이 아니라 측정 오차로 본다. */
+	/** 데이터는 그대로이므로, 실행 계획이 같고 조회 행 수가 늘지 않았으면 시간 차이는 스키마 변경이 아니라 측정 오차로 본다. */
 	public static Verdict ignoringNoise(Verdict verdict) {
 		return verdict.isSlowOnlyByTime()
 				? new Verdict(Status.OK, List.of(), verdict.timeRatio(), verdict.rowsRatio(), false) : verdict;

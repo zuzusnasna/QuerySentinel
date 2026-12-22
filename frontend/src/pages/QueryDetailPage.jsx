@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
+import { useCanEdit } from '../api/useSession.js'
 import { isInProgress } from '../api/verification.js'
 import BeforeAfterBars from '../components/BeforeAfterBars.jsx'
 import CodeBlock from '../components/CodeBlock.jsx'
@@ -27,6 +28,7 @@ export default function QueryDetailPage() {
     queryFn: () => api.suggestions(id),
     refetchInterval: ({ state }) => (state.data?.some((each) => isInProgress(each.verification)) ? 1000 : false),
   })
+  const canEdit = useCanEdit()
   const check = useAction(() => api.check(id))
   const baseline = useAction(() => api.baseline(id))
 
@@ -56,12 +58,12 @@ export default function QueryDetailPage() {
             {data.check && suggestions.data && (
               <CopyButton className="" label="리포트 복사" text={buildReport(query.data, data, suggestions.data)} />
             )}
-            <button type="button" onClick={measureBaseline} disabled={busy}>
+            {canEdit && <button type="button" onClick={measureBaseline} disabled={busy}>
               {baseline.isPending ? '측정 중' : data.baseline ? '기준 다시 측정' : '기준 측정'}
-            </button>
-            <button type="button" className="primary" onClick={() => check.mutate()} disabled={busy || !data.baseline}>
+            </button>}
+            {canEdit && <button type="button" className="primary" onClick={() => check.mutate()} disabled={busy || !data.baseline}>
               {check.isPending ? '점검 중' : '다시 점검'}
-            </button>
+            </button>}
           </div>
         </div>
       </header>
@@ -125,14 +127,15 @@ function Plans({ data }) {
 }
 
 function Suggestions({ id, suggestions }) {
+  const canEdit = useCanEdit()
   const generate = useAction(() => api.generateSuggestions(id))
   return (
     <section>
       <div className="row">
         <h2>수정안</h2>
-        <button type="button" className={suggestions.data?.length ? undefined : 'primary'} onClick={() => generate.mutate()} disabled={generate.isPending}>
+        {canEdit && <button type="button" className={suggestions.data?.length ? undefined : 'primary'} onClick={() => generate.mutate()} disabled={generate.isPending}>
           {generate.isPending ? '분석 중' : suggestions.data?.length ? '다시 분석' : '수정안 만들기'}
-        </button>
+        </button>}
       </div>
       <ErrorMessage error={generate.error ?? suggestions.error} />
       {suggestions.isPending && <Loading />}

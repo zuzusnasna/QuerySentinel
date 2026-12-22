@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
+import com.querysentinel.account.AccountService;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -40,6 +41,9 @@ class QuerySentinelFlowTests {
 
 	@Autowired
 	JsonMapper json;
+
+	@Autowired
+	AccountService accounts;
 
 	@AfterEach
 	void removeQueries() throws Exception {
@@ -388,7 +392,7 @@ class QuerySentinelFlowTests {
 	}
 
 	private MockHttpServletResponse call(MockHttpServletRequestBuilder request, int status) throws Exception {
-		MockHttpServletResponse response = mvc.perform(request.with(user("admin")).with(csrf())).andReturn().getResponse();
+		MockHttpServletResponse response = mvc.perform(request.with(user(accounts.loadUserByUsername("admin"))).with(csrf())).andReturn().getResponse();
 		response.setCharacterEncoding("UTF-8");
 		assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(status);
 		return response;

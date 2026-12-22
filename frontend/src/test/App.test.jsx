@@ -22,13 +22,15 @@ const suggestion = (overrides) => ({
   guardStatus: 'PASSED', guardReason: null, verification: null, ...overrides,
 })
 
+const session = (role, overrides) => ({ authenticated: true, username: 'kim', role, mustChangePassword: false, ...overrides })
+
 /** routes: 'METHOD /path' → 응답 본문, 또는 [상태 코드, 본문]. 함수면 호출 때마다 평가한다. */
 function renderApp(path, routes) {
   const calls = []
   vi.stubGlobal('fetch', async (url, { method, body }) => {
     const key = `${method} ${url.replace('/api', '')}`
     calls.push([key, body instanceof URLSearchParams ? Object.fromEntries(body) : body && JSON.parse(body)])
-    let result = { 'GET /session': { authenticated: true }, 'GET /health/dependencies': HEALTH, ...routes }[key]
+    let result = { 'GET /session': session('ADMIN'), 'GET /health/dependencies': HEALTH, ...routes }[key]
     if (result === undefined) throw new Error(`unexpected call: ${key}`)
     if (typeof result === 'function') result = result()
     const [status, data] = Array.isArray(result) && typeof result[0] === 'number' ? result : [200, result]
@@ -229,18 +231,20 @@ describe('인덱스 점검', () => {
 describe('로그인', () => {
   it('로그인해야 데이터를 부르고, 세션이 끝나면 다시 로그인 화면으로 간다', async () => {
     let expired = false
+    let loggedIn = false
     document.cookie = 'XSRF-TOKEN=token'
     const calls = renderApp('/queries', {
-      'GET /session': { authenticated: false },
-      'POST /login': [204, null],
+      'GET /session': () => (loggedIn ? session('EDITOR') : { authenticated: false }),
+      'POST /login': () => { loggedIn = true; return [204, null] },
       'GET /queries': () => (expired ? [401, null] : [{ id: 1, name: '주문', sql: 'SELECT 1', createdAt: 'x' }]),
       'DELETE /queries/1': [401, null],
     })
-    await userEvent.type(await screen.findByLabelText('비밀번호'), 'long-password')
+    await userEvent.type(await screen.findByLabelText('아이디'), 'kim')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'long-password')
     expect(calls.some(([key]) => key === 'GET /queries')).toBe(false)
     await userEvent.click(screen.getByRole('button', { name: '로그인' }))
     expect(await screen.findByRole('link', { name: '주문' })).toBeTruthy()
-    expect(calls).toContainEqual(['POST /login', { username: 'admin', password: 'long-password' }])
+    expect(calls).toContainEqual(['POST /login', { username: 'kim', password: 'long-password' }])
 
     expired = true
     vi.stubGlobal('confirm', () => true)
@@ -251,9 +255,75 @@ describe('로그인', () => {
 
   it('비밀번호가 틀리면 이유를 보여준다', async () => {
     renderApp('/', { 'GET /session': { authenticated: false }, 'POST /login': [401, { detail: '비밀번호가 맞지 않습니다.' }] })
-    await userEvent.type(await screen.findByLabelText('비밀번호'), 'wrong')
+    await userEvent.type(await screen.findByLabelText('아이디'), 'kim')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'wrong')
     await userEvent.click(screen.getByRole('button', { name: '로그인' }))
     expect((await screen.findByRole('alert')).textContent).toContain('비밀번호가 맞지 않습니다.')
+  })
+})
+
+describe('계정과 권한', () => {
+  it('보기 권한에는 바꾸는 버튼과 관리 메뉴가 없다', async () => {
+    renderApp('/queries', {
+      'GET /session': session('VIEWER'),
+      'GET /queries': [{ id: 1, name: '주문', sql: 'SELECT 1', createdAt: 'x' }],
+    })
+    expect(await screen.findByRole('link', { name: '주문' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '주문 삭제' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '등록하고 기준 측정' })).toBeNull()
+    expect(screen.queryByRole('link', { name: '작업 기록' })).toBeNull()
+  })
+
+  it('임시 비밀번호를 바꾸기 전에는 다른 화면을 열지 않는다', async () => {
+    const calls = renderApp('/', {
+      'GET /session': session('EDITOR', { mustChangePassword: true }),
+      'POST /account/password': [204, null],
+    })
+    expect(await screen.findByRole('heading', { name: '비밀번호를 먼저 바꾸세요' })).toBeTruthy()
+    expect(screen.queryByRole('navigation')).toBeNull()
+    await userEvent.type(screen.getByLabelText('지금 비밀번호'), 'temporary-pw-1')
+    await userEvent.type(screen.getByLabelText('새 비밀번호 (12자 이상)'), 'my-own-password')
+    await userEvent.type(screen.getByLabelText('새 비밀번호 확인'), 'different')
+    await userEvent.click(screen.getByRole('button', { name: '비밀번호 바꾸기' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('서로 다릅니다')
+
+    await userEvent.clear(screen.getByLabelText('새 비밀번호 확인'))
+    await userEvent.type(screen.getByLabelText('새 비밀번호 확인'), 'my-own-password')
+    await userEvent.click(screen.getByRole('button', { name: '비밀번호 바꾸기' }))
+    expect(await screen.findByText(/새 비밀번호로 다시 로그인하세요/)).toBeTruthy()
+    expect(calls).toContainEqual(['POST /account/password', { current: 'temporary-pw-1', next: 'my-own-password' }])
+  })
+
+  it('계정을 만들고 권한을 바꾸되, 내 계정은 바꾸지 못한다', async () => {
+    const user = (id, username, role) => ({ id, username, role, active: true, mustChangePassword: false, createdAt: 'x', lastLoginAt: null })
+    const calls = renderApp('/users', {
+      'GET /users': [user(1, 'kim', 'ADMIN'), user(2, 'lee', 'EDITOR')],
+      'POST /users': [201, user(3, 'park', 'EDITOR')],
+      'PUT /users/2': user(2, 'lee', 'VIEWER'),
+    })
+    await userEvent.type(await screen.findByLabelText('아이디'), 'park')
+    await userEvent.type(screen.getByLabelText('임시 비밀번호 (12자 이상)'), 'temporary-pw-1')
+    await userEvent.click(screen.getByRole('button', { name: '계정 만들기' }))
+    expect(await screen.findByText(/park 계정을 만들었습니다/)).toBeTruthy()
+    expect(calls).toContainEqual(['POST /users', { username: 'park', password: 'temporary-pw-1', role: 'EDITOR' }])
+
+    expect(screen.getByLabelText('kim 권한').disabled).toBe(true)
+    await userEvent.selectOptions(screen.getByLabelText('lee 권한'), 'VIEWER')
+    await waitFor(() => expect(calls).toContainEqual(['PUT /users/2', { role: 'VIEWER', active: true }]))
+  })
+
+  it('작업 기록을 읽을 수 있는 말로 보여주고 이전 기록을 이어 부른다', async () => {
+    const entry = (id) => ({ id, at: '2026-12-22T10:00:00', username: 'lee', action: 'DELETE /api/queries/{id}', detail: `주문 ${id}`, status: id === 60 ? 403 : 204, ip: '10.0.0.1' })
+    renderApp('/audit', {
+      'GET /audit?username=': Array.from({ length: 50 }, (_, index) => entry(60 - index)),
+      'GET /audit?before=11&username=': [entry(10)],
+    })
+    const rows = await screen.findAllByRole('row')
+    expect(within(rows[1]).getByText('쿼리 삭제')).toBeTruthy()
+    expect(within(rows[1]).getByText('권한 없음')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: '이전 기록 더 보기' }))
+    expect(await screen.findByText('주문 10')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '이전 기록 더 보기' })).toBeNull()
   })
 })
 

@@ -124,6 +124,11 @@ h4 + .points { margin-top: 10px; }
 .facts dd { font-weight: 700; font-variant-numeric: tabular-nums; }
 .experiment { border-top: 1px solid var(--line); padding-top: 12px; }
 .experiment > summary { font-size: 16px; color: var(--ink); }
+.narrow { max-width: 480px; }
+.me { display: flex; align-items: center; gap: 4px; font-size: 14px; overflow-wrap: anywhere; }
+.roles { display: flex; flex-direction: column; gap: 10px; }
+.roles dt { font-weight: 700; }
+td select { width: auto; min-width: 88px; }
 .login { max-width: 420px; min-height: 80vh; justify-content: center; }
 
 .table-scroll { overflow-x: auto; }
@@ -170,10 +175,10 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .segmented button[aria-pressed='true'] { color: var(--bg); background: var(--ink); }
 
 .form label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700; }
-input, textarea { width: 100%; min-height: 44px; padding: 10px 12px; font: inherit; font-weight: 400; font-size: 16px; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 6px; }
+input, textarea, select { width: 100%; min-height: 44px; padding: 10px 12px; font: inherit; font-weight: 400; font-size: 16px; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 6px; }
 input[type='search'] { width: 200px; }
-input:focus, textarea:focus { border-color: var(--ink); }
-textarea, select { font-family: var(--mono); font-size: 15px; }
+input:focus, textarea:focus, select:focus { border-color: var(--ink); }
+textarea { font-family: var(--mono); font-size: 15px; }
 textarea { resize: vertical; }
 
 .sparkline { display: block; }
@@ -207,7 +212,7 @@ textarea { resize: vertical; }
 @media (max-width: 640px) {
   nav { gap: 0 14px; font-size: 15px; }
   .health { margin-left: 0; }
-  .topbar > button { margin-left: auto; }
+  .me { margin-left: auto; }
   input[type='search'] { width: 100%; }
   .stack thead { display: none; }
   .stack tr { display: grid; padding-block: 12px; border-bottom: 1px solid var(--line); }

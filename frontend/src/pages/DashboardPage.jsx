@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
+import { useCanEdit } from '../api/useSession.js'
 import Bars from '../components/Bars.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import Sparkline from '../components/Sparkline.jsx'
@@ -34,6 +35,7 @@ export default function DashboardPage() {
 function Hero({ summary }) {
   const { ok, warn, fail, unchecked, queries } = summary
   const checkAll = useAction(api.checkAll)
+  const canEdit = useCanEdit()
   const worst = queries
     .filter((query) => query.state === 'FAIL' || query.state === 'WARN')
     .toSorted((a, b) => SEVERITY.indexOf(a.state) - SEVERITY.indexOf(b.state) || (b.timeRatio ?? Infinity) - (a.timeRatio ?? Infinity))[0]
@@ -73,10 +75,10 @@ function Hero({ summary }) {
             <div><dt>경고</dt><dd>{warn}</dd></div>
             <div><dt>점검 안 됨</dt><dd>{unchecked}</dd></div>
           </dl>
-          <button type="button" className={worst ? undefined : 'primary'} onClick={() => checkAll.mutate()}
+          {canEdit && <button type="button" className={worst ? undefined : 'primary'} onClick={() => checkAll.mutate()}
             disabled={checkAll.isPending || queries.every((query) => query.state === 'NO_BASELINE')}>
             {checkAll.isPending ? '점검 중' : '전체 다시 점검'}
-          </button>
+          </button>}
           <ErrorMessage error={checkAll.error} />
         </div>
       </div>

@@ -108,9 +108,15 @@ public class Measurement {
 
 	}
 
-	/** MySQL은 파생 테이블이나 서브쿼리를 임시 결과로 만들며 읽은 행을 ROWS_EXAMINED에 넣지 않는다. */
+	/** 이 측정이 기준보다 몇 배의 행을 읽었는지. 한쪽이라도 행을 일부만 셌으면 비교할 수 없어 null */
+	public Double rowsRatioTo(Measurement baseline) {
+		return isRowsPartial() || baseline.isRowsPartial() ? null
+				: (double) rowsExamined / Math.max(baseline.rowsExamined, 1);
+	}
+
+	/** MySQL 8.4는 파생 테이블(FROM 절 서브쿼리, CTE)을 만들며 읽은 행을 ROWS_EXAMINED에 넣지 않는다. */
 	public boolean isRowsPartial() {
-		return plan.stream().anyMatch(row -> "DERIVED".equals(row.selectType()) || "MATERIALIZED".equals(row.selectType()));
+		return plan.stream().anyMatch(row -> "DERIVED".equals(row.selectType()));
 	}
 
 }

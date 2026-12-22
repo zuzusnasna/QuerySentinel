@@ -40,6 +40,16 @@ class GrowthJudgeTests {
 			.contains("거의 그대로");
 	}
 
+	@Test
+	void doesNotClaimSteadyReadsWhenRowsAreUndercounted() {
+		PlanRow row = new PlanRow("DERIVED", "orders", "ALL", null, null, 1000L, 100.0, null);
+		Measurement derived = new Measurement(1L, Kind.CURRENT,
+				new MeasuredValues(500, 10, 1, List.of(row), null, List.of(), 5));
+		Verdict verdict = judge.judge(10, derived, derived);
+		assertThat(verdict.rowsRatio()).isNull();
+		assertThat(verdict.reasons()).singleElement().asString().contains("비교하지 않았습니다");
+	}
+
 	private static Measurement measured(double ms, long rows, String accessType) {
 		PlanRow row = new PlanRow("SIMPLE", "orders", accessType, null, null, rows, 100.0, null);
 		return new Measurement(1L, Kind.CURRENT, new MeasuredValues(ms, rows, 1, List.of(row), null, List.of(), 5));

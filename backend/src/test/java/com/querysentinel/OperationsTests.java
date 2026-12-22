@@ -9,6 +9,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -47,7 +48,7 @@ class OperationsTests {
 		assertThat(get("/api/dataset/export").statusCode()).isEqualTo(401);
 		assertThat(get("/actuator/env").statusCode()).isIn(401, 403, 404);
 		assertThat(get("/actuator/health").statusCode()).isEqualTo(200);
-		assertThat(get("/api/session").body()).isEqualTo("{\"authenticated\":false}");
+		assertThat(get("/api/session").body()).isEqualTo("{\"authenticated\":false,\"username\":null,\"role\":null,\"mustChangePassword\":false}");
 
 		assertThat(login("wrong-password").statusCode()).isEqualTo(401);
 		HttpResponse<String> loggedIn = login(MySqlContainers.PASSWORD);
@@ -55,13 +56,66 @@ class OperationsTests {
 		assertThat(loggedIn.headers().allValues("Set-Cookie")).anySatisfy(cookie -> assertThat(cookie)
 			.startsWith("JSESSIONID")
 			.contains("HttpOnly", "SameSite=Strict"));
-		assertThat(get("/api/session").body()).isEqualTo("{\"authenticated\":true}");
+		assertThat(get("/api/session").body()).contains("\"username\":\"admin\"", "\"role\":\"ADMIN\"");
 		assertThat(get("/api/queries").statusCode()).isEqualTo(200);
 
 		assertThat(post("/api/checks/run", "", false).statusCode()).isEqualTo(403);
 		assertThat(post("/api/checks/run", "", true).statusCode()).isEqualTo(200);
 		assertThat(post("/api/logout", "", true).statusCode()).isEqualTo(204);
 		assertThat(get("/api/queries").statusCode()).isEqualTo(401);
+	}
+
+	@Test
+	void rolesAreEnforcedRecordedAndRevokedAtOnce() throws Exception {
+		login(MySqlContainers.PASSWORD);
+		assertThat(json("POST", "/api/users", "{\"username\":\"Kim\",\"password\":\"short\",\"role\":\"VIEWER\"}").statusCode())
+			.isEqualTo(400);
+		HttpResponse<String> created = json("POST", "/api/users",
+				"{\"username\":\"Kim\",\"password\":\"temporary-pw-1\",\"role\":\"VIEWER\"}");
+		assertThat(created.statusCode()).isEqualTo(201);
+		assertThat(created.body()).contains("\"username\":\"kim\"").doesNotContain("$2a$", "temporary");
+		long kim = jdbc.sql("SELECT id FROM account WHERE username = 'kim'").query(Long.class).single();
+		long admin = jdbc.sql("SELECT id FROM account WHERE username = 'admin'").query(Long.class).single();
+		assertThat(json("PUT", "/api/users/" + admin, "{\"role\":\"VIEWER\",\"active\":true}").statusCode()).isEqualTo(409);
+
+		OperationsTests viewer = new OperationsTests();
+		viewer.port = port;
+		assertThat(viewer.login("kim", "temporary-pw-1").statusCode()).isEqualTo(204);
+		assertThat(viewer.get("/api/queries").statusCode()).isEqualTo(403);
+		assertThat(viewer.json("POST", "/api/account/password", "{\"current\":\"wrong\",\"next\":\"my-own-password\"}").statusCode())
+			.isEqualTo(400);
+		assertThat(viewer.json("POST", "/api/account/password", "{\"current\":\"temporary-pw-1\",\"next\":\"my-own-password\"}")
+			.statusCode()).isEqualTo(204);
+		assertThat(viewer.get("/api/queries").statusCode()).isEqualTo(401);
+
+		assertThat(viewer.login("kim", "my-own-password").statusCode()).isEqualTo(204);
+		assertThat(viewer.get("/api/queries").statusCode()).isEqualTo(200);
+		for (String adminOnly : List.of("/api/users", "/api/audit", "/api/dataset/export")) {
+			assertThat(viewer.get(adminOnly).statusCode()).as(adminOnly).isEqualTo(403);
+		}
+		assertThat(viewer.json("POST", "/api/checks/run", "").statusCode()).isEqualTo(403);
+		assertThat(viewer.json("DELETE", "/api/queries/1", "").statusCode()).isEqualTo(403);
+
+		assertThat(json("PUT", "/api/users/" + kim, "{\"role\":\"EDITOR\",\"active\":true}").statusCode()).isEqualTo(200);
+		assertThat(viewer.get("/api/queries").statusCode()).isEqualTo(401);
+		viewer.login("kim", "my-own-password");
+		assertThat(viewer.json("POST", "/api/checks/run", "").statusCode()).isEqualTo(200);
+		assertThat(viewer.get("/api/users").statusCode()).isEqualTo(403);
+
+		assertThat(json("PUT", "/api/users/" + kim, "{\"role\":\"EDITOR\",\"active\":false}").statusCode()).isEqualTo(200);
+		assertThat(viewer.get("/api/queries").statusCode()).isEqualTo(401);
+		assertThat(viewer.login("kim", "my-own-password").statusCode()).isEqualTo(401);
+		viewer.login("my-secret-typed-as-name", "x");
+
+		assertThat(jdbc.sql("SELECT CONCAT(username, ' ', action, ' ', status) FROM audit_log").query(String.class).list())
+			.contains("kim POST /api/login 204", "kim POST /api/login 401", "kim POST /api/account/password 204",
+					"kim POST /api/checks/run 403", "kim POST /api/checks/run 200", "kim DELETE /api/queries/1 403",
+					"admin PUT /api/users/{id} 409", "(없는 계정) POST /api/login 401");
+		assertThat(get("/api/audit?username=kim").body()).contains("POST /api/checks/run")
+			.doesNotContain("password\":", "my-own-password", "temporary-pw-1");
+		assertThat(jdbc.sql("SELECT detail FROM audit_log WHERE action = 'POST /api/users' AND status = 201")
+			.query(String.class)
+			.single()).isEqualTo("kim VIEWER");
 	}
 
 	@Test
@@ -110,7 +164,30 @@ class OperationsTests {
 	}
 
 	private HttpResponse<String> login(String password) throws Exception {
-		return post("/api/login", "username=admin&password=" + password, true);
+		return login("admin", password);
+	}
+
+	private HttpResponse<String> login(String username, String password) throws Exception {
+		return post("/api/login", "username=" + username + "&password=" + password, true);
+	}
+
+	private HttpResponse<String> json(String method, String path, String body) throws Exception {
+		return http.send(HttpRequest.newBuilder(uri(path))
+			.header("Content-Type", "application/json")
+			.header("X-XSRF-TOKEN", token())
+			.method(method, BodyPublishers.ofString(body))
+			.build(), BodyHandlers.ofString());
+	}
+
+	private String token() throws Exception {
+		get("/api/session");
+		return cookies.getCookieStore()
+			.getCookies()
+			.stream()
+			.filter(cookie -> cookie.getName().equals("XSRF-TOKEN"))
+			.findFirst()
+			.orElseThrow()
+			.getValue();
 	}
 
 	private HttpResponse<String> post(String path, String form, boolean withToken) throws Exception {
@@ -118,15 +195,7 @@ class OperationsTests {
 			.header("Content-Type", "application/x-www-form-urlencoded")
 			.POST(BodyPublishers.ofString(form));
 		if (withToken) {
-			get("/api/session");
-			String token = cookies.getCookieStore()
-				.getCookies()
-				.stream()
-				.filter(cookie -> cookie.getName().equals("XSRF-TOKEN"))
-				.findFirst()
-				.orElseThrow()
-				.getValue();
-			request.header("X-XSRF-TOKEN", token);
+			request.header("X-XSRF-TOKEN", token());
 		}
 		return http.send(request.build(), BodyHandlers.ofString());
 	}

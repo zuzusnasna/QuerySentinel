@@ -1,40 +1,45 @@
 package com.querysentinel.security;
 
-import com.querysentinel.common.QsProperties;
+import com.querysentinel.account.AccountFilter;
+import com.querysentinel.account.AccountService;
+import com.querysentinel.account.LoginLimiter;
+import com.querysentinel.audit.AuditFilter;
+import com.querysentinel.audit.AuditLog;
+import com.querysentinel.common.Problems;
 import jakarta.servlet.http.HttpServletResponse;
-import java.nio.charset.StandardCharsets;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.ExceptionTranslationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.csrf.CsrfException;
 
-/** 팀이 함께 쓰는 계정 하나로 로그인한다. 화면 파일은 누구나 받을 수 있고, 데이터(/api)는 로그인해야 한다. */
+/** 화면 파일은 누구나 받을 수 있고, 데이터(/api)는 로그인해야 한다. 상태를 바꾸는 요청은 EDITOR부터 할 수 있다. */
 @Configuration
 class SecurityConfig {
 
-	static final String USERNAME = "admin";
-
-	private static final int MIN_PASSWORD_LENGTH = 12;
-
-	/** BCrypt가 받는 최대 길이 */
-	private static final int MAX_PASSWORD_BYTES = 72;
+	private static final String LOGIN = "POST /api/login";
 
 	@Bean
-	SecurityFilterChain filterChain(HttpSecurity http, LoginLimiter limiter) throws Exception {
+	SecurityFilterChain filterChain(HttpSecurity http, LoginLimiter limiter, AccountService accounts, AuditLog audit)
+			throws Exception {
 		return http
 			.authorizeHttpRequests(requests -> requests.requestMatchers("/api/session", "/api/login", "/api/logout")
 				.permitAll()
-				.requestMatchers("/api/**")
+				.requestMatchers("/api/account/**")
 				.authenticated()
+				.requestMatchers("/api/users/**", "/api/audit/**", "/api/dataset/**")
+				.hasRole("ADMIN")
+				.requestMatchers(HttpMethod.GET, "/api/**")
+				.authenticated()
+				.requestMatchers("/api/**")
+				.hasAnyRole("EDITOR", "ADMIN")
 				.requestMatchers("/actuator/health")
 				.permitAll()
 				.requestMatchers("/actuator/**")
@@ -47,35 +52,39 @@ class SecurityConfig {
 							+ "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")))
 			.formLogin(login -> login.loginProcessingUrl("/api/login")
 				.successHandler((request, response, user) -> {
-					limiter.succeeded();
+					limiter.succeeded(user.getName());
+					accounts.loggedIn(user.getName());
+					audit.record(user.getName(), LOGIN, null, HttpStatus.NO_CONTENT.value(), request.getRemoteAddr());
 					response.setStatus(HttpServletResponse.SC_NO_CONTENT);
 				})
 				.failureHandler((request, response, error) -> {
-					limiter.failed();
-					LoginLimiter.writeProblem(response, HttpStatus.UNAUTHORIZED, "비밀번호가 맞지 않습니다.");
+					String username = request.getParameter("username") == null ? "" : request.getParameter("username");
+					limiter.failed(username);
+					// 아이디 칸에 비밀번호를 잘못 넣는 일이 있어, 있는 계정일 때만 이름을 남긴다
+					audit.record(accounts.exists(username) ? username.strip().toLowerCase() : "(없는 계정)", LOGIN, null,
+							HttpStatus.UNAUTHORIZED.value(), request.getRemoteAddr());
+					Problems.write(response, HttpStatus.UNAUTHORIZED, "아이디나 비밀번호가 맞지 않습니다.");
 				}))
 			.logout(logout -> logout.logoutUrl("/api/logout")
-				.logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
-			.exceptionHandling(errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-			.addFilterBefore(limiter, UsernamePasswordAuthenticationFilter.class)
+				.logoutSuccessHandler((request, response, user) -> {
+					if (user != null) {
+						audit.record(user.getName(), "POST /api/logout", null, HttpStatus.NO_CONTENT.value(),
+								request.getRemoteAddr());
+					}
+					response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+				}))
+			.exceptionHandling(errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+				.accessDeniedHandler((request, response, denied) -> Problems.write(response, HttpStatus.FORBIDDEN,
+						denied instanceof CsrfException ? "화면이 오래됐습니다. 새로고침한 뒤 다시 시도하세요." : "이 작업을 할 권한이 없습니다.")))
+			.addFilterBefore(new LoginLimitFilter(limiter), UsernamePasswordAuthenticationFilter.class)
+			.addFilterBefore(new AccountFilter(accounts), ExceptionTranslationFilter.class)
+			.addFilterBefore(new AuditFilter(audit), ExceptionTranslationFilter.class)
 			.build();
 	}
 
 	@Bean
-	PasswordEncoder passwordEncoder() {
+	static PasswordEncoder passwordEncoder() {
 		return new BCryptPasswordEncoder();
-	}
-
-	@Bean
-	UserDetailsService users(QsProperties properties, PasswordEncoder encoder) {
-		String password = properties.password();
-		if (password == null || password.length() < MIN_PASSWORD_LENGTH
-				|| password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
-			throw new IllegalStateException(
-					"QS_PASSWORD는 " + MIN_PASSWORD_LENGTH + "자 이상, " + MAX_PASSWORD_BYTES + "바이트 이하여야 합니다.");
-		}
-		return new InMemoryUserDetailsManager(
-				User.withUsername(USERNAME).password(encoder.encode(password)).roles("USER").build());
 	}
 
 }

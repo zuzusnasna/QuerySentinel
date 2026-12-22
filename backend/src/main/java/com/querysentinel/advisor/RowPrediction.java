@@ -41,8 +41,10 @@ final class RowPrediction {
 
 	static String describe(AdvisorInput input, Long predicted) {
 		var current = input.current();
-		String now = String.format(Locale.ROOT, "지금은 %,d행을 읽어 %,d행을 돌려줍니다.", current.getRowsExamined(),
-				current.getRowsReturned());
+		String now = current.isRowsPartial()
+				? String.format(Locale.ROOT, "지금은 %,d행을 돌려줍니다(읽은 행은 MySQL이 일부만 세어 적지 않습니다).", current.getRowsReturned())
+				: String.format(Locale.ROOT, "지금은 %,d행을 읽어 %,d행을 돌려줍니다.", current.getRowsExamined(),
+						current.getRowsReturned());
 		if (predicted == null) {
 			return now + " 구조가 복잡해 줄어들 폭은 미리 계산하지 않았습니다. 샌드박스 검증으로 확인하세요.";
 		}

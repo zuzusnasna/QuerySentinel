@@ -1,5 +1,6 @@
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
+import { useCanEdit } from '../api/useSession.js'
 import { isInProgress } from '../api/verification.js'
 import { formatImprovement } from '../format.js'
 import BeforeAfterBars from './BeforeAfterBars.jsx'
@@ -16,6 +17,7 @@ export default function SuggestionCard({ suggestion }) {
   const { type, ddl, rewrittenSql, cacheGuide, verification } = suggestion
   const verify = useAction(() => api.verify(suggestion.id))
   const running = verify.isPending || isInProgress(verification)
+  const canEdit = useCanEdit()
   const rejected = suggestion.guardStatus === 'REJECTED'
 
   return (
@@ -35,7 +37,7 @@ export default function SuggestionCard({ suggestion }) {
       </details>
 
       {rejected && <p className="notice fail">안전장치가 차단했습니다: {suggestion.guardReason}</p>}
-      {type !== 'CACHE' && !rejected && (
+      {canEdit && type !== 'CACHE' && !rejected && (
         <div className="row start">
           <button type="button" className={verification ? undefined : 'primary'} onClick={() => verify.mutate()} disabled={running}>
             {running ? '샌드박스에서 검증 중' : verification ? '다시 검증' : '샌드박스에서 검증'}

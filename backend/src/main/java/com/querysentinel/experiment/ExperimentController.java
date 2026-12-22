@@ -1,5 +1,6 @@
 package com.querysentinel.experiment;
 
+import com.querysentinel.audit.AuditLog;
 import com.querysentinel.experiment.Experiment.Kind;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -29,12 +30,14 @@ class ExperimentController {
 	@PostMapping("/ddl")
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	Experiment ddl(@Valid @RequestBody DdlRequest request) {
+		AuditLog.note(request.ddl());
 		return service.tryDdl(request.ddl());
 	}
 
 	@PostMapping("/growth")
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	Experiment growth(@Valid @RequestBody GrowthRequest request) {
+		AuditLog.note(request.factor() + "배");
 		return service.tryGrowth(request.factor());
 	}
 

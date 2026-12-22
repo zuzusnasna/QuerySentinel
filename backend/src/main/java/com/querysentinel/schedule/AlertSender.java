@@ -41,21 +41,31 @@ class AlertSender {
 		this.client = RestClient.builder().requestFactory(requests).build();
 	}
 
-	/** 알림에 실패해도 점검 결과는 이미 저장돼 있으므로 로그만 남긴다. 주소는 비밀이라 로그에 쓰지 않는다. */
-	void send(List<Change> changes) {
-		if (webhookUrl == null || webhookUrl.isBlank()) {
-			return;
+	boolean isEnabled() {
+		return webhookUrl != null && !webhookUrl.isBlank();
+	}
+
+	boolean send(List<Change> changes) {
+		return send(message(changes));
+	}
+
+	/** 전송에 실패하면 false. 주소는 비밀이라 로그에 쓰지 않는다. */
+	boolean send(String text) {
+		if (!isEnabled()) {
+			return false;
 		}
 		try {
 			client.post()
 				.uri(URI.create(webhookUrl))
 				.contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of("text", message(changes)))
+				.body(Map.of("text", text))
 				.retrieve()
 				.toBodilessEntity();
+			return true;
 		}
 		catch (RestClientException | IllegalArgumentException e) {
 			log.warn("알림을 보내지 못했습니다 ({})", e.getClass().getSimpleName());
+			return false;
 		}
 	}
 

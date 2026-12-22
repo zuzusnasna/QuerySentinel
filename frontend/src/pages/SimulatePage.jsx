@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
+import { useCanEdit } from '../api/useSession.js'
 import { isInProgress } from '../api/verification.js'
 import CodeBlock from '../components/CodeBlock.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
@@ -21,6 +22,7 @@ export default function SimulatePage() {
     queryFn: () => api.experiments(kind),
     refetchInterval: ({ state }) => (state.data?.some(isInProgress) ? 1000 : false),
   })
+  const canEdit = useCanEdit()
   const running = recent.data?.some(isInProgress) ?? false
 
   return (
@@ -34,7 +36,7 @@ export default function SimulatePage() {
           ))}
         </div>
       </header>
-      {kind === 'DDL'
+      {!canEdit ? <p className="muted">보기 권한이라 지난 시험 결과만 볼 수 있습니다.</p> : kind === 'DDL'
         ? <DdlForm key={params.get('ddl')} initial={params.get('ddl') ?? ''} running={running} />
         : <GrowthForm running={running} />}
       <section>

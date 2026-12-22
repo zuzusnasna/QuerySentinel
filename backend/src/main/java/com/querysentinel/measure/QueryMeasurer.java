@@ -52,8 +52,12 @@ public class QueryMeasurer {
 				statement.setQueryTimeout(settings.timeoutSeconds());
 				return measure(connection, statement, schema, parsed);
 			}
-			finally {
-				connection.setReadOnly(false);
+			catch (SQLException e) {
+				// 서버가 내려가는 중이면 쿼리가 중단됐다는 오류로 온다. 쿼리 탓으로 돌리지 않는다
+				if (!connection.isValid(2)) {
+					throw new DatabaseUnavailableException(schema, e);
+				}
+				throw e;
 			}
 		}
 		catch (SQLException e) {

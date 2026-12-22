@@ -1,5 +1,6 @@
 package com.querysentinel.query;
 
+import com.querysentinel.audit.AuditLog;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.Valid;
@@ -29,6 +30,7 @@ class QueryController {
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	QueryResponse register(@Valid @RequestBody RegisterRequest request) {
+		AuditLog.note(request.name());
 		return QueryResponse.from(service.register(request.name(), request.sql(), request.paramSets()));
 	}
 
@@ -45,6 +47,7 @@ class QueryController {
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void delete(@PathVariable long id) {
+		AuditLog.note(service.get(id).getName());
 		service.deactivate(id);
 	}
 

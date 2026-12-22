@@ -34,12 +34,18 @@ public class RegressionJudge {
 			reasons.add(table + ": 인덱스를 쓰던 접근이 전체 테이블 스캔(ALL)으로 바뀌었습니다.");
 		}
 
+		Double rowsRatio = current.rowsRatioTo(baseline);
 		double timeRatio = current.getExecTimeMs() / Math.max(baseline.getExecTimeMs(), 0.001);
 		if (baseline.getExecTimeMs() >= settings.minBaselineMs()) {
-			boolean sameWork = !planChanged && current.getRowsExamined() <= baseline.getRowsExamined();
+			boolean sameWork = !planChanged && rowsRatio != null && rowsRatio <= 1;
 			double warnRatio = sameWork ? TimeNoise.warnRatio(pastTimeRatios, settings) : settings.warnRatio();
 			Status byTime = byRatio(timeRatio, warnRatio);
-			if (byTime != Status.OK) {
+			if (byTime == Status.WARN && sameWork && overlaps(baseline, current)) {
+				reasons.add(String.format(Locale.ROOT,
+						"실행 시간은 %s배지만 실행 계획과 조회 행 수가 그대로이고 측정 범위가 기준과 겹쳐(기준 최대 %.1fms, 이번 최소 %.1fms) 정상으로 봅니다.",
+						times(timeRatio), baseline.getMaxTimeMs(), current.getMinTimeMs()));
+			}
+			else if (byTime != Status.OK) {
 				status = worse(status, byTime);
 				reasons.add(String.format(Locale.ROOT, "실행 시간이 %s배로 늘었습니다 (%.1fms → %.1fms).", times(timeRatio),
 						baseline.getExecTimeMs(), current.getExecTimeMs()));
@@ -51,8 +57,7 @@ public class RegressionJudge {
 			}
 		}
 
-		double rowsRatio = (double) current.getRowsExamined() / Math.max(baseline.getRowsExamined(), 1);
-		if (current.getRowsExamined() >= settings.minRows()) {
+		if (rowsRatio != null && current.getRowsExamined() >= settings.minRows()) {
 			Status byRows = byRatio(rowsRatio, settings.warnRatio());
 			if (byRows != Status.OK) {
 				status = worse(status, byRows);
@@ -62,6 +67,12 @@ public class RegressionJudge {
 		}
 
 		return new Verdict(status, reasons, timeRatio, rowsRatio, planChanged);
+	}
+
+	/** 이번에 가장 빨랐던 실행이 기준에서 가장 느렸던 실행보다 느리지 않은지. 예전 기록에는 범위가 없다. */
+	private static boolean overlaps(Measurement baseline, Measurement current) {
+		return baseline.getMaxTimeMs() != null && current.getMinTimeMs() != null
+				&& current.getMinTimeMs() <= baseline.getMaxTimeMs();
 	}
 
 	private Status byRatio(double ratio, double warnRatio) {

@@ -15,8 +15,9 @@ public record QsProperties(String password, Target target, Sandbox sandbox, Meas
 	public record Measure(int samples, int timeoutSeconds) {
 	}
 
-	/** @param alertWebhookUrl 비어 있으면 알리지 않는다. @param retentionDays 0이면 지우지 않는다 */
-	public record Schedule(String checkCron, String alertWebhookUrl, String baseUrl, int retentionDays) {
+	/** @param alertWebhookUrl 비어 있으면 알리지 않는다. 보관 일수는 0이면 지우지 않는다 */
+	public record Schedule(String checkCron, String alertWebhookUrl, String baseUrl, int retentionDays,
+			int auditRetentionDays) {
 	}
 
 	/** 데이터 증가 예측: 늘린 뒤의 테이블 상한과, 예상 시간이 이만큼이면 경고/실패로 보는 기준 */
