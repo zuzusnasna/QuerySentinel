@@ -1,11 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { lazy } from 'react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import App from '../App.jsx'
 import { buildReport } from '../report.js'
 import { breakLines } from '../sql.js'
+import { pollWhile } from '../api/polling.js'
+import PageBoundary from '../components/PageBoundary.jsx'
 
 const HEALTH = { tool: 'UP', target: 'UP', sandbox: 'DOWN' }
 
@@ -312,6 +315,69 @@ describe('계정과 권한', () => {
     await waitFor(() => expect(calls).toContainEqual(['PUT /users/2', { role: 'VIEWER', active: true }]))
   })
 
+  it('SSO가 켜져 있으면 로그인 링크를 보이고, 로그아웃한 뒤에도 남긴다', async () => {
+    let signedIn = false
+    renderApp('/account', {
+      'GET /session': () => (signedIn ? session('EDITOR', { sso: true, ssoName: null }) : { authenticated: false, ssoName: '회사 계정' }),
+      'POST /login': () => { signedIn = true; return [204] },
+      'POST /logout': () => { signedIn = false; return [204] },
+    })
+    expect((await screen.findByRole('link', { name: '회사 계정으로 로그인' })).getAttribute('href')).toBe('/api/sso')
+    await userEvent.type(screen.getByLabelText('아이디'), 'kim')
+    await userEvent.type(screen.getByLabelText('비밀번호'), 'pw')
+    await userEvent.click(screen.getByRole('button', { name: '로그인' }))
+    expect(await screen.findByText(/비밀번호는 회사 계정에서 바꾸세요/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '비밀번호 바꾸기' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: '로그아웃' }))
+    expect(await screen.findByRole('link', { name: '회사 계정으로 로그인' })).toBeTruthy()
+  })
+
+  it('SSO가 꺼져 있으면 비밀번호 로그인만 보인다', async () => {
+    renderApp('/', { 'GET /session': { authenticated: false, ssoName: null } })
+    expect(await screen.findByRole('button', { name: '로그인' })).toBeTruthy()
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it.each([
+    ['pending', '관리자가 승인하면'],
+    ['disabled', '중지된 계정'],
+    ['unavailable', '연결할 수 없습니다'],
+    ['failed', 'SSO 로그인에 실패했습니다'],
+    ['constructor', 'SSO 로그인에 실패했습니다'],
+    ['call-010-1234', 'SSO 로그인에 실패했습니다'],
+  ])('SSO 실패 이유 %s를 정해 둔 문구로 알린다', async (reason, message) => {
+    renderApp(`/?sso=${reason}`, { 'GET /session': { authenticated: false, ssoName: '회사 계정' } })
+    expect((await screen.findByRole('alert')).textContent).toContain(message)
+    expect(document.body.textContent).not.toContain(reason)
+  })
+
+  it('승인 대기 계정은 고른 권한으로 승인하고, SSO 계정에는 비밀번호 재설정이 없다', async () => {
+    const user = (id, username, overrides) => ({ id, username, role: 'VIEWER', active: true, mustChangePassword: false, sso: false, pending: false, createdAt: '2026-12-22T10:00:00', lastLoginAt: null, ...overrides })
+    let approved = false
+    const calls = renderApp('/users', {
+      'GET /users': () => [user(1, 'kim'), user(2, 'lee'), user(3, 'choi', { sso: true }), user(4, 'park', { sso: true, active: approved, pending: !approved })],
+      'PUT /users/4': () => { approved = true; return user(4, 'park', { sso: true, role: 'EDITOR' }) },
+    })
+    const waiting = await screen.findByRole('region', { name: '승인 대기 1명' })
+    await userEvent.selectOptions(within(waiting).getByLabelText('park 권한'), 'EDITOR')
+    expect(calls.some(([key]) => key === 'PUT /users/4')).toBe(false)
+    expect(screen.getByRole('button', { name: 'lee 비밀번호 재설정' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'choi 비밀번호 재설정' })).toBeNull()
+
+    await userEvent.click(within(waiting).getByRole('button', { name: 'park 승인' }))
+    expect(await screen.findByText('park 계정을 승인했습니다.')).toBeTruthy()
+    expect(calls).toContainEqual(['PUT /users/4', { role: 'EDITOR', active: true }])
+    expect(await screen.findByRole('button', { name: 'park 중지' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'park 승인' })).toBeNull()
+  })
+
+  it('SSO 로그인을 작업 기록에 표시한다', async () => {
+    const entry = { id: 1, at: '2026-12-22T10:00:00', username: 'lee', action: 'GET /api/sso/callback', detail: null, status: 401, ip: '10.0.0.1' }
+    renderApp('/audit', { 'GET /audit?username=': [entry] })
+    const row = await screen.findByRole('row', { name: /SSO 로그인/ })
+    expect(within(row).getByText('실패')).toBeTruthy()
+  })
+
   it('작업 기록을 읽을 수 있는 말로 보여주고 이전 기록을 이어 부른다', async () => {
     const entry = (id) => ({ id, at: '2026-12-22T10:00:00', username: 'lee', action: 'DELETE /api/queries/{id}', detail: `주문 ${id}`, status: id === 60 ? 403 : 204, ip: '10.0.0.1' })
     renderApp('/audit', {
@@ -357,6 +423,31 @@ describe('미리 시험하기', () => {
     await userEvent.click(await screen.findByRole('button', { name: '늘려서 재기' }))
     expect((await screen.findByRole('alert')).textContent).toContain('진행 중')
     expect(calls).toContainEqual(['POST /experiments/growth', { factor: 5 }])
+  })
+})
+
+describe('화면 받기와 폴링', () => {
+  it('화면 조각을 받지 못하면 새로고침을 안내한다', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const Missing = lazy(() => Promise.reject(new TypeError('Failed to fetch dynamically imported module')))
+    render(<PageBoundary><Missing /></PageBoundary>)
+    expect((await screen.findByRole('alert')).textContent).toContain('새 버전이 배포')
+    expect(screen.getByRole('button', { name: '새로고침' })).toBeTruthy()
+  })
+
+  it('작업이 길어지거나 오류가 나면 천천히 묻고, 끝나면 멈춘다', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(0)
+    const interval = pollWhile((data) => data.running)
+    const ask = (running, error = null) => interval({ state: { data: { running }, error } })
+    const first = ask(true)
+    expect(first).toBeGreaterThanOrEqual(800)
+    expect(first).toBeLessThanOrEqual(1200)
+    expect(ask(true)).toBe(first)
+    expect(ask(true, new Error('429'))).toBeGreaterThan(first)
+    now.mockReturnValue(60_000)
+    expect(ask(true)).toBeGreaterThan(first)
+    expect(ask(false)).toBe(false)
+    expect(ask(true)).toBe(first)
   })
 })
 

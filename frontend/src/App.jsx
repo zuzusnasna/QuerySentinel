@@ -1,23 +1,26 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
-import { NavLink, Route, Routes, Link } from 'react-router'
+import { lazy, Suspense, useEffect } from 'react'
+import { NavLink, Route, Routes, Link, useLocation } from 'react-router'
 import { api, UNAUTHORIZED } from './api/client.js'
 import { useSession } from './api/useSession.js'
 import { ErrorMessage, Loading } from './components/Feedback.jsx'
 import HealthBar from './components/HealthBar.jsx'
-import AccountPage from './pages/AccountPage.jsx'
-import AuditPage from './pages/AuditPage.jsx'
-import DashboardPage from './pages/DashboardPage.jsx'
-import IndexesPage from './pages/IndexesPage.jsx'
+import PageBoundary from './components/PageBoundary.jsx'
 import LoginPage from './pages/LoginPage.jsx'
-import QueriesPage from './pages/QueriesPage.jsx'
-import QueryDetailPage from './pages/QueryDetailPage.jsx'
-import SimulatePage from './pages/SimulatePage.jsx'
-import UsersPage from './pages/UsersPage.jsx'
+
+const AccountPage = lazy(() => import('./pages/AccountPage.jsx'))
+const AuditPage = lazy(() => import('./pages/AuditPage.jsx'))
+const DashboardPage = lazy(() => import('./pages/DashboardPage.jsx'))
+const IndexesPage = lazy(() => import('./pages/IndexesPage.jsx'))
+const QueriesPage = lazy(() => import('./pages/QueriesPage.jsx'))
+const QueryDetailPage = lazy(() => import('./pages/QueryDetailPage.jsx'))
+const SimulatePage = lazy(() => import('./pages/SimulatePage.jsx'))
+const UsersPage = lazy(() => import('./pages/UsersPage.jsx'))
 
 export default function App() {
   const queryClient = useQueryClient()
   const session = useSession()
+  const { pathname } = useLocation()
 
   useEffect(() => {
     // 세션이 끝나면 다음 사람에게 앞의 데이터가 보이지 않게 비우고 로그인 화면으로 간다
@@ -31,7 +34,7 @@ export default function App() {
 
   if (session.isPending) return <main><Loading /></main>
   if (session.isError) return <main><ErrorMessage error={session.error} onRetry={session.refetch} /></main>
-  if (!session.data.authenticated) return <LoginPage notice={session.data.notice} />
+  if (!session.data.authenticated) return <LoginPage session={session.data} />
 
   const { username, role, mustChangePassword } = session.data
 
@@ -66,17 +69,21 @@ export default function App() {
         </div>
       </header>
       <main>
-        {mustChangePassword ? <AccountPage session={session.data} /> : <Routes>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/queries" element={<QueriesPage />} />
-          <Route path="/queries/:id" element={<QueryDetailPage />} />
-          <Route path="/indexes" element={<IndexesPage />} />
-          <Route path="/simulate" element={<SimulatePage />} />
-          <Route path="/account" element={<AccountPage session={session.data} />} />
-          {role === 'ADMIN' && <Route path="/users" element={<UsersPage />} />}
-          {role === 'ADMIN' && <Route path="/audit" element={<AuditPage />} />}
-          <Route path="*" element={<p className="empty">없는 화면입니다. <Link to="/">쿼리 상태로 가기</Link></p>} />
-        </Routes>}
+        <PageBoundary key={pathname}>
+          <Suspense fallback={<Loading />}>
+            {mustChangePassword ? <AccountPage session={session.data} /> : <Routes>
+              <Route path="/" element={<DashboardPage />} />
+              <Route path="/queries" element={<QueriesPage />} />
+              <Route path="/queries/:id" element={<QueryDetailPage />} />
+              <Route path="/indexes" element={<IndexesPage />} />
+              <Route path="/simulate" element={<SimulatePage />} />
+              <Route path="/account" element={<AccountPage session={session.data} />} />
+              {role === 'ADMIN' && <Route path="/users" element={<UsersPage />} />}
+              {role === 'ADMIN' && <Route path="/audit" element={<AuditPage />} />}
+              <Route path="*" element={<p className="empty">없는 화면입니다. <Link to="/">쿼리 상태로 가기</Link></p>} />
+            </Routes>}
+          </Suspense>
+        </PageBoundary>
       </main>
     </>
   )

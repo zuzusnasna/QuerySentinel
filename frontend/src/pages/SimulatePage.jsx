@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
+import { pollWhile } from '../api/polling.js'
 import { useCanEdit } from '../api/useSession.js'
 import { isInProgress } from '../api/verification.js'
 import CodeBlock from '../components/CodeBlock.jsx'
@@ -17,10 +18,11 @@ export default function SimulatePage() {
   // 고른 시험을 주소에 남겨, 새로 고치거나 링크를 공유해도 그대로 보이게 한다
   const [params, setParams] = useSearchParams()
   const kind = params.get('kind') === 'GROWTH' ? 'GROWTH' : 'DDL'
+  const [refetchInterval] = useState(() => pollWhile((experiments) => experiments.some(isInProgress)))
   const recent = useQuery({
     queryKey: ['experiments', kind],
     queryFn: () => api.experiments(kind),
-    refetchInterval: ({ state }) => (state.data?.some(isInProgress) ? 1000 : false),
+    refetchInterval,
   })
   const canEdit = useCanEdit()
   const running = recent.data?.some(isInProgress) ?? false

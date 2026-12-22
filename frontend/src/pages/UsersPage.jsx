@@ -4,6 +4,7 @@ import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
 import { ROLES, useSession } from '../api/useSession.js'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
+import { Badge } from '../components/StateBadge.jsx'
 import { formatTime } from '../format.js'
 
 const EMPTY = { username: '', password: '', role: 'EDITOR' }
@@ -22,11 +23,12 @@ export default function UsersPage() {
         </div>
         <CreateForm />
       </div>
+      {users.data && <PendingUsers users={users.data.filter((user) => user.pending)} />}
       <section>
         <h2>등록된 계정</h2>
         {users.isPending && <Loading />}
         <ErrorMessage error={users.error} onRetry={users.refetch} />
-        {users.data && <UserTable users={users.data} />}
+        {users.data && <UserTable users={users.data.filter((user) => !user.pending)} />}
       </section>
     </>
   )
@@ -73,6 +75,55 @@ function RoleSelect(props) {
   )
 }
 
+function PendingUsers({ users }) {
+  const approve = useAction(api.changeUser)
+  if (users.length === 0 && !approve.isSuccess) return null
+  return (
+    <section aria-labelledby="pending-users">
+      <h2 id="pending-users">승인 대기 {users.length}명</h2>
+      {users.length > 0 && <p className="prose">SSO로 처음 로그인한 사람입니다. 권한을 고르고 승인해야 화면을 쓸 수 있습니다.</p>}
+      {approve.isSuccess && <p role="status">{approve.data.username} 계정을 승인했습니다.</p>}
+      <ErrorMessage error={approve.error} />
+      {users.length > 0 && (
+        <div className="table-scroll">
+          <table className="stack">
+            <thead>
+              <tr>
+                <th scope="col">아이디</th>
+                <th scope="col">상태</th>
+                <th scope="col">처음 로그인</th>
+                <th scope="col">권한</th>
+                <th scope="col"><span className="visually-hidden">작업</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((user) => <PendingRow key={user.id} user={user} approve={approve} />)}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function PendingRow({ user, approve }) {
+  const [role, setRole] = useState(user.role)
+  return (
+    <tr>
+      <td data-label="아이디"><strong>{user.username}</strong></td>
+      <td data-label="상태"><Badge icon="!" label="승인 대기" tone="warn" /></td>
+      <td data-label="처음 로그인" className="nowrap">{formatTime(user.createdAt)}</td>
+      <td data-label="권한">
+        <RoleSelect aria-label={`${user.username} 권한`} value={role} disabled={approve.isPending} onChange={(event) => setRole(event.target.value)} />
+      </td>
+      <td>
+        <button type="button" className="primary" aria-label={`${user.username} 승인`} disabled={approve.isPending}
+          onClick={() => approve.mutate({ id: user.id, role, active: true })}>승인</button>
+      </td>
+    </tr>
+  )
+}
+
 function UserTable({ users }) {
   const me = useSession().data.username
   const change = useAction(api.changeUser)
@@ -100,7 +151,7 @@ function UserTable({ users }) {
           <tbody>
             {users.map((user) => (
               <tr key={user.id}>
-                <td data-label="아이디"><strong>{user.username}</strong></td>
+                <td data-label="아이디"><strong>{user.username}</strong>{user.sso && <span className="muted"> SSO</span>}</td>
                 <td data-label="권한">
                   <RoleSelect aria-label={`${user.username} 권한`} value={user.role} disabled={change.isPending || user.username === me}
                     onChange={(event) => change.mutate({ ...user, role: event.target.value })} />
@@ -110,7 +161,7 @@ function UserTable({ users }) {
                 <td>
                   {user.username !== me && (
                     <div className="actions">
-                      <button type="button" className="small" aria-label={`${user.username} 비밀번호 재설정`} onClick={() => setResetting(user)}>비밀번호 재설정</button>
+                      {!user.sso && <button type="button" className="small" aria-label={`${user.username} 비밀번호 재설정`} onClick={() => setResetting(user)}>비밀번호 재설정</button>}
                       <button type="button" className="small" aria-label={`${user.username} ${user.active ? '중지' : '다시 사용'}`}
                         disabled={change.isPending} onClick={() => toggle(user)}>{user.active ? '중지' : '다시 사용'}</button>
                     </div>

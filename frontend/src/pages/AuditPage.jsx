@@ -8,6 +8,7 @@ const PAGE = 50
 
 const ACTIONS = {
   'POST /api/login': '로그인',
+  'GET /api/sso/callback': 'SSO 로그인',
   'POST /api/logout': '로그아웃',
   'POST /api/account/password': '내 비밀번호 변경',
   'POST /api/users': '계정 만들기',

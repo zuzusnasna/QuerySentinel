@@ -8,7 +8,7 @@ const EMPTY = { current: '', next: '', again: '' }
 
 export default function AccountPage({ session }) {
   const queryClient = useQueryClient()
-  const { username, role, mustChangePassword } = session
+  const { username, role, mustChangePassword, sso } = session
   const [form, setForm] = useState(EMPTY)
   const save = useMutation({
     mutationFn: async ({ current, next, again }) => {
@@ -36,27 +36,29 @@ export default function AccountPage({ session }) {
             : <><strong>{username}</strong> · {ROLES[role].label} 권한. {ROLES[role].description}</>}
         </p>
       </header>
-      <form className="form narrow" onSubmit={submit}>
-        <h2>비밀번호 바꾸기</h2>
-        <input type="text" name="username" value={username} autoComplete="username" readOnly hidden />
-        <label>
-          지금 비밀번호
-          <input type="password" name="current" value={form.current} onChange={change} autoComplete="current-password" required />
-        </label>
-        <label>
-          새 비밀번호 (12자 이상)
-          <input type="password" name="next" value={form.next} onChange={change} autoComplete="new-password" minLength={12} required />
-        </label>
-        <label>
-          새 비밀번호 확인
-          <input type="password" name="again" value={form.again} onChange={change} autoComplete="new-password" required />
-        </label>
-        <div className="row start">
-          <button type="submit" className="primary" disabled={save.isPending}>{save.isPending ? '바꾸는 중' : '비밀번호 바꾸기'}</button>
-        </div>
-        <p className="muted">바꾸면 다른 기기를 포함한 모든 로그인이 끝납니다.</p>
-        <ErrorMessage error={save.error} />
-      </form>
+      {sso ? <p className="prose">SSO로 로그인하는 계정이라 여기에는 비밀번호가 없습니다. 비밀번호는 회사 계정에서 바꾸세요.</p> : (
+        <form className="form narrow" onSubmit={submit}>
+          <h2>비밀번호 바꾸기</h2>
+          <input type="text" name="username" value={username} autoComplete="username" readOnly hidden />
+          <label>
+            지금 비밀번호
+            <input type="password" name="current" value={form.current} onChange={change} autoComplete="current-password" required />
+          </label>
+          <label>
+            새 비밀번호 (12자 이상)
+            <input type="password" name="next" value={form.next} onChange={change} autoComplete="new-password" minLength={12} required />
+          </label>
+          <label>
+            새 비밀번호 확인
+            <input type="password" name="again" value={form.again} onChange={change} autoComplete="new-password" required />
+          </label>
+          <div className="row start">
+            <button type="submit" className="primary" disabled={save.isPending}>{save.isPending ? '바꾸는 중' : '비밀번호 바꾸기'}</button>
+          </div>
+          <p className="muted">바꾸면 다른 기기를 포함한 모든 로그인이 끝납니다.</p>
+          <ErrorMessage error={save.error} />
+        </form>
+      )}
     </>
   )
 }

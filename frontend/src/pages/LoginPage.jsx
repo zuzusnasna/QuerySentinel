@@ -1,17 +1,41 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
 import { ErrorMessage } from '../components/Feedback.jsx'
 
-export default function LoginPage({ notice }) {
+const SSO_ERRORS = new Map([
+  ['pending', '계정이 만들어졌습니다. 관리자가 승인하면 로그인할 수 있습니다.'],
+  ['disabled', '중지된 계정입니다. 관리자에게 문의하세요.'],
+  ['unavailable', 'SSO 서버에 연결할 수 없습니다. 잠시 뒤 다시 시도하세요.'],
+  ['failed', 'SSO 로그인에 실패했습니다. 다시 시도해도 안 되면 관리자에게 문의하세요.'],
+])
+
+/** 받침에 맞춰 '로'나 '으로'를 붙인다. 한글로 끝나지 않으면 '(으)로'로 둔다. */
+function withParticle(name) {
+  const code = name.charCodeAt(name.length - 1) - 0xac00
+  if (!(code >= 0 && code < 11172)) return `${name}(으)로`
+  return name + ([0, 8].includes(code % 28) ? '로' : '으로')
+}
+
+export default function LoginPage({ session: { notice, ssoName } }) {
   const queryClient = useQueryClient()
+  const [params, setParams] = useSearchParams()
+  const ssoReason = params.get('sso')
+  // 화면 안에서 로그아웃하면 세션 정보에 SSO 이름이 없으므로 다시 묻는다
+  const latest = useQuery({ queryKey: ['session', 'sso'], queryFn: api.session, enabled: ssoName === undefined })
+  const ssoLabel = ssoName ?? latest.data?.ssoName
   const [form, setForm] = useState({ username: '', password: '' })
   const login = useMutation({
     mutationFn: async (values) => {
       await api.login(values)
       return api.session()
     },
-    onSuccess: (session) => queryClient.setQueryData(['session'], session),
+    onSuccess: (session) => {
+      // 지난 SSO 실패 안내가 다음 로그아웃 때 다시 보이지 않게 지운다
+      if (ssoReason !== null) setParams({}, { replace: true })
+      queryClient.setQueryData(['session'], session)
+    },
   })
   const change = (event) => setForm({ ...form, [event.target.name]: event.target.value })
 
@@ -24,6 +48,9 @@ export default function LoginPage({ notice }) {
     <main className="login">
       <h1>QuerySentinel</h1>
       {notice && <p role="status">{notice}</p>}
+      {ssoReason !== null && (
+        <p className={`notice ${ssoReason === 'pending' ? 'warn' : 'fail'}`} role="alert">{SSO_ERRORS.get(ssoReason) ?? SSO_ERRORS.get('failed')}</p>
+      )}
       <form className="form" onSubmit={submit}>
         <label>
           아이디
@@ -39,6 +66,7 @@ export default function LoginPage({ notice }) {
         <ErrorMessage error={login.error} />
         <p className="muted">계정이 없거나 비밀번호를 잊었으면 관리자에게 요청하세요.</p>
       </form>
+      {ssoLabel && <a className="button" href="/api/sso">{withParticle(ssoLabel)} 로그인</a>}
     </main>
   )
 }

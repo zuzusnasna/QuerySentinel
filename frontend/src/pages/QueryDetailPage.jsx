@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
+import { pollWhile } from '../api/polling.js'
 import { useCanEdit } from '../api/useSession.js'
 import { isInProgress } from '../api/verification.js'
 import BeforeAfterBars from '../components/BeforeAfterBars.jsx'
@@ -23,10 +25,11 @@ export default function QueryDetailPage() {
   const query = useQuery({ queryKey: ['query', id], queryFn: () => api.query(id) })
   const comparison = useQuery({ queryKey: ['comparison', id], queryFn: () => api.comparison(id) })
   const history = useQuery({ queryKey: ['history', id], queryFn: () => api.history(id) })
+  const [refetchInterval] = useState(() => pollWhile((each) => each.some(({ verification }) => isInProgress(verification))))
   const suggestions = useQuery({
     queryKey: ['suggestions', id],
     queryFn: () => api.suggestions(id),
-    refetchInterval: ({ state }) => (state.data?.some((each) => isInProgress(each.verification)) ? 1000 : false),
+    refetchInterval,
   })
   const canEdit = useCanEdit()
   const check = useAction(() => api.check(id))
