@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect } from 'react'
 import { NavLink, Route, Routes, Link, useLocation } from 'react-router'
-import { api, UNAUTHORIZED } from './api/client.js'
+import { api } from './api/client.js'
+import { useSignOutStore } from './api/signOutStore.js'
 import { useSession } from './api/useSession.js'
 import { ErrorMessage, Loading } from './components/Feedback.jsx'
 import HealthBar from './components/HealthBar.jsx'
@@ -24,16 +25,15 @@ export default function App() {
 
   useEffect(() => {
     // 세션이 끝나면 다음 사람에게 앞의 데이터가 보이지 않게 비우고 로그인 화면으로 간다
-    function signedOut() {
+    return useSignOutStore.subscribe(({ count }, previous) => {
+      if (count === previous.count) return
       queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'session' })
       queryClient.setQueryData(['session'], { authenticated: false })
-    }
-    window.addEventListener(UNAUTHORIZED, signedOut)
-    return () => window.removeEventListener(UNAUTHORIZED, signedOut)
+    })
   }, [queryClient])
 
   if (session.isPending) return <main><Loading /></main>
-  if (session.isError) return <main><ErrorMessage error={session.error} onRetry={session.refetch} /></main>
+  if (!session.data) return <main><ErrorMessage error={session.error} onRetry={session.refetch} /></main>
   if (!session.data.authenticated) return <LoginPage session={session.data} />
 
   const { username, role, mustChangePassword } = session.data
@@ -42,7 +42,7 @@ export default function App() {
     try {
       await api.logout()
     } finally {
-      window.dispatchEvent(new Event(UNAUTHORIZED))
+      useSignOutStore.getState().signOut()
     }
   }
 
@@ -69,6 +69,8 @@ export default function App() {
         </div>
       </header>
       <main>
+        {/* 이미 확인한 세션이 있으면 다시 확인하지 못해도 쓰던 화면과 입력을 남긴다 */}
+        <ErrorMessage error={session.error} onRetry={session.refetch} />
         <PageBoundary key={pathname}>
           <Suspense fallback={<Loading />}>
             {mustChangePassword ? <AccountPage session={session.data} /> : <Routes>

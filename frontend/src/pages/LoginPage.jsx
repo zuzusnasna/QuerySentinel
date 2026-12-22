@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
+import { useSignOutStore } from '../api/signOutStore.js'
 import { ErrorMessage } from '../components/Feedback.jsx'
 
 const SSO_ERRORS = new Map([
@@ -18,7 +19,8 @@ function withParticle(name) {
   return name + ([0, 8].includes(code % 28) ? '로' : '으로')
 }
 
-export default function LoginPage({ session: { notice, ssoName } }) {
+export default function LoginPage({ session: { ssoName } }) {
+  const { notice, clearNotice } = useSignOutStore()
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
   const ssoReason = params.get('sso')
@@ -34,6 +36,7 @@ export default function LoginPage({ session: { notice, ssoName } }) {
     onSuccess: (session) => {
       // 지난 SSO 실패 안내가 다음 로그아웃 때 다시 보이지 않게 지운다
       if (ssoReason !== null) setParams({}, { replace: true })
+      clearNotice()
       queryClient.setQueryData(['session'], session)
     },
   })

@@ -256,6 +256,31 @@ describe('로그인', () => {
     expect(screen.queryByRole('link', { name: '주문' })).toBeNull()
   })
 
+  it('쓰는 중에 세션 확인이 실패해도 화면과 입력을 남기고 다시 시도하게 한다', async () => {
+    const user = (id, username) => ({ id, username, role: 'EDITOR', active: true, mustChangePassword: false, sso: false, pending: false, createdAt: 'x', lastLoginAt: null })
+    let busy = false
+    renderApp('/users', {
+      'GET /session': () => (busy ? [429, { detail: '요청이 많습니다.' }] : session('ADMIN')),
+      'GET /users': [user(1, 'kim'), user(2, 'lee')],
+      'PUT /users/2': () => { busy = true; return user(2, 'lee') },
+    })
+    await userEvent.type(await screen.findByLabelText('아이디'), 'park')
+    await userEvent.selectOptions(await screen.findByLabelText('lee 권한'), 'VIEWER')
+    expect((await screen.findByRole('alert')).textContent).toContain('요청이 많습니다.')
+    expect(screen.getByLabelText('아이디').value).toBe('park')
+
+    busy = false
+    await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(screen.getByLabelText('아이디').value).toBe('park')
+  })
+
+  it('처음부터 세션을 확인하지 못하면 오류와 다시 시도를 보여준다', async () => {
+    renderApp('/', { 'GET /session': [503, { detail: '잠시 뒤 다시 시도하세요.' }] })
+    expect((await screen.findByRole('alert')).textContent).toContain('잠시 뒤 다시 시도하세요.')
+    expect(screen.getByRole('button', { name: '다시 시도' })).toBeTruthy()
+  })
+
   it('비밀번호가 틀리면 이유를 보여준다', async () => {
     renderApp('/', { 'GET /session': { authenticated: false }, 'POST /login': [401, { detail: '비밀번호가 맞지 않습니다.' }] })
     await userEvent.type(await screen.findByLabelText('아이디'), 'kim')

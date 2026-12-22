@@ -1,4 +1,4 @@
-export const UNAUTHORIZED = 'querysentinel:unauthorized'
+import { useSignOutStore } from './signOutStore.js'
 
 /** 서버가 쿠키로 준 CSRF 토큰. 상태를 바꾸는 요청에는 헤더로 돌려보내야 한다. */
 function csrfHeader() {
@@ -31,7 +31,7 @@ async function request(method, path, body) {
   }
   if (!response.ok) {
     if (response.status === 401 && !data?.detail) {
-      window.dispatchEvent(new Event(UNAUTHORIZED))
+      useSignOutStore.getState().signOut()
       throw new Error('로그인이 끝났습니다. 다시 로그인하세요.')
     }
     throw new Error(data?.detail ?? `백엔드가 응답하지 않습니다 (HTTP ${response.status}).`)

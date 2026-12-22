@@ -1,13 +1,13 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../api/client.js'
+import { useSignOutStore } from '../api/signOutStore.js'
 import { ROLES } from '../api/useSession.js'
 import { ErrorMessage } from '../components/Feedback.jsx'
 
 const EMPTY = { current: '', next: '', again: '' }
 
 export default function AccountPage({ session }) {
-  const queryClient = useQueryClient()
   const { username, role, mustChangePassword, sso } = session
   const [form, setForm] = useState(EMPTY)
   const save = useMutation({
@@ -15,10 +15,7 @@ export default function AccountPage({ session }) {
       if (next !== again) throw new Error('새 비밀번호 두 개가 서로 다릅니다.')
       await api.changePassword({ current, next })
     },
-    onSuccess: () => {
-      queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'session' })
-      queryClient.setQueryData(['session'], { authenticated: false, notice: '비밀번호를 바꿨습니다. 새 비밀번호로 다시 로그인하세요.' })
-    },
+    onSuccess: () => useSignOutStore.getState().signOut('비밀번호를 바꿨습니다. 새 비밀번호로 다시 로그인하세요.'),
   })
   const change = (event) => setForm({ ...form, [event.target.name]: event.target.value })
 
