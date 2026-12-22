@@ -3,12 +3,12 @@ import { useAction } from '../api/useAction.js'
 import { useCanEdit } from '../api/useSession.js'
 import { isInProgress } from '../api/verification.js'
 import { formatImprovement } from '../format.js'
-import BeforeAfterBars from './BeforeAfterBars.jsx'
 import CodeBlock from './CodeBlock.jsx'
 import { ErrorMessage } from './Feedback.jsx'
 import ImpactTable from './ImpactTable.jsx'
 import PlanComparison from './PlanComparison.jsx'
 import PlanTable from './PlanTable.jsx'
+import ResultTable from './ResultTable.jsx'
 import { Badge } from './StateBadge.jsx'
 import StorageCost from './StorageCost.jsx'
 import { RESULTS, suggestionTitle } from '../suggestions.js'
@@ -62,18 +62,14 @@ function Verification({ verification }) {
       {message && <p className="notice fail">{message}</p>}
       {before && after && (
         <>
-          <div className={`block ${RESULTS[status].tone}`}>
-            <h4>샌드박스 실측 결과</h4>
-            <BeforeAfterBars
-              before={before}
-              after={after}
-              {...labels}
-              change={{
-                time: formatImprovement(verification.timeImprovementPct),
-                rows: formatImprovement(verification.rowsImprovementPct),
-              }}
-            />
-          </div>
+          <h4>샌드박스 실측 결과</h4>
+          <ResultTable caption="샌드박스 실측 결과" columns={[
+            { label: '적용 전', measurement: before },
+            {
+              label: '적용 후', measurement: after, tone: RESULTS[status].tone,
+              changes: { rows: formatImprovement(verification.rowsImprovementPct), time: formatImprovement(verification.timeImprovementPct) },
+            },
+          ]} />
           <PlanComparison before={before} after={after} {...labels} />
         </>
       )}

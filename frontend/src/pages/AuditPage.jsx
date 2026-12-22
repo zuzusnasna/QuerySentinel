@@ -14,6 +14,10 @@ const ACTIONS = {
   'POST /api/users': '계정 만들기',
   'PUT /api/users/{id}': '계정 변경',
   'POST /api/users/{id}/password': '비밀번호 재설정',
+  'POST /api/teams': '팀 만들기',
+  'PUT /api/teams/{id}': '팀 이름 변경',
+  'PUT /api/teams/{id}/connection': '팀 DB 연결',
+  'PUT /api/teams/{id}/alert': '팀 알림 변경',
   'POST /api/queries': '쿼리 등록',
   'DELETE /api/queries/{id}': '쿼리 삭제',
   'POST /api/queries/{id}/baseline': '기준 측정',
@@ -24,6 +28,12 @@ const ACTIONS = {
   'POST /api/experiments/ddl': '스키마 변경 시험',
   'POST /api/experiments/growth': '데이터 증가 시험',
   'GET /api/dataset/export': '데이터 내보내기',
+}
+
+const SSO_REASONS = { pending: '승인 대기', disabled: '중지된 계정', failed: '로그인 실패' }
+
+function target({ action, detail }) {
+  return (action === 'GET /api/sso/callback' && SSO_REASONS[detail]) || (detail ?? '-')
 }
 
 function outcome(status) {
@@ -81,7 +91,7 @@ export default function AuditPage() {
                   <td data-label="시각" className="nowrap">{formatTime(entry.at)}</td>
                   <td data-label="아이디"><strong>{entry.username}</strong></td>
                   <td data-label="작업">{ACTIONS[entry.action] ?? entry.action}</td>
-                  <td data-label="대상">{entry.detail ?? '-'}</td>
+                  <td data-label="대상">{target(entry)}</td>
                   <td data-label="결과" className="nowrap">{outcome(entry.status)}</td>
                   <td data-label="접속 주소" className="nowrap">{entry.ip}</td>
                 </tr>

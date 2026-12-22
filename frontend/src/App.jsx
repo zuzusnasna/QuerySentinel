@@ -3,9 +3,9 @@ import { lazy, Suspense, useEffect } from 'react'
 import { NavLink, Route, Routes, Link, useLocation } from 'react-router'
 import { api } from './api/client.js'
 import { useSignOutStore } from './api/signOutStore.js'
-import { useSession } from './api/useSession.js'
+import { isManager, useSession } from './api/useSession.js'
 import { ErrorMessage, Loading } from './components/Feedback.jsx'
-import HealthBar from './components/HealthBar.jsx'
+import HealthBar, { ConnectionNotice } from './components/HealthBar.jsx'
 import PageBoundary from './components/PageBoundary.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 
@@ -16,6 +16,7 @@ const IndexesPage = lazy(() => import('./pages/IndexesPage.jsx'))
 const QueriesPage = lazy(() => import('./pages/QueriesPage.jsx'))
 const QueryDetailPage = lazy(() => import('./pages/QueryDetailPage.jsx'))
 const SimulatePage = lazy(() => import('./pages/SimulatePage.jsx'))
+const TeamsPage = lazy(() => import('./pages/TeamsPage.jsx'))
 const UsersPage = lazy(() => import('./pages/UsersPage.jsx'))
 
 export default function App() {
@@ -36,7 +37,7 @@ export default function App() {
   if (!session.data) return <main><ErrorMessage error={session.error} onRetry={session.refetch} /></main>
   if (!session.data.authenticated) return <LoginPage session={session.data} />
 
-  const { username, role, mustChangePassword } = session.data
+  const { username, role, teamName, mustChangePassword } = session.data
 
   async function logout() {
     try {
@@ -53,17 +54,19 @@ export default function App() {
         {!mustChangePassword && (
           <>
             <nav aria-label="주 메뉴">
-              <NavLink to="/" end>쿼리 상태</NavLink>
+              <NavLink to="/" end>검사 결과</NavLink>
               <NavLink to="/queries" end>쿼리 관리</NavLink>
               <NavLink to="/indexes">인덱스 점검</NavLink>
               <NavLink to="/simulate">미리 시험하기</NavLink>
-              {role === 'ADMIN' && <NavLink to="/users">계정</NavLink>}
-              {role === 'ADMIN' && <NavLink to="/audit">작업 기록</NavLink>}
+              {isManager(role) && <NavLink to="/users">계정</NavLink>}
+              {isManager(role) && <NavLink to="/audit">작업 기록</NavLink>}
+              {role === 'OPERATOR' && <NavLink to="/teams">팀</NavLink>}
             </nav>
             <HealthBar />
           </>
         )}
         <div className="me">
+          {teamName && <span className="muted">{teamName}</span>}
           {mustChangePassword ? username : <Link to="/account" aria-label={`내 계정 ${username}`}>{username}</Link>}
           <button type="button" className="small" onClick={logout}>로그아웃</button>
         </div>
@@ -71,6 +74,7 @@ export default function App() {
       <main>
         {/* 이미 확인한 세션이 있으면 다시 확인하지 못해도 쓰던 화면과 입력을 남긴다 */}
         <ErrorMessage error={session.error} onRetry={session.refetch} />
+        {!mustChangePassword && <ConnectionNotice role={role} />}
         <PageBoundary key={pathname}>
           <Suspense fallback={<Loading />}>
             {mustChangePassword ? <AccountPage session={session.data} /> : <Routes>
@@ -80,9 +84,10 @@ export default function App() {
               <Route path="/indexes" element={<IndexesPage />} />
               <Route path="/simulate" element={<SimulatePage />} />
               <Route path="/account" element={<AccountPage session={session.data} />} />
-              {role === 'ADMIN' && <Route path="/users" element={<UsersPage />} />}
-              {role === 'ADMIN' && <Route path="/audit" element={<AuditPage />} />}
-              <Route path="*" element={<p className="empty">없는 화면입니다. <Link to="/">쿼리 상태로 가기</Link></p>} />
+              {isManager(role) && <Route path="/users" element={<UsersPage />} />}
+              {isManager(role) && <Route path="/audit" element={<AuditPage />} />}
+              {role === 'OPERATOR' && <Route path="/teams" element={<TeamsPage />} />}
+              <Route path="*" element={<p className="empty">없는 화면입니다. <Link to="/">검사 결과로 가기</Link></p>} />
             </Routes>}
           </Suspense>
         </PageBoundary>

@@ -1,16 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { lazy } from 'react'
-import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import App from '../App.jsx'
 import { buildReport } from '../report.js'
 import { breakLines } from '../sql.js'
 import { pollWhile } from '../api/polling.js'
 import PageBoundary from '../components/PageBoundary.jsx'
-
-const HEALTH = { tool: 'UP', target: 'UP', sandbox: 'DOWN' }
+import { renderApp, session } from './renderApp.jsx'
 
 const scan = { table: 'orders', accessType: 'ALL', key: null, rows: 200000, extra: 'Using where' }
 const ref = { table: 'orders', accessType: 'ref', key: 'idx_user', rows: 10, extra: null }
@@ -25,29 +21,6 @@ const suggestion = (overrides) => ({
   guardStatus: 'PASSED', guardReason: null, verification: null, ...overrides,
 })
 
-const session = (role, overrides) => ({ authenticated: true, username: 'kim', role, mustChangePassword: false, ...overrides })
-
-/** routes: 'METHOD /path' → 응답 본문, 또는 [상태 코드, 본문]. 함수면 호출 때마다 평가한다. */
-function renderApp(path, routes) {
-  const calls = []
-  vi.stubGlobal('fetch', async (url, { method, body }) => {
-    const key = `${method} ${url.replace('/api', '')}`
-    calls.push([key, body instanceof URLSearchParams ? Object.fromEntries(body) : body && JSON.parse(body)])
-    let result = { 'GET /session': session('ADMIN'), 'GET /health/dependencies': HEALTH, ...routes }[key]
-    if (result === undefined) throw new Error(`unexpected call: ${key}`)
-    if (typeof result === 'function') result = result()
-    const [status, data] = Array.isArray(result) && typeof result[0] === 'number' ? result : [200, result]
-    return new Response(status === 204 ? null : JSON.stringify(data), { status })
-  })
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
-    </QueryClientProvider>,
-  )
-  return calls
-}
-
 describe('쿼리 상태', () => {
   it('실패한 쿼리를 맨 위에 이유와 함께 보여준다', async () => {
     renderApp('/', {
@@ -55,16 +28,17 @@ describe('쿼리 상태', () => {
         ok: 1, warn: 0, fail: 1, unchecked: 0,
         queries: [
           { id: 1, name: '정상 쿼리', state: 'OK', timeRatio: 1, rowsRatio: 1, reasons: [], checkedAt: null, baselineMs: 1, history: [] },
-          { id: 2, name: '느린 쿼리', state: 'FAIL', timeRatio: 250, rowsRatio: 20000, reasons: ['전체 스캔으로 바뀜'], checkedAt: null, baselineMs: 0.2, history: [{ status: 'FAIL', execTimeMs: 50, rowsExamined: 200000, checkedAt: 'x' }] },
+          { id: 2, name: '느린 쿼리', state: 'FAIL', timeRatio: 250, rowsRatio: 20000, reasons: ['전체 스캔으로 바뀜'], checkedAt: '2026-12-22T10:01:00', baselineMs: 0.2, history: [{ status: 'FAIL', execTimeMs: 50, rowsExamined: 200000, checkedAt: 'x' }] },
         ],
       },
     })
-    const rows = (await screen.findAllByRole('row')).slice(1)
+    const rows = (await screen.findAllByRole('row')).slice(2)
     expect(within(rows[0]).getByText('실패')).toBeTruthy()
     expect(within(rows[0]).getByText('전체 스캔으로 바뀜')).toBeTruthy()
     expect(within(rows[0]).getByText('20,000배')).toBeTruthy()
     expect(await screen.findByText('샌드박스 DB 연결 안 됨')).toBeTruthy()
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('쿼리 1개가 느려졌습니다')
+    expect(within(rows[0]).getByText('50.0 ms')).toBeTruthy()
+    expect(screen.getByText('종합 소견').nextSibling.textContent).toContain('느린 쿼리에 조치가 필요합니다. 전체 스캔으로 바뀜 나머지 1개는 정상입니다.')
 
     await userEvent.click(screen.getByRole('button', { name: '정상 1' }))
     expect(screen.queryByRole('link', { name: '느린 쿼리' })).toBeNull()
@@ -261,7 +235,8 @@ describe('로그인', () => {
     let busy = false
     renderApp('/users', {
       'GET /session': () => (busy ? [429, { detail: '요청이 많습니다.' }] : session('ADMIN')),
-      'GET /users': [user(1, 'kim'), user(2, 'lee')],
+      'GET /users?pending=true': [],
+      'GET /users?pending=false': [user(1, 'kim'), user(2, 'lee')],
       'PUT /users/2': () => { busy = true; return user(2, 'lee') },
     })
     await userEvent.type(await screen.findByLabelText('아이디'), 'park')
@@ -325,7 +300,8 @@ describe('계정과 권한', () => {
   it('계정을 만들고 권한을 바꾸되, 내 계정은 바꾸지 못한다', async () => {
     const user = (id, username, role) => ({ id, username, role, active: true, mustChangePassword: false, createdAt: 'x', lastLoginAt: null })
     const calls = renderApp('/users', {
-      'GET /users': [user(1, 'kim', 'ADMIN'), user(2, 'lee', 'EDITOR')],
+      'GET /users?pending=true': [user(2, 'lee', 'EDITOR')],
+      'GET /users?pending=false': [user(1, 'kim', 'ADMIN'), user(2, 'lee', 'EDITOR')],
       'POST /users': [201, user(3, 'park', 'EDITOR')],
       'PUT /users/2': user(2, 'lee', 'VIEWER'),
     })
@@ -380,7 +356,8 @@ describe('계정과 권한', () => {
     const user = (id, username, overrides) => ({ id, username, role: 'VIEWER', active: true, mustChangePassword: false, sso: false, pending: false, createdAt: '2026-12-22T10:00:00', lastLoginAt: null, ...overrides })
     let approved = false
     const calls = renderApp('/users', {
-      'GET /users': () => [user(1, 'kim'), user(2, 'lee'), user(3, 'choi', { sso: true }), user(4, 'park', { sso: true, active: approved, pending: !approved })],
+      'GET /users?pending=false': () => [user(1, 'kim'), user(2, 'lee'), user(3, 'choi', { sso: true }), user(4, 'park', { sso: true, active: approved, pending: !approved })],
+      'GET /users?pending=true': () => (approved ? [] : [user(4, 'park', { sso: true, active: false, pending: true })]),
       'PUT /users/4': () => { approved = true; return user(4, 'park', { sso: true, role: 'EDITOR' }) },
     })
     const waiting = await screen.findByRole('region', { name: '승인 대기 1명' })
@@ -397,10 +374,11 @@ describe('계정과 권한', () => {
   })
 
   it('SSO 로그인을 작업 기록에 표시한다', async () => {
-    const entry = { id: 1, at: '2026-12-22T10:00:00', username: 'lee', action: 'GET /api/sso/callback', detail: null, status: 401, ip: '10.0.0.1' }
+    const entry = { id: 1, at: '2026-12-22T10:00:00', username: 'lee', action: 'GET /api/sso/callback', detail: 'pending', status: 401, ip: '10.0.0.1' }
     renderApp('/audit', { 'GET /audit?username=': [entry] })
     const row = await screen.findByRole('row', { name: /SSO 로그인/ })
     expect(within(row).getByText('실패')).toBeTruthy()
+    expect(within(row).getByText('승인 대기')).toBeTruthy()
   })
 
   it('작업 기록을 읽을 수 있는 말로 보여주고 이전 기록을 이어 부른다', async () => {

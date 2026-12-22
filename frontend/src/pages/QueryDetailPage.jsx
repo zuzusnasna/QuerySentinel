@@ -6,17 +6,16 @@ import { useAction } from '../api/useAction.js'
 import { pollWhile } from '../api/polling.js'
 import { useCanEdit } from '../api/useSession.js'
 import { isInProgress } from '../api/verification.js'
-import BeforeAfterBars from '../components/BeforeAfterBars.jsx'
 import CodeBlock from '../components/CodeBlock.jsx'
 import CopyButton from '../components/CopyButton.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import PlanComparison from '../components/PlanComparison.jsx'
 import PlanTable from '../components/PlanTable.jsx'
-import StateBadge from '../components/StateBadge.jsx'
+import ResultTable from '../components/ResultTable.jsx'
 import SuggestionCard from '../components/SuggestionCard.jsx'
 import TrendChart from '../components/TrendChart.jsx'
 import VariantTable from '../components/VariantTable.jsx'
-import { formatCount, formatMs, formatRatio, formatTime } from '../format.js'
+import { formatRatio, formatTime } from '../format.js'
 import { buildReport } from '../report.js'
 import { STATES } from '../states.js'
 
@@ -43,6 +42,7 @@ export default function QueryDetailPage() {
 
   const data = comparison.data
   const state = !data.baseline ? 'NO_BASELINE' : (data.check?.status ?? 'NOT_CHECKED')
+  const verified = suggestions.data?.find(({ verification }) => verification?.status === 'VERIFIED')?.verification
   const busy = check.isPending || baseline.isPending
 
   function measureBaseline() {
@@ -54,7 +54,7 @@ export default function QueryDetailPage() {
   return (
     <>
       <header className="page-head">
-        <Link to="/">← 쿼리 상태</Link>
+        <Link to="/">검사 결과표로 돌아가기</Link>
         <div className="row">
           <h1>{query.data.name}</h1>
           <div className="actions">
@@ -71,7 +71,8 @@ export default function QueryDetailPage() {
         </div>
       </header>
       <ErrorMessage error={check.error ?? baseline.error} />
-      <Verdict data={data} state={state} />
+      <Verdict data={data} state={state} verified={verified} />
+      {data.baseline && <Suggestions id={id} suggestions={suggestions} />}
       <CodeBlock label="감시 중인 쿼리" code={data.sql} />
       <VariantTable variants={data.check?.variants} />
       <Plans data={data} />
@@ -83,35 +84,42 @@ export default function QueryDetailPage() {
         </section>
       )}
       <ErrorMessage error={history.error} />
-      {data.baseline && <Suggestions id={id} suggestions={suggestions} />}
     </>
   )
 }
 
-function Verdict({ data, state }) {
+function Verdict({ data, state, verified }) {
   const { baseline, current, check, missingIndexes } = data
-  const { tone } = STATES[state]
+  const { tone, label } = STATES[state]
   if (!baseline) {
-    return <div className="block idle"><p>기준 측정이 없습니다. 정상 상태에서 기준을 먼저 측정하세요.</p></div>
+    return <p className="empty">기준 측정이 없습니다. 정상 상태에서 기준을 먼저 측정하세요.</p>
   }
+  const columns = [
+    { label: '기준', measurement: baseline },
+    current && { label: '이번 결과', measurement: current, tone, changes: { rows: `기준의 ${formatRatio(check.rowsRatio)}`, time: `기준의 ${formatRatio(check.timeRatio)}` } },
+    current && verified && { label: '수정안 적용', measurement: verified.after },
+  ].filter(Boolean)
   return (
-    <section className={`block verdict ${tone}`} aria-label="판정">
-      <div className="verdict-text">
-        <StateBadge state={state} />
-        {!check && <p>기준은 {formatMs(baseline.execTimeMs)}, {formatCount(baseline.rowsExamined)}행 조회입니다. &lsquo;다시 점검&rsquo;을 누르면 현재 상태와 비교합니다.</p>}
-        {check?.reasons.length === 0 && <p>기준과 비교해 느려지지 않았습니다.</p>}
-        {check?.reasons.map((reason) => <p key={reason}>{reason}</p>)}
-        {missingIndexes.map((index) => (
-          <p key={index.name}>기준 때 있던 인덱스가 사라졌습니다: <code>{index.name} ({index.columns.join(', ')})</code></p>
-        ))}
-        <p className="small-text">
-          기준 측정 {formatTime(baseline.measuredAt)}{check && `, 점검 ${formatTime(check.checkedAt)}`}. {baseline.sampleCount}회 실행의 중앙값입니다.
-        </p>
-      </div>
-      {current && (
-        <BeforeAfterBars before={baseline} after={current} beforeLabel="기준" afterLabel="현재"
-          change={{ time: formatRatio(check.timeRatio), rows: formatRatio(check.rowsRatio) }} />
-      )}
+    <section aria-label="판정">
+      <ResultTable caption="기준과 이번 결과" columns={columns} />
+      <dl className="sheet">
+        <div><dt>판정</dt><dd><strong className={tone}>{label}</strong></dd></div>
+        <div>
+          <dt>소견</dt>
+          <dd>
+            {!check && <p>&lsquo;다시 점검&rsquo;을 누르면 현재 상태와 비교합니다.</p>}
+            {check?.reasons.length === 0 && <p>기준과 비교해 느려지지 않았습니다.</p>}
+            {check?.reasons.map((reason) => <p key={reason}>{reason}</p>)}
+            {missingIndexes.map((index) => (
+              <p key={index.name}>기준 때 있던 인덱스가 사라졌습니다: <code>{index.name} ({index.columns.join(', ')})</code></p>
+            ))}
+          </dd>
+        </div>
+        <div>
+          <dt>측정</dt>
+          <dd>기준 {formatTime(baseline.measuredAt)}{check && `, 점검 ${formatTime(check.checkedAt)}`}. {baseline.sampleCount}회 실행의 중앙값입니다.{verified && ' 수정안은 샌드박스에서 잰 값입니다.'}</dd>
+        </div>
+      </dl>
     </section>
   )
 }

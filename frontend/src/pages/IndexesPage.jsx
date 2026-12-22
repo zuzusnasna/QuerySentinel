@@ -16,7 +16,7 @@ export default function IndexesPage() {
 
   return (
     <>
-      <section className={`block ${redundant.length ? 'warn' : 'ok'}`}>
+      <section className="guide">
         <h1>{redundant.length ? `중복 인덱스 ${redundant.length}개를 정리할 수 있습니다` : '중복 인덱스가 없습니다'}</h1>
         <p>다른 인덱스의 앞부분과 같은 인덱스는 조회에 도움이 거의 없고 쓰기와 디스크 비용만 늘립니다.</p>
       </section>

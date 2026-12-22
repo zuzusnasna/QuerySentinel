@@ -39,6 +39,12 @@ async function request(method, path, body) {
   return data
 }
 
+/** 값이 있는 조건만 주소에 붙인다. */
+function queryString(filters) {
+  const params = new URLSearchParams(Object.entries(filters).filter(([, value]) => value))
+  return params.size > 0 ? `?${params}` : ''
+}
+
 export const api = {
   session: () => request('GET', '/session'),
   login: async ({ username, password }) => {
@@ -48,11 +54,16 @@ export const api = {
   },
   logout: () => request('POST', '/logout'),
   changePassword: (passwords) => request('POST', '/account/password', passwords),
-  users: () => request('GET', '/users'),
+  users: (filters) => request('GET', `/users${queryString(filters)}`),
   createUser: (user) => request('POST', '/users', user),
-  changeUser: ({ id, role, active }) => request('PUT', `/users/${id}`, { role, active }),
+  changeUser: ({ id, role, active, teamId }) => request('PUT', `/users/${id}`, { role, active, teamId }),
   resetPassword: ({ id, password }) => request('POST', `/users/${id}/password`, { password }),
   audit: ({ before, username }) => request('GET', `/audit?${new URLSearchParams({ ...(before && { before }), username })}`),
+  teams: () => request('GET', '/teams'),
+  createTeam: (team) => request('POST', '/teams', team),
+  renameTeam: ({ id, name }) => request('PUT', `/teams/${id}`, { name }),
+  connectTeam: ({ id, ...connection }) => request('PUT', `/teams/${id}/connection`, connection),
+  setTeamAlert: ({ id, webhookUrl }) => request('PUT', `/teams/${id}/alert`, { webhookUrl }),
   health: () => request('GET', '/health/dependencies'),
   summary: () => request('GET', '/dashboard/summary'),
   checkAll: () => request('POST', '/checks/run'),
