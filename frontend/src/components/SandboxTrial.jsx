@@ -1,0 +1,52 @@
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { api } from '../api/client.js'
+import { pollWhile } from '../api/polling.js'
+import { useAction } from '../api/useAction.js'
+import { isInProgress } from '../api/verification.js'
+import { formatCount, formatMs } from '../format.js'
+import BeforeAfter from './BeforeAfter.jsx'
+import { ErrorMessage } from './Feedback.jsx'
+
+/** 많이 달라진 쿼리부터 보이게, 읽은 행이나 시간이 몇 배 달라졌는지 */
+function change({ beforeRows, afterRows, beforeMs, afterMs }) {
+  const times = (before, after) => Math.abs(Math.log((after || 0.01) / (before || 0.01)))
+  // 같은 만큼 읽었으면 시간 차이는 대부분 측정 오차라 뒤로 보낸다
+  return beforeRows === afterRows ? 0 : times(beforeRows, afterRows) + times(beforeMs, afterMs)
+}
+
+/** 권한 DDL을 임시 스키마에 적용해 감시 쿼리가 실제로 얼마나 달라지는지 그 자리에서 잰다. */
+export default function SandboxTrial({ ddl }) {
+  const start = useAction(() => api.tryDdl(ddl))
+  const id = start.data?.id
+  const [refetchInterval] = useState(() => pollWhile((experiments) => experiments.some(isInProgress)))
+  const experiments = useQuery({ queryKey: ['experiments', 'DDL'], queryFn: () => api.experiments('DDL'), enabled: id != null, refetchInterval })
+  const result = experiments.data?.find((each) => each.id === id)
+  const running = start.isPending || (id != null && !experiments.isError && (!result || isInProgress(result)))
+  return (
+    <div className="trial">
+      <div className="row start">
+        <button type="button" className="primary" disabled={running} onClick={() => start.mutate()}>{running ? '샌드박스에서 재는 중' : result ? '다시 재기' : '샌드박스에서 실측하기'}</button>
+        <span className="muted">대상 DB는 바꾸지 않고, 복제한 임시 스키마에서 이 테이블을 쓰는 감시 쿼리를 잽니다.</span>
+      </div>
+      {running && <div className="progress" />}
+      <ErrorMessage error={start.error ?? experiments.error} />
+      {result && !running && (
+        <section aria-label="샌드박스 실측">
+          {result.message && <p className="notice warn">{result.message}</p>}
+          {result.impacts?.toSorted((a, b) => change(b) - change(a)).map((impact) => (
+            <div className="impact" key={impact.queryId}>
+              <Link className="name" to={`/queries/${impact.queryId}`}>{impact.name}</Link>
+              <BeforeAfter beforeLabel="적용 전" afterLabel="적용 후" tone={impact.status === 'OK' ? 'ok' : impact.status.toLowerCase()} rows={[
+                { label: '시간', before: impact.beforeMs, after: impact.afterMs, format: formatMs },
+                { label: '조회 행', before: impact.beforeRows, after: impact.afterRows, format: formatCount },
+              ]} />
+            </div>
+          ))}
+          {result.notes?.map((note) => <p key={note} className="muted">{note}</p>)}
+        </section>
+      )}
+    </div>
+  )
+}

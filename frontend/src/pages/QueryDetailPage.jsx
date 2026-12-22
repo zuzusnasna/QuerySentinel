@@ -6,6 +6,7 @@ import { useAction } from '../api/useAction.js'
 import { pollWhile } from '../api/polling.js'
 import { useCanEdit } from '../api/useSession.js'
 import { isInProgress } from '../api/verification.js'
+import BeforeAfter from '../components/BeforeAfter.jsx'
 import CodeBlock from '../components/CodeBlock.jsx'
 import CopyButton from '../components/CopyButton.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
@@ -13,11 +14,12 @@ import MuteControl from '../components/MuteControl.jsx'
 import PlanComparison from '../components/PlanComparison.jsx'
 import PlanTable from '../components/PlanTable.jsx'
 import QuerySettings from '../components/QuerySettings.jsx'
-import ResultTable from '../components/ResultTable.jsx'
+import RowField from '../components/RowField.jsx'
+import StateBadge from '../components/StateBadge.jsx'
 import SuggestionCard from '../components/SuggestionCard.jsx'
 import TrendChart from '../components/TrendChart.jsx'
 import VariantTable from '../components/VariantTable.jsx'
-import { formatRatio, formatTime } from '../format.js'
+import { formatCount, formatMs, formatRatio, formatTime } from '../format.js'
 import { buildReport } from '../report.js'
 import { STATES } from '../states.js'
 
@@ -58,7 +60,7 @@ export default function QueryDetailPage() {
       <header className="page-head">
         <Link to="/">대시보드로 돌아가기</Link>
         <div className="row">
-          <h1>{query.data.name}</h1>
+          <div className="row start"><h1>{query.data.name}</h1><StateBadge state={state} /></div>
           <div className="actions">
             {data.check && suggestions.data && (
               <CopyButton className="" label="리포트 복사" text={buildReport(query.data, data, suggestions.data)} />
@@ -73,57 +75,79 @@ export default function QueryDetailPage() {
         </div>
       </header>
       <ErrorMessage error={check.error ?? baseline.error} />
-      <Verdict id={id} data={data} state={state} verified={verified} />
-      {data.baseline && <Suggestions id={id} suggestions={suggestions} />}
-      <CodeBlock label="감시 중인 쿼리" code={data.sql} />
-      <QuerySettings query={query.data} />
-      <VariantTable variants={data.check?.variants} />
-      <Plans data={data} />
-
-      {data.baseline && history.data?.length > 0 && (
-        <section>
-          <h2>점검 추이</h2>
-          <TrendChart history={history.data} baseline={data.baseline} />
-        </section>
-      )}
-      <ErrorMessage error={history.error} />
+      {!data.baseline && <p className="empty">기준 측정이 없습니다. 정상 상태에서 기준을 먼저 측정하세요.</p>}
+      <div className="flow">
+        <div className="flow-main">
+          {data.baseline && <Verdict data={data} state={state} verified={verified} />}
+          <Cause data={data} />
+          {data.baseline && <Suggestions id={id} suggestions={suggestions} />}
+          {data.baseline && history.data?.length > 0 && (
+            <section>
+              <h2>점검 추이</h2>
+              <TrendChart history={history.data} baseline={data.baseline} />
+            </section>
+          )}
+          <ErrorMessage error={history.error} />
+          <VariantTable variants={data.check?.variants} />
+        </div>
+        <aside className="flow-side">
+          {data.baseline && (
+            <section>
+              <h2>측정</h2>
+              <dl className="facts">
+                <div><dt>기준</dt><dd>{formatTime(data.baseline.measuredAt)}</dd></div>
+                {data.check && <div><dt>점검</dt><dd>{formatTime(data.check.checkedAt)}</dd></div>}
+              </dl>
+              <p className="muted">{data.baseline.sampleCount}회 실행의 중앙값입니다.</p>
+            </section>
+          )}
+          {data.baseline && (data.mute || state === 'WARN' || state === 'FAIL') && <section><h2>알림</h2><MuteControl id={id} mute={data.mute} /></section>}
+          <QuerySettings query={query.data} />
+        </aside>
+      </div>
     </>
   )
 }
 
-function Verdict({ id, data, state, verified }) {
-  const { baseline, current, check, missingIndexes } = data
-  const { tone, label } = STATES[state]
-  if (!baseline) {
-    return <p className="empty">기준 측정이 없습니다. 정상 상태에서 기준을 먼저 측정하세요.</p>
+/** 결론부터: 기준과 지금이 얼마나 다른지, 고치면 어디까지 돌아가는지 */
+function Verdict({ data: { baseline, current, check }, state, verified }) {
+  const { tone } = STATES[state]
+  // MySQL이 일부 행을 세지 않은 측정이 섞이면 조회 행 수를 비교할 수 없다
+  const partial = baseline.rowsPartial || current?.rowsPartial
+  if (!current) {
+    return <p className="figure">{formatMs(baseline.execTimeMs)}<span>기준입니다. &lsquo;다시 점검&rsquo;을 누르면 현재 상태와 비교합니다.</span></p>
   }
-  const columns = [
-    { label: '기준', measurement: baseline },
-    current && { label: '이번 결과', measurement: current, tone, changes: { rows: `기준의 ${formatRatio(check.rowsRatio)}`, time: `기준의 ${formatRatio(check.timeRatio)}` } },
-    current && verified && { label: '수정안 적용', measurement: verified.after },
-  ].filter(Boolean)
   return (
-    <section aria-label="판정">
-      <ResultTable caption="기준과 이번 결과" columns={columns} />
-      <dl className="sheet">
-        <div><dt>판정</dt><dd><strong className={tone}>{label}</strong></dd></div>
-        <div>
-          <dt>소견</dt>
-          <dd>
-            {!check && <p>&lsquo;다시 점검&rsquo;을 누르면 현재 상태와 비교합니다.</p>}
-            {check?.reasons.length === 0 && <p>기준과 비교해 느려지지 않았습니다.</p>}
-            {check?.reasons.map((reason) => <p key={reason}>{reason}</p>)}
-            {missingIndexes.map((index) => (
-              <p key={index.name}>기준 때 있던 인덱스가 사라졌습니다: <code>{index.name} ({index.columns.join(', ')})</code></p>
-            ))}
-          </dd>
-        </div>
-        {(data.mute || state === 'WARN' || state === 'FAIL') && <div><dt>알림</dt><dd><MuteControl id={id} mute={data.mute} /></dd></div>}
-        <div>
-          <dt>측정</dt>
-          <dd>기준 {formatTime(baseline.measuredAt)}{check && `, 점검 ${formatTime(check.checkedAt)}`}. {baseline.sampleCount}회 실행의 중앙값입니다.{verified && ' 수정안은 샌드박스에서 잰 값입니다.'}</dd>
-        </div>
-      </dl>
+    <section aria-label="판정" className="outcome">
+      <BeforeAfter tone={tone} rows={[
+        { label: '실행 시간', before: baseline.execTimeMs, after: current.execTimeMs, format: formatMs, note: `기준의 ${formatRatio(check.timeRatio)}` },
+        !partial && { label: '조회 행', before: baseline.rowsExamined, after: current.rowsExamined, format: formatCount, note: `기준의 ${formatRatio(check.rowsRatio)}` },
+      ].filter(Boolean)} />
+      {partial && <p className="muted">조회 행 수는 비교할 수 없습니다. MySQL이 임시 결과를 만들며 읽은 행을 세지 않습니다.</p>}
+      {verified && <p className="recovered">수정안을 적용하면 <strong>{formatMs(verified.before.execTimeMs)}에서 {formatMs(verified.after.execTimeMs)}로</strong> 줄어듭니다. 샌드박스에서 잰 값입니다.</p>}
+    </section>
+  )
+}
+
+function Cause({ data }) {
+  const { check, missingIndexes, current } = data
+  const slow = check && check.status !== 'OK'
+  return (
+    <section>
+      <h2>{slow ? '원인' : '감시 중인 쿼리'}</h2>
+      {check?.reasons.map((reason) => <p key={reason}>{reason}</p>)}
+      {check?.reasons.length === 0 && <p>기준과 비교해 느려지지 않았습니다.</p>}
+      {missingIndexes.map((index) => (
+        <p key={index.name}>기준 때 있던 인덱스가 사라졌습니다: <code>{index.name} ({index.columns.join(', ')})</code></p>
+      ))}
+      <CodeBlock label="실행한 쿼리" code={data.sql} />
+      {slow && current?.rowsExamined > 0 && current.rowsReturned != null && !current.rowsPartial && (
+        <figure className="reading">
+          <figcaption><strong>{formatCount(current.rowsExamined)}행</strong>을 읽고 <strong>{formatCount(current.rowsReturned)}행</strong>을 돌려줍니다 <span className="muted">이번 점검 실측</span></figcaption>
+          <RowField read={current.rowsExamined} returned={current.rowsReturned} />
+        </figure>
+      )}
+      <Plans data={data} />
     </section>
   )
 }
@@ -132,7 +156,7 @@ function Plans({ data }) {
   if (!data.baseline) return null
   return (
     <section>
-      <h2>{data.check?.planChanged ? '실행 계획이 바뀌었습니다' : '실행 계획'}</h2>
+      <h3>{data.check?.planChanged ? '실행 계획이 바뀌었습니다' : '실행 계획'}</h3>
       {data.planChanges?.length > 0 && <ul className="points">{data.planChanges.map((change) => <li key={change}>{change}</li>)}</ul>}
       {data.current
         ? <PlanComparison before={data.baseline} after={data.current} beforeLabel="기준" afterLabel="현재" />

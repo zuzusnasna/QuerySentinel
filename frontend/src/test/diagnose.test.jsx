@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderApp, session } from './renderApp.jsx'
@@ -55,35 +55,64 @@ describe('진단', () => {
     expect(screen.queryByLabelText('진단할 파일')).toBeNull()
   })
 
-  it('심각도와 테이블로 거르고, 시험과 등록으로 이어 준다', async () => {
+  it('문제를 골라 자세히 보고, 심각도와 테이블로 거른다', async () => {
     renderApp('/diagnose/5', { 'GET /diagnoses/5': diagnosis() })
-    expect((await screen.findByRole('link', { name: '적용하기 전에 샌드박스에서 시험하기' })).getAttribute('href')).toContain('/simulate?ddl=CREATE%20INDEX')
-    expect(screen.getByRole('link', { name: '감시 쿼리로 등록하기' }).getAttribute('href')).toContain('/queries?sql=SELECT%20id')
+    expect(await screen.findByRole('heading', { name: '조건에 맞는 인덱스가 없습니다' })).toBeTruthy()
     expect(screen.getByText('src/OrderMapper.xml:12')).toBeTruthy()
+    expect(screen.getByRole('link', { name: '감시 쿼리로 등록하기' }).getAttribute('href')).toContain('/queries?sql=SELECT%20id')
 
-    await userEvent.click(screen.getByRole('button', { name: '참고 1' }))
-    expect(screen.queryByText('조건에 맞는 인덱스가 없습니다')).toBeNull()
-    expect(screen.getByText('기본 키가 없습니다')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: /^참고, logs|기본 키가 없습니다/ }))
+    expect(screen.getByRole('heading', { name: '기본 키가 없습니다' })).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: '심각 1' }))
+    expect(screen.queryByText('기본 키가 없습니다')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: '전체 2' }))
-    await userEvent.click(screen.getByRole('button', { name: /^orders만 보기/ }))
-    await waitFor(() => expect(screen.queryByText('기본 키가 없습니다')).toBeNull())
+    await userEvent.selectOptions(screen.getByLabelText('테이블로 거르기'), 'logs')
+    expect(screen.getByRole('heading', { name: '기본 키가 없습니다' })).toBeTruthy()
+    expect(screen.queryByText('조건에 맞는 인덱스가 없습니다')).toBeNull()
+  })
+
+  it('실행 통계가 없으면 테이블 크기로 추정한 것임을 밝힌다', async () => {
+    renderApp('/diagnose/5', { 'GET /diagnoses/5': diagnosis({ findings: [finding({ tableRows: 200000 })] }) })
+    expect(await screen.findByText('약 200,000행')).toBeTruthy()
+    expect(screen.getByText('테이블 크기로 추정')).toBeTruthy()
+  })
+
+  it('고칠 SQL을 그 자리에서 샌드박스에 시험한다', async () => {
+    let polls = 0
+    const done = { id: 3, status: 'DONE', notes: [], impacts: [{ queryId: 1, name: '회원 주문', status: 'OK', beforeMs: 50, afterMs: 0.2, beforeRows: 200000, afterRows: 10 }] }
+    const calls = renderApp('/diagnose/5', {
+      'GET /diagnoses/5': diagnosis(),
+      'POST /experiments/ddl': [202, { id: 3, status: 'PENDING' }],
+      'GET /experiments?kind=DDL': () => { polls += 1; return [polls === 1 ? { id: 3, status: 'RUNNING' } : done] },
+    })
+    await userEvent.click(await screen.findByRole('button', { name: '샌드박스에서 실측하기' }))
+    const result = await screen.findByRole('region', { name: '샌드박스 실측' }, { timeout: 3000 })
+    expect(within(result).getByText('0.20 ms')).toBeTruthy()
+    expect(within(result).getByText('200,000')).toBeTruthy()
+    expect(calls).toContainEqual(['POST /experiments/ddl', { ddl: finding().ddl }])
   })
 
   it('연결된 DB와 무관한 프로젝트면 시험과 등록 링크를 숨긴다', async () => {
     renderApp('/diagnose/5', { 'GET /diagnoses/5': diagnosis({ basis: 'PROJECT' }) })
     expect(await screen.findByText('src/OrderMapper.xml:12')).toBeTruthy()
-    expect(screen.queryByRole('link', { name: /샌드박스에서 시험/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /샌드박스/ })).toBeNull()
     expect(screen.queryByRole('link', { name: '감시 쿼리로 등록하기' })).toBeNull()
   })
 
-  it('대시보드에 최근 진단의 문제를 보여준다', async () => {
+  it('대시보드에서 느려진 쿼리와 진단의 심각한 문제만 지금 고칠 것으로 모은다', async () => {
     renderApp('/', {
-      'GET /dashboard/summary': { ok: 0, warn: 0, fail: 0, unchecked: 1, queries: [{ id: 1, name: '주문', state: 'NOT_CHECKED', reasons: [], checkedAt: null, baselineMs: 1, history: [] }] },
+      'GET /dashboard/summary': {
+        ok: 0, warn: 0, fail: 1, unchecked: 0,
+        queries: [{ id: 1, name: '주문', state: 'FAIL', timeRatio: 250, rowsRatio: 1, reasons: [], checkedAt: '2026-12-22T10:01:00', baselineMs: 0.2, history: [{ status: 'FAIL', execTimeMs: 50, rowsExamined: 1, checkedAt: '2026-12-22T10:01:00' }] }],
+        fixes: [{ queryId: 1, name: '주문', beforeMs: 100, afterMs: 1, appliedAt: '2026-12-22T10:00:00' }],
+      },
       'GET /diagnoses': [{ id: 5, name: 'shop.zip', createdAt: '2026-12-22T10:00:00', high: 1, medium: 0, low: 1 }],
       'GET /diagnoses/5': diagnosis(),
     })
-    const card = (await screen.findByRole('heading', { name: '최근 진단에서 찾은 문제' })).closest('section')
-    expect(await within(card).findByText('기본 키가 없습니다')).toBeTruthy()
-    expect(within(card).getByRole('link', { name: '결과 보기' }).getAttribute('href')).toBe('/diagnose/5')
+    const todo = (await screen.findByRole('heading', { name: '지금 고칠 것' })).closest('section')
+    expect(within(todo).getByRole('link', { name: '주문 고치기' }).getAttribute('href')).toBe('/queries/1')
+    expect((await within(todo).findByRole('link', { name: '조건에 맞는 인덱스가 없습니다' })).getAttribute('href')).toBe('/diagnose/5?f=0')
+    expect(within(todo).queryByText('기본 키가 없습니다')).toBeNull()
+    expect(screen.getByText('100.0 ms → 1.00 ms')).toBeTruthy()
   })
 })

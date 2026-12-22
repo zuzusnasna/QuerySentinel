@@ -52,7 +52,7 @@ function Inputs() {
         <ErrorMessage error={project.error} />
         <p className="muted">Java·Kotlin(JPA, MyBatis), Python, JavaScript·TypeScript, PHP, Go, Ruby, C#의 SQL과 DDL을 읽습니다. 올린 파일은 저장하지 않고, 결과에 담긴 쿼리만 남깁니다.</p>
       </section>
-      <section className="card deep">
+      <section className="card">
         <h2>연결된 DB</h2>
         <p>팀에 연결된 MySQL의 테이블과 인덱스, 그동안 실행된 쿼리의 통계를 읽어 시간을 많이 쓴 문제부터 찾습니다.</p>
         <button type="button" className="primary" disabled={busy} onClick={() => database.mutate()}>{database.isPending ? '분석 중' : 'DB 진단하기'}</button>

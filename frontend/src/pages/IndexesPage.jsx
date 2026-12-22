@@ -62,6 +62,7 @@ export default function IndexesPage() {
 
       <section>
         <h2>테이블별 인덱스</h2>
+        <div className="table-grid">
         {tables.data.map((table) => (
           <div className="table-scroll" key={table.table}>
             <table className="stack">
@@ -79,6 +80,7 @@ export default function IndexesPage() {
             </table>
           </div>
         ))}
+        </div>
         <p className="muted">감시하지 않는 쿼리는 알 수 없습니다. &lsquo;없음&rsquo;이 쓰지 않는 인덱스라는 뜻은 아닙니다.</p>
       </section>
     </>

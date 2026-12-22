@@ -4,6 +4,8 @@ import { useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
 import { useSignOutStore } from '../api/signOutStore.js'
 import { ErrorMessage } from '../components/Feedback.jsx'
+import RowField from '../components/RowField.jsx'
+import ThemeSwitch from '../components/ThemeSwitch.jsx'
 
 const SSO_ERRORS = new Map([
   ['pending', '계정이 만들어졌습니다. 관리자가 승인하면 로그인할 수 있습니다.'],
@@ -48,9 +50,13 @@ export default function LoginPage({ session: { ssoName } }) {
   }
 
   return (
-    <main className="login">
+    <div className="login">
+      <div className="login-art">
+        <p>200,000행을 읽고 10행을 쓰는 쿼리를 찾아냅니다</p>
+        <RowField read={200_000} returned={10} />
+      </div>
+      <main>
       <h1 className="brand"><img src="/favicon.svg" alt="" width="40" height="40" />QuerySentinel</h1>
-      <p>느린 조회와 빠진 인덱스를 찾고, 고치는 방법까지 확인합니다.</p>
       {notice && <p role="status">{notice}</p>}
       {ssoReason !== null && (
         <p className={`notice ${ssoReason === 'pending' ? 'warn' : 'fail'}`} role="alert">{SSO_ERRORS.get(ssoReason) ?? SSO_ERRORS.get('failed')}</p>
@@ -71,6 +77,8 @@ export default function LoginPage({ session: { ssoName } }) {
         <p className="muted">계정이 없거나 비밀번호를 잊었으면 관리자에게 요청하세요.</p>
       </form>
       {ssoLabel && <a className="button" href="/api/sso">{withParticle(ssoLabel)} 로그인</a>}
-    </main>
+      <ThemeSwitch />
+      </main>
+    </div>
   )
 }

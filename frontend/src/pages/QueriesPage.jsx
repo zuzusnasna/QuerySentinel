@@ -15,16 +15,11 @@ export default function QueriesPage() {
 
   return (
     <>
-      {canEdit && <div className="split form-split">
-        <div className="guide">
-          <h1>감시할 쿼리를 등록하세요</h1>
-          <p>등록하면 바로 기준을 측정합니다. 지금이 정상 상태일 때 등록하세요.</p>
-          <p>어떤 쿼리를 등록할지 모르면 <Link to="/queries/import">슬로우 쿼리 로그에서 가져오세요</Link>.</p>
-          <p>애플리케이션의 쿼리를 그대로 붙여 넣고, <code>?</code> 자리에 넣을 값을 순서대로 적습니다. SELECT 하나만 받습니다.</p>
-          <p>값에 따라 느려질 수 있는 쿼리는 여러 줄로 적으세요. 점검할 때마다 모두 재고 가장 나쁜 결과로 판정합니다.</p>
-        </div>
-        <RegisterForm />
-      </div>}
+      <header className="page-head">
+        <h1>감시할 쿼리를 등록하고 관리합니다</h1>
+        <p className="prose">등록하면 바로 기준을 측정합니다. 지금이 정상 상태일 때 등록하세요. {canEdit && <>어떤 쿼리를 등록할지 모르면 <Link to="/queries/import">슬로우 쿼리 로그에서 가져오세요</Link>.</>}</p>
+      </header>
+      <div className={canEdit ? 'flow' : undefined}>
       <section>
         <h2>감시 중인 쿼리</h2>
         <ErrorMessage error={remove.error} />
@@ -66,6 +61,12 @@ export default function QueriesPage() {
           </div>
         )}
       </section>
+      {canEdit && (
+        <aside className="flow-side form-side">
+          <RegisterForm />
+        </aside>
+      )}
+      </div>
     </>
   )
 }
@@ -109,6 +110,7 @@ function RegisterForm() {
 
   return (
     <form className="form" onSubmit={submit}>
+      <h2>쿼리 등록</h2>
       <label>
         이름
         <input name="name" value={form.name} onChange={change} maxLength={100} required />
@@ -122,6 +124,7 @@ function RegisterForm() {
         파라미터 (? 순서대로 JSON 배열, 한 줄에 한 세트, 최대 5줄)
         <textarea name="params" value={form.params} onChange={change} rows={2} spellCheck={false} placeholder={'[1234]\n[98765]'} />
       </label>
+      <p className="muted">값에 따라 느려질 수 있으면 여러 줄로 적으세요. 모두 재고 가장 나쁜 결과로 판정합니다.</p>
       <div className="row start">
         <button type="submit" className="primary" disabled={register.isPending}>
           {register.isPending ? '등록하고 기준 측정 중' : '등록하고 기준 측정'}

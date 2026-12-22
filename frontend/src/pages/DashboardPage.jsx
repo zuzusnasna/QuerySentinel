@@ -3,12 +3,12 @@ import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
 import { useCanEdit } from '../api/useSession.js'
+import CheckStrip from '../components/CheckStrip.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
-import LatestDiagnosis from '../components/LatestDiagnosis.jsx'
-import Sparkline from '../components/Sparkline.jsx'
-import SpeedChart from '../components/SpeedChart.jsx'
+import NextActions from '../components/NextActions.jsx'
 import StateBadge from '../components/StateBadge.jsx'
-import { formatCount, formatMs, formatRatio, formatTime } from '../format.js'
+import StatusTimeline from '../components/StatusTimeline.jsx'
+import { formatCount, formatImprovement, formatMs, formatRatio, formatTime } from '../format.js'
 import { STATES } from '../states.js'
 
 const SEVERITY = ['FAIL', 'WARN', 'NOT_CHECKED', 'NO_BASELINE', 'OK']
@@ -29,60 +29,67 @@ export default function DashboardPage() {
   return (
     <>
       <Overview summary={summary.data} />
-      <LatestDiagnosis />
+      <NextActions slow={slowest(summary.data.queries)} />
+      <Fixes fixes={summary.data.fixes ?? []} />
       <QueryTable queries={summary.data.queries} />
     </>
   )
 }
 
 function Overview({ summary }) {
-  const { ok, warn, fail, unchecked, queries } = summary
+  const { warn, fail, unchecked, queries } = summary
   const checkAll = useAction(api.checkAll)
   const canEdit = useCanEdit()
   const checkedAt = queries.map((query) => query.checkedAt).filter(Boolean).toSorted().at(-1)
 
   const attention = fail + warn
   return (
-    <section className="hero">
+    <section className="overview">
       <div className="verdict">
         <h1>{attention ? `쿼리 ${attention}개가 느려졌습니다` : unchecked === queries.length ? '점검을 시작하세요' : '느려진 쿼리가 없습니다'}</h1>
         <dl className="opinion"><dt className="visually-hidden">종합 소견</dt><dd><Opinion summary={summary} /></dd></dl>
-        <Distribution counts={{ FAIL: fail, WARN: warn, OK: ok, NOT_CHECKED: unchecked }} />
         <div className="row start">
           {canEdit && <button type="button" className="primary" onClick={() => checkAll.mutate()}
             disabled={checkAll.isPending || queries.every((query) => query.state === 'NO_BASELINE')}>
             {checkAll.isPending ? '점검 중' : '전체 다시 점검'}
           </button>}
-          <span>{checkedAt ? `마지막 점검 ${formatTime(checkedAt)}` : '점검 전'}</span>
+          <span className="muted">{checkedAt ? `마지막 점검 ${formatTime(checkedAt)}` : '점검 전'}</span>
         </div>
         <ErrorMessage error={checkAll.error} />
       </div>
-      <SpeedChart queries={queries} />
+      <StatusTimeline queries={queries} />
     </section>
   )
 }
 
-/** 상태별 쿼리 수를 한 막대로 나눈다. */
-function Distribution({ counts }) {
-  const shown = Object.entries(counts).filter(([, count]) => count > 0)
+/** 사용자가 적용하고 다시 잰 수정안. 고친 효과를 확인할 수 있게 한다. */
+function Fixes({ fixes }) {
+  if (fixes.length === 0) return null
   return (
-    <div className="distribution">
-      <div className="bar" aria-hidden="true">
-        {shown.map(([state, count]) => <span key={state} className={STATES[state].tone} style={{ flexGrow: count }} />)}
-      </div>
-      <dl>
-        {shown.map(([state, count]) => (
-          <div key={state}><dt className={STATES[state].tone}>{STATES[state].label}</dt><dd>{count}</dd></div>
+    <section>
+      <h2>고친 뒤 달라진 시간</h2>
+      <ul className="fixes">
+        {fixes.map((fix) => (
+          <li key={`${fix.queryId} ${fix.appliedAt}`}>
+            <Link className="name" to={`/queries/${fix.queryId}`}>{fix.name}</Link>
+            <span className="figure">{formatMs(fix.beforeMs)} → {formatMs(fix.afterMs)}</span>
+            <span className="muted">{formatImprovement((1 - fix.afterMs / fix.beforeMs) * 100)}, {formatTime(fix.appliedAt)}</span>
+          </li>
         ))}
-      </dl>
-    </div>
+      </ul>
+    </section>
   )
 }
 
-function Opinion({ summary: { ok, warn, fail, unchecked, queries } }) {
-  const worst = queries
+/** 실패, 경고 순으로, 같으면 더 느려진 것부터 */
+function slowest(queries) {
+  return queries
     .filter((query) => query.state === 'FAIL' || query.state === 'WARN')
-    .toSorted((a, b) => SEVERITY.indexOf(a.state) - SEVERITY.indexOf(b.state) || (b.timeRatio ?? Infinity) - (a.timeRatio ?? Infinity))[0]
+    .toSorted((a, b) => SEVERITY.indexOf(a.state) - SEVERITY.indexOf(b.state) || (b.timeRatio ?? Infinity) - (a.timeRatio ?? Infinity))
+}
+
+function Opinion({ summary: { ok, warn, fail, unchecked, queries } }) {
+  const worst = slowest(queries)[0]
   if (!worst) {
     return unchecked
       ? `쿼리 ${unchecked}개를 아직 점검하지 않았습니다. 점검하면 기준 측정과 비교해 느려진 쿼리를 찾습니다.`
@@ -140,10 +147,9 @@ function QueryTable({ queries }) {
               <tr>
                 <th scope="col">쿼리</th>
                 <th scope="col">상태</th>
+                <th scope="col">최근 점검 30회</th>
                 <th scope="col" className="number">실행 시간</th>
                 <th scope="col" className="number">조회 행</th>
-                <th scope="col">시간 추이</th>
-                <th scope="col">점검 시각</th>
               </tr>
             </thead>
             <tbody>
@@ -152,7 +158,7 @@ function QueryTable({ queries }) {
           </table>
         </div>
       )}
-      <p className="muted">기준의 몇 배인지로 판정하고, 시간 기준을 따로 정한 쿼리는 그 값으로 판정합니다. 실행 계획과 조회 행 수가 그대로이고 시간만 측정 오차 안에서 늘었으면 정상으로 봅니다.</p>
+      <p className="muted">칸이 높을수록 기준보다 느린 점검입니다. 기준의 몇 배인지로 판정하고, 시간 기준을 따로 정한 쿼리는 그 값으로 판정합니다. 실행 계획과 조회 행 수가 그대로이고 시간만 측정 오차 안에서 늘었으면 정상으로 봅니다.</p>
     </section>
   )
 }
@@ -172,6 +178,7 @@ function QueryRow({ query }) {
         {mute && <p className="muted">{formatTime(mute.until)}까지 알림 끔</p>}
       </th>
       <td data-label="상태"><StateBadge state={state} /></td>
+      <td data-label="최근 점검"><CheckStrip history={history} baselineMs={baselineMs} /></td>
       <td data-label="실행 시간" className="number">
         <span className={mark(timeRatio)}>{formatMs(latest?.execTimeMs)}</span>
         {baselineMs != null && <p className="muted">기준 {formatMs(baselineMs)}{timeRatio != null && <>, <span className={mark(timeRatio)}>{formatRatio(timeRatio)}</span></>}</p>}
@@ -180,15 +187,13 @@ function QueryRow({ query }) {
         <span className={mark(rowsRatio)}>{rowsRatio == null ? '-' : formatCount(latest?.rowsExamined)}</span>
         {rowsRatio != null && <p className="muted">기준의 <span className={mark(rowsRatio)}>{formatRatio(rowsRatio)}</span></p>}
       </td>
-      <td data-label="시간 추이"><Sparkline history={history} /></td>
-      <td data-label="점검 시각" className="time">{formatTime(checkedAt)}</td>
     </tr>
   )
 }
 
 function Empty() {
   return (
-    <section className="hero start">
+    <section className="overview">
       <div className="verdict">
         <h1>느린 조회와 빠진 인덱스를 찾습니다</h1>
         <p>프로젝트나 DB를 넣으면 문제와 고치는 방법을 정리해 드립니다. 중요한 쿼리는 등록해 두면 느려질 때마다 알려 줍니다.</p>
@@ -196,7 +201,7 @@ function Empty() {
           <Link className="button primary" to="/diagnose">진단 시작하기</Link>
         </div>
       </div>
-      <div className="steps-card">
+      <div className="guide">
         <h2>감시할 쿼리를 등록하세요</h2>
         <p>정상일 때를 기준으로 재 두면, 변경 뒤에 느려진 쿼리와 고치는 방법을 찾아 줍니다.</p>
         <Link className="button" to="/queries">쿼리 등록하기</Link>

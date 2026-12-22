@@ -7,6 +7,7 @@ import { isManager, useSession } from './api/useSession.js'
 import { ErrorMessage, Loading } from './components/Feedback.jsx'
 import HealthBar, { ConnectionNotice } from './components/HealthBar.jsx'
 import Icon from './components/Icon.jsx'
+import ThemeSwitch from './components/ThemeSwitch.jsx'
 import PageBoundary from './components/PageBoundary.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 
@@ -68,6 +69,7 @@ export default function App() {
           </nav>
         )}
         <div className="me">
+          <ThemeSwitch />
           {!mustChangePassword && <HealthBar />}
           <div className="who">
             {mustChangePassword ? username : <Link to="/account" aria-label={`내 계정 ${username}`}>{username}</Link>}
