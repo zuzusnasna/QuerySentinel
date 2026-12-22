@@ -6,6 +6,7 @@ import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.SelectParser;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import net.sf.jsqlparser.expression.Expression;
@@ -41,7 +42,7 @@ final class OrRule {
 		}
 
 		List<Expression> branches = split(unwrap(ors.getFirst()), true);
-		List<TableUsage> usages = branches.stream().map(branch -> usage(from, branch, input)).toList();
+		List<TableUsage> usages = branches.stream().map(branch -> usage(from, branch, input.schema())).toList();
 		if (usages.stream().anyMatch(usage -> usage.equality.isEmpty() && usage.range.isEmpty())
 				|| usages.stream().map(OrRule::leading).distinct().count() < 2) {
 			return Optional.empty();
@@ -96,24 +97,24 @@ final class OrRule {
 				RowPrediction.describe(input, input.matchingRows()), input.matchingRows()));
 	}
 
-	private static TableUsage usage(Table from, Expression branch, AdvisorInput input) {
+	static TableUsage usage(Table from, Expression branch, Map<String, TableInfo> schema) {
 		String sql = "SELECT 1 FROM " + from + " WHERE " + branch;
-		return QueryShapeAnalyzer.analyze(SelectParser.parse(sql).select(), input.schema()).getFirst();
+		return QueryShapeAnalyzer.analyze(SelectParser.parse(sql).select(), schema).getFirst();
 	}
 
-	private static boolean hasIndex(TableInfo table, TableUsage usage) {
+	static boolean hasIndex(TableInfo table, TableUsage usage) {
 		return table.indexes().stream().anyMatch(index -> {
 			String first = index.columns().getFirst();
 			return usage.equality.contains(first) || usage.range.contains(first);
 		});
 	}
 
-	private static String leading(TableUsage usage) {
+	static String leading(TableUsage usage) {
 		return usage.equality.isEmpty() ? usage.range.iterator().next() : usage.equality.iterator().next();
 	}
 
 	/** AND 또는 OR로 이어진 조건을 낱개로 나눈다. */
-	private static List<Expression> split(Expression expression, boolean byOr) {
+	static List<Expression> split(Expression expression, boolean byOr) {
 		List<Expression> parts = new ArrayList<>();
 		collect(expression, byOr, parts);
 		return parts;
@@ -134,7 +135,7 @@ final class OrRule {
 		}
 	}
 
-	private static Expression unwrap(Expression expression) {
+	static Expression unwrap(Expression expression) {
 		return expression instanceof ParenthesedExpressionList<?> group && group.size() == 1
 				&& !(group.get(0) instanceof Column) ? unwrap(group.get(0)) : expression;
 	}

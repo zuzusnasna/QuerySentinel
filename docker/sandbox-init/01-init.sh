@@ -19,6 +19,8 @@ GRANT ALL PRIVILEGES ON \`sandbox\\_%\`.* TO 'qs_sandbox'@'%';
 -- 실행 시간과 조회 행 수(ROWS_EXAMINED)를 읽는 데 필요하다
 GRANT SELECT ON performance_schema.events_statements_history TO 'qs_target'@'%';
 GRANT SELECT ON performance_schema.events_statements_history TO 'qs_sandbox'@'%';
+-- DB 진단에서 실제로 실행된 쿼리의 통계를 읽는 데 필요하다. 값은 DB가 ?로 바꿔 둔다
+GRANT SELECT ON performance_schema.events_statements_summary_by_digest TO 'qs_target'@'%';
 SQL
 
 for f in schema seed; do

@@ -6,15 +6,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** 같은 테이블의 다른 인덱스가 앞부분으로 이미 포함하는 인덱스를 찾는다. */
-final class RedundantIndexFinder {
+public final class RedundantIndexFinder {
 
-	record Redundant(IndexInfo index, IndexInfo coveredBy) {
+	public record Redundant(IndexInfo index, IndexInfo coveredBy) {
 	}
 
 	private RedundantIndexFinder() {
 	}
 
-	static List<Redundant> find(TableInfo table) {
+	public static List<Redundant> find(TableInfo table) {
 		List<Redundant> found = new ArrayList<>();
 		List<IndexInfo> kept = new ArrayList<>(table.indexes());
 		for (IndexInfo index : table.indexes()) {

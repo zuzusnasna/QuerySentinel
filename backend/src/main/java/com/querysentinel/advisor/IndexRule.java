@@ -75,6 +75,7 @@ final class IndexRule {
 		if (!driving) {
 			usage.join.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
 		}
+		int matched = columns.size();
 		List<String> group = usage.group.stream().filter(column -> !columns.contains(column)).toList();
 		List<SortColumn> sort = usage.sort.stream().filter(column -> !columns.contains(column.column())).toList();
 		String range = usage.range.stream().filter(column -> !columns.contains(column)).findFirst().orElse(null);
@@ -97,8 +98,15 @@ final class IndexRule {
 		boolean indexable = columns.stream()
 			.map(column -> table.columns().get(column.replace(" DESC", "")))
 			.noneMatch(type -> type == null || NOT_INDEXABLE.contains(type));
-		boolean exists = table.indexes().stream().anyMatch(index -> index.startsWith(columns));
+		boolean exists = table.indexes().stream().anyMatch(index -> serves(index, columns, matched));
 		return columns.isEmpty() || !indexable || exists ? Optional.empty() : Optional.of(columns);
+	}
+
+	/** 등치 조건끼리는 순서가 달라도 같은 범위를 찾으므로, 앞의 matched개는 순서를 보지 않는다. */
+	private static boolean serves(IndexInfo index, List<String> columns, int matched) {
+		return index.columns().size() >= columns.size()
+				&& Set.copyOf(index.columns().subList(0, matched)).equals(Set.copyOf(columns.subList(0, matched)))
+				&& index.columns().subList(matched, columns.size()).equals(columns.subList(matched, columns.size()));
 	}
 
 	static boolean needsIndex(PlanRow row) {

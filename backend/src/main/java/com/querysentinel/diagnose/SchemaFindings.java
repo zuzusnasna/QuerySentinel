@@ -1,0 +1,71 @@
+package com.querysentinel.diagnose;
+
+import com.querysentinel.advisor.StaticIssue.Severity;
+import com.querysentinel.advisor.StaticReview;
+import com.querysentinel.measure.TableInfo;
+import com.querysentinel.schema.RedundantIndexFinder;
+import com.querysentinel.schema.RedundantIndexFinder.Redundant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/** 쿼리와 상관없이 스키마만 보고 아는 문제. */
+final class SchemaFindings {
+
+	private static final int MANY_INDEXES = 8;
+
+	private static final long SMALL_ROWS = 1_000;
+
+	private SchemaFindings() {
+	}
+
+	static List<Finding> find(Map<String, TableInfo> schema) {
+		List<Finding> findings = new ArrayList<>();
+		for (TableInfo table : schema.values()) {
+			String quoted = "`" + table.name() + "`";
+			for (Redundant redundant : RedundantIndexFinder.find(table)) {
+				String name = redundant.index().name();
+				findings.add(finding(Severity.LOW, "REDUNDANT_INDEX", "다른 인덱스와 겹치는 인덱스입니다", table.name(),
+						name + "의 컬럼은 " + redundant.coveredBy().name() + "의 앞부분과 같아, 읽기에는 도움이 없고 쓸 때마다 함께 고치기만 합니다.",
+						"먼저 숨겨서 느려지는 쿼리가 없는지 본 뒤 지웁니다. 되돌리려면 INVISIBLE을 VISIBLE로 바꿔 실행합니다.",
+						"ALTER TABLE " + quoted + " ALTER INDEX `" + name + "` INVISIBLE"));
+			}
+			if (!table.columns().isEmpty() && table.indexes().stream().noneMatch(index -> index.name().equals("PRIMARY"))) {
+				findings.add(finding(Severity.MEDIUM, "NO_PRIMARY_KEY", "기본 키가 없습니다", table.name(),
+						"InnoDB가 보이지 않는 키를 만들어 저장하므로 한 행을 콕 집어 찾을 수 없고, 복제가 느려질 수 있습니다.",
+						"행을 구분하는 컬럼을 기본 키로 정합니다. 없으면 자동 증가 컬럼을 추가합니다.", null));
+			}
+			if (table.indexes().size() >= MANY_INDEXES) {
+				findings.add(finding(Severity.LOW, "MANY_INDEXES", "인덱스가 많습니다", table.name(),
+						"인덱스가 " + table.indexes().size() + "개라 INSERT, UPDATE, DELETE마다 함께 고쳐야 합니다.",
+						"인덱스 화면에서 감시 쿼리가 쓰지 않는 인덱스를 확인해 정리합니다.", null));
+			}
+			references(table, schema, findings);
+		}
+		return findings;
+	}
+
+	/** {@code user_id}처럼 다른 테이블을 가리키는데 인덱스가 없는 컬럼 */
+	private static void references(TableInfo table, Map<String, TableInfo> schema, List<Finding> findings) {
+		if (table.estimatedRows() != StaticReview.UNKNOWN_ROWS && table.estimatedRows() < SMALL_ROWS) {
+			return;
+		}
+		for (String column : table.columns().keySet()) {
+			if (!column.endsWith("_id") || table.indexes().stream().anyMatch(index -> index.columns().getFirst().equals(column))) {
+				continue;
+			}
+			String target = column.substring(0, column.length() - 3);
+			if (List.of(target, target + "s", target + "es", target.replaceFirst("y$", "ies")).stream().noneMatch(schema::containsKey)) {
+				continue;
+			}
+			findings.add(finding(Severity.LOW, "REFERENCE_WITHOUT_INDEX", "다른 테이블을 가리키는 컬럼에 인덱스가 없습니다", table.name(),
+					column + "로 찾거나 조인하면 " + table.name() + " 전체를 읽습니다.", "이 컬럼으로 찾거나 조인하는 쿼리가 있으면 인덱스를 추가합니다.",
+					StaticReview.createIndex(table, List.of(column))));
+		}
+	}
+
+	private static Finding finding(Severity severity, String code, String title, String table, String reason, String fix, String ddl) {
+		return new Finding(severity, code, title, table, reason, fix, ddl, null, List.of(), 0);
+	}
+
+}

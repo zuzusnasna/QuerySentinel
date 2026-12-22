@@ -1,0 +1,85 @@
+package com.querysentinel.advisor;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.querysentinel.advisor.StaticIssue.Severity;
+import com.querysentinel.measure.IndexInfo;
+import com.querysentinel.measure.TableInfo;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class StaticReviewTests {
+
+	private static final Map<String, TableInfo> SCHEMA = schema(1_000_000);
+
+	private static Map<String, TableInfo> schema(long rows) {
+		return Map.of("orders", new TableInfo("orders", rows,
+				Map.of("id", "bigint", "user_id", "bigint", "status", "varchar", "created_at", "datetime", "phone", "varchar", "memo", "text"),
+				List.of(new IndexInfo("orders", "PRIMARY", true, List.of("id")),
+						new IndexInfo("orders", "idx_user", false, List.of("user_id")))),
+				"items",
+				new TableInfo("items", rows, Map.of("id", "bigint", "order_id", "bigint", "name", "varchar"),
+						List.of(new IndexInfo("items", "PRIMARY", true, List.of("id")))));
+	}
+
+	private static List<String> codes(String sql) {
+		return StaticReview.review(sql, SCHEMA).stream().map(StaticIssue::code).toList();
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = { "SELECT id FROM orders WHERE status = ?|MISSING_INDEX",
+			"SELECT id FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 20|SORT_WITHOUT_INDEX",
+			"SELECT id FROM orders WHERE user_id = ? AND status = ?|PARTIAL_INDEX",
+			"SELECT i.name FROM orders o JOIN items i ON i.order_id = o.id WHERE o.id = ?|JOIN_WITHOUT_INDEX",
+			"SELECT id FROM orders|UNBOUNDED_READ", "SELECT id FROM orders ORDER BY RAND() LIMIT 1|ORDER_BY_RAND",
+			"SELECT id FROM orders ORDER BY id LIMIT 20 OFFSET 100000|DEEP_OFFSET",
+			"SELECT id FROM orders ORDER BY id LIMIT ? OFFSET ?|VARIABLE_OFFSET",
+			"SELECT * FROM orders WHERE id = ?|SELECT_LARGE_COLUMNS",
+			"SELECT id FROM orders WHERE user_id = ? OR status = ?|OR_WITHOUT_INDEX",
+			"SELECT o.id, (SELECT COUNT(*) FROM items i WHERE i.order_id = o.id) FROM orders o WHERE o.id = ?|REPEATED_SUBQUERY" })
+	void eachProblemIsNamed(String sql, String code) {
+		assertThat(codes(sql)).contains(code);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "SELECT id FROM orders WHERE id = ?", "SELECT id FROM orders WHERE user_id = ? LIMIT 20",
+			"SELECT id FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 20", "SELECT COUNT(*) FROM orders",
+			"SELECT status FROM orders WHERE user_id IN (?)", "SELECT id FROM orders ORDER BY id DESC LIMIT 20",
+			"SELECT id FROM orders WHERE id = ? AND status = ?" })
+	void goodQueriesAreLeftAlone(String sql) {
+		assertThat(codes(sql)).isEmpty();
+	}
+
+	@Test
+	void wrappedColumnsComeWithTheRewrittenQuery() {
+		assertThat(StaticReview.review("SELECT id FROM orders WHERE DATE(created_at) = '2026-01-31'", SCHEMA))
+			.filteredOn(issue -> issue.code().equals("FUNCTION_ON_COLUMN"))
+			.singleElement()
+			.satisfies(issue -> assertThat(issue.rewrittenSql()).contains("created_at >= '2026-01-31", "created_at < '2026-02-01"));
+		// 값을 모르면 고친 쿼리는 줄 수 없지만 문제는 알린다
+		assertThat(StaticReview.review("SELECT id FROM orders WHERE DATE(created_at) = ?", SCHEMA))
+			.filteredOn(issue -> issue.code().equals("FUNCTION_ON_COLUMN"))
+			.singleElement()
+			.satisfies(issue -> assertThat(issue.rewrittenSql()).isNull());
+	}
+
+	@Test
+	void computedStatesAreNotWrappedColumns() {
+		assertThat(codes("SELECT id FROM orders WHERE user_id = ? AND ? = (CASE WHEN status = 'PAID' THEN 1 ELSE 0 END)"))
+			.doesNotContain("FUNCTION_ON_COLUMN");
+	}
+
+	@Test
+	void smallTablesAreNotUrgent() {
+		String sql = "SELECT id FROM orders WHERE status = ?";
+		assertThat(StaticReview.review(sql, SCHEMA).getFirst().severity()).isEqualTo(Severity.HIGH);
+		assertThat(StaticReview.review(sql, schema(5_000)).getFirst().severity()).isEqualTo(Severity.MEDIUM);
+		assertThat(StaticReview.review(sql, schema(10)).getFirst().severity()).isEqualTo(Severity.LOW);
+		assertThat(StaticReview.review(sql, schema(StaticReview.UNKNOWN_ROWS)).getFirst().severity()).isEqualTo(Severity.HIGH);
+	}
+
+}

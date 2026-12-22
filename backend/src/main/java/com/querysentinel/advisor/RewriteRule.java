@@ -22,7 +22,7 @@ import net.sf.jsqlparser.statement.select.SelectItem;
 /** 쿼리 재작성 규칙: 인덱스를 막는 조건 풀기, 깊은 OFFSET을 지연 조인으로 바꾸기. */
 final class RewriteRule {
 
-	private static final long DEEP_OFFSET = 10_000;
+	static final long DEEP_OFFSET = 10_000;
 
 	private RewriteRule() {
 	}

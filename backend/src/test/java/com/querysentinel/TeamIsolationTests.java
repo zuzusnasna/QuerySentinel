@@ -109,8 +109,9 @@ class TeamIsolationTests {
 		long verification = send("admin", "POST", "/api/suggestions/" + suggestion + "/verify", null, 202).get("id").asLong();
 		long experiment = send("admin", "POST", "/api/experiments/growth", Map.of("factor", 2), 202).get("id").asLong();
 		long account = send("admin", "GET", "/api/users?search=admin", null, 200).get(0).get("id").asLong();
+		long diagnosis = send("admin", "POST", "/api/diagnoses/database", null, 200).get("id").asLong();
 		defaultTeamIds.putAll(Map.of("queries", query, "suggestions", suggestion, "verifications", verification,
-				"experiments", experiment, "users", account));
+				"experiments", experiment, "users", account, "diagnoses", diagnosis));
 		await("admin", "/api/verifications/" + verification);
 		await("admin", "/api/experiments/" + experiment);
 	}
@@ -152,13 +153,14 @@ class TeamIsolationTests {
 	@Test
 	void listsShowOnlyTheOwnTeam() throws Exception {
 		for (String path : List.of("/api/queries", "/api/dashboard/summary", "/api/experiments?kind=GROWTH",
-				"/api/schema/indexes", "/api/audit", "/api/users", "/api/users?teamId=1", "/api/dataset/export")) {
+				"/api/schema/indexes", "/api/audit", "/api/users", "/api/users?teamId=1", "/api/dataset/export", "/api/diagnoses")) {
 			String body = call("shop-admin", "GET", path, null, 200).getContentAsString();
 			assertThat(body).as(path).doesNotContain("secret query", "orders", "\"admin\"", "기본 팀");
 		}
 		assertThat(send("shop-admin", "GET", "/api/experiments?kind=GROWTH", null, 200)).isEmpty();
 		assertThat(send("shop-admin", "GET", "/api/schema/indexes", null, 200).at("/0/table").asString()).isEqualTo("items");
 		assertThat(send("shop-admin", "GET", "/api/users", null, 200)).hasSize(1);
+		assertThat(send("shop-admin", "GET", "/api/diagnoses", null, 200)).isEmpty();
 		assertThat(call("admin", "GET", "/api/dataset/export", null, 200).getContentAsString()).contains("orders");
 		assertThat(call("admin", "GET", "/api/audit", null, 200).getContentAsString()).doesNotContain("\"shop-admin\"");
 	}

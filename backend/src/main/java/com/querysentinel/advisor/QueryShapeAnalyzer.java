@@ -15,6 +15,7 @@ import net.sf.jsqlparser.expression.operators.relational.ExistsExpression;
 import net.sf.jsqlparser.expression.operators.relational.GreaterThan;
 import net.sf.jsqlparser.expression.operators.relational.GreaterThanEquals;
 import net.sf.jsqlparser.expression.operators.relational.InExpression;
+import net.sf.jsqlparser.expression.operators.relational.IsNullExpression;
 import net.sf.jsqlparser.expression.operators.relational.LikeExpression;
 import net.sf.jsqlparser.expression.operators.relational.MinorThan;
 import net.sf.jsqlparser.expression.operators.relational.MinorThanEquals;
@@ -51,6 +52,9 @@ class QueryShapeAnalyzer {
 	}
 
 	private void visit(Select select, List<TableUsage> outer) {
+		if (select.getWithItemsList() != null) {
+			select.getWithItemsList().forEach(with -> visit(with.getSelect(), List.of()));
+		}
 		if (select instanceof ParenthesedSelect parenthesed) {
 			visit(parenthesed.getSelect(), outer);
 		}
@@ -73,6 +77,7 @@ class QueryShapeAnalyzer {
 		scope.addAll(outer);
 
 		joins.forEach(join -> join.getOnExpressions().forEach(on -> condition(on, own, scope)));
+		joins.forEach(join -> join.getUsingColumns().forEach(column -> joinUsing(clean(column.getColumnName()), own)));
 		condition(select.getWhere(), own, scope);
 		if (select.getGroupBy() != null && select.getGroupBy().getGroupByExpressionList() != null) {
 			for (Object item : select.getGroupBy().getGroupByExpressionList()) {
@@ -107,6 +112,10 @@ class QueryShapeAnalyzer {
 		}
 	}
 
+	private void joinUsing(String column, List<TableUsage> own) {
+		own.stream().filter(usage -> schema.get(usage.table).columns().containsKey(column)).forEach(usage -> usage.join.add(column));
+	}
+
 	private void condition(Expression expression, List<TableUsage> own, List<TableUsage> scope) {
 		switch (expression) {
 			case null -> {
@@ -117,6 +126,12 @@ class QueryShapeAnalyzer {
 			}
 			case ParenthesedExpressionList<?> group when group.size() == 1 -> condition(group.get(0), own, scope);
 			case EqualsTo equals -> equality(equals, own, scope);
+			case IsNullExpression isNull when !isNull.isNot() -> {
+				Resolved column = resolve(isNull.getLeftExpression(), scope);
+				if (column != null && own.contains(column.usage())) {
+					column.usage().equality.add(column.name());
+				}
+			}
 			case GreaterThan e -> range(e.getLeftExpression(), e.getRightExpression(), own, scope);
 			case GreaterThanEquals e -> range(e.getLeftExpression(), e.getRightExpression(), own, scope);
 			case MinorThan e -> range(e.getLeftExpression(), e.getRightExpression(), own, scope);
@@ -234,7 +249,7 @@ class QueryShapeAnalyzer {
 			.orElse(null);
 	}
 
-	private static boolean containsColumn(Expression expression) {
+	static boolean containsColumn(Expression expression) {
 		boolean[] found = { false };
 		expression.accept(new ExpressionVisitorAdapter<Void>() {
 			@Override

@@ -6,8 +6,10 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import net.sf.jsqlparser.JSQLParserException;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.Function;
 import net.sf.jsqlparser.expression.LongValue;
@@ -22,6 +24,7 @@ import net.sf.jsqlparser.expression.operators.relational.GreaterThan;
 import net.sf.jsqlparser.expression.operators.relational.GreaterThanEquals;
 import net.sf.jsqlparser.expression.operators.relational.MinorThan;
 import net.sf.jsqlparser.expression.operators.relational.MinorThanEquals;
+import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.schema.Column;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 
@@ -79,6 +82,14 @@ class ConditionRewriter {
 		if (dated != null && day != null) {
 			return rewriteDate(comparison, dated, day);
 		}
+		if (dated != null && comparison instanceof EqualsTo && isToday(right)) {
+			return changed(comparison, "DATE() 함수",
+					parse(dated + " >= CURDATE() AND " + dated + " < CURDATE() + INTERVAL 1 DAY"));
+		}
+		Expression formatted = rewriteDateFormat(comparison);
+		if (formatted != null) {
+			return formatted;
+		}
 		if (left instanceof Function function && isTemporal(argument(function, "YEAR")) && right instanceof LongValue year
 				&& comparison instanceof EqualsTo && year.getValue() >= 1000 && year.getValue() <= 9998) {
 			LocalDate start = LocalDate.of((int) year.getValue(), 1, 1);
@@ -93,6 +104,36 @@ class ConditionRewriter {
 			return rewriteArithmetic(comparison, left, number.getValue());
 		}
 		return comparison;
+	}
+
+	/** {@code DATE_FORMAT(컬럼, '%Y-%m') = '2026-03'}처럼 하루나 한 달을 고르는 비교. 다른 꼴이면 null */
+	private Expression rewriteDateFormat(ComparisonOperator comparison) {
+		if (!(comparison instanceof EqualsTo) || !(comparison.getLeftExpression() instanceof Function function)
+				|| !"DATE_FORMAT".equalsIgnoreCase(function.getName()) || function.getParameters() == null
+				|| function.getParameters().size() != 2 || !(function.getParameters().get(0) instanceof Column column)
+				|| !isTemporal(column) || !(function.getParameters().get(1) instanceof StringValue format)
+				|| !(comparison.getRightExpression() instanceof StringValue value)) {
+			return null;
+		}
+		boolean month = format.getValue().equals("%Y-%m");
+		LocalDate from = month ? date(new StringValue(value.getValue() + "-01"))
+				: format.getValue().equals("%Y-%m-%d") ? date(value) : null;
+		return from == null ? null
+				: changed(comparison, "DATE_FORMAT() 함수", dateRange(column, from, month ? from.plusMonths(1) : from.plusDays(1)));
+	}
+
+	private static boolean isToday(Expression expression) {
+		String text = expression.toString().toUpperCase(Locale.ROOT);
+		return text.equals("CURDATE()") || text.equals("CURRENT_DATE()") || text.equals("CURRENT_DATE");
+	}
+
+	private static Expression parse(String condition) {
+		try {
+			return CCJSqlParserUtil.parseCondExpression(condition);
+		}
+		catch (JSQLParserException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	private Expression rewriteDate(ComparisonOperator comparison, Column column, LocalDate day) {

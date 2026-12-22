@@ -31,6 +31,8 @@ class RuleAdvisorTests {
 			SELECT * FROM orders o WHERE (o.status = 'PAID') AND o.user_id IN (1, 2)           | (`status`, `user_id`)
 			SELECT status, SUM(user_id) FROM orders GROUP BY status                            | (`status`, `user_id`)
 			SELECT * FROM orders WHERE order_no LIKE 'A%'                                      | (`order_no`)
+			SELECT * FROM orders WHERE status IS NULL AND user_id = 1                          | (`status`, `user_id`)
+			WITH paid AS (SELECT id FROM orders WHERE status = 'PAID') SELECT id FROM paid     | (`status`)
 			""")
 	void suggestsCompositeIndex(String sql, String columns) {
 		List<Draft> drafts = advise(sql, List.of(fullScan(sql.contains("orders o ") ? "o" : "orders")), null);
@@ -60,6 +62,12 @@ class RuleAdvisorTests {
 	}
 
 	@Test
+	void joinsWrittenWithUsingAreUnderstood() {
+		var drafts = advise("SELECT i.id FROM orders o JOIN items i USING (order_id)", List.of(fullScan("o"), fullScan("i")), null);
+		assertThat(drafts).extracting(Draft::ddl).contains("CREATE INDEX `idx_items_order_id` ON `items` (`order_id`)");
+	}
+
+	@Test
 	void indexesCorrelatedSubqueryColumn() {
 		PlanRow inner = new PlanRow("DEPENDENT SUBQUERY", "i", "ALL", null, null, 1000L, 10.0, "Using where");
 		var drafts = advise("SELECT o.id FROM orders o WHERE EXISTS (SELECT 1 FROM items i WHERE i.order_id = o.id)",
@@ -70,6 +78,8 @@ class RuleAdvisorTests {
 	@ParameterizedTest
 	@CsvSource(delimiter = '|', textBlock = """
 			DATE(created_at) = '2026-12-31'                          | created_at >= '2026-12-31 00:00:00' AND created_at < '2027-01-01 00:00:00'
+			DATE_FORMAT(created_at, '%Y-%m') = '2026-12'             | created_at >= '2026-12-01 00:00:00' AND created_at < '2027-01-01 00:00:00'
+			DATE_FORMAT(created_at, '%Y-%m-%d') = '2026-02-28'       | created_at >= '2026-02-28 00:00:00' AND created_at < '2026-03-01 00:00:00'
 			DATE(created_at) > '2026-01-01'                          | created_at >= '2026-01-02 00:00:00'
 			DATE(created_at) <= '2026-01-01'                         | created_at < '2026-01-02 00:00:00'
 			DATE(created_at) BETWEEN '2026-01-01' AND '2026-01-31'   | created_at >= '2026-01-01 00:00:00' AND created_at < '2026-02-01 00:00:00'

@@ -1,0 +1,151 @@
+package com.querysentinel.diagnose;
+
+import com.querysentinel.advisor.StaticIssue;
+import com.querysentinel.advisor.StaticIssue.Severity;
+import com.querysentinel.advisor.StaticReview;
+import com.querysentinel.diagnose.Finding.Place;
+import com.querysentinel.diagnose.FoundQuery.Stats;
+import com.querysentinel.measure.TableInfo;
+import com.querysentinel.query.InvalidSqlException;
+import com.querysentinel.query.SelectParser;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/** 쿼리마다 찾은 문제를 해결 방법이 같은 것끼리 묶는다. 인덱스 하나로 쿼리 여럿이 풀리면 한 번만 보여준다. */
+final class FindingCollector {
+
+	private static final int MAX_PLACES = 20;
+
+	/** 조건은 맞는데도 이만큼 읽고 이 배수로 버리면 구문으로는 알 수 없는 문제가 있다 */
+	private static final long HEAVY_ROWS = 10_000;
+
+	private static final long HEAVY_RATIO = 100;
+
+	private record Each(StaticIssue issue, FoundQuery query) {
+	}
+
+	private final Map<String, TableInfo> schema;
+
+	private final Map<String, List<Each>> groups = new LinkedHashMap<>();
+
+	/** 같은 SQL은 한 번만 해석한다. 읽을 수 없는 SQL이면 비어 있다 */
+	private final Map<String, Optional<List<StaticIssue>>> reviewed = new HashMap<>();
+
+	private int queries;
+
+	private int unsupported;
+
+	FindingCollector(Map<String, TableInfo> schema) {
+		this.schema = schema;
+	}
+
+	int queries() {
+		return queries;
+	}
+
+	int unsupported() {
+		return unsupported;
+	}
+
+	void review(FoundQuery query) {
+		Optional<List<StaticIssue>> read = reviewed.computeIfAbsent(query.sql(), this::issues);
+		if (read.isEmpty()) {
+			unsupported++;
+			return;
+		}
+		List<StaticIssue> issues = read.get();
+		queries++;
+		for (StaticIssue issue : issues) {
+			// 메서드 이름으로 만든 쿼리의 SELECT *는 작성자가 고를 수 있는 것이 아니다
+			if (!query.generated() || !issue.code().equals("SELECT_LARGE_COLUMNS")) {
+				add(issue, query);
+			}
+		}
+		Stats stats = query.stats();
+		if (issues.isEmpty() && stats != null && stats.avgRowsExamined() >= HEAVY_ROWS
+				&& stats.avgRowsExamined() >= HEAVY_RATIO * Math.max(stats.avgRowsSent(), 1)) {
+			add(new StaticIssue(Severity.MEDIUM, "HEAVY_READ", "읽은 행에 비해 돌려주는 행이 적습니다", null,
+					"구문과 인덱스만 봐서는 원인을 알 수 없지만, 실행할 때마다 많은 행을 읽고 대부분 버립니다.",
+					"실제 파라미터 값으로 감시 쿼리에 등록하면 실행계획을 분석해 수정안을 찾습니다.", List.of(), null), query);
+		}
+	}
+
+	private Optional<List<StaticIssue>> issues(String sql) {
+		try {
+			return Optional.of(StaticReview.review(sql, schema));
+		}
+		catch (InvalidSqlException e) {
+			return Optional.empty();
+		}
+	}
+
+	void add(StaticIssue issue, FoundQuery query) {
+		String key = issue.indexColumns().isEmpty()
+				? String.join("|", issue.code(), String.valueOf(issue.table()), issue.reason(), String.valueOf(issue.rewrittenSql()),
+						issue.code().equals("HEAVY_READ") ? query.sql() : "")
+				: "INDEX|" + issue.table() + "|" + String.join(",", issue.indexColumns());
+		groups.computeIfAbsent(key, each -> new ArrayList<>()).add(new Each(issue, query));
+	}
+
+	/** 심한 것부터, 같으면 시간을 많이 쓰거나 여러 곳에 있는 것부터 */
+	List<Finding> findings() {
+		foldIndexes();
+		return groups.values()
+			.stream()
+			.map(this::toFinding)
+			.sorted(Comparator.comparing(Finding::severity)
+				.thenComparing(Comparator.comparingDouble(FindingCollector::totalMs).reversed())
+				.thenComparing(Comparator.comparingInt(Finding::placeCount).reversed()))
+			.toList();
+	}
+
+	/** (a) 인덱스가 필요한 쿼리는 (a, b) 인덱스로도 풀린다. */
+	private void foldIndexes() {
+		List<String> keys = groups.keySet().stream().filter(key -> key.startsWith("INDEX|")).toList();
+		for (String key : keys) {
+			keys.stream()
+				.filter(longer -> longer.startsWith(key + ",") && groups.containsKey(longer))
+				.findFirst()
+				.ifPresent(longer -> groups.get(longer).addAll(groups.remove(key)));
+		}
+	}
+
+	private Finding toFinding(List<Each> group) {
+		StaticIssue lead = group.stream().map(Each::issue).min(Comparator.comparing(StaticIssue::severity)).orElseThrow();
+		List<String> columns = group.getFirst().issue().indexColumns();
+		String ddl = columns.isEmpty() ? null : StaticReview.createIndex(schema.get(lead.table()), columns);
+		Collection<Place> places = group.stream()
+			.map(Each::query)
+			.map(query -> new Place(query.source(), query.line(), query.sql(), query.stats()))
+			.collect(Collectors.toCollection(LinkedHashSet::new));
+		return new Finding(lead.severity(), lead.code(), lead.title(), lead.table(), lead.reason(), lead.fix(), ddl, lead.rewrittenSql(),
+				places.stream().limit(MAX_PLACES).toList(), places.size());
+	}
+
+	private static double totalMs(Finding finding) {
+		return finding.places().stream().map(Place::stats).filter(Objects::nonNull).mapToDouble(Stats::totalMs).sum();
+	}
+
+	/** 읽을 수 있는 쿼리들이 쓰는 테이블 */
+	static List<String> tables(List<FoundQuery> queries) {
+		return queries.stream().map(FoundQuery::sql).distinct().flatMap(sql -> {
+			try {
+				return SelectParser.parse(sql).tables().stream();
+			}
+			catch (InvalidSqlException e) {
+				return Stream.empty();
+			}
+		}).distinct().toList();
+	}
+
+}
