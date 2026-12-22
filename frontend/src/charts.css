@@ -1,0 +1,94 @@
+/* 그래프와 그림. 색은 index.css의 --fill-* 를 쓴다 */
+i, .meter i, .strip i b { display: block; font-style: normal; background: var(--fill-idle); }
+i.fail, .strip b.fail { background: var(--fill-fail); }
+i.warn, .strip b.warn { background: var(--fill-warn); }
+i.ok, .strip b.ok { background: var(--fill-ok); }
+i.now { background: var(--action); }
+.keys { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 15px; color: var(--muted); }
+.key { font-weight: 400; color: inherit; }
+.key::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 2px; background: var(--fill-idle); }
+.key.fail::before { background: var(--fill-fail); }
+.key.warn::before { background: var(--fill-warn); }
+.key.ok::before { background: var(--fill-ok); }
+.key.used::before { background: var(--action); }
+.fill { fill: var(--fill-idle); }
+.fill.fail { fill: var(--fill-fail); }
+.fill.warn { fill: var(--fill-warn); }
+.fill.ok { fill: var(--fill-ok); }
+.fill.now { fill: var(--action); }
+.mark-key { display: inline-flex; align-items: center; gap: 6px; }
+
+/* 선 그래프와 누적 막대 */
+.trend .line { fill: none; stroke: var(--action); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.baseline-key { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.baseline-key::before { content: ''; width: 24px; border-top: 2px dashed var(--muted); }
+.trend { padding: 18px 20px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.trend .table-scroll { border: 0; }
+.chart { position: relative; }
+.chart svg { display: block; }
+.chart text { fill: var(--muted); font-size: 14px; }
+.chart .grid { stroke: var(--line); }
+.chart .crosshair { stroke: var(--muted); }
+.chart .axis { stroke: var(--field); }
+.chart .baseline { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 5 5; }
+.timeline .dim { opacity: 0.4; }
+.chart .hit { fill: transparent; }
+.chart .latest { font-size: 16px; font-weight: 600; fill: var(--ink); }
+.limit { stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 2 4; }
+.point { fill: var(--muted); stroke: var(--card); stroke-width: 2; }
+.point.ok { fill: var(--action); }
+.point.warn { fill: var(--warn); }
+.point.fail { fill: var(--fail); }
+.tooltip { position: absolute; z-index: 1; top: 0; translate: -50% 0; display: flex; flex-direction: column; padding: 8px 12px; font-size: 15px; white-space: nowrap; color: var(--bg); background: var(--ink); border-radius: 8px; pointer-events: none; }
+.tooltip.below { top: calc(100% - 22px); }
+.baseline-key.fail, .baseline-key.warn { color: var(--muted); font-weight: 400; }
+.baseline-key.fail::before { border-top: 2px dotted var(--fail); }
+.baseline-key.warn::before { border-top: 2px dotted var(--warn); }
+
+/* 최근 점검 칸 */
+.strip { position: relative; display: flex; align-items: flex-end; gap: 2px; width: 236px; height: 36px; }
+.strip > i { flex: 1; height: 100%; display: flex; align-items: flex-end; background: none; box-shadow: inset 0 -2px 0 var(--line); }
+.strip i b { width: 100%; border-radius: 2px 2px 0 0; }
+.strip .tooltip { top: auto; bottom: 42px; left: 50%; }
+/* 기준과 같은 속도일 때의 높이 */
+.strip::before { content: ''; position: absolute; inset: auto 0 30%; border-top: 1px dashed var(--field); }
+
+/* 읽은 행을 칸으로 그린 그림 */
+.row-field { display: flex; flex-direction: column; gap: 10px; }
+.cells { display: grid; grid-template-columns: repeat(40, minmax(0, 1fr)); gap: 3px; }
+.cells i { aspect-ratio: 1; border-radius: 2px; }
+.cells i.used { background: var(--action); }
+.cells i { display: grid; place-items: center; }
+.cells b { display: block; aspect-ratio: 1; background: var(--action); border-radius: 1px; }
+
+/* 전후 막대 */
+.meter { height: 14px; background: var(--tint); border-radius: 0 3px 3px 0; }
+.meter i { height: 100%; min-width: 2px; border-radius: 0 3px 3px 0; }
+.meter { position: relative; overflow: hidden; }
+.meter i { position: relative; }
+.meter .saved { position: absolute; inset: 0; background: repeating-linear-gradient(135deg, var(--fill-idle) 0 1.5px, transparent 1.5px 6px); }
+.meter .was { position: absolute; top: 0; width: 2px; min-width: 0; background: var(--bg); }
+.meter.thin { display: block; max-width: 220px; height: 6px; margin-top: 6px; }
+.severity-bar { flex: none; display: flex; gap: 2px; height: 8px; margin-top: 6px; }
+.severity-bar i { border-radius: 2px; }
+
+/* 읽는 방식 */
+.access { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; background: var(--tint); border-radius: var(--radius); }
+.access figcaption { justify-content: flex-start; gap: 0 10px; }
+.access svg { width: 100%; max-width: 420px; }
+.access text { font-size: 15px; fill: var(--muted); }
+.cell { fill: var(--line); }
+.access .cell { fill: light-dark(#d5d7db, #353a45); }
+.path { fill: none; stroke: light-dark(#d5d7db, #353a45); stroke-width: 1.5; }
+.path.now { stroke: var(--action); stroke-width: 2; }
+.sweep { fill: none; stroke: var(--fill-idle); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sweep.fail { stroke: var(--fill-fail); }
+.sweep.warn { stroke: var(--fill-warn); }
+.unused { opacity: 0.45; }
+.access-glyph { margin-right: 8px; vertical-align: -2px; }
+
+@media (max-width: 640px) {
+  .cells { grid-template-columns: repeat(24, minmax(0, 1fr)); }
+  .strip { width: 190px; height: 28px; }
+  .stack .meter.thin { display: none; }
+}

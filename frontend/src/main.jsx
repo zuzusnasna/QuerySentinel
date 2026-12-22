@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router'
 import '@fontsource/ibm-plex-sans-kr/400.css'
 import '@fontsource/ibm-plex-sans-kr/600.css'
 import './index.css'
+import './charts.css'
 import './overview.css'
 import App from './App.jsx'
 

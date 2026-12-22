@@ -84,7 +84,7 @@ export default function QueryDetailPage() {
           {data.baseline && history.data?.length > 0 && (
             <section>
               <h2>점검 추이</h2>
-              <TrendChart history={history.data} baseline={data.baseline} />
+              <TrendChart history={history.data} baseline={data.baseline} thresholds={query.data} />
             </section>
           )}
           <ErrorMessage error={history.error} />

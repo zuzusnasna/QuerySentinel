@@ -1,8 +1,9 @@
 import { Link } from 'react-router'
 import { useCanEdit } from '../api/useSession.js'
-import { SEVERITIES } from '../findings.js'
+import { findingIcon, SEVERITIES } from '../findings.js'
 import { formatCount, formatMs } from '../format.js'
 import CodeBlock from './CodeBlock.jsx'
+import Icon from './Icon.jsx'
 import RowField from './RowField.jsx'
 import SandboxTrial from './SandboxTrial.jsx'
 import { Badge } from './StateBadge.jsx'
@@ -19,7 +20,7 @@ export default function FindingDetail({ finding, connected, headingRef }) {
     <article className="finding">
       <header>
         <p className="row start"><Badge {...SEVERITIES[severity]} />{table && <code>{table}</code>}</p>
-        <h2 ref={headingRef} tabIndex={-1}>{title}</h2>
+        <h2 ref={headingRef} tabIndex={-1}><span className="kind"><Icon name={findingIcon(finding)} /></span>{title}</h2>
       </header>
       <Reading finding={finding} stats={worst?.stats} />
       <section>

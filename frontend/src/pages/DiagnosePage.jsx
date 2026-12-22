@@ -6,6 +6,7 @@ import { useAction } from '../api/useAction.js'
 import { useCanEdit } from '../api/useSession.js'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import Icon from '../components/Icon.jsx'
+import SeverityBar from '../components/SeverityBar.jsx'
 import { countLabel } from '../findings.js'
 import { formatCount, formatTime } from '../format.js'
 
@@ -90,6 +91,7 @@ function DropZone({ busy, pending, onFile }) {
 }
 
 function Recent({ diagnoses }) {
+  const most = Math.max(...diagnoses.map(({ high, medium, low }) => high + medium + low))
   return (
     <div className="table-scroll">
       <table className="stack">
@@ -98,7 +100,7 @@ function Recent({ diagnoses }) {
           {diagnoses.map((each) => (
             <tr key={each.id}>
               <th scope="row"><Link className="name" to={`/diagnose/${each.id}`}>{each.name}</Link></th>
-              <td data-label="찾은 문제">{countLabel(each) ?? '없음'}</td>
+              <td data-label="찾은 문제"><div>{countLabel(each) ?? '없음'}<SeverityBar high={each.high} medium={each.medium} low={each.low} most={most} /></div></td>
               <td data-label="본 쿼리" className="number">{formatCount(each.queries)}</td>
               <td data-label="진단한 사람">{each.createdBy}</td>
               <td data-label="시각" className="time">{formatTime(each.createdAt)}</td>

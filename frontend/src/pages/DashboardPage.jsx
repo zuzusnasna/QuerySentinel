@@ -5,6 +5,7 @@ import { useAction } from '../api/useAction.js'
 import { useCanEdit } from '../api/useSession.js'
 import CheckStrip from '../components/CheckStrip.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
+import Icon from '../components/Icon.jsx'
 import NextActions from '../components/NextActions.jsx'
 import StateBadge from '../components/StateBadge.jsx'
 import StatusTimeline from '../components/StatusTimeline.jsx'
@@ -51,7 +52,7 @@ function Overview({ summary }) {
         <div className="row start">
           {canEdit && <button type="button" className="primary" onClick={() => checkAll.mutate()}
             disabled={checkAll.isPending || queries.every((query) => query.state === 'NO_BASELINE')}>
-            {checkAll.isPending ? '점검 중' : '전체 다시 점검'}
+            <Icon name="refresh" />{checkAll.isPending ? '점검 중' : '전체 다시 점검'}
           </button>}
           <span className="muted">{checkedAt ? `마지막 점검 ${formatTime(checkedAt)}` : '점검 전'}</span>
         </div>
@@ -158,7 +159,7 @@ function QueryTable({ queries }) {
           </table>
         </div>
       )}
-      <p className="muted">칸이 높을수록 기준보다 느린 점검입니다. 기준의 몇 배인지로 판정하고, 시간 기준을 따로 정한 쿼리는 그 값으로 판정합니다. 실행 계획과 조회 행 수가 그대로이고 시간만 측정 오차 안에서 늘었으면 정상으로 봅니다.</p>
+      <p className="muted">칸이 높을수록 기준보다 느린 점검입니다. 점선이 기준이고 오른쪽이 최근입니다. 기준의 몇 배인지로 판정하고, 시간 기준을 따로 정한 쿼리는 그 값으로 판정합니다. 실행 계획과 조회 행 수가 그대로이고 시간만 측정 오차 안에서 늘었으면 정상으로 봅니다.</p>
     </section>
   )
 }

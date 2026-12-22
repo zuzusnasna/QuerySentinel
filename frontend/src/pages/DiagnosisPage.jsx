@@ -5,7 +5,9 @@ import { api } from '../api/client.js'
 import CopyButton from '../components/CopyButton.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import FindingDetail from '../components/FindingDetail.jsx'
-import { countByTable, SEVERITIES } from '../findings.js'
+import Icon from '../components/Icon.jsx'
+import SeverityBar from '../components/SeverityBar.jsx'
+import { countByTable, findingIcon, SEVERITIES } from '../findings.js'
 import { formatCount, formatMs, formatTime } from '../format.js'
 
 export default function DiagnosisPage() {
@@ -35,7 +37,7 @@ function Overview({ diagnosis: { name, createdAt, createdBy, report } }) {
           <h1>{findings.length === 0 ? '찾은 문제가 없습니다' : high ? `먼저 고칠 문제가 ${high}건 있습니다` : `살펴볼 문제가 ${findings.length}건 있습니다`}</h1>
           <p className="muted">{name}, {formatTime(createdAt)}, {createdBy}. {basis === 'DATABASE' ? '연결된 DB의 실제 인덱스와 행 수로 판단했습니다.' : '프로젝트 안의 테이블 정의로 판단했습니다.'}</p>
         </div>
-        <dl className="funnel">{steps.map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{formatCount(count)}</dd></div>)}</dl>
+        <dl className="funnel">{steps.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{formatCount(value)}</dd></div>)}</dl>
       </div>
       {unsupported > 0 && <p className="muted">쿼리 {formatCount(unsupported)}개는 해석하지 못해 뺐습니다.</p>}
     </header>
@@ -53,6 +55,7 @@ function Workbench({ report: { findings, basis } }) {
     .filter(({ finding }) => (!severity || finding.severity === severity) && (!table || finding.table === table))
   const picked = shown.find(({ index }) => String(index) === params.get('f'))
   const current = picked ?? shown[0]
+  const count = (key) => findings.filter((each) => each.severity === key).length
   const ddl = shown.map(({ finding }) => finding.ddl).filter(Boolean)
 
   function update(changes) {
@@ -78,10 +81,11 @@ function Workbench({ report: { findings, basis } }) {
           <button type="button" aria-pressed={!severity} onClick={() => update({ severity: '', f: '' })}>전체 {findings.length}</button>
           {Object.entries(SEVERITIES).map(([key, { label }]) => (
             <button key={key} type="button" aria-pressed={severity === key} onClick={() => update({ severity: key, f: '' })}>
-              {label} {findings.filter((each) => each.severity === key).length}
+              {label} {count(key)}
             </button>
           ))}
         </div>
+        <SeverityBar high={count('HIGH')} medium={count('MEDIUM')} low={count('LOW')} />
         <select aria-label="테이블로 거르기" value={table} onChange={(event) => update({ table: event.target.value, f: '' })}>
           <option value="">모든 테이블</option>
           {countByTable(findings).map(({ table: each, HIGH, MEDIUM, LOW }) => <option key={each} value={each}>{each} ({HIGH + MEDIUM + LOW})</option>)}
@@ -93,6 +97,7 @@ function Workbench({ report: { findings, basis } }) {
               <button type="button" className={SEVERITIES[finding.severity].tone} aria-current={index === current?.index || undefined} onClick={() => pick(index)}>
                 <strong>{finding.title}</strong>
                 <span><span className="visually-hidden">{SEVERITIES[finding.severity].label}, </span>{summarize(finding)}</span>
+                <Icon name={findingIcon(finding)} />
               </button>
             </li>
           ))}

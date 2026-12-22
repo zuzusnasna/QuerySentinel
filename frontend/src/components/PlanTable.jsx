@@ -1,4 +1,5 @@
 import { formatCount } from '../format.js'
+import { AccessGlyph } from './AccessDiagram.jsx'
 
 /** EXPLAIN 표. compareTo를 주면 같은 테이블의 값과 달라진 칸을 강조한다. */
 export default function PlanTable({ plan, compareTo, caption }) {
@@ -22,7 +23,7 @@ export default function PlanTable({ plan, compareTo, caption }) {
             return (
               <tr key={index}>
                 <td>{row.table ?? '-'}</td>
-                <td><span className={changed('accessType')}>{row.accessType ?? '-'}</span></td>
+                <td className="nowrap"><AccessGlyph type={row.accessType} /><span className={changed('accessType')}>{row.accessType ?? '-'}</span></td>
                 <td><span className={changed('key')}>{row.key ?? '없음'}</span></td>
                 <td className="number">{formatCount(row.rows)}</td>
                 <td><span className={changed('extra')}>{row.extra ?? '-'}</span></td>

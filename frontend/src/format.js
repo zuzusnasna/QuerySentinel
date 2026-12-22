@@ -33,3 +33,10 @@ export function formatBytes(bytes) {
   if (Math.abs(bytes) < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
+
+/** 전체에서 차지하는 몫. 아주 작아도 0%로 뭉개지 않는다. */
+export function formatShare(part, whole) {
+  const pct = (part / whole) * 100
+  if (pct > 0 && pct < 0.001) return '0.001% 미만'
+  return `${Number(pct.toPrecision(pct < 1 ? 1 : 3))}%`
+}

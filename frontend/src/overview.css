@@ -1,16 +1,4 @@
-/* 그림에 쓰는 색과 범례 */
-i, .meter i, .strip i b { display: block; font-style: normal; background: var(--fill-idle); }
-i.fail, .strip b.fail { background: var(--fill-fail); }
-i.warn, .strip b.warn { background: var(--fill-warn); }
-i.ok, .strip b.ok { background: var(--fill-ok); }
-i.now { background: var(--action); }
-.keys { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 15px; color: var(--muted); }
-.key { font-weight: 400; color: inherit; }
-.key::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 2px; background: var(--fill-idle); }
-.key.fail::before { background: var(--fill-fail); }
-.key.warn::before { background: var(--fill-warn); }
-.key.ok::before { background: var(--fill-ok); }
-.key.used::before { background: var(--action); }
+/* 화면별 배치 */
 figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 20px; }
 .figure { font-size: 28px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .figure span { display: block; font-size: 15px; line-height: 1.6; font-weight: 400; letter-spacing: 0; color: var(--muted); }
@@ -23,11 +11,6 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 .verdict { display: flex; flex-direction: column; gap: 18px; }
 .opinion { font-size: 17px; max-width: 56ch; }
 .timeline { display: flex; flex-direction: column; gap: 12px; }
-.columns { display: flex; align-items: flex-end; gap: 3px; height: 190px; border-bottom: 1px solid var(--field); }
-.columns span { flex: 1; max-width: 44px; height: 100%; display: flex; flex-direction: column-reverse; gap: 2px; }
-.columns i:last-child { border-radius: 3px 3px 0 0; }
-.columns:hover span:not(.on) { opacity: 0.45; }
-
 .actions-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; }
 .actions-list li { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px; background: var(--tint); border-radius: var(--radius); }
 .actions-list li:has(a):hover { background: light-dark(#ebebe8, #252932); }
@@ -36,23 +19,18 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 .actions-list a::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); }
 .actions-list a:focus-visible { outline: none; }
 .actions-list a:focus-visible::after { outline: 3px solid var(--action); outline-offset: 2px; }
-.actions-list .figure, .actions-list code { margin-top: auto; }
+.actions-list code { margin-top: auto; }
 .actions-list code { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); }
+
+.kind-row { align-self: stretch; display: flex; justify-content: space-between; align-items: center; color: var(--muted); }
+.slow { flex: 1; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+.slow .strip { width: 100%; }
 
 .fixes li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: baseline; gap: 4px 24px; padding-block: 12px; border-top: 1px solid var(--line); }
 .fixes .figure { font-size: 22px; color: var(--ok); }
 .fixes .muted { text-align: right; }
 
-.strip { position: relative; display: flex; align-items: flex-end; gap: 2px; width: 236px; height: 36px; }
-.strip > i { flex: 1; height: 100%; display: flex; align-items: flex-end; background: none; box-shadow: inset 0 -2px 0 var(--line); }
-.strip i b { width: 100%; border-radius: 2px 2px 0 0; }
-.strip .tooltip { top: auto; bottom: 42px; left: 50%; }
-
-/* 읽은 행을 칸으로 그린 그림 */
-.row-field { display: flex; flex-direction: column; gap: 10px; }
-.cells { display: grid; grid-template-columns: repeat(40, minmax(0, 1fr)); gap: 3px; }
-.cells i { aspect-ratio: 1; border-radius: 2px; }
-.cells i.used { background: var(--action); }
+/* 읽은 행과 돌려준 행 */
 .reading { display: flex; flex-direction: column; gap: 12px; }
 .reading figcaption { display: block; font-size: 18px; }
 .reading strong { font-size: 24px; font-variant-numeric: tabular-nums; }
@@ -61,13 +39,12 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 /* 전후 비교 */
 .before-after { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px 48px; }
 .before-after dl { display: flex; flex-direction: column; gap: 6px; }
-.before-after dt { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; color: var(--muted); }
+.before-after dt { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; min-height: 38px; color: var(--muted); }
 .before-after dt strong { font-size: 24px; }
+.before-after dt strong.muted { font-size: 16px; }
 .before-after dt strong.ok { color: var(--ok); }
 .before-after dd { display: grid; grid-template-columns: 3.6em minmax(0, 1fr) 6.2em; align-items: center; gap: 12px; }
 .before-after b { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.meter { height: 14px; background: var(--tint); border-radius: 0 3px 3px 0; }
-.meter i { height: 100%; min-width: 2px; border-radius: 0 3px 3px 0; }
 .recovered { padding: 14px 18px; background: var(--ok-tint); border-radius: var(--radius); }
 .recovered strong { color: var(--ok); }
 .outcome { gap: 22px; }
@@ -104,11 +81,12 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 .bench-list .segmented { flex-wrap: nowrap; }
 .bench-list .segmented button { flex: 1; padding-inline: 6px; }
 .bench ol { display: flex; flex-direction: column; gap: 2px; }
-.bench li button { position: relative; width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 10px 12px 10px 30px; text-align: left; font-weight: 400; white-space: normal; color: var(--ink); background: transparent; border-color: transparent; }
+.bench li button { position: relative; width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 10px 40px 10px 30px; text-align: left; font-weight: 400; white-space: normal; color: var(--ink); background: transparent; border-color: transparent; }
 .bench li button::before { content: ''; position: absolute; left: 11px; top: 19px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--muted); }
 .bench li button.fail::before { border: 0; border-radius: 1px; rotate: 45deg; background: var(--fill-fail); }
 .bench li button.warn::before { border: 0; border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: var(--fill-warn); }
 .bench li button > span { font-size: 15px; color: var(--muted); }
+.bench li button .icon { position: absolute; right: 11px; top: 13px; color: var(--muted); }
 .bench li button strong { font-weight: 400; }
 .bench li button:hover { background: var(--tint); }
 .bench li button[aria-current] { background: var(--action-tint); }
@@ -118,6 +96,9 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 .finding { display: flex; flex-direction: column; gap: 32px; max-width: 860px; }
 .finding > header { display: flex; flex-direction: column; gap: 10px; }
 .finding h2 { font-size: 28px; }
+.finding h2 { display: flex; align-items: flex-start; gap: 14px; }
+.kind { flex: none; display: grid; place-items: center; width: 40px; height: 40px; color: var(--link); background: var(--action-tint); border-radius: var(--radius); }
+.kind .icon { width: 24px; height: 24px; }
 .finding h2:focus { outline: none; }
 .places li { padding-block: 14px; border-top: 1px solid var(--line); }
 .places strong { font-size: 15px; }
@@ -144,7 +125,6 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 }
 @media (max-width: 960px) {
   .overview, .inputs, .login { grid-template-columns: minmax(0, 1fr); }
-  .columns { height: 130px; }
   .login { min-height: 0; }
   .login-art { padding-block: 32px; gap: 20px; border: 0; }
   .login-art .cells { grid-template-columns: repeat(40, minmax(0, 1fr)); gap: 2px; }
@@ -157,8 +137,6 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; ali
   .bench-detail .back { display: inline-flex; margin-bottom: 12px; padding-inline: 0; }
 }
 @media (max-width: 640px) {
-  .cells { grid-template-columns: repeat(24, minmax(0, 1fr)); }
-  .strip { width: 190px; height: 28px; }
   .fixes li { grid-template-columns: minmax(0, 1fr); }
   .fixes .muted { text-align: left; }
   .funnel { gap: 8px 24px; }

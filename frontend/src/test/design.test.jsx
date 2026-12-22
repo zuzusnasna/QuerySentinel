@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { findMarks } from '../marks.js'
+import { buildScale, niceTicks, timeTicks } from '../scale.js'
 import { buildTimeline } from '../timeline.js'
 import { renderApp } from './renderApp.jsx'
 
@@ -50,5 +51,28 @@ describe('전체 상태의 변화', () => {
       { history: [] },
     ])
     expect(timeline.map(({ OK, FAIL }) => [OK, FAIL])).toEqual([[2, 0], [1, 1]])
+  })
+})
+
+describe('그래프 눈금', () => {
+  it('1, 2, 5 단위로 끊고 가장 큰 값을 덮는다', () => {
+    expect(niceTicks(11, true)).toEqual([0, 5, 10, 15])
+    expect(niceTicks(0.7)).toEqual([0, 0.2, 0.4, 0.6, 0.8])
+    expect(niceTicks(1, true)).toEqual([0, 1])
+  })
+
+  it('값이 크게 벌어지면 10배 간격으로 바꾼다', () => {
+    const scale = buildScale([0.21, 177])
+    expect(scale.log).toBe(true)
+    expect(scale.ticks).toEqual([0.1, 1, 10, 100, 1000])
+    expect(scale.at(10)).toBeCloseTo(0.5)
+    expect(scale.at(0)).toBe(0)
+    expect(buildScale([20, 40]).log).toBe(false)
+  })
+
+  it('날짜가 바뀌는 자리에 날짜를, 같은 날이면 시각을 적는다', () => {
+    expect(timeTicks(['2026-12-21T09:00:00', '2026-12-21T17:00:00', '2026-12-22T01:00:00'], 1))
+      .toEqual([{ index: 0, label: '12. 21.' }, { index: 2, label: '12. 22.' }])
+    expect(timeTicks(['2026-12-21T09:05:00', '2026-12-21T17:00:00'], 1).map(({ label }) => label)).toEqual(['09:05', '17:00'])
   })
 })

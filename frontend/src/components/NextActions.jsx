@@ -1,12 +1,22 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { api } from '../api/client.js'
-import { SEVERITIES } from '../findings.js'
-import { formatMs, formatRatio } from '../format.js'
+import { findingIcon, SEVERITIES } from '../findings.js'
+import { formatCount, formatMs, formatRatio } from '../format.js'
 import { STATES } from '../states.js'
+import CheckStrip from './CheckStrip.jsx'
+import Icon from './Icon.jsx'
 import { Badge } from './StateBadge.jsx'
 
 const SHOWN = 3
+
+function Reading({ stats }) {
+  if (!(stats?.avgRowsExamined > 0)) return null
+  return <p className="figure">{formatCount(Math.round(stats.avgRowsExamined))}행<span>읽고 {formatCount(Math.round(stats.avgRowsSent))}행을 돌려줍니다</span></p>
+}
+
+/** 좁은 칸에서도 테이블과 컬럼이 보이게 인덱스 이름을 뺀다. 그대로 실행할 문장은 진단 화면에 있다. */
+const shorten = (ddl) => ddl?.replace(/^CREATE INDEX `[^`]+` ON (.+)$/, '인덱스 추가: $1').replaceAll('`', '')
 
 /** 느려진 쿼리와 최근 진단의 심각한 문제를 합쳐 지금 고칠 것만 고른다. slow는 심한 것부터 */
 export default function NextActions({ slow }) {
@@ -28,16 +38,22 @@ export default function NextActions({ slow }) {
       <ul className="actions-list">
         {queries.map((query) => (
           <li key={query.id}>
-            <Badge {...STATES[query.state]} />
+            <p className="kind-row"><Badge {...STATES[query.state]} /><Icon name="slow" /></p>
             <h3><Link to={`/queries/${query.id}`}>{query.name} 고치기</Link></h3>
-            {query.timeRatio != null && <p className="figure">{formatRatio(query.timeRatio)}<span>{formatMs(query.baselineMs)}에서 {formatMs(query.history.at(-1)?.execTimeMs)}로</span></p>}
+            {query.timeRatio != null && (
+              <div className="slow">
+                <p className="figure">{formatRatio(query.timeRatio)}<span>{formatMs(query.baselineMs)}에서 {formatMs(query.history.at(-1)?.execTimeMs)}로</span></p>
+                <CheckStrip history={query.history} baselineMs={query.baselineMs} />
+              </div>
+            )}
           </li>
         ))}
         {findings.map(({ finding, index }) => (
           <li key={index}>
-            <Badge {...SEVERITIES[finding.severity]} />
+            <p className="kind-row"><Badge {...SEVERITIES[finding.severity]} /><Icon name={findingIcon(finding)} /></p>
             <h3><Link to={`/diagnose/${latest.id}?f=${index}`}>{finding.title}</Link></h3>
-            <code>{finding.ddl ?? finding.places[0]?.sql}</code>
+            <Reading stats={finding.places[0]?.stats} />
+            <code>{shorten(finding.ddl) ?? finding.places[0]?.sql}</code>
           </li>
         ))}
         {!latest && recent.data && (

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Icon from './Icon.jsx'
 
 export default function CopyButton({ text, label = '복사', name, className = 'small' }) {
   const [result, setResult] = useState(null)
@@ -13,5 +14,5 @@ export default function CopyButton({ text, label = '복사', name, className = '
     setTimeout(() => setResult(null), 1500)
   }
 
-  return <button type="button" className={className} onClick={copy} aria-label={result ?? name}>{result ?? label}</button>
+  return <button type="button" className={className} onClick={copy} aria-label={result ?? name}><Icon name={result === '복사됨' ? 'check' : 'copy'} />{result ?? label}</button>
 }
