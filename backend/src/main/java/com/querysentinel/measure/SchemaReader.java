@@ -6,6 +6,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -18,15 +20,80 @@ public class SchemaReader {
 
 	public Map<String, TableInfo> read(Connection connection, String schema, Collection<String> tables)
 			throws SQLException {
+		if (tables.isEmpty()) {
+			return Map.of();
+		}
+		// 테이블마다 나눠 물으면 왕복이 테이블 수의 세 배가 되므로 한 번에 읽는다
+		Map<String, Long> rows = new HashMap<>();
+		Map<String, Map<String, String>> columns = new HashMap<>();
+		Map<String, Map<String, IndexInfo>> indexes = new HashMap<>();
+		each(connection, "SELECT TABLE_NAME, TABLE_ROWS FROM information_schema.TABLES "
+				+ "WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME IN ", schema, tables, "",
+				rs -> rows.put(rs.getString(1), rs.getLong(2)));
+		each(connection, "SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE FROM information_schema.COLUMNS "
+				+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME IN ", schema, tables, " ORDER BY TABLE_NAME, ORDINAL_POSITION",
+				rs -> columns.computeIfAbsent(rs.getString(1), table -> new LinkedHashMap<>())
+					.put(rs.getString(2).toLowerCase(Locale.ROOT), rs.getString(3).toLowerCase(Locale.ROOT)));
+		each(connection, "SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SUB_PART, COLLATION "
+				+ "FROM information_schema.STATISTICS WHERE INDEX_TYPE = 'BTREE' AND IS_VISIBLE = 'YES' "
+				+ "AND TABLE_SCHEMA = ? AND TABLE_NAME IN ", schema, tables, " ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX",
+				rs -> {
+					String table = rs.getString(1);
+					String name = rs.getString(2);
+					boolean unique = rs.getInt(3) == 0;
+					indexes.computeIfAbsent(table, key -> new LinkedHashMap<>())
+						.computeIfAbsent(name, key -> new IndexInfo(table, key, unique, new ArrayList<>()))
+						.columns()
+						.add(columnLabel(rs));
+				});
 		Map<String, TableInfo> result = new LinkedHashMap<>();
-		for (String table : tables) {
-			Long rows = estimatedRows(connection, schema, table);
-			if (rows != null) {
-				result.put(table, new TableInfo(table, rows, columns(connection, schema, table),
-						indexes(connection, schema, table)));
+		for (String asked : tables) {
+			// 대소문자를 가리지 않는 서버에서는 DB가 돌려준 이름이 물은 이름과 다를 수 있다
+			String table = rows.containsKey(asked) ? asked
+					: rows.keySet().stream().filter(asked::equalsIgnoreCase).findFirst().orElse(null);
+			if (table != null) {
+				result.put(asked, new TableInfo(asked, rows.get(table), columns.getOrDefault(table, Map.of()),
+						indexes.getOrDefault(table, Map.of())
+							.values()
+							.stream()
+							.map(index -> new IndexInfo(asked, index.name(), index.unique(), index.columns()))
+							.toList()));
 			}
 		}
 		return result;
+	}
+
+	/** 함수 인덱스는 COLUMN_NAME이 NULL이고, 앞부분 인덱스(SUB_PART)는 전체 컬럼 인덱스와 같지 않다. */
+	private static String columnLabel(ResultSet rs) throws SQLException {
+		String column = rs.getString(4);
+		String label = column == null ? "(expression)" : column.toLowerCase(Locale.ROOT);
+		if (rs.getObject(5) != null) {
+			label += "(" + rs.getInt(5) + ")";
+		}
+		return "D".equals(rs.getString(6)) ? label + " DESC" : label;
+	}
+
+	private interface Row {
+
+		void read(ResultSet rs) throws SQLException;
+
+	}
+
+	private static void each(Connection connection, String select, String schema, Collection<String> tables, String order,
+			Row row) throws SQLException {
+		String marks = String.join(", ", Collections.nCopies(tables.size(), "?"));
+		try (PreparedStatement statement = connection.prepareStatement(select + "(" + marks + ")" + order)) {
+			statement.setString(1, schema);
+			int at = 2;
+			for (String table : tables) {
+				statement.setString(at++, table);
+			}
+			try (ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					row.read(rs);
+				}
+			}
+		}
 	}
 
 	public List<String> tableNames(Connection connection, String schema) throws SQLException {
@@ -58,63 +125,6 @@ public class SchemaReader {
 			}
 		}
 		return hidden;
-	}
-
-	private Long estimatedRows(Connection connection, String schema, String table) throws SQLException {
-		String sql = "SELECT TABLE_ROWS FROM information_schema.TABLES "
-				+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE'";
-		try (PreparedStatement statement = prepare(connection, sql, schema, table);
-				ResultSet rs = statement.executeQuery()) {
-			return rs.next() ? rs.getLong(1) : null;
-		}
-	}
-
-	private Map<String, String> columns(Connection connection, String schema, String table) throws SQLException {
-		String sql = "SELECT COLUMN_NAME, DATA_TYPE FROM information_schema.COLUMNS "
-				+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION";
-		Map<String, String> columns = new LinkedHashMap<>();
-		try (PreparedStatement statement = prepare(connection, sql, schema, table);
-				ResultSet rs = statement.executeQuery()) {
-			while (rs.next()) {
-				columns.put(rs.getString(1).toLowerCase(Locale.ROOT), rs.getString(2).toLowerCase(Locale.ROOT));
-			}
-		}
-		return columns;
-	}
-
-	private List<IndexInfo> indexes(Connection connection, String schema, String table) throws SQLException {
-		// 함수 인덱스는 COLUMN_NAME이 NULL이고, 앞부분 인덱스(SUB_PART)는 전체 컬럼 인덱스와 같지 않다
-		String sql = "SELECT INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SUB_PART, COLLATION FROM information_schema.STATISTICS "
-				+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND INDEX_TYPE = 'BTREE' AND IS_VISIBLE = 'YES' "
-				+ "ORDER BY INDEX_NAME, SEQ_IN_INDEX";
-		Map<String, IndexInfo> indexes = new LinkedHashMap<>();
-		try (PreparedStatement statement = prepare(connection, sql, schema, table);
-				ResultSet rs = statement.executeQuery()) {
-			while (rs.next()) {
-				String column = rs.getString(3);
-				String label = column == null ? "(expression)" : column.toLowerCase(Locale.ROOT);
-				if (rs.getObject(4) != null) {
-					label += "(" + rs.getInt(4) + ")";
-				}
-				if ("D".equals(rs.getString(5))) {
-					label += " DESC";
-				}
-				String name = rs.getString(1);
-				boolean unique = rs.getInt(2) == 0;
-				indexes.computeIfAbsent(name, key -> new IndexInfo(table, key, unique, new ArrayList<>()))
-					.columns()
-					.add(label);
-			}
-		}
-		return List.copyOf(indexes.values());
-	}
-
-	private PreparedStatement prepare(Connection connection, String sql, String schema, String table)
-			throws SQLException {
-		PreparedStatement statement = connection.prepareStatement(sql);
-		statement.setString(1, schema);
-		statement.setString(2, table);
-		return statement;
 	}
 
 }

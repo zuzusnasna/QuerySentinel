@@ -14,15 +14,16 @@ import org.springframework.stereotype.Component;
 @Component
 class HistoryReader {
 
+	/** query_id까지 정렬에 적어야 MySQL이 인덱스를 거꾸로 읽어 30행에서 멈춘다. 빼면 쿼리마다 이력을 모두 읽는다. */
 	private static final String RECENT = """
 			SELECT recent.query_id, recent.status, m.exec_time_ms, m.rows_examined, recent.checked_at
-			FROM (
-			  SELECT id, query_id, status, current_id, checked_at,
-			         ROW_NUMBER() OVER (PARTITION BY query_id ORDER BY id DESC) AS nth
-			  FROM check_result WHERE query_id IN (:queryIds)
+			FROM monitored_query q
+			JOIN LATERAL (
+			  SELECT id, query_id, status, current_id, checked_at
+			  FROM check_result WHERE query_id = q.id ORDER BY query_id DESC, id DESC LIMIT 30
 			) AS recent
 			LEFT JOIN measurement m ON m.id = recent.current_id
-			WHERE recent.nth <= 30
+			WHERE q.id IN (:queryIds)
 			ORDER BY recent.id
 			""";
 
