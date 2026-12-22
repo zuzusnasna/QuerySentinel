@@ -37,6 +37,9 @@ public class Verification {
 	/** 시간이나 행 수가 이만큼은 줄어야 개선으로 본다. */
 	private static final double MIN_IMPROVEMENT_PCT = 10;
 
+	/** 시간이 이만큼 줄면 측정 범위가 겹쳐도 개선으로 본다. */
+	private static final double CLEAR_IMPROVEMENT_PCT = 50;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -96,7 +99,9 @@ public class Verification {
 			finish(Status.FAILED, "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.");
 			return;
 		}
-		boolean improved = timeImprovementPct >= MIN_IMPROVEMENT_PCT
+		boolean faster = timeImprovementPct >= CLEAR_IMPROVEMENT_PCT
+				|| (timeImprovementPct >= MIN_IMPROVEMENT_PCT && isAlwaysFaster(before, after));
+		boolean improved = faster
 				|| (rowsImprovementPct != null && rowsImprovementPct >= MIN_IMPROVEMENT_PCT && timeImprovementPct > -MIN_IMPROVEMENT_PCT);
 		finish(improved ? Status.VERIFIED : Status.NO_IMPROVEMENT, null);
 	}
@@ -113,6 +118,12 @@ public class Verification {
 		this.status = status;
 		this.message = message;
 		this.finishedAt = LocalDateTime.now();
+	}
+
+	/** 가장 느렸던 적용 후가 가장 빨랐던 적용 전보다 빠르면, 측정 오차로 볼 수 없다. */
+	private static boolean isAlwaysFaster(Measurement before, Measurement after) {
+		return before.getMinTimeMs() != null && after.getMaxTimeMs() != null
+				&& after.getMaxTimeMs() < before.getMinTimeMs();
 	}
 
 	private static double improvement(double before, double after) {

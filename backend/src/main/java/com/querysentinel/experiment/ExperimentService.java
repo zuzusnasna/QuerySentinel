@@ -170,7 +170,7 @@ class ExperimentService {
 				notes.add(table.name() + " 테이블은 정수 기본 키가 없거나 다른 유니크 인덱스가 있어 그대로 두었습니다.");
 			}
 		}
-		experiment.complete(impactProbe.compare(before, schema, 
+		experiment.complete(impactProbe.compare(before, schema,
 				(was, now) -> growthJudge.judge(factor, was, now)), notes);
 	}
 

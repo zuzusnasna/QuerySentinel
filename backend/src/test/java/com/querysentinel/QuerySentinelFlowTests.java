@@ -151,7 +151,7 @@ class QuerySentinelFlowTests {
 
 		long subquery = register("subquery",
 				"SELECT p.id, (SELECT COUNT(*) FROM order_items i WHERE i.product_id = p.id AND i.quantity > 1) AS sold, "
-						+ "(SELECT MAX(i.unit_price) FROM order_items i WHERE i.product_id = p.id) AS top FROM products p WHERE p.id <= 3",
+						+ "(SELECT MAX(i.unit_price) FROM order_items i WHERE i.product_id = p.id) AS top FROM products p WHERE p.id <= 12",
 				List.of());
 		post("/api/queries/" + subquery + "/baseline", 200);
 		JsonNode joined = verify(suggestion(subquery, "JOIN_SUBQUERY"));

@@ -103,6 +103,14 @@ public class Suggestion {
 		this.guardReason = guardReason;
 	}
 
+	/** 다시 분석했을 때 고칠 방법이 그대로면, 지금 데이터로 계산한 설명과 예상으로 바꾼다. */
+	void refresh(Draft draft, List<PlanRow> evidence) {
+		this.rationale = draft.rationale();
+		this.expectedImprovement = draft.expectedImprovement();
+		this.predictedRows = draft.predictedRows();
+		this.evidence = evidence;
+	}
+
 	boolean isSameFix(Draft draft) {
 		return Objects.equals(ddl, draft.ddl()) && Objects.equals(rewrittenSql, draft.rewrittenSql())
 				&& Objects.equals(cacheGuide, draft.cacheGuide());

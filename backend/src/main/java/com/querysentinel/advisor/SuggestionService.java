@@ -85,8 +85,11 @@ public class SuggestionService {
 		List<Suggestion> result = new ArrayList<>();
 		for (Draft draft : drafts) {
 			Suggestion kept = previous.stream().filter(suggestion -> suggestion.isSameFix(draft)).findFirst().orElse(null);
-			result.add(kept != null ? kept
-					: suggestions.save(new Suggestion(queryId, variant, draft, current.getPlan(),
+			if (kept != null) {
+				kept.refresh(draft, current.getPlan());
+			}
+			result.add(suggestions.save(kept != null ? kept
+					: new Suggestion(queryId, variant, draft, current.getPlan(),
 							guard.check(sql, draft.ddl(), draft.rewrittenSql()))));
 		}
 		return result;
