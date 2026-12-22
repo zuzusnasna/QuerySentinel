@@ -5,7 +5,9 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -21,6 +23,8 @@ public class AccountFilter extends OncePerRequestFilter {
 	private static final Set<String> BEFORE_PASSWORD_CHANGE = Set.of("/api/session", "/api/account/password",
 			"/api/login", "/api/logout");
 
+	private static final Duration MAX_SSO_SESSION = Duration.ofHours(12);
+
 	private final AccountService accounts;
 
 	public AccountFilter(AccountService accounts) {
@@ -30,6 +34,12 @@ public class AccountFilter extends OncePerRequestFilter {
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {
 		return !request.getRequestURI().startsWith("/api/");
+	}
+
+	/** 회사에서 막은 사람이 계속 쓰지 못하게, SSO로 들어온 로그인은 쓰고 있어도 12시간마다 다시 확인한다. */
+	private static boolean isTooOld(Authentication login, HttpSession session) {
+		return login.getPrincipal() instanceof SsoUser && session != null
+				&& System.currentTimeMillis() - session.getCreationTime() > MAX_SSO_SESSION.toMillis();
 	}
 
 	@Override
@@ -42,7 +52,7 @@ public class AccountFilter extends OncePerRequestFilter {
 		}
 		Optional<Account> account = login.getPrincipal() instanceof LoginUser user ? accounts.current(user)
 				: Optional.empty();
-		if (account.isEmpty()) {
+		if (account.isEmpty() || isTooOld(login, request.getSession(false))) {
 			SecurityContextHolder.clearContext();
 			if (request.getSession(false) != null) {
 				request.getSession(false).invalidate();

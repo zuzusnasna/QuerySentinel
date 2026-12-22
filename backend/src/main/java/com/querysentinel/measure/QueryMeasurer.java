@@ -1,5 +1,7 @@
 package com.querysentinel.measure;
 
+import com.querysentinel.common.ApiException;
+import com.querysentinel.common.ClusterLock;
 import com.querysentinel.common.DatabaseUnavailableException;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.common.SqlDatabase;
@@ -9,10 +11,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLTimeoutException;
 import java.sql.Statement;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.locks.ReentrantLock;
 import org.springframework.stereotype.Component;
 
 /**
@@ -30,21 +32,33 @@ public class QueryMeasurer {
 	/** 느린 쿼리를 여러 번 돌려 DB에 부담을 주지 않도록, 반복 측정에 쓴 시간이 이만큼 되면 멈춘다. */
 	private static final double SAMPLING_BUDGET_MS = 3000;
 
-	/** 동시에 재면 서로의 시간을 늘리므로 한 번에 하나만 측정한다. */
-	private final ReentrantLock lock = new ReentrantLock(true);
+	/** 앞의 측정 하나가 길어도 이 안에는 끝난다. */
+	private static final Duration MAX_WAIT = Duration.ofMinutes(10);
+
+	/** 동시에 재면 서로의 시간을 늘리므로 모든 서버를 통틀어 한 번에 하나만 측정한다. */
+	private final ClusterLock locks;
 
 	private final SchemaReader schemaReader;
 
 	private final QsProperties.Measure settings;
 
-	QueryMeasurer(SchemaReader schemaReader, QsProperties properties) {
+	QueryMeasurer(ClusterLock locks, SchemaReader schemaReader, QsProperties properties) {
+		this.locks = locks;
 		this.schemaReader = schemaReader;
 		this.settings = properties.measure();
 	}
 
 	public MeasuredValues measure(SqlDatabase database, String schema, String sql) {
 		SelectParser.Parsed parsed = SelectParser.parse(sql);
-		lock.lock();
+		try (ClusterLock.Held turn = locks.tryAcquire(ClusterLock.Name.MEASURE, MAX_WAIT)) {
+			if (turn == null) {
+				throw ApiException.conflict("다른 측정이 끝나지 않습니다. 잠시 뒤 다시 실행하세요.");
+			}
+			return measureAlone(database, schema, parsed);
+		}
+	}
+
+	private MeasuredValues measureAlone(SqlDatabase database, String schema, SelectParser.Parsed parsed) {
 		try (Connection connection = database.open()) {
 			connection.setCatalog(schema);
 			connection.setReadOnly(true);
@@ -68,9 +82,6 @@ public class QueryMeasurer {
 					? "제한 시간 " + settings.timeoutSeconds() + "초를 넘었습니다."
 					: e.getMessage();
 			throw new MeasurementFailedException(reason, e);
-		}
-		finally {
-			lock.unlock();
 		}
 	}
 

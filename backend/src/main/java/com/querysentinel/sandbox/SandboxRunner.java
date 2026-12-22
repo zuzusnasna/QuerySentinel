@@ -1,19 +1,22 @@
 package com.querysentinel.sandbox;
 
+import com.querysentinel.common.ClusterLock;
+import com.querysentinel.common.ClusterLock.Name;
 import com.querysentinel.common.DatabaseUnavailableException;
 import com.querysentinel.measure.MeasurementFailedException;
 import jakarta.annotation.PreDestroy;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** 샌드박스 작업을 한 번에 하나씩 백그라운드에서 돌린다. 겹쳐 돌면 서로의 측정 시간을 늘리기 때문이다. */
+/** 샌드박스 작업을 모든 서버를 통틀어 한 번에 하나씩 백그라운드에서 돌린다. 겹쳐 돌면 서로의 측정 시간을 늘리기 때문이다. */
 @Component
 public class SandboxRunner {
 
@@ -29,23 +32,31 @@ public class SandboxRunner {
 
 	private static final Logger log = LoggerFactory.getLogger(SandboxRunner.class);
 
+	/** 앞선 작업이 이보다 오래 걸리면 포기한다. */
+	private static final Duration MAX_WAIT = Duration.ofHours(1);
+
+	private final ClusterLock locks;
+
 	private final SandboxSchema sandbox;
 
 	private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
-	SandboxRunner(SandboxSchema sandbox) {
+	SandboxRunner(ClusterLock locks, SandboxSchema sandbox) {
+		this.locks = locks;
 		this.sandbox = sandbox;
 	}
 
-	/** 같은 작업 스레드에서 정리해, 정리가 끝나기 전에 새 작업이 시작되지 않게 한다. */
-	@EventListener(ApplicationReadyEvent.class)
+	/** 꺼진 서버가 남긴 스키마를 지운다. 작업과 같은 잠금 안에서 정리해, 다른 서버가 쓰는 스키마를 지우지 않게 한다. */
+	@Scheduled(fixedDelay = 1, timeUnit = TimeUnit.HOURS)
 	void dropLeftovers() {
 		worker.execute(() -> {
-			try {
-				sandbox.dropLeftovers();
+			try (ClusterLock.Held turn = locks.tryAcquire(Name.SANDBOX, MAX_WAIT)) {
+				if (turn != null) {
+					sandbox.dropLeftovers();
+				}
 			}
 			catch (DatabaseUnavailableException e) {
-				log.warn("샌드박스 DB에 연결하지 못해 남은 스키마를 정리하지 못했습니다.");
+				log.warn("DB에 연결하지 못해 남은 스키마를 정리하지 못했습니다.");
 			}
 		});
 	}
@@ -54,8 +65,21 @@ public class SandboxRunner {
 		worker.execute(task);
 	}
 
-	/** 작업을 실행하고, 끝나면 성공과 실패에 상관없이 임시 스키마를 지운다. 성공하면 비어 있다. */
-	public Optional<Failure> run(String key, Work work) {
+	/** 차례가 오면 작업을 실행하고, 끝나면 성공과 실패에 상관없이 임시 스키마를 지운다. 성공하면 비어 있다. */
+	public Optional<Failure> run(String key, Runnable started, Work work) {
+		try (ClusterLock.Held turn = locks.tryAcquire(Name.SANDBOX, MAX_WAIT)) {
+			if (turn == null) {
+				return Optional.of(new Failure(false, "앞선 작업이 끝나지 않아 실행하지 못했습니다. 다시 실행하세요."));
+			}
+			started.run();
+			return runAlone(key, work);
+		}
+		catch (DatabaseUnavailableException e) {
+			return Optional.of(new Failure(false, "실행하지 못했습니다: " + e.getMessage()));
+		}
+	}
+
+	private Optional<Failure> runAlone(String key, Work work) {
 		try {
 			work.run();
 			return Optional.empty();

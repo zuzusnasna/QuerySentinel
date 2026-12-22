@@ -101,7 +101,7 @@ public class SandboxSchema {
 			statement.execute("DROP DATABASE IF EXISTS " + quote(schema));
 		}
 		catch (SQLException | RuntimeException e) {
-			log.error("샌드박스 스키마 {}를 지우지 못했습니다. 다음 시작 때 다시 지웁니다.", schema, e);
+			log.error("샌드박스 스키마 {}를 지우지 못했습니다. 나중에 다시 지웁니다.", schema, e);
 		}
 	}
 

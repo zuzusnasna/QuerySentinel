@@ -16,6 +16,11 @@ services:
       QS_BASE_URL: ${QS_BASE_URL:-http://localhost:8080}
       QS_RETENTION_DAYS: ${QS_RETENTION_DAYS:-90}
       QS_AUDIT_RETENTION_DAYS: ${QS_AUDIT_RETENTION_DAYS:-365}
+      QS_SSO_ISSUER: ${QS_SSO_ISSUER:-}
+      QS_SSO_CLIENT_ID: ${QS_SSO_CLIENT_ID:-}
+      QS_SSO_CLIENT_SECRET: ${QS_SSO_CLIENT_SECRET:-}
+      QS_SSO_NAME: ${QS_SSO_NAME:-회사 계정}
+      QS_SSO_DEFAULT_ROLE: ${QS_SSO_DEFAULT_ROLE:-}
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/querysentinel?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
       QS_TARGET_URL: ${QS_TARGET_URL:-jdbc:mysql://sandbox-mysql:3306/sample?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}

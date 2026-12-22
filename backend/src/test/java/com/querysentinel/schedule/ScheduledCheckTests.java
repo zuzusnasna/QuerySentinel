@@ -25,9 +25,11 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 
 class ScheduledCheckTests {
 
@@ -35,14 +37,17 @@ class ScheduledCheckTests {
 
 	private final CheckService checkService = mock();
 
+	private final ScheduleState state = mock();
+
 	private final AlertState alertState = mock();
 
 	private final AlertSender alerts = mock();
 
-	private final ScheduledCheck scheduled = new ScheduledCheck(queries, checkService, alertState, alerts);
+	private final ScheduledCheck scheduled = new ScheduledCheck(queries, checkService, state, alertState, alerts);
 
 	@BeforeEach
 	void oneQuery() {
+		when(state.claim()).thenReturn(true);
 		MonitoredQuery query = mock();
 		when(query.getId()).thenReturn(1L);
 		when(query.getName()).thenReturn("q");
@@ -72,6 +77,8 @@ class ScheduledCheckTests {
 		results(Status.OK, Status.WARN);
 		scheduled.run();
 		verify(alerts, never()).send(anyList());
+		verify(state).slowLastTime(Set.of(1L));
+		when(state.slowLastTime()).thenReturn(Set.of(1L));
 		scheduled.run();
 		verify(alerts, times(1)).send(anyList());
 	}
@@ -82,6 +89,8 @@ class ScheduledCheckTests {
 		DatabaseUnavailableException down = mock();
 		when(checkService.checkAll()).thenThrow(down);
 		scheduled.run();
+		verify(state).outageAlerted(true);
+		when(state.outageAlerted()).thenReturn(true);
 		scheduled.run();
 		verify(alerts, times(1)).send(contains("하지 못했습니다"));
 
@@ -89,6 +98,27 @@ class ScheduledCheckTests {
 		scheduled.run();
 		verify(alerts, times(1)).send(contains("다시 할 수 있게"));
 		verify(alerts, never()).send(anyList());
+	}
+
+	@Test
+	void onlyTheServerThatClaimsTheTurnChecks() {
+		when(state.claim()).thenReturn(false);
+		scheduled.run();
+		verify(checkService, never()).checkAll();
+	}
+
+	@Test
+	void toolDatabaseOutageIsAlertedOnceEvenThoughItCannotBeStored() {
+		when(alerts.send(anyString())).thenReturn(true);
+		when(state.claim()).thenThrow(new DataAccessResourceFailureException("down"));
+		scheduled.run();
+		scheduled.run();
+		verify(alerts, times(1)).send(contains("하지 못했습니다"));
+
+		doReturn(false).when(state).claim();
+		scheduled.run();
+		scheduled.run();
+		verify(alerts, times(1)).send(contains("다시 할 수 있게"));
 	}
 
 	@Test
@@ -136,7 +166,7 @@ class ScheduledCheckTests {
 
 	private static AlertSender sender(String url) {
 		return new AlertSender(new QsProperties(null, null, null, null, null, null,
-				new QsProperties.Schedule("-", url, "https://qs.example.com", 90, 365)));
+				new QsProperties.Schedule("-", url, "https://qs.example.com", 90, 365), null));
 	}
 
 	private void results(Status before, Status after) {

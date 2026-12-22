@@ -4,6 +4,8 @@ import com.querysentinel.advisor.Suggestion;
 import com.querysentinel.advisor.SuggestionGuard;
 import com.querysentinel.advisor.SuggestionService;
 import com.querysentinel.common.ApiException;
+import com.querysentinel.common.AppInstance;
+import com.querysentinel.common.ClusterLock;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.common.SqlDatabase;
 import com.querysentinel.judge.RegressionJudge;
@@ -16,10 +18,10 @@ import com.querysentinel.query.QueryService;
 import com.querysentinel.query.SelectParser;
 import com.querysentinel.sandbox.Verification.Status;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 /** 수정안을 임시 스키마에 적용해 전후를 잰다. */
@@ -27,6 +29,9 @@ import org.springframework.stereotype.Service;
 public class VerificationService {
 
 	private static final int MAX_IMPACT_QUERIES = 10;
+
+	/** 한 번에 하나씩 돌므로, 더 받으면 언제 끝날지 알 수 없다. */
+	private static final int MAX_WAITING = 20;
 
 	private final SuggestionService suggestions;
 
@@ -39,6 +44,10 @@ public class VerificationService {
 	private final MeasurementRepository measurements;
 
 	private final QueryMeasurer measurer;
+
+	private final ClusterLock locks;
+
+	private final AppInstance instance;
 
 	private final SandboxRunner runner;
 
@@ -56,6 +65,7 @@ public class VerificationService {
 
 	VerificationService(SuggestionService suggestions, QueryService queries, SuggestionGuard guard,
 			VerificationRepository verifications, MeasurementRepository measurements, QueryMeasurer measurer,
+			ClusterLock locks, AppInstance instance,
 			SandboxRunner runner, SandboxSchema sandbox, SqlDatabase sandboxDatabase, ImpactProbe impactProbe,
 			RowMultiplier rows, RegressionJudge judge, QsProperties properties) {
 		this.suggestions = suggestions;
@@ -64,6 +74,8 @@ public class VerificationService {
 		this.verifications = verifications;
 		this.measurements = measurements;
 		this.measurer = measurer;
+		this.locks = locks;
+		this.instance = instance;
 		this.runner = runner;
 		this.sandbox = sandbox;
 		this.sandboxDatabase = sandboxDatabase;
@@ -73,15 +85,19 @@ public class VerificationService {
 		this.timeoutSeconds = properties.measure().timeoutSeconds();
 	}
 
-	@EventListener(ApplicationReadyEvent.class)
+	/** 꺼진 서버가 맡았던 검증을 실패로 바꾼다. */
+	@Scheduled(fixedDelay = 30_000)
 	void recoverInterrupted() {
-		for (Verification interrupted : verifications.findByStatusInOrderById(Status.IN_PROGRESS)) {
-			interrupted.finish(Status.FAILED, "검증 중에 서버가 꺼졌습니다. 다시 실행하세요.");
-			verifications.save(interrupted);
+		Set<String> alive = instance.alive();
+		for (Verification running : verifications.findByStatusInOrderById(Status.IN_PROGRESS)) {
+			if (!alive.contains(running.getInstanceId())) {
+				running.finish(Status.FAILED, "검증 중에 서버가 꺼졌습니다. 다시 실행하세요.");
+				verifications.save(running);
+			}
 		}
 	}
 
-	public synchronized Verification request(long suggestionId) {
+	public Verification request(long suggestionId) {
 		Suggestion suggestion = suggestions.get(suggestionId);
 		MonitoredQuery query = queries.get(suggestion.getQueryId());
 		if (suggestion.getType() == Suggestion.Type.CACHE) {
@@ -92,11 +108,24 @@ public class VerificationService {
 		if (rejected != null) {
 			throw ApiException.conflict("안전장치가 차단한 수정안입니다: " + rejected);
 		}
+		try (ClusterLock.Held turn = locks.tryAcquire(ClusterLock.Name.REQUEST, Duration.ofSeconds(5))) {
+			if (turn == null) {
+				throw ApiException.tooManyRequests("요청이 몰렸습니다. 잠시 뒤 다시 실행하세요.");
+			}
+			return accept(suggestion, query);
+		}
+	}
+
+	private Verification accept(Suggestion suggestion, MonitoredQuery query) {
+		long suggestionId = suggestion.getId();
 		Verification latest = verifications.findFirstBySuggestionIdOrderByIdDesc(suggestionId).orElse(null);
 		if (latest != null && Status.IN_PROGRESS.contains(latest.getStatus())) {
 			return latest;
 		}
-		Verification verification = verifications.save(new Verification(suggestionId));
+		if (verifications.countByStatusIn(Status.IN_PROGRESS) >= MAX_WAITING) {
+			throw ApiException.tooManyRequests("기다리는 검증이 " + MAX_WAITING + "개입니다. 끝난 뒤 다시 실행하세요.");
+		}
+		Verification verification = verifications.save(new Verification(suggestionId, instance.id()));
 		runner.submit(() -> run(verification.getId(), suggestion, query));
 		return verification;
 	}
@@ -106,10 +135,11 @@ public class VerificationService {
 	}
 
 	private void run(long id, Suggestion suggestion, MonitoredQuery query) {
-		Verification started = get(id);
-		started.start();
-		Verification verification = verifications.save(started);
-		runner.run(String.valueOf(id), () -> verify(verification, suggestion, query))
+		Verification verification = get(id);
+		runner.run(String.valueOf(id), () -> {
+			verification.start();
+			verifications.save(verification);
+		}, () -> verify(verification, suggestion, query))
 			.ifPresent(failure -> verification.finish(failure.skipped() ? Status.SKIPPED : Status.FAILED,
 					failure.message()));
 		verifications.save(verification);

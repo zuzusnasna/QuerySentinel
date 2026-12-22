@@ -1,6 +1,7 @@
 package com.querysentinel.judge;
 
 import com.querysentinel.common.ApiException;
+import com.querysentinel.common.ClusterLock;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.common.SqlDatabase;
 import com.querysentinel.measure.Measurement;
@@ -10,11 +11,11 @@ import com.querysentinel.measure.MeasurementRepository;
 import com.querysentinel.measure.QueryMeasurer;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.springframework.stereotype.Service;
@@ -43,12 +44,16 @@ public class CheckService {
 
 	private final String targetSchema;
 
-	/** 측정이 겹치면 서로 느려져 회귀처럼 보이므로 한 번에 하나만 잰다. */
-	private final ReentrantLock measuring = new ReentrantLock();
+	/** 화면에서 누른 점검이 차례를 기다리는 시간. 길면 요청이 쌓여 다른 화면까지 느려진다 */
+	private static final Duration MAX_WAIT = Duration.ofSeconds(20);
+
+	/** 측정이 겹치면 서로 느려져 회귀처럼 보이므로 모든 서버를 통틀어 한 번에 하나만 잰다. */
+	private final ClusterLock locks;
 
 	CheckService(QueryService queries, QueryMeasurer measurer, RegressionJudge judge,
 			MeasurementRepository measurements, CheckResultRepository checks, SqlDatabase targetDatabase,
-			QsProperties properties) {
+			ClusterLock locks, QsProperties properties) {
+		this.locks = locks;
 		this.queries = queries;
 		this.measurer = measurer;
 		this.judge = judge;
@@ -61,8 +66,7 @@ public class CheckService {
 	/** 모든 파라미터 세트를 재고 가장 느린 것을 돌려준다. 하나라도 실패하면 아무것도 저장하지 않는다. */
 	public Measurement measureBaseline(long queryId) {
 		MonitoredQuery query = queries.get(queryId);
-		measuring.lock();
-		try {
+		try (ClusterLock.Held turn = turn(MAX_WAIT)) {
 			List<Measurement> measured = IntStream.range(0, query.variants().size())
 				.mapToObj(variant -> measureOnce(query, variant, Kind.BASELINE))
 				.toList();
@@ -70,9 +74,6 @@ public class CheckService {
 		}
 		catch (MeasurementFailedException e) {
 			throw ApiException.conflict("기준을 측정하지 못했습니다: " + e.getMessage());
-		}
-		finally {
-			measuring.unlock();
 		}
 	}
 
@@ -82,26 +83,24 @@ public class CheckService {
 		if (baselines.isEmpty()) {
 			throw ApiException.conflict("기준 측정이 없습니다. 먼저 기준을 측정하세요.");
 		}
-		measuring.lock();
-		try {
+		try (ClusterLock.Held turn = turn(MAX_WAIT)) {
 			return check(query, baselines);
-		}
-		finally {
-			measuring.unlock();
 		}
 	}
 
 	/** 기준이 있는 쿼리만 점검한다. 하나가 실행에 실패해도 나머지는 계속 점검한다. */
 	public List<CheckResult> checkAll() {
-		if (!measuring.tryLock()) {
-			throw ApiException.conflict("다른 점검이 진행 중입니다. 끝난 뒤 다시 실행하세요.");
-		}
-		try {
+		try (ClusterLock.Held turn = turn(Duration.ZERO)) {
 			return checkEach();
 		}
-		finally {
-			measuring.unlock();
+	}
+
+	private ClusterLock.Held turn(Duration wait) {
+		ClusterLock.Held turn = locks.tryAcquire(ClusterLock.Name.CHECK, wait);
+		if (turn == null) {
+			throw ApiException.conflict("다른 점검이 진행 중입니다. 끝난 뒤 다시 실행하세요.");
 		}
+		return turn;
 	}
 
 	private List<CheckResult> checkEach() {

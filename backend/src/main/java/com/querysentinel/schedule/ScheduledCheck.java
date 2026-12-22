@@ -23,44 +23,66 @@ class ScheduledCheck {
 
 	private static final Logger log = LoggerFactory.getLogger(ScheduledCheck.class);
 
+	private static final String OUTAGE = "정기 점검을 하지 못했습니다. DB에 연결할 수 있는지 확인하세요. 복구될 때까지 다시 알리지 않습니다.";
+
+	private static final String RECOVERED = "정기 점검을 다시 할 수 있게 됐습니다.";
+
 	private final QueryService queries;
 
 	private final CheckService checkService;
+
+	private final ScheduleState state;
 
 	private final AlertState alertState;
 
 	private final AlertSender alerts;
 
-	/** 지난 정기 점검에서 시간만 느려져 경고가 된 쿼리. 한 번 더 나와야 알린다 */
-	private Set<Long> slowLastTime = Set.of();
+	/** 도구 DB가 끊겨 점검을 못 한다고 알린 상태인지 */
+	private boolean toolOutageAlerted;
 
-	/** 점검을 못 한다고 알린 상태인지 */
-	private boolean outageAlerted;
-
-	ScheduledCheck(QueryService queries, CheckService checkService, AlertState alertState, AlertSender alerts) {
+	ScheduledCheck(QueryService queries, CheckService checkService, ScheduleState state, AlertState alertState, AlertSender alerts) {
 		this.queries = queries;
 		this.checkService = checkService;
+		this.state = state;
 		this.alertState = alertState;
 		this.alerts = alerts;
 	}
 
 	@Scheduled(cron = "${querysentinel.schedule.check-cron}", zone = "Asia/Seoul")
 	synchronized void run() {
+		boolean mine;
+		try {
+			mine = state.claim();
+			toolOutageAlerted = toolOutageAlerted && !alerts.send(RECOVERED);
+		}
+		catch (DataAccessException e) {
+			// 알렸다는 사실도 저장할 수 없으므로 서버마다 한 번씩 알린다
+			log.error("도구 DB에 연결하지 못해 정기 점검을 하지 못했습니다", e);
+			toolOutageAlerted = toolOutageAlerted || alerts.send(OUTAGE);
+			return;
+		}
+		if (!mine) {
+			return;
+		}
 		try {
 			List<CheckResult> results = checkService.checkAll();
-			if (outageAlerted && alerts.send("정기 점검을 다시 할 수 있게 됐습니다.")) {
-				outageAlerted = false;
+			if (state.outageAlerted() && alerts.send(RECOVERED)) {
+				state.outageAlerted(false);
 			}
 			alertChanges(results);
 		}
 		catch (ApiException e) {
 			log.warn("정기 점검을 건너뛰었습니다: {}", e.getMessage());
 		}
-		catch (DatabaseUnavailableException | DataAccessException e) {
+		catch (DatabaseUnavailableException e) {
 			log.error("정기 점검을 하지 못했습니다", e);
-			if (!outageAlerted) {
-				outageAlerted = alerts.send("정기 점검을 하지 못했습니다. DB에 연결할 수 있는지 확인하세요. 복구될 때까지 다시 알리지 않습니다.");
+			if (!state.outageAlerted() && alerts.send(OUTAGE)) {
+				state.outageAlerted(true);
 			}
+		}
+		catch (DataAccessException e) {
+			log.error("점검 결과를 저장하지 못했습니다", e);
+			toolOutageAlerted = toolOutageAlerted || alerts.send(OUTAGE);
 		}
 	}
 
@@ -69,17 +91,15 @@ class ScheduledCheck {
 		Map<Long, String> names = queries.findAll()
 			.stream()
 			.collect(Collectors.toMap(MonitoredQuery::getId, MonitoredQuery::getName));
-		Set<Long> slowOnce = results.stream()
-			.filter(ScheduledCheck::isMildSlowdown)
-			.map(CheckResult::getQueryId)
-			.filter(id -> !slowLastTime.contains(id))
-			.collect(Collectors.toSet());
-		slowLastTime = results.stream()
+		Set<Long> slowLastTime = state.slowLastTime();
+		Set<Long> slowNow = results.stream()
 			.filter(ScheduledCheck::isMildSlowdown)
 			.map(CheckResult::getQueryId)
 			.collect(Collectors.toSet());
+		state.slowLastTime(slowNow);
 		List<AlertSender.Change> changes = results.stream()
-			.filter(result -> !slowOnce.contains(result.getQueryId()))
+			// 시간만 느려진 경고는 한 번 더 나와야 알린다
+			.filter(result -> !slowNow.contains(result.getQueryId()) || slowLastTime.contains(result.getQueryId()))
 			.filter(result -> names.containsKey(result.getQueryId()))
 			.map(result -> new AlertSender.Change(result.getQueryId(), names.get(result.getQueryId()),
 					alerted.getOrDefault(result.getQueryId(), Status.OK), result.getStatus(), result.getReasons()))

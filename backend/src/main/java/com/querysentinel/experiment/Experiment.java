@@ -83,6 +83,9 @@ public class Experiment {
 
 	private LocalDateTime finishedAt;
 
+	/** 이 작업을 맡은 서버 */
+	private String instanceId;
+
 	static Experiment ddl(String ddl) {
 		Experiment experiment = new Experiment();
 		experiment.kind = Kind.DDL;
@@ -95,6 +98,10 @@ public class Experiment {
 		experiment.kind = Kind.GROWTH;
 		experiment.factor = factor;
 		return experiment;
+	}
+
+	void assignTo(String instanceId) {
+		this.instanceId = instanceId;
 	}
 
 	void start() {

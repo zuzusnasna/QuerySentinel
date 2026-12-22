@@ -1,6 +1,8 @@
 package com.querysentinel.experiment;
 
 import com.querysentinel.common.ApiException;
+import com.querysentinel.common.AppInstance;
+import com.querysentinel.common.ClusterLock;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.common.SqlDatabase;
 import com.querysentinel.experiment.Experiment.Kind;
@@ -16,14 +18,14 @@ import com.querysentinel.sandbox.SandboxRunner;
 import com.querysentinel.sandbox.SandboxSchema;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 /** 스키마 변경이나 데이터 증가를 복제한 임시 스키마에서 먼저 일으켜, 감시 쿼리들이 어떻게 되는지 잰다. */
@@ -42,6 +44,10 @@ class ExperimentService {
 
 	private final SandboxRunner runner;
 
+	private final ClusterLock locks;
+
+	private final AppInstance instance;
+
 	private final SandboxSchema sandbox;
 
 	private final ImpactProbe impactProbe;
@@ -57,13 +63,15 @@ class ExperimentService {
 	private final long maxGrownRows;
 
 	ExperimentService(ExperimentRepository experiments, QueryService queries, SchemaReader schemaReader,
-			SqlDatabase targetDatabase, SandboxRunner runner, SandboxSchema sandbox, ImpactProbe impactProbe,
+			SqlDatabase targetDatabase, ClusterLock locks, AppInstance instance, SandboxRunner runner, SandboxSchema sandbox, ImpactProbe impactProbe,
 			RowMultiplier rows, RegressionJudge regressionJudge, GrowthJudge growthJudge, QsProperties properties) {
 		this.experiments = experiments;
 		this.queries = queries;
 		this.schemaReader = schemaReader;
 		this.targetDatabase = targetDatabase;
 		this.runner = runner;
+		this.locks = locks;
+		this.instance = instance;
 		this.sandbox = sandbox;
 		this.impactProbe = impactProbe;
 		this.rows = rows;
@@ -73,11 +81,15 @@ class ExperimentService {
 		this.maxGrownRows = properties.growth().maxRows();
 	}
 
-	@EventListener(ApplicationReadyEvent.class)
+	/** 꺼진 서버가 맡았던 실험을 실패로 바꾼다. */
+	@Scheduled(fixedDelay = 30_000)
 	void recoverInterrupted() {
-		for (Experiment interrupted : experiments.findByStatusIn(Status.IN_PROGRESS)) {
-			interrupted.finish(Status.FAILED, "실험 중에 서버가 꺼졌습니다. 다시 실행하세요.");
-			experiments.save(interrupted);
+		Set<String> alive = instance.alive();
+		for (Experiment running : experiments.findByStatusIn(Status.IN_PROGRESS)) {
+			if (!alive.contains(running.getInstanceId())) {
+				running.finish(Status.FAILED, "실험 중에 서버가 꺼졌습니다. 다시 실행하세요.");
+				experiments.save(running);
+			}
 		}
 	}
 
@@ -120,16 +132,27 @@ class ExperimentService {
 
 	}
 
-	private synchronized Experiment start(Experiment requested, Body body) {
+	private Experiment start(Experiment requested, Body body) {
+		try (ClusterLock.Held turn = locks.tryAcquire(ClusterLock.Name.REQUEST, Duration.ofSeconds(5))) {
+			if (turn == null) {
+				throw ApiException.tooManyRequests("요청이 몰렸습니다. 잠시 뒤 다시 실행하세요.");
+			}
+			return accept(requested, body);
+		}
+	}
+
+	private Experiment accept(Experiment requested, Body body) {
 		if (!experiments.findByStatusIn(Status.IN_PROGRESS).isEmpty()) {
 			throw ApiException.conflict("다른 실험이 진행 중입니다. 끝난 뒤 다시 실행하세요.");
 		}
+		requested.assignTo(instance.id());
 		Experiment saved = experiments.save(requested);
 		runner.submit(() -> {
-			saved.start();
-			Experiment running = experiments.save(saved);
-			String key = key(running);
-			runner.run(key, () -> body.run(running))
+			Experiment running = get(saved.getId());
+			runner.run(key(running), () -> {
+				running.start();
+				experiments.save(running);
+			}, () -> body.run(running))
 				.ifPresent(failure -> running.finish(failure.skipped() ? Status.SKIPPED : Status.FAILED,
 						failure.message()));
 			experiments.save(running);

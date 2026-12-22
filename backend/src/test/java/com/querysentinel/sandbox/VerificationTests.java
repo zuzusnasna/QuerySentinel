@@ -23,7 +23,7 @@ class VerificationTests {
 			"100, 90, 110, 100, 90, 110, 1000, 10, DERIVED, NO_IMPROVEMENT" }) // 행 수를 믿을 수 없다
 	void improvementMustBeMoreThanNoise(double before, double beforeMin, double beforeMax, double after, double afterMin,
 			double afterMax, long beforeRows, long afterRows, String selectType, Status expected) {
-		Verification verification = new Verification(1L);
+		Verification verification = new Verification(1L, null);
 		verification.complete(measured(before, beforeMin, beforeMax, beforeRows, "SIMPLE"),
 				measured(after, afterMin, afterMax, afterRows, selectType), null);
 		assertThat(verification.getStatus()).isEqualTo(expected);

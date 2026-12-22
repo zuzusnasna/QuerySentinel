@@ -22,7 +22,12 @@ class Account {
 
 	private String username;
 
+	/** SSO 계정이면 null */
 	private String passwordHash;
+
+	private String ssoIssuer;
+
+	private String ssoSubject;
 
 	@Enumerated(EnumType.STRING)
 	private Role role;
@@ -43,6 +48,23 @@ class Account {
 		this.passwordHash = passwordHash;
 		this.role = role;
 		this.mustChangePassword = mustChangePassword;
+	}
+
+	static Account sso(String username, String issuer, String subject, Role role, boolean active) {
+		Account account = new Account(username, null, role, false);
+		account.ssoIssuer = issuer;
+		account.ssoSubject = subject;
+		account.active = active;
+		return account;
+	}
+
+	boolean isSso() {
+		return ssoSubject != null;
+	}
+
+	/** 처음 SSO로 들어와 관리자의 승인을 기다리는지 */
+	boolean isPending() {
+		return isSso() && !active && lastLoginAt == null && sessionVersion == 0;
 	}
 
 	void changePassword(String passwordHash, boolean mustChangePassword) {

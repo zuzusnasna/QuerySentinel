@@ -3,10 +3,14 @@ package com.querysentinel.security;
 import com.querysentinel.account.AccountFilter;
 import com.querysentinel.account.AccountService;
 import com.querysentinel.account.LoginLimiter;
+import com.querysentinel.account.SsoLogin;
 import com.querysentinel.audit.AuditFilter;
 import com.querysentinel.audit.AuditLog;
 import com.querysentinel.common.Problems;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -14,6 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.ExceptionTranslationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
@@ -24,13 +29,22 @@ import org.springframework.security.web.csrf.CsrfException;
 @Configuration
 class SecurityConfig {
 
+	private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
+
 	private static final String LOGIN = "POST /api/login";
 
+	private static final String SSO_LOGIN = "GET /api/sso/callback";
+
+	private static final int SIGNED_IN_SECONDS = 12 * 60 * 60;
+
+	private static final Set<String> SSO_REASONS = Set.of(SsoLogin.PENDING, SsoLogin.DISABLED);
+
 	@Bean
-	SecurityFilterChain filterChain(HttpSecurity http, LoginLimiter limiter, AccountService accounts, AuditLog audit)
+	SecurityFilterChain filterChain(HttpSecurity http, LoginLimiter limiter, AccountService accounts, AuditLog audit,
+			SsoLogin ssoLogin)
 			throws Exception {
 		return http
-			.authorizeHttpRequests(requests -> requests.requestMatchers("/api/session", "/api/login", "/api/logout")
+			.authorizeHttpRequests(requests -> requests.requestMatchers("/api/session", "/api/login", "/api/logout", "/api/sso/**", "/api/sso")
 				.permitAll()
 				.requestMatchers("/api/account/**")
 				.authenticated()
@@ -47,23 +61,45 @@ class SecurityConfig {
 				.anyRequest()
 				.permitAll())
 			.csrf(csrf -> csrf.spa())
+			// 거절한 요청을 기억해 두지 않는다. 기억하면 로그인하지 않은 요청마다 DB에 세션이 생긴다
+			.requestCache(cache -> cache.disable())
 			.headers(headers -> headers.contentSecurityPolicy(policy -> policy.policyDirectives(
 					"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; "
 							+ "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")))
 			.formLogin(login -> login.loginProcessingUrl("/api/login")
 				.successHandler((request, response, user) -> {
-					limiter.succeeded(user.getName());
+					limiter.succeeded(user.getName(), request.getRemoteAddr());
+					request.getSession().setMaxInactiveInterval(SIGNED_IN_SECONDS);
 					accounts.loggedIn(user.getName());
 					audit.record(user.getName(), LOGIN, null, HttpStatus.NO_CONTENT.value(), request.getRemoteAddr());
 					response.setStatus(HttpServletResponse.SC_NO_CONTENT);
 				})
 				.failureHandler((request, response, error) -> {
 					String username = request.getParameter("username") == null ? "" : request.getParameter("username");
-					limiter.failed(username);
+					limiter.failed(username, request.getRemoteAddr());
 					// 아이디 칸에 비밀번호를 잘못 넣는 일이 있어, 있는 계정일 때만 이름을 남긴다
 					audit.record(accounts.exists(username) ? username.strip().toLowerCase() : "(없는 계정)", LOGIN, null,
 							HttpStatus.UNAUTHORIZED.value(), request.getRemoteAddr());
 					Problems.write(response, HttpStatus.UNAUTHORIZED, "아이디나 비밀번호가 맞지 않습니다.");
+				}))
+			.oauth2Login(login -> login.loginPage("/")
+				.authorizationEndpoint(endpoint -> endpoint.baseUri("/api/sso/start"))
+				.redirectionEndpoint(endpoint -> endpoint.baseUri("/api/sso/callback"))
+				.userInfoEndpoint(endpoint -> endpoint.oidcUserService(ssoLogin))
+				.successHandler((request, response, user) -> {
+					request.getSession().setMaxInactiveInterval(SIGNED_IN_SECONDS);
+					accounts.loggedIn(user.getName());
+					audit.record(user.getName(), SSO_LOGIN, null, HttpStatus.NO_CONTENT.value(), request.getRemoteAddr());
+					response.sendRedirect("/");
+				})
+				.failureHandler((request, response, error) -> {
+					String code = error instanceof OAuth2AuthenticationException sso ? sso.getError().getErrorCode() : "";
+					String reason = SSO_REASONS.contains(code) ? code : "failed";
+					if (reason.equals("failed")) {
+						log.warn("SSO 로그인 실패: {}", error.getMessage());
+					}
+					audit.record("(SSO)", SSO_LOGIN, reason, HttpStatus.UNAUTHORIZED.value(), request.getRemoteAddr());
+					response.sendRedirect("/?sso=" + reason);
 				}))
 			.logout(logout -> logout.logoutUrl("/api/logout")
 				.logoutSuccessHandler((request, response, user) -> {

@@ -1,6 +1,7 @@
 package com.querysentinel;
 
 import java.nio.file.Path;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -30,6 +31,14 @@ final class MySqlContainers {
 	}
 
 	private MySqlContainers() {
+	}
+
+	static DataSourceProperties tool() {
+		DataSourceProperties properties = new DataSourceProperties();
+		properties.setUrl(TOOL.getJdbcUrl());
+		properties.setUsername(TOOL.getUsername());
+		properties.setPassword(TOOL.getPassword());
+		return properties;
 	}
 
 	static void register(DynamicPropertyRegistry registry) {

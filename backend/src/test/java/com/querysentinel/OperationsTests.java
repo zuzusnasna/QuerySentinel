@@ -16,6 +16,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.config.CronTask;
+import org.springframework.scheduling.config.ScheduledTask;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -48,14 +50,14 @@ class OperationsTests {
 		assertThat(get("/api/dataset/export").statusCode()).isEqualTo(401);
 		assertThat(get("/actuator/env").statusCode()).isIn(401, 403, 404);
 		assertThat(get("/actuator/health").statusCode()).isEqualTo(200);
-		assertThat(get("/api/session").body()).isEqualTo("{\"authenticated\":false,\"username\":null,\"role\":null,\"mustChangePassword\":false}");
+		assertThat(get("/api/session").body()).isEqualTo("{\"authenticated\":false,\"username\":null,\"role\":null,\"mustChangePassword\":false,\"sso\":false,\"ssoName\":null}");
 
 		assertThat(login("wrong-password").statusCode()).isEqualTo(401);
 		HttpResponse<String> loggedIn = login(MySqlContainers.PASSWORD);
 		assertThat(loggedIn.statusCode()).isEqualTo(204);
 		assertThat(loggedIn.headers().allValues("Set-Cookie")).anySatisfy(cookie -> assertThat(cookie)
-			.startsWith("JSESSIONID")
-			.contains("HttpOnly", "SameSite=Strict"));
+			.startsWith("SESSION")
+			.contains("HttpOnly", "SameSite=Lax"));
 		assertThat(get("/api/session").body()).contains("\"username\":\"admin\"", "\"role\":\"ADMIN\"");
 		assertThat(get("/api/queries").statusCode()).isEqualTo(200);
 
@@ -120,7 +122,16 @@ class OperationsTests {
 
 	@Test
 	void scheduleIsOffByDefaultExceptCleanup() {
-		assertThat(tasks.getScheduledTasks()).hasSize(1);
+		assertThat(cronTasks()).hasSize(1);
+	}
+
+	private List<CronTask> cronTasks() {
+		return tasks.getScheduledTasks()
+			.stream()
+			.map(ScheduledTask::getTask)
+			.filter(CronTask.class::isInstance)
+			.map(CronTask.class::cast)
+			.toList();
 	}
 
 	@Test
@@ -133,7 +144,7 @@ class OperationsTests {
 		long last = measurement(query, "CURRENT");
 		check(query, baseline, last);
 
-		tasks.getScheduledTasks().iterator().next().getTask().getRunnable().run();
+		cronTasks().getFirst().getRunnable().run();
 
 		assertThat(jdbc.sql("SELECT id FROM measurement WHERE query_id = ? ORDER BY id").param(query).query(Long.class).list())
 			.containsExactly(baseline, last);

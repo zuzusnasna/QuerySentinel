@@ -12,7 +12,9 @@ import com.querysentinel.common.ApiException;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 class AccountServiceTests {
@@ -49,6 +51,38 @@ class AccountServiceTests {
 		assertThat(service.current(session)).isPresent();
 		account.changePassword("other", false);
 		assertThat(service.current(session)).isEmpty();
+	}
+
+	@Test
+	void ssoAccountIsFoundBySubjectAndNeverMergedByName() {
+		Account local = new Account("kim", "hash", Role.ADMIN, false);
+		when(accounts.findByUsername("kim")).thenReturn(Optional.of(local));
+		when(accounts.save(any())).thenAnswer(call -> call.getArgument(0));
+
+		Account created = service.ssoAccount("https://idp", "subject-1", "Kim", null);
+		assertThat(created.getUsername()).isEqualTo("kim-2");
+		assertThat(created.isPending()).isTrue();
+		assertThat(created.getRole()).isEqualTo(Role.VIEWER);
+
+		when(accounts.findBySsoIssuerAndSsoSubject("https://idp", "subject-1")).thenReturn(Optional.of(created));
+		assertThat(service.ssoAccount("https://idp", "subject-1", "renamed", Role.EDITOR)).isSameAs(created);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "김철수, sso-user", "<b>Lee</b>, bleeb", "--root, root", "'', sso-user" })
+	void ssoNamesAreMadeSafe(String preferred, String expected) {
+		when(accounts.save(any())).thenAnswer(call -> call.getArgument(0));
+		assertThat(service.ssoAccount("https://idp", "s", preferred, Role.VIEWER).getUsername()).isEqualTo(expected);
+	}
+
+	@Test
+	void ssoAccountCannotUseAPassword() {
+		Account sso = Account.sso("lee", "https://idp", "s", Role.VIEWER, true);
+		when(accounts.findByUsername("lee")).thenReturn(Optional.of(sso));
+		when(accounts.findById(1L)).thenReturn(Optional.of(sso));
+		assertThatThrownBy(() -> service.loadUserByUsername("lee")).isInstanceOf(UsernameNotFoundException.class);
+		assertThatThrownBy(() -> service.resetPassword(1, PASSWORD)).isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> service.changeOwnPassword("lee", "", PASSWORD)).isInstanceOf(ApiException.class);
 	}
 
 	@ParameterizedTest

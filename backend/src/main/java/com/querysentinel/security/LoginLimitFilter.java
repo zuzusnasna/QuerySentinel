@@ -22,7 +22,8 @@ class LoginLimitFilter extends OncePerRequestFilter {
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
-		if (request.getRequestURI().equals("/api/login") && limiter.isBlocked(request.getParameter("username"))) {
+		if (request.getRequestURI().equals("/api/login") && limiter
+			.isBlocked(request.getParameter("username"), request.getRemoteAddr())) {
 			Problems.write(response, HttpStatus.TOO_MANY_REQUESTS, LoginLimiter.BLOCKED);
 			return;
 		}

@@ -1,6 +1,7 @@
 package com.querysentinel.judge;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -9,6 +10,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.querysentinel.common.ApiException;
+import com.querysentinel.common.ClusterLock;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.measure.MeasuredValues;
 import com.querysentinel.measure.Measurement;
@@ -35,17 +38,29 @@ class CheckServiceTests {
 	private final CheckResultRepository checks = mock();
 
 	private final QsProperties properties = new QsProperties(null, new QsProperties.Target(null, null, null, "sample"), null,
-			null, new QsProperties.Judge(1.5, 3.0, 5, 100), null, null);
+			null, new QsProperties.Judge(1.5, 3.0, 5, 100), null, null, null);
+
+	private final ClusterLock locks = mock();
 
 	private final CheckService service = new CheckService(queries, measurer, new RegressionJudge(properties),
-			measurements, checks, null, properties);
+			measurements, checks, null, locks, properties);
 
 	@BeforeEach
 	void baselineIs30ms() {
+		when(locks.tryAcquire(any(), any())).thenReturn(() -> {
+		});
 		when(queries.get(anyLong())).thenReturn(new MonitoredQuery("q", "SELECT ?", List.of(new QueryVariant(List.of(1), "SELECT 1"), new QueryVariant(List.of(2), "SELECT 2"))));
 		baselines(new Measurement(1L, Kind.BASELINE, values(30, 1000)));
 		when(measurements.save(any())).thenAnswer(call -> call.getArgument(0));
 		when(checks.save(any())).thenAnswer(call -> call.getArgument(0));
+	}
+
+	@Test
+	void doesNotMeasureWhileAnotherServerIsChecking() {
+		when(locks.tryAcquire(any(), any())).thenReturn(null);
+		assertThatThrownBy(() -> service.check(1)).isInstanceOf(ApiException.class);
+		assertThatThrownBy(service::checkAll).isInstanceOf(ApiException.class);
+		verify(measurer, times(0)).measure(any(), any(), any());
 	}
 
 	@Test

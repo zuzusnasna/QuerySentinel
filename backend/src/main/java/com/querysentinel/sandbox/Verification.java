@@ -80,7 +80,11 @@ public class Verification {
 
 	private LocalDateTime finishedAt;
 
-	Verification(Long suggestionId) {
+	/** 이 작업을 맡은 서버 */
+	private String instanceId;
+
+	Verification(Long suggestionId, String instanceId) {
+		this.instanceId = instanceId;
 		this.suggestionId = suggestionId;
 	}
 

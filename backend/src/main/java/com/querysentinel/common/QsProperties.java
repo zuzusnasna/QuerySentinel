@@ -4,7 +4,19 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("querysentinel")
 public record QsProperties(String password, Target target, Sandbox sandbox, Measure measure, Judge judge, Growth growth,
-		Schedule schedule) {
+		Schedule schedule, Sso sso) {
+
+	/**
+	 * OpenID Connect 로그인. issuer가 비어 있으면 쓰지 않는다.
+	 * @param defaultRole 처음 들어온 사람의 권한(VIEWER, EDITOR). 비어 있으면 관리자가 승인해야 쓸 수 있다
+	 */
+	public record Sso(String issuer, String clientId, String clientSecret, String name, String defaultRole) {
+
+		public boolean isEnabled() {
+			return issuer != null && !issuer.isBlank();
+		}
+
+	}
 
 	public record Target(String url, String username, String password, String schema) {
 	}
