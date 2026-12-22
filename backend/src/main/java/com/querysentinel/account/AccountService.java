@@ -88,8 +88,8 @@ public class AccountService implements UserDetailsService {
 		accounts.findByUsername(username).ifPresent(Account::loggedIn);
 	}
 
-	/** @param teamId 운영 권한만 고를 수 있다. null이면 볼 수 있는 모든 팀 */
-	List<Account> search(LoginUser actor, Long teamId, String text, boolean pending, String after) {
+	/** @param teamId 운영 권한만 고를 수 있다. null이면 볼 수 있는 모든 팀. @param pending 승인 대기만(true) 또는 빼고(false) */
+	List<Account> search(LoginUser actor, Long teamId, String text, Boolean pending, String after) {
 		String pattern = "%" + normalize(text).replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
 		return accounts.search(actor.isOperator() ? teamId : Long.valueOf(actor.getTeamId()), pattern, pending, after,
 				Limit.of(PAGE));

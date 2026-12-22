@@ -219,6 +219,16 @@ class TeamIsolationTests {
 		assertThat(send("admin", "GET", "/api/users?search=%25", null, 200)).isEmpty();
 		assertThat(send("admin", "GET", "/api/users?after=shop-admin", null, 200)).isEmpty();
 		assertThat(send("admin", "GET", "/api/users?pending=true", null, 200)).isEmpty();
+
+		jdbc.sql("""
+				INSERT INTO account (team_id, username, sso_issuer, sso_subject, role, active, must_change_password, session_version, created_at)
+				VALUES (1, 'shop-newcomer', 'https://idp', 'isolation', 'VIEWER', 0, 0, 0, NOW())""").update();
+		assertThat(send("admin", "GET", "/api/users?search=shop-&pending=true", null, 200)).singleElement()
+			.satisfies(user -> assertThat(user.get("username").asString()).isEqualTo("shop-newcomer"));
+		assertThat(send("admin", "GET", "/api/users?search=shop-&pending=false", null, 200)).singleElement()
+			.satisfies(user -> assertThat(user.get("username").asString()).isEqualTo("shop-admin"));
+		assertThat(send("admin", "GET", "/api/users?search=shop-", null, 200)).hasSize(2);
+		jdbc.sql("DELETE FROM account WHERE username = 'shop-newcomer'").update();
 	}
 
 	/** "메서드 주소" → 처리하는 메서드 */

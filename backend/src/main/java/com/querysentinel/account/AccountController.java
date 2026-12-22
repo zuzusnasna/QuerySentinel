@@ -73,7 +73,7 @@ class AccountController {
 	/** 아이디 순으로 50건씩 준다. @param after 앞 쪽의 마지막 아이디 */
 	@GetMapping("/api/users")
 	List<AccountResponse> list(@AuthenticationPrincipal LoginUser actor, @RequestParam(required = false) Long teamId,
-			@RequestParam(defaultValue = "") String search, @RequestParam(defaultValue = "false") boolean pending,
+			@RequestParam(defaultValue = "") String search, @RequestParam(required = false) Boolean pending,
 			@RequestParam(defaultValue = "") String after) {
 		Map<Long, String> names = teams.names();
 		return service.search(actor, teamId, search, pending, after)
