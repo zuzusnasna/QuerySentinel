@@ -142,13 +142,13 @@ function QueryTable({ queries }) {
           </table>
         </div>
       )}
-      <p className="muted">기준의 몇 배인지로 판정합니다. 실행 계획과 조회 행 수가 그대로이고 시간만 측정 오차 안에서 늘었으면 정상으로 봅니다.</p>
+      <p className="muted">기준의 몇 배인지로 판정하고, 시간 기준을 따로 정한 쿼리는 그 값으로 판정합니다. 실행 계획과 조회 행 수가 그대로이고 시간만 측정 오차 안에서 늘었으면 정상으로 봅니다.</p>
     </section>
   )
 }
 
 function QueryRow({ query }) {
-  const { id, name, state, reasons, timeRatio, rowsRatio, baselineMs, history, checkedAt } = query
+  const { id, name, state, reasons, timeRatio, rowsRatio, baselineMs, history, checkedAt, owner, mute } = query
   // 기준을 다시 잰 뒤에는 옛 기준으로 점검한 값을 결과로 보이지 않는다
   const latest = checkedAt ? history.at(-1) : null
   const { tone } = STATES[state]
@@ -158,6 +158,8 @@ function QueryRow({ query }) {
       <th scope="row">
         <Link className={`name ${tone}`} to={`/queries/${id}`}>{name}</Link>
         {reasons.map((reason) => <p key={reason} className="muted">{reason}</p>)}
+        {owner && <p className="muted">담당 {owner}</p>}
+        {mute && <p className="muted">{formatTime(mute.until)}까지 알림 끔</p>}
       </th>
       <td data-label="조회 행" className={mark(rowsRatio)}>{rowsRatio == null ? '-' : formatCount(latest?.rowsExamined)}</td>
       <td data-label="행 수 배율" className={mark(rowsRatio)}>{formatRatio(rowsRatio)}</td>

@@ -6,18 +6,19 @@ function csrfHeader() {
   return token ? { 'X-XSRF-TOKEN': decodeURIComponent(token.slice('XSRF-TOKEN='.length)) } : {}
 }
 
-/** 서버가 준 오류 설명(detail)을 메시지로 담아 던진다. body가 URLSearchParams면 폼으로 보낸다. */
+/** 서버가 준 오류 설명(detail)을 메시지로 담아 던진다. body가 URLSearchParams면 폼으로, Blob이면 그대로 보낸다. */
 async function request(method, path, body) {
-  const form = body instanceof URLSearchParams
+  const raw = body instanceof URLSearchParams || body instanceof Blob
   let response
   try {
     response = await fetch(`/api${path}`, {
       method,
       headers: {
-        ...(body === undefined || form ? {} : { 'Content-Type': 'application/json' }),
+        ...(body === undefined || raw ? {} : { 'Content-Type': 'application/json' }),
+        ...(body instanceof Blob && { 'Content-Type': 'application/octet-stream' }),
         ...(method === 'GET' ? {} : csrfHeader()),
       },
-      body: body === undefined || form ? body : JSON.stringify(body),
+      body: body === undefined || raw ? body : JSON.stringify(body),
     })
   } catch {
     throw new Error('백엔드에 연결할 수 없습니다. 서버가 켜져 있는지 확인하세요.')
@@ -64,6 +65,7 @@ export const api = {
   renameTeam: ({ id, name }) => request('PUT', `/teams/${id}`, { name }),
   connectTeam: ({ id, ...connection }) => request('PUT', `/teams/${id}/connection`, connection),
   setTeamAlert: ({ id, webhookUrl }) => request('PUT', `/teams/${id}/alert`, { webhookUrl }),
+  testTeamAlert: (id) => request('POST', `/teams/${id}/alert/test`),
   health: () => request('GET', '/health/dependencies'),
   summary: () => request('GET', '/dashboard/summary'),
   checkAll: () => request('POST', '/checks/run'),
@@ -71,6 +73,10 @@ export const api = {
   query: (id) => request('GET', `/queries/${id}`),
   register: (query) => request('POST', '/queries', query),
   remove: (id) => request('DELETE', `/queries/${id}`),
+  readSlowLog: (file) => request('POST', '/slow-log', file),
+  saveSettings: ({ id, ...settings }) => request('PUT', `/queries/${id}/settings`, settings),
+  mute: ({ id, days }) => request('PUT', `/queries/${id}/mute`, { days }),
+  unmute: (id) => request('DELETE', `/queries/${id}/mute`),
   baseline: (id) => request('POST', `/queries/${id}/baseline`),
   check: (id) => request('POST', `/queries/${id}/check`),
   comparison: (id) => request('GET', `/queries/${id}/comparison`),
@@ -79,6 +85,7 @@ export const api = {
   generateSuggestions: (id) => request('POST', `/queries/${id}/suggestions`),
   indexes: () => request('GET', '/schema/indexes'),
   verify: (suggestionId) => request('POST', `/suggestions/${suggestionId}/verify`),
+  measureApplied: (suggestionId) => request('POST', `/suggestions/${suggestionId}/applied`),
   experiments: (kind) => request('GET', `/experiments?kind=${kind}`),
   tryDdl: (ddl) => request('POST', '/experiments/ddl', { ddl }),
   tryGrowth: (factor) => request('POST', '/experiments/growth', { factor }),

@@ -16,6 +16,7 @@ const IndexesPage = lazy(() => import('./pages/IndexesPage.jsx'))
 const QueriesPage = lazy(() => import('./pages/QueriesPage.jsx'))
 const QueryDetailPage = lazy(() => import('./pages/QueryDetailPage.jsx'))
 const SimulatePage = lazy(() => import('./pages/SimulatePage.jsx'))
+const SlowLogPage = lazy(() => import('./pages/SlowLogPage.jsx'))
 const TeamsPage = lazy(() => import('./pages/TeamsPage.jsx'))
 const UsersPage = lazy(() => import('./pages/UsersPage.jsx'))
 
@@ -80,6 +81,7 @@ export default function App() {
             {mustChangePassword ? <AccountPage session={session.data} /> : <Routes>
               <Route path="/" element={<DashboardPage />} />
               <Route path="/queries" element={<QueriesPage />} />
+              <Route path="/queries/import" element={role === 'VIEWER' ? <p className="empty">쿼리를 등록할 권한이 없습니다. <Link to="/queries">쿼리 관리로 가기</Link></p> : <SlowLogPage />} />
               <Route path="/queries/:id" element={<QueryDetailPage />} />
               <Route path="/indexes" element={<IndexesPage />} />
               <Route path="/simulate" element={<SimulatePage />} />

@@ -125,6 +125,13 @@ pre .string { color: var(--link); }
 .code-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 4px 14px; font-weight: 700; background: var(--tint); border-bottom: 1px solid var(--line); }
 .sql-line { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 summary { cursor: pointer; width: fit-content; padding-block: 8px; font-size: 16px; }
+.import, .mute { display: flex; flex-direction: column; gap: 18px; }
+.mute { gap: 8px; }
+.mute select { width: auto; }
+.pick { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+fieldset { margin: 14px 0 0; padding: 0; border: 0; }
+::file-selector-button { font: inherit; font-size: 16px; }
+input[type='checkbox'] { flex: none; width: 22px; min-height: 22px; height: 22px; margin: 2px 0; accent-color: var(--ink); }
 details[open] > summary { margin-bottom: 8px; }
 
 button, .button {

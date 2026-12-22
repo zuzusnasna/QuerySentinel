@@ -56,11 +56,13 @@ function CreateForm() {
 function TeamTable({ teams }) {
   const [editing, setEditing] = useState(null)
   const [saved, setSaved] = useState(null)
+  const test = useAction(api.testTeamAlert, { onSuccess: () => setSaved('시험 알림을 보냈습니다. 받는 곳에서 확인하세요.') })
   const team = teams.find(({ id }) => id === editing?.id)
   const Form = editing && FORMS[editing.form]
 
   function open(id, form) {
     setSaved(null)
+    test.reset()
     setEditing({ id, form })
   }
 
@@ -98,6 +100,8 @@ function TeamTable({ teams }) {
                         <button type="button" className="small" aria-label={`${name} 알림 설정`} onClick={() => open(id, 'alert')}>알림 설정</button>
                       </>
                     )}
+                    {(isDefault || alertSet) && <button type="button" className="small" aria-label={`${name} 시험 알림 보내기`} disabled={test.isPending}
+                      onClick={() => { setSaved(null); test.mutate(id) }}>시험 알림</button>}
                   </div>
                 </td>
               </tr>
@@ -105,6 +109,7 @@ function TeamTable({ teams }) {
           </tbody>
         </table>
       </div>
+      <ErrorMessage error={test.error} />
       {saved && <p role="status">{saved}</p>}
       {team && <Form key={`${team.id} ${editing.form}`} team={team} onSaved={finish} onClose={() => setEditing(null)} />}
     </>

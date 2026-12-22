@@ -9,8 +9,10 @@ import { isInProgress } from '../api/verification.js'
 import CodeBlock from '../components/CodeBlock.jsx'
 import CopyButton from '../components/CopyButton.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
+import MuteControl from '../components/MuteControl.jsx'
 import PlanComparison from '../components/PlanComparison.jsx'
 import PlanTable from '../components/PlanTable.jsx'
+import QuerySettings from '../components/QuerySettings.jsx'
 import ResultTable from '../components/ResultTable.jsx'
 import SuggestionCard from '../components/SuggestionCard.jsx'
 import TrendChart from '../components/TrendChart.jsx'
@@ -42,7 +44,7 @@ export default function QueryDetailPage() {
 
   const data = comparison.data
   const state = !data.baseline ? 'NO_BASELINE' : (data.check?.status ?? 'NOT_CHECKED')
-  const verified = suggestions.data?.find(({ verification }) => verification?.status === 'VERIFIED')?.verification
+  const verified = suggestions.data?.find(({ verification, superseded }) => !superseded && verification?.status === 'VERIFIED')?.verification
   const busy = check.isPending || baseline.isPending
 
   function measureBaseline() {
@@ -71,9 +73,10 @@ export default function QueryDetailPage() {
         </div>
       </header>
       <ErrorMessage error={check.error ?? baseline.error} />
-      <Verdict data={data} state={state} verified={verified} />
+      <Verdict id={id} data={data} state={state} verified={verified} />
       {data.baseline && <Suggestions id={id} suggestions={suggestions} />}
       <CodeBlock label="감시 중인 쿼리" code={data.sql} />
+      <QuerySettings query={query.data} />
       <VariantTable variants={data.check?.variants} />
       <Plans data={data} />
 
@@ -88,7 +91,7 @@ export default function QueryDetailPage() {
   )
 }
 
-function Verdict({ data, state, verified }) {
+function Verdict({ id, data, state, verified }) {
   const { baseline, current, check, missingIndexes } = data
   const { tone, label } = STATES[state]
   if (!baseline) {
@@ -115,6 +118,7 @@ function Verdict({ data, state, verified }) {
             ))}
           </dd>
         </div>
+        {(data.mute || state === 'WARN' || state === 'FAIL') && <div><dt>알림</dt><dd><MuteControl id={id} mute={data.mute} /></dd></div>}
         <div>
           <dt>측정</dt>
           <dd>기준 {formatTime(baseline.measuredAt)}{check && `, 점검 ${formatTime(check.checkedAt)}`}. {baseline.sampleCount}회 실행의 중앙값입니다.{verified && ' 수정안은 샌드박스에서 잰 값입니다.'}</dd>

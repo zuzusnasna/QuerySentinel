@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client.js'
+import { registerWithBaseline } from '../api/register.js'
 import { useAction } from '../api/useAction.js'
 import { useCanEdit } from '../api/useSession.js'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
@@ -18,6 +19,7 @@ export default function QueriesPage() {
         <div className="guide">
           <h1>감시할 쿼리를 등록하세요</h1>
           <p>등록하면 바로 기준을 측정합니다. 지금이 정상 상태일 때 등록하세요.</p>
+          <p>어떤 쿼리를 등록할지 모르면 <Link to="/queries/import">슬로우 쿼리 로그에서 가져오세요</Link>.</p>
           <p>애플리케이션의 쿼리를 그대로 붙여 넣고, <code>?</code> 자리에 넣을 값을 순서대로 적습니다. SELECT 하나만 받습니다.</p>
           <p>값에 따라 느려질 수 있는 쿼리는 여러 줄로 적으세요. 점검할 때마다 모두 재고 가장 나쁜 결과로 판정합니다.</p>
         </div>
@@ -43,7 +45,7 @@ export default function QueriesPage() {
               <tbody>
                 {queries.data.map((query) => (
                   <tr key={query.id}>
-                    <td data-label="이름"><Link className="name" to={`/queries/${query.id}`}>{query.name}</Link></td>
+                    <td data-label="이름"><div><Link className="name" to={`/queries/${query.id}`}>{query.name}</Link>{query.owner && <p className="muted">담당 {query.owner}</p>}</div></td>
                     <td data-label="SQL"><div><code className="sql-line">{query.sql}</code>{query.variantCount > 1 && <p className="muted">파라미터 {query.variantCount}세트</p>}</div></td>
                     <td data-label="등록" className="nowrap">{formatTime(query.createdAt)}</td>
                     <td>
@@ -90,12 +92,8 @@ function RegisterForm() {
   const register = useAction(
     async ({ name, sql, params }) => {
       const [first, ...more] = parseSets(params)
-      const query = await api.register({ name, sql, params: first, moreParams: more })
-      try {
-        await api.baseline(query.id)
-      } catch (error) {
-        throw new Error(`등록했지만 기준을 재지 못했습니다. ${error.message}`, { cause: error })
-      }
+      const { query, error } = await registerWithBaseline({ name, sql, params: first, moreParams: more })
+      if (error) throw error
       return query
     },
     { onSuccess: () => setForm({ name: '', sql: '', params: '' }) },

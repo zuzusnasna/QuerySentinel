@@ -3,6 +3,7 @@ import { useAction } from '../api/useAction.js'
 import { useCanEdit } from '../api/useSession.js'
 import { isInProgress } from '../api/verification.js'
 import { formatImprovement } from '../format.js'
+import AppliedEffect from './AppliedEffect.jsx'
 import CodeBlock from './CodeBlock.jsx'
 import { ErrorMessage } from './Feedback.jsx'
 import ImpactTable from './ImpactTable.jsx'
@@ -19,6 +20,7 @@ export default function SuggestionCard({ suggestion }) {
   const running = verify.isPending || isInProgress(verification)
   const canEdit = useCanEdit()
   const rejected = suggestion.guardStatus === 'REJECTED'
+  const usable = type !== 'CACHE' && !rejected
 
   return (
     <article className="suggestion">
@@ -26,6 +28,7 @@ export default function SuggestionCard({ suggestion }) {
         <h3>{suggestionTitle(suggestion)}</h3>
         {verification && !running && <Badge {...RESULTS[verification.status]} />}
       </header>
+      {suggestion.superseded && <p className="muted">적용 기록이 있어 남겨 둔 이전 수정안입니다. 그 뒤 다시 분석했습니다.</p>}
       <p className="prose">{suggestion.rationale}</p>
       {ddl && <CodeBlock label="실행할 DDL" code={`${ddl};`} />}
       {rewrittenSql && <CodeBlock label="바꿀 쿼리" code={`${rewrittenSql};`} />}
@@ -37,7 +40,7 @@ export default function SuggestionCard({ suggestion }) {
       </details>
 
       {rejected && <p className="notice fail">안전장치가 차단했습니다: {suggestion.guardReason}</p>}
-      {canEdit && type !== 'CACHE' && !rejected && (
+      {canEdit && usable && !suggestion.superseded && (
         <div className="row start">
           <button type="button" className={verification ? undefined : 'primary'} onClick={() => verify.mutate()} disabled={running}>
             {running ? '샌드박스에서 검증 중' : verification ? '다시 검증' : '샌드박스에서 검증'}
@@ -50,6 +53,7 @@ export default function SuggestionCard({ suggestion }) {
       {running && <div className="progress" />}
       <ErrorMessage error={verify.error} />
       {verification && !running && <Verification verification={verification} />}
+      {usable && !running && <AppliedEffect suggestion={suggestion} />}
     </article>
   )
 }
