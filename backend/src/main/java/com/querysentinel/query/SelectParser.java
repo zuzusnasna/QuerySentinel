@@ -1,0 +1,71 @@
+package com.querysentinel.query;
+
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+import net.sf.jsqlparser.JSQLParserException;
+import net.sf.jsqlparser.parser.CCJSqlParserUtil;
+import net.sf.jsqlparser.statement.Statement;
+import net.sf.jsqlparser.statement.select.Select;
+import net.sf.jsqlparser.util.TablesNamesFinder;
+
+/** 실행해도 되는 단일 SELECT인지 검사하고 구문 트리로 바꾼다. DB에 보내는 모든 쿼리는 여기를 거친다. */
+public final class SelectParser {
+
+	private static final Pattern COMMENT = Pattern.compile("/\\*|\\*/|--|#");
+
+	private static final Pattern FORBIDDEN = Pattern.compile(
+			"\\b(INTO|LOCK\\s+IN\\s+SHARE\\s+MODE|FOR\\s+(UPDATE|SHARE))\\b"
+					+ "|\\b(SLEEP|BENCHMARK|GET_LOCK|RELEASE_LOCK|RELEASE_ALL_LOCKS|LOAD_FILE)\\s*\\(|@",
+			Pattern.CASE_INSENSITIVE);
+
+	private SelectParser() {
+	}
+
+	public record Parsed(String sql, Select select, Set<String> tables) {
+	}
+
+	public static Parsed parse(String input) {
+		String sql = input.strip();
+		if (sql.endsWith(";")) {
+			sql = sql.substring(0, sql.length() - 1).stripTrailing();
+		}
+		String masked = SqlText.maskLiterals(sql);
+		if (masked.contains(";")) {
+			throw new InvalidSqlException("한 번에 하나의 문장만 쓸 수 있습니다.");
+		}
+		if (COMMENT.matcher(masked).find()) {
+			throw new InvalidSqlException("주석(/* */, --, #)은 쓸 수 없습니다.");
+		}
+		var forbidden = FORBIDDEN.matcher(masked);
+		if (forbidden.find()) {
+			throw new InvalidSqlException("허용하지 않는 구문입니다: " + forbidden.group().strip());
+		}
+		sql = SqlText.normalizeQuotes(sql);
+		if (!(parseStatement(sql) instanceof Select select)) {
+			throw new InvalidSqlException("SELECT 문만 등록할 수 있습니다.");
+		}
+		Set<String> tables = new TreeSet<>();
+		for (String name : new TablesNamesFinder<Void>().getTables((Statement) select)) {
+			if (name.contains(".")) {
+				throw new InvalidSqlException("테이블 이름에 스키마를 붙일 수 없습니다: " + name);
+			}
+			tables.add(name.replace("`", "").toLowerCase(Locale.ROOT));
+		}
+		if (tables.isEmpty()) {
+			throw new InvalidSqlException("테이블을 조회하는 SELECT만 등록할 수 있습니다.");
+		}
+		return new Parsed(sql, select, tables);
+	}
+
+	private static Statement parseStatement(String sql) {
+		try {
+			return CCJSqlParserUtil.parse(sql);
+		}
+		catch (JSQLParserException e) {
+			throw new InvalidSqlException("SQL을 해석할 수 없습니다. 문법을 확인하세요.");
+		}
+	}
+
+}

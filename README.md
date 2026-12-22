@@ -5,7 +5,7 @@ PR/CI 단계에서 **쿼리 성능 회귀를 자동으로 잡고, 고치는 방�
 기존 도구는 "쿼리가 느려졌다"까지만 알려줍니다. QuerySentinel은 아래까지 알려주는 것을 목표로 합니다.
 
 - **왜** 느려졌는지 (실행 계획 전후 비교)
-- **무엇으로** 고칠지 (실행 가능한 DDL/쿼리 수정안, 로컬 LLM이 생성)
+- **무엇으로** 고칠지 (실행 가능한 DDL/쿼리 수정안. 지금은 `EXPLAIN` 기반 규칙이 만들고, 로컬 LLM은 아직 연결하지 않음)
 - 고치면 **실제로 얼마나** 빨라지는지 (샌드박스 DB에 적용해 재측정한 실측값)
 
 > 의도와 범위의 상세 내용은 [docs/intent/query-regression-platform.md](docs/intent/query-regression-platform.md)를 봅니다.
@@ -21,7 +21,7 @@ PR/CI 단계에서 **쿼리 성능 회귀를 자동으로 잡고, 고치는 방�
         ↓
 4. 대시보드 첫 화면: 전체 쿼리 상태 요약 → 느려진 쿼리를 눌러 전후 비교
         ↓
-5. 로컬 LLM이 근거(EXPLAIN)와 함께 구체적인 수정안 생성
+5. 규칙 엔진이 근거(EXPLAIN)와 함께 구체적인 수정안 생성
         ↓
 6. 수정안을 샌드박스 DB에 적용 → 재측정 → 실측 개선 폭 표시
 ```
@@ -29,7 +29,8 @@ PR/CI 단계에서 **쿼리 성능 회귀를 자동으로 잡고, 고치는 방�
 수정안은 자동으로 적용하지 않고, 근거와 함께 사람에게 보여줍니다.
 
 - 인덱스 추가, 쿼리 재작성: 샌드박스에서 실측 검증합니다.
-- Redis 캐싱: `EXPLAIN` 재측정으로 효과를 검증할 수 없으므로, 1차에서는 근거 기반 설명으로만 제시합니다.
+- 재작성은 원래 쿼리와 같은 행을 돌려주는지도 비교하고, 다르면 실패로 표시합니다(행 순서는 비교하지 않음).
+- Redis 캐싱: 인덱스나 재작성으로 읽는 행을 줄일 수 없을 때만 제안합니다. `EXPLAIN` 재측정으로 효과를 검증할 수 없으므로, 1차에서는 근거 기반 설명으로만 제시합니다.
 
 ## 1차 완성 기준
 
@@ -49,19 +50,20 @@ PR/CI 단계에서 **쿼리 성능 회귀를 자동으로 잡고, 고치는 방�
 - Backend: Spring Boot 4.0.9, Java 21, Gradle
 - Frontend: React 19, Vite
 - Database: MySQL 8.4 (도구 DB와 샌드박스 DB를 분리)
-- ORM: Spring Data JPA / Hibernate
-- Local LLM: Ollama (모델은 미정)
+- ORM: Spring Data JPA / Hibernate, 스키마 관리: Flyway
+- Local LLM: Ollama (백엔드에는 아직 연결하지 않음. 평가와 학습 데이터는 `ml/`)
 - Container: Docker Compose
 
 ## Project Structure
 
 ```text
 QuerySentinel/
-├── backend/                 # Spring Boot (측정·비교·판정·LLM 연동 API)
+├── backend/                 # Spring Boot (측정·판정·수정안·샌드박스 검증 API)
 ├── frontend/                # React + Vite (대시보드)
-├── sample-app/              # 검증 대상 샘플 앱 (인덱스를 지우는 데모용)
+├── sample-app/              # 감시 대상 샘플 스키마·데이터·쿼리, 인덱스 삭제/복구 스크립트
 ├── docker/
-│   └── docker-compose.yml   # 도구 MySQL, 샌드박스 MySQL, Ollama(선택)
+│   ├── docker-compose.yml   # 도구 MySQL, 샌드박스 MySQL, Ollama(선택)
+│   └── sandbox-init/        # 대상·샌드박스 계정 권한과 샘플 데이터 초기화
 ├── docs/
 │   └── intent/              # 확정된 의도와 범위
 ├── .env.example             # 환경변수 예시
@@ -71,15 +73,25 @@ QuerySentinel/
 ## 아키텍처
 
 ```text
- sample-app ──(쿼리)──▶ backend ──▶ 도구 MySQL (:3308)   쿼리·측정 결과·수정안 이력
-                          │
-                          ├──────▶ 샌드박스 MySQL (:3309) 수정안 적용·재측정 (도구 DB와 분리)
-                          │
-                          └──────▶ Ollama (:11434)        수정안 생성 (로컬 LLM)
- frontend ◀──(REST)────── backend
+ frontend ──(REST)──▶ backend ──▶ 도구 MySQL (:3308)            쿼리·측정·판정·수정안·검증 이력
+                         │
+                         ├─qs_target──▶ MySQL (:3309) sample       감시 대상 (읽기 전용)
+                         │
+                         └─qs_sandbox─▶ MySQL (:3309) sandbox_*    검증마다 만들고 지우는 임시 스키마
 ```
 
-샌드박스 DB를 분리한 이유는 LLM이 낸 수정안(인덱스 추가 등)이 도구 자신의 데이터에 영향을 주지 못하게 하기 위해서입니다.
+- `qs_target`은 `sample`을 읽기만 합니다. `qs_sandbox`는 `sample`을 읽고 `sandbox_*`에만 쓸 수 있습니다. 수정안이 대상 스키마를 바꾸는 경로는 권한에서 막혀 있습니다.
+- 수정안은 실행 직전에 허용 목록 검사(`SuggestionGuard`)를 거칩니다. 원래 쿼리에 있는 테이블에 인덱스를 추가하는 문장 하나와 단일 `SELECT`만 통과합니다.
+- 인증이 없어서 백엔드는 `127.0.0.1`에서만 접속을 받습니다. 다른 PC에 열려면 인증을 먼저 붙여야 합니다.
+
+판정 기준과 측정 횟수는 `backend/src/main/resources/application.properties`의 `querysentinel.*`에서 바꿉니다.
+
+| 판정 | 기본 조건 (기준 측정 대비) |
+|---|---|
+| 실패 | 시간 또는 조회 행 수가 3배 이상, 접근 유형이 전체 스캔(`ALL`)으로 악화, 쿼리 실행 실패 |
+| 경고 | 시간 또는 조회 행 수가 1.5배 이상 |
+
+기준 시간이 5ms 미만이면 시간은 보지 않고, 현재 조회 행 수가 100행 미만이면 행 수는 보지 않습니다.
 
 ## 1. Prerequisites
 
@@ -112,6 +124,7 @@ Copy-Item .env.example .env
 | `MYSQL_PASSWORD` | Spring Boot가 쓰는 `qs_app` 계정 비밀번호 |
 | `SANDBOX_MYSQL_ROOT_PASSWORD` | 샌드박스 DB root 비밀번호 |
 | `SANDBOX_MYSQL_PASSWORD` | 샌드박스 DB `qs_sandbox` 계정 비밀번호 |
+| `TARGET_MYSQL_PASSWORD` | 감시 대상 `sample`을 읽는 `qs_target` 계정 비밀번호 |
 
 > MySQL 컨테이너를 처음 만들 때 `.env` 값으로 계정이 생성됩니다.
 > 이미 볼륨이 생긴 뒤에 비밀번호만 바꾸면 기존 DB 계정 비밀번호는 바뀌지 않습니다.
@@ -124,6 +137,10 @@ Copy-Item .env.example .env
 ```powershell
 docker compose -f docker/docker-compose.yml up -d
 ```
+
+샌드박스 DB는 처음 뜰 때 샘플 데이터(주문 20만 건, 주문 항목 40만 건)를 넣습니다. 끝나기 전에는 접속되지 않으며, 진행 상황은 `docker logs querysentinel-sandbox-mysql`로 봅니다.
+
+> `sandbox-init`이 생기기 전에 만든 샌드박스 볼륨이 있으면 계정과 데이터가 만들어지지 않습니다. 위의 `down -v`로 볼륨을 지우고 다시 만드세요.
 
 로컬 LLM(Ollama)까지 함께 띄울 때는 `--profile llm`을 붙입니다.
 
@@ -142,44 +159,30 @@ docker compose -f docker/docker-compose.yml ps
 | Host | `localhost` | `localhost` |
 | Port | `3308` | `3309` |
 | Database | `querysentinel` | `sample` |
-| User | `qs_app` | `qs_sandbox` |
-| Password | `.env`의 `MYSQL_PASSWORD` | `.env`의 `SANDBOX_MYSQL_PASSWORD` |
+| User | `qs_app` | `qs_target`(읽기), `qs_sandbox`(검증) |
+| Password | `.env`의 `MYSQL_PASSWORD` | `.env`의 `TARGET_MYSQL_PASSWORD`, `SANDBOX_MYSQL_PASSWORD` |
 
 컨테이너 내부 포트는 둘 다 `3306`이고, 로컬 PC에서는 위 포트로 접근합니다.
 
 ## 5. Backend 실행
 
-Backend는 도구 DB에 아래 설정으로 접속합니다.
+비밀번호는 루트의 `.env`에서 읽습니다. 같은 이름의 환경변수가 있으면 환경변수가 우선합니다.
 
-```properties
-spring.datasource.url=jdbc:mysql://localhost:3308/querysentinel
-spring.datasource.username=qs_app
-spring.datasource.password=${MYSQL_PASSWORD}
-server.port=8081
-```
-
-Backend 주소: `http://localhost:8081`
-
-### IntelliJ에서 실행하는 경우
-
-`backend/src/main/java/.../BackendApplication.java`를 열고 초록색 실행 버튼으로 실행합니다.
-Run Configuration의 **Environment variables**에 다음을 추가합니다.
-
-```text
-MYSQL_PASSWORD=본인의_.env와_동일한_비밀번호
-```
-
-> IntelliJ의 실행 버튼은 루트의 `.env`를 자동으로 읽지 않으므로 환경변수를 직접 등록해야 합니다.
-> 비밀번호는 GitHub에 커밋하지 않습니다.
-
-### Gradle로 실행하는 경우
+- IntelliJ: `backend/src/main/java/com/querysentinel/BackendApplication.java`를 실행합니다.
+- Gradle:
 
 ```powershell
 cd backend
 .\gradlew.bat bootRun
 ```
 
-Gradle 실행 시에도 `MYSQL_PASSWORD` 환경변수가 필요합니다.
+Backend 주소: `http://localhost:8081`
+
+테스트는 Docker가 켜져 있어야 합니다. 실제 MySQL 8.4 컨테이너를 따로 띄워 돌리므로 위에서 띄운 DB는 건드리지 않습니다.
+
+```powershell
+.\gradlew.bat test
+```
 
 ## 6. Frontend 실행
 
@@ -189,7 +192,9 @@ npm install
 npm run dev
 ```
 
-Vite 개발 서버: `http://localhost:5173`
+Vite 개발 서버: `http://localhost:5173` (`/api` 요청은 백엔드로 전달)
+
+테스트와 검사: `npm test`, `npm run lint`
 
 ## 7. 전체 실행 순서
 
@@ -202,10 +207,34 @@ Vite 개발 서버: `http://localhost:5173`
       ↓
 4. docker compose up -d (필요하면 --profile llm)
       ↓
-5. IntelliJ에서 MYSQL_PASSWORD 환경변수 등록 후 BackendApplication 실행
+5. BackendApplication 실행
       ↓
 6. frontend에서 npm install → npm run dev
 ```
+
+### 데모: 인덱스가 사라진 회귀 잡기
+
+백엔드와 프론트를 켠 뒤 프로젝트 루트에서 실행합니다.
+
+```powershell
+# 1. 샘플 쿼리 8개를 등록하고 기준을 측정
+node sample-app/register-queries.mjs
+
+# 2. 누군가 인덱스를 지운 상황을 재현
+docker exec querysentinel-sandbox-mysql sh /sample-app/apply.sh drop-index
+```
+
+3. `http://localhost:5173`에서 **전체 다시 점검** → "회원별 최근 주문"이 실패로 바뀝니다.
+4. 쿼리를 눌러 전후 비교를 보고 **수정안 만들기** → **샌드박스에서 검증**을 누릅니다.
+
+```powershell
+# 5. 원래대로
+docker exec querysentinel-sandbox-mysql sh /sample-app/apply.sh restore-index
+```
+
+나머지 샘플 쿼리는 회귀가 아니라 원래 느린 쿼리입니다. `DATE()` 함수, 형변환, 깊은 `OFFSET`, 전체 집계에 대한 재작성·인덱스·캐싱 수정안을 볼 수 있습니다.
+
+검증한 수정안은 `GET /api/dataset/export`에서 JSONL로 받습니다.
 
 ## 8. 포트 정리
 
@@ -232,13 +261,11 @@ spring.datasource.url=jdbc:mysql://localhost:3309/querysentinel?serverTimezone=A
 
 ```powershell
 docker exec -it querysentinel-mysql mysql -uqs_app -p querysentinel
-docker exec -it querysentinel-sandbox-mysql mysql -uqs_sandbox -p sample
+docker exec -it querysentinel-sandbox-mysql mysql -uqs_target -p sample
 ```
 
-비밀번호는 각각 `.env`의 `MYSQL_PASSWORD`, `SANDBOX_MYSQL_PASSWORD`와 같아야 합니다.
+비밀번호는 각각 `.env`의 `MYSQL_PASSWORD`, `TARGET_MYSQL_PASSWORD`와 같아야 합니다.
 
 ## 아직 정하지 않은 것
 
-- 검증 대상 쿼리를 어떻게 수집할지 (직접 등록 / 테스트 중 수집)
-- 로컬 LLM 모델 선택과 실행 방식 (Ollama는 임시 선택)
-- 기준(baseline)과 비교해 '경고'와 '실패'를 가르는 임계값
+- 로컬 LLM 모델 선택과 실행 방식 (Ollama는 임시 선택), 규칙 엔진과 LLM을 함께 쓰는 방식

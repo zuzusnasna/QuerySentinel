@@ -1,0 +1,39 @@
+[
+  {
+    "name": "회원별 최근 주문",
+    "sql": "SELECT id, order_no, total_amount, created_at FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 20",
+    "params": [1234]
+  },
+  {
+    "name": "이메일로 회원 찾기",
+    "sql": "SELECT id, name, created_at FROM users WHERE email = ?",
+    "params": ["user777@example.com"]
+  },
+  {
+    "name": "주문 상세 항목",
+    "sql": "SELECT p.name, oi.quantity, oi.unit_price FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ?",
+    "params": [5000]
+  },
+  {
+    "name": "카테고리별 상품 수",
+    "sql": "SELECT category, COUNT(*) AS cnt FROM products GROUP BY category"
+  },
+  {
+    "name": "일별 주문 수 (DATE 함수)",
+    "sql": "SELECT COUNT(*) AS cnt, SUM(total_amount) AS amount FROM orders WHERE DATE(created_at) = ?",
+    "params": ["2026-03-15"]
+  },
+  {
+    "name": "주문 번호 조회 (형변환)",
+    "sql": "SELECT id, status, total_amount FROM orders WHERE order_no = ?",
+    "params": [20260012345]
+  },
+  {
+    "name": "주문 목록 뒤쪽 페이지",
+    "sql": "SELECT id, order_no, status, total_amount FROM orders ORDER BY created_at DESC, id DESC LIMIT 20 OFFSET 150000"
+  },
+  {
+    "name": "인기 상품 상위 10개",
+    "sql": "SELECT product_id, SUM(quantity) AS sold FROM order_items GROUP BY product_id ORDER BY sold DESC, product_id LIMIT 10"
+  }
+]

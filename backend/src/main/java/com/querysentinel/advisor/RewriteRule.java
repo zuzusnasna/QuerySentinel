@@ -1,0 +1,133 @@
+package com.querysentinel.advisor;
+
+import com.querysentinel.advisor.Suggestion.Type;
+import com.querysentinel.measure.IndexInfo;
+import com.querysentinel.measure.TableInfo;
+import com.querysentinel.query.SelectParser;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import net.sf.jsqlparser.expression.Expression;
+import net.sf.jsqlparser.expression.LongValue;
+import net.sf.jsqlparser.schema.Column;
+import net.sf.jsqlparser.schema.Table;
+import net.sf.jsqlparser.statement.select.FromItem;
+import net.sf.jsqlparser.statement.select.Join;
+import net.sf.jsqlparser.statement.select.PlainSelect;
+import net.sf.jsqlparser.statement.select.SelectItem;
+
+/** 쿼리 재작성 규칙: 인덱스를 막는 조건 풀기, 깊은 OFFSET을 지연 조인으로 바꾸기. */
+final class RewriteRule {
+
+	private static final long DEEP_OFFSET = 10_000;
+
+	private RewriteRule() {
+	}
+
+	/** 조건을 풀고, 푼 뒤에도 맞는 인덱스가 없으면 필요한 인덱스를 함께 낸다. */
+	static Optional<Draft> unwrapConditions(AdvisorInput input) {
+		if (!(SelectParser.parse(input.sql()).select() instanceof PlainSelect select)) {
+			return Optional.empty();
+		}
+		List<TableInfo> tables = Stream
+			.concat(Stream.of(select.getFromItem()),
+					select.getJoins() == null ? Stream.empty() : select.getJoins().stream().map(Join::getFromItem))
+			.filter(Table.class::isInstance)
+			.map(item -> input.schema().get(QueryShapeAnalyzer.clean(((Table) item).getName())))
+			.filter(Objects::nonNull)
+			.toList();
+		List<String> changes = new ConditionRewriter(tables).rewrite(select);
+		if (changes.isEmpty()) {
+			return Optional.empty();
+		}
+		List<TableUsage> usages = QueryShapeAnalyzer.analyze(select, input.schema());
+		String ddl = usages.size() == 1
+				? supportingIndex(input.schema().get(usages.getFirst().table), usages.getFirst()).orElse(null) : null;
+		String rationale = String.join(" ", changes) + (ddl == null ? "" : " 바꾼 조건이 쓸 인덱스가 없어 함께 추가합니다.");
+		return Optional.of(new Draft("UNWRAP_CONDITION", Type.REWRITE, ddl, select.toString(), null, rationale,
+				IndexRule.expected(input.current())));
+	}
+
+	/** 바꾼 쿼리의 조건 컬럼으로 시작하는 인덱스가 하나도 없을 때만 새 인덱스를 낸다. */
+	private static Optional<String> supportingIndex(TableInfo table, TableUsage usage) {
+		boolean usable = table.indexes()
+			.stream()
+			.map(index -> index.columns().getFirst())
+			.anyMatch(first -> usage.equality.contains(first) || usage.range.contains(first));
+		return usable ? Optional.empty()
+				: IndexRule.candidate(table, usage, true).map(columns -> IndexDdl.create(table, columns));
+	}
+
+	/** {@code LIMIT n OFFSET 큰 값}: 기본 키만 먼저 건너뛰고, 필요한 행만 본문을 읽는다. */
+	static Optional<Draft> deferDeepOffset(AdvisorInput input) {
+		if (!(SelectParser.parse(input.sql()).select() instanceof PlainSelect select) || select.getJoins() != null
+				|| select.getGroupBy() != null || select.getDistinct() != null || select.getHaving() != null
+				|| select.getOrderByElements() == null || offset(select) < DEEP_OFFSET
+				|| !(select.getFromItem() instanceof Table from)) {
+			return Optional.empty();
+		}
+		TableInfo table = input.schema().get(QueryShapeAnalyzer.clean(from.getName()));
+		String key = table == null ? null : singleColumnPrimaryKey(table);
+		// 상위 SELECT 절이 단순 컬럼일 때만 이름이 겹치지 않고 의미가 같다
+		boolean plainColumns = select.getSelectItems().stream().map(SelectItem::getExpression).allMatch(RewriteRule::isPlain);
+		if (key == null || !plainColumns) {
+			return Optional.empty();
+		}
+		List<TableUsage> usages = QueryShapeAnalyzer.analyze(select, input.schema());
+		if (usages.size() != 1 || usages.getFirst().sort.isEmpty()) {
+			return Optional.empty();
+		}
+
+		String orderBy = select.getOrderByElements().stream().map(Object::toString).collect(Collectors.joining(", "));
+		String items = select.getSelectItems().stream().map(Object::toString).collect(Collectors.joining(", "));
+		String where = select.getWhere() == null ? "" : " WHERE " + select.getWhere();
+		FromItem source = select.getFromItem();
+		String rewritten = String.format(Locale.ROOT,
+				"SELECT %s FROM %s JOIN (SELECT `%s` FROM %s%s ORDER BY %s LIMIT %d OFFSET %d) AS qs_page USING (`%s`) ORDER BY %s",
+				items, source, key, source, where, orderBy, rowCount(select), offset(select), key, orderBy);
+
+		String ddl = usages.getFirst().sort.getFirst().column().equals(key) ? null
+				: IndexRule.candidate(table, usages.getFirst(), true)
+					.map(columns -> IndexDdl.create(table, columns))
+					.orElse(null);
+		return Optional.of(new Draft("DEFER_OFFSET", Type.REWRITE, ddl, rewritten, null,
+				String.format(Locale.ROOT,
+						"OFFSET %,d 때문에 버릴 행까지 모든 컬럼을 읽습니다. 기본 키만으로 먼저 건너뛴 뒤 필요한 %d행만 본문을 읽습니다. 다음 페이지만 넘기는 화면이라면 `WHERE %s > 마지막 값` 방식이 더 빠르지만 결과의 의미가 달라져 자동으로 제안하지 않습니다.",
+						offset(select), rowCount(select), key),
+				IndexRule.expected(input.current())));
+	}
+
+	private static boolean isPlain(Expression expression) {
+		return expression instanceof Column;
+	}
+
+	private static String singleColumnPrimaryKey(TableInfo table) {
+		return table.indexes()
+			.stream()
+			.filter(index -> index.name().equals("PRIMARY") && index.columns().size() == 1)
+			.map(IndexInfo::columns)
+			.map(List::getFirst)
+			.findFirst()
+			.orElse(null);
+	}
+
+	/** {@code LIMIT n OFFSET m}과 {@code LIMIT m, n}을 모두 읽는다. 상수가 아니면 0이다. */
+	private static long offset(PlainSelect select) {
+		if (select.getOffset() != null) {
+			return constant(select.getOffset().getOffset());
+		}
+		return select.getLimit() == null ? 0 : constant(select.getLimit().getOffset());
+	}
+
+	private static long rowCount(PlainSelect select) {
+		return select.getLimit() == null ? 0 : constant(select.getLimit().getRowCount());
+	}
+
+	private static long constant(Expression expression) {
+		return expression instanceof LongValue number ? number.getValue() : 0;
+	}
+
+}

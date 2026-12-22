@@ -1,0 +1,116 @@
+package com.querysentinel.advisor;
+
+import com.querysentinel.measure.PlanRow;
+import com.querysentinel.common.JsonColumn;
+import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Objects;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import tools.jackson.core.type.TypeReference;
+
+@Entity
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Suggestion {
+
+	public enum Type {
+
+		INDEX, REWRITE, CACHE
+
+	}
+
+	public enum GuardStatus {
+
+		PASSED, REJECTED
+
+	}
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	private Long queryId;
+
+	private String ruleCode;
+
+	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
+	private Type type;
+
+	@Column(columnDefinition = "longtext")
+	private String ddl;
+
+	@Column(columnDefinition = "longtext")
+	private String rewrittenSql;
+
+	@Column(columnDefinition = "longtext")
+	private String cacheGuide;
+
+	@Column(columnDefinition = "longtext")
+	private String rationale;
+
+	@Column(columnDefinition = "longtext")
+	private String expectedImprovement;
+
+	/** 수정안을 만들 때 본 EXPLAIN */
+	@Convert(converter = EvidenceColumn.class)
+	@Column(columnDefinition = "longtext")
+	private List<PlanRow> evidence;
+
+	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
+	private GuardStatus guardStatus;
+
+	@Column(columnDefinition = "longtext")
+	private String guardReason;
+
+	/** 더 새로운 분석에서 나오지 않은 지난 수정안 */
+	private boolean superseded;
+
+	private LocalDateTime createdAt = LocalDateTime.now();
+
+	Suggestion(Long queryId, Draft draft, List<PlanRow> evidence, String guardReason) {
+		this.queryId = queryId;
+		this.ruleCode = draft.ruleCode();
+		this.type = draft.type();
+		this.ddl = draft.ddl();
+		this.rewrittenSql = draft.rewrittenSql();
+		this.cacheGuide = draft.cacheGuide();
+		this.rationale = draft.rationale();
+		this.expectedImprovement = draft.expectedImprovement();
+		this.evidence = evidence;
+		this.guardStatus = guardReason == null ? GuardStatus.PASSED : GuardStatus.REJECTED;
+		this.guardReason = guardReason;
+	}
+
+	boolean isSameFix(Draft draft) {
+		return Objects.equals(ddl, draft.ddl()) && Objects.equals(rewrittenSql, draft.rewrittenSql())
+				&& Objects.equals(cacheGuide, draft.cacheGuide());
+	}
+
+	void supersede() {
+		this.superseded = true;
+	}
+
+	static class EvidenceColumn extends JsonColumn<List<PlanRow>> {
+
+		EvidenceColumn() {
+			super(new TypeReference<>() {
+			});
+		}
+
+	}
+
+}

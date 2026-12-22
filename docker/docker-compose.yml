@@ -1,4 +1,4 @@
-﻿services:
+services:
   # 도구 자체가 쓰는 DB (쿼리 목록, 측정 결과, 수정안 이력 저장)
   mysql:
     image: mysql:8.4
@@ -21,8 +21,8 @@
       retries: 10
       start_period: 30s
 
-  # 샌드박스 DB: 검증 대상 샘플 앱의 데이터가 들어가고, LLM이 낸 수정안(인덱스 추가 등)을
-  # 여기에 적용해 재측정한다. 도구 DB와 분리해 수정안이 도구 데이터에 영향을 주지 못하게 한다.
+  # 감시 대상(sample 스키마)과 샌드박스(sandbox_* 임시 스키마)가 함께 있는 인스턴스.
+  # 수정안은 임시 스키마에만 적용하고 재측정한다. 계정 권한은 sandbox-init에서 나눈다.
   sandbox-mysql:
     image: mysql:8.4
     container_name: querysentinel-sandbox-mysql
@@ -30,13 +30,15 @@
     environment:
       MYSQL_ROOT_PASSWORD: ${SANDBOX_MYSQL_ROOT_PASSWORD:?Set SANDBOX_MYSQL_ROOT_PASSWORD in .env}
       MYSQL_DATABASE: sample
-      MYSQL_USER: qs_sandbox
-      MYSQL_PASSWORD: ${SANDBOX_MYSQL_PASSWORD:?Set SANDBOX_MYSQL_PASSWORD in .env}
+      SANDBOX_MYSQL_PASSWORD: ${SANDBOX_MYSQL_PASSWORD:?Set SANDBOX_MYSQL_PASSWORD in .env}
+      TARGET_MYSQL_PASSWORD: ${TARGET_MYSQL_PASSWORD:?Set TARGET_MYSQL_PASSWORD in .env}
       TZ: Asia/Seoul
     ports:
       - "3309:3306"
     volumes:
       - querysentinel_sandbox_mysql_data:/var/lib/mysql
+      - ./sandbox-init:/docker-entrypoint-initdb.d:ro
+      - ../sample-app:/sample-app:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot --password=\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
       interval: 10s

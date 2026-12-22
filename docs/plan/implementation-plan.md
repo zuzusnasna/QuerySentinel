@@ -1,5 +1,13 @@
 # QuerySentinel 1차 완성 구현 계획
 
+> **진행 상황 (2026-12-22)**: M4(로컬 LLM)를 빼고 M0~M3, M5, M6을 구현했다. D1·D2·D4·D5는 추천안대로 정했다. 계획과 달라진 점은 아래와 같고, 나머지 본문은 처음 계획 그대로다.
+>
+> - 수정안은 LLM 대신 `advisor`의 규칙 엔진이 만든다. `suggestion`에는 `model`·`prompt`·`raw_response` 대신 `rule_code`가 있고, `statement`는 `ddl`과 `rewritten_sql`로 나눴다(재작성에 인덱스가 함께 필요한 경우가 있어서).
+> - 규칙 분석은 즉시 끝나므로 `POST /queries/{id}/suggestions`는 동기 응답이다. 검증만 비동기다.
+> - 측정은 `EXPLAIN FORMAT=JSON` 대신 표 형식과 `EXPLAIN ANALYZE`를 쓰고, 시간과 행 수는 `performance_schema`에서 읽는다. 측정 시점의 인덱스도 저장해 사라진 인덱스를 찾는다.
+> - 행 수 배율은 현재 조회 행 수가 100행 이상일 때만 본다(1행 → 3행 같은 변화를 실패로 보지 않기 위해).
+> - 샘플 쿼리는 `sample-app/register-queries.mjs`로 등록하고, 데모 순서는 README에 있다. 별도 API 계약·데모 문서는 만들지 않았다.
+
 ## Context
 
 QuerySentinel은 쿼리 성능 회귀를 잡고(정상/경고/실패), 로컬 LLM이 EXPLAIN 근거로 실행 가능한 수정안을 내며, 격리된 샌드박스 DB에서 적용·재측정해 실측 개선 폭을 보여주는 대시보드다. 현재 코드는 `BackendApplication` 한 개와 Vite 기본 템플릿, `docker/docker-compose.yml`(도구 DB 3308, 샌드박스 DB 3309, 선택형 Ollama)뿐이다. 의도 문서(`docs/intent/query-regression-platform.md`)의 범위와 "하지 않을 것"은 그대로 따른다. 이 문서는 계획만 담고 코드는 쓰지 않는다.
