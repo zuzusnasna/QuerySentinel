@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 0,
+    "total": 1,
+    "avg_seconds": 28.8,
+    "by_kind": {
+      "hand": {
+        "correct": 0,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "c10-group-by-range",
+      "kind": "hand",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": false,
+      "seconds": 28.8,
+      "detail": "INDEX: CREATE INDEX idx_orders_user_created ON orders (user_id, created_at)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_user_created ON orders (user_id, created_at)\", \"rationale\": \"created_at로 필터링하고 user_id로 그룹화하므로 (user_id, created_at) 복합 인덱스가 있으면 템포리러리 테이블을 사용하지 않습니다.\", \"expected_improvement\": \"full table scan 대신 인덱스를 사용해 rows가 897000에서 user_id의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=897000, Extra=Using where; Using temporary\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

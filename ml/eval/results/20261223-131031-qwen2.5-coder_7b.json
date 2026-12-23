@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 31.4,
+    "by_kind": {
+      "function-on-column": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-function-on-column-v2",
+      "kind": "function-on-column",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 31.4,
+      "detail": "rewrite",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, points FROM tickets WHERE opened_at >= '2026-01-01' AND opened_at < '2027-01-01'\", \"rationale\": \"opened_at에 이미 인덱스가 있지만 YEAR()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 opened_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"possible_keys=NULL, type=ALL, rows=596000 (idx_opened_at가 있는데도 사용되지 않음)\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

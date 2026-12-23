@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 29.4,
+    "by_kind": {
+      "n-min-by-group": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-n-min-by-group-v2",
+      "kind": "n-min-by-group",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 29.4,
+      "detail": "tickets(queue_id, points)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_queue_points ON tickets (queue_id, points)\", \"rationale\": \"GROUP BY queue_id와 MIN(points)를 위해 queue_id와 points를 포함한 복합 인덱스가 필요합니다. 이 인덱스가 있으면 GROUP BY와 MIN 계산이 인덱스만으로 가능해집니다.\", \"expected_improvement\": \"전체 테이블 스캔 대신 인덱스를 사용해 GROUP BY와 MIN 계산이 가능해집니다.\", \"evidence\": \"type=ALL, key=NULL, rows=597000, Extra=Using temporary\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

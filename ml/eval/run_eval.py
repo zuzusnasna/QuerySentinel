@@ -144,7 +144,8 @@ def build_prompt(case, hints=True):
 def call_ollama(host, model, prompt, timeout, lang="ko", fewshot=True, hints=True):
     body = json.dumps({
         "model": model, "stream": False, "format": RESPONSE_SCHEMA,
-        "options": {"temperature": 0, "num_predict": 600},
+        # 예시까지 약 4,000토큰이라 기본 창(4096)이면 답을 쓰는 도중에 앞부분이 잘린다
+        "options": {"temperature": 0, "num_predict": 600, "num_ctx": 8192}, "truncate": False, "shift": False,
         "messages": [{"role": "system", "content": SYSTEM_PROMPT.replace("{LANG_RULE}", LANG_RULES[lang])}]
         + (fewshot_messages(hints) if fewshot else []) + [{"role": "user", "content": prompt}],
     }).encode()

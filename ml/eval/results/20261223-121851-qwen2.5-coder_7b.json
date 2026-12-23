@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 120.9,
+    "by_kind": {
+      "n-sort-only-limit": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-n-sort-only-limit-v2",
+      "kind": "n-sort-only-limit",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 120.9,
+      "detail": "tickets(opened_at)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_opened_at ON tickets (opened_at)\", \"rationale\": \"opened_at로 정렬하므로 opened_at 컬럼에 대한 인덱스가 필요합니다. 기존 인덱스가 없으므로 새로 생성합니다.\", \"expected_improvement\": \"전체 스캔 대신 opened_at 인덱스를 사용해 정렬이 가능해집니다.\", \"evidence\": \"type=ALL, rows=598000, Extra=Using filesort\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

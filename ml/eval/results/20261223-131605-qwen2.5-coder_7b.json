@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 29.2,
+    "by_kind": {
+      "no-duplicate-index": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-no-duplicate-index-v1",
+      "kind": "no-duplicate-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 29.2,
+      "detail": "CACHE",
+      "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"status 인덱스를 이미 쓰고 있고 전체의 절반 이상이 해당 값이라 인덱스를 더 만들어도 줄일 수 있는 행이 거의 없습니다. 집계 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ref, key=idx_status, rows=1620000 (전체 2700000의 60%)\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

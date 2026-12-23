@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 0,
+    "total": 1,
+    "avg_seconds": 115.5,
+    "by_kind": {
+      "n-eq-range-extend": {
+        "correct": 0,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-n-eq-range-extend-v3",
+      "kind": "n-eq-range-extend",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": false,
+      "seconds": 115.5,
+      "detail": "INDEX: CREATE INDEX idx_shipments_weight ON shipments (weight)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_shipments_weight ON shipments (weight)\", \"rationale\": \"weight 조건이 추가로 필요하므로 weight를 포함한 복합 인덱스를 만듭니다. 이미 warehouse_id로 인덱스가 있으므로 추가적인 인덱스가 필요합니다.\", \"expected_improvement\": \"weight 조건을 만족하는 행이 4만 건에서 해당 조건에 맞는 행 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, key=idx_warehouse_id, rows=40000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

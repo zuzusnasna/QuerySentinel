@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 115.7,
+    "by_kind": {
+      "n-sort-only-limit": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-n-sort-only-limit-v1",
+      "kind": "n-sort-only-limit",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 115.7,
+      "detail": "invoices(issued_at, customer_name)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_invoices_issued_customer ON invoices (issued_at, customer_name)\", \"rationale\": \"issued_at로 정렬하려고 하므로 issued_at과 customer_name을 포함한 복합 인덱스가 있으면 정렬 없이 상위 20건만 읽습니다.\", \"expected_improvement\": \"89만 건 정렬이 사라지고 20건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, rows=898000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

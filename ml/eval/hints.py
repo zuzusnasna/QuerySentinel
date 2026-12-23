@@ -1,18 +1,21 @@
 """EXPLAIN과 쿼리 문자열에서 규칙으로 읽을 수 있는 진단 힌트를 만든다 (정답을 직접 알려주지 않는다).
 
-백엔드 `PromptBuilder`로 옮길 때의 명세 역할도 한다. 힌트는 "가능한 원인" 수준이고, 모델이 EXPLAIN으로 확인하게 한다.
+백엔드의 `LlmHints`가 같은 문장을 만든다. 고치면 `export_prompt.py`를 다시 실행하고 `LlmHints`도 함께 고친다. 힌트는 "가능한 원인" 수준이고, 모델이 EXPLAIN으로 확인하게 한다.
 """
 import re
 
+LOW_FILTERED = 50  # 인덱스로 찾은 행 중 이 비율(%)도 남지 않으면 나머지 조건도 인덱스에 넣을 만하다고 본다
 CACHE_RATIO = 0.25  # 기존 인덱스로 테이블의 이 비율 이상을 읽으면 인덱스를 더 만들어도 소용없다고 본다
 BIG_OFFSET = 10000
-FUNC = re.compile(r"\b(?:DATE|YEAR|MONTH|DAY|LOWER|UPPER)\s*\(\s*\w+\s*\)\s*(?:=|<|>|BETWEEN)", re.I)
+FUNC = re.compile(r"\b(?:DATE|YEAR|MONTH|DAY|LOWER|UPPER)\s*\(\s*[\w.`]+\s*\)\s*(?:=|<|>|BETWEEN)", re.I)
 ARITH = re.compile(r"\b\w+\s*[+\-*/]\s*\d+\s*(?:=|<|>)")
-NUM_EQ = re.compile(r"\b(\w+)\s*=\s*(\d+)\b(?!['\"])")
+NUM_EQ = re.compile(r"\b(\w+)`?\s*=\s*(\d+)\b(?!['\"])")
 WILDCARD = re.compile(r"LIKE\s+'%", re.I)
-AGG = re.compile(r"\b(?:SUM|MAX|MIN|AVG)\(\s*\w+\s*\)", re.I)
-EQ_COL = re.compile(r"\b(\w+)\s*=\s*(?:\d+|'[^']*')")
-RANGE_COL = re.compile(r"\b(\w+)\s*(?:>=|<=|>|<)\s*(?:\d+|'[^']*')|\b(\w+)\s+BETWEEN\b", re.I)
+PREFIX_LIKE = re.compile(r"\b(\w+)`?\s+LIKE\s+'[^%_']", re.I)
+AGG = re.compile(r"\b(?:SUM|MAX|MIN|AVG)\(\s*[\w.`]+\s*\)", re.I)
+HAVING = re.compile(r"\bGROUP\s+BY\s+(.+?)\s+HAVING\s+(?:`?\w+`?\.)?`?(\w+)`?\s*(?:=|<|>|IN\b|BETWEEN\b|LIKE\b)", re.I | re.S)
+EQ_COL = re.compile(r"\b(\w+)`?\s*=\s*(?:\d+|'[^']*')")
+RANGE_COL = re.compile(r"\b(\w+)`?\s*(?:>=|<=|>|<)\s*(?:\d+|'[^']*')|\b(\w+)`?\s+BETWEEN\b", re.I)
 
 
 def has_range_first_index(case):
@@ -51,12 +54,19 @@ def diagnose(case):
     if m and int(m.group(1)) >= BIG_OFFSET:
         hints.append("A large OFFSET reads and discards all skipped rows even with an index. Use keyset pagination (WHERE id < last_seen_id) instead of a new index.")
 
+    m = HAVING.search(q)
+    if m and m.group(2) in re.findall(r"\w+", m.group(1)):
+        hints.append(f"HAVING filters {m.group(2)} only after every group has been built, although it is a grouping column. Move that condition to WHERE so only the matching rows are read; the result is the same.")
+
     counts = case["row_counts"]
     for r in parse_explain(case["explain"]):
         tbl, typ, pk, key = r.get("table", ""), r.get("type", ""), r.get("possible_keys", ""), r.get("key", "")
         extra, sel = r.get("Extra", ""), r.get("select_type", "")
         if typ == "ALL" and pk == "NULL" and key == "NULL":
             hints.append(f"{tbl}: full table scan and no candidate index.")
+            if not wildcard:
+                for col in PREFIX_LIKE.findall(q):
+                    hints.append(f"LIKE 'abc%' without a leading % is a range on {col}, so a B-tree index on that column works. Keep the condition as it is and add the index.")
         if typ == "ALL" and pk not in ("NULL", "") and key == "NULL":
             hints.append(f"{tbl}: candidate index {pk} exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.")
         if "DEPENDENT SUBQUERY" in sel:
@@ -67,7 +77,11 @@ def diagnose(case):
         if "filesort" in extra:
             hints.append("filesort: a composite index (equality columns first, then the sort column) removes the sort.")
         if "temporary" in extra:
-            hints.append("Temporary table: an index on the grouping column avoids it.")
+            # 등치 조건이 없으면 그룹 컬럼으로 시작하는 인덱스는 범위를 좁히지 못한다
+            if RANGE_COL.search(q) and not EQ_COL.search(q):
+                hints.append("Temporary table: grouping is cheap once few rows are left. WHERE has only a range condition, so the index must start with that range column; an index starting with the grouping column still reads the whole table.")
+            else:
+                hints.append("Temporary table: an index on the grouping column avoids it.")
         if typ == "index" and "Using where" in extra and key not in ("NULL", "") and not wildcard:
             hints.append(f"Full scan of index {key} with a WHERE filter: the filtered column is not the leading column of that index. The filtered column needs its own index starting with it.")
         total = counts.get(tbl)
@@ -79,4 +93,6 @@ def diagnose(case):
                 hints.append(f"Index {key} already reads about {ratio:.0%} of {tbl}. Another index cannot reduce that much; recommend caching.")
             elif AGG.search(q) and "Using index" not in extra:
                 hints.append(f"Index {key} is used but every matching row is still fetched from the table (Extra lacks 'Using index'). A composite index that also includes the aggregated column makes it index-only.")
+            elif typ == "ref" and "Using where" in extra and "filesort" not in extra and float(r["filtered"]) < LOW_FILTERED:
+                hints.append(f"Index {key} finds the rows, but only {float(r['filtered']):.0f}% of them pass the remaining conditions. A composite index that starts with the columns of {key} and then adds the remaining filtered column reads only those rows.")
     return list(dict.fromkeys(hints))

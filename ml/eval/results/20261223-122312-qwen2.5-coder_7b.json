@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 0,
+    "total": 1,
+    "avg_seconds": 24.4,
+    "by_kind": {
+      "n-trailing-wildcard": {
+        "correct": 0,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-n-trailing-wildcard-v2",
+      "kind": "n-trailing-wildcard",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": false,
+      "seconds": 24.4,
+      "detail": "REWRITE: SELECT id, ticket_no FROM tickets WHERE subject LIKE 'son%' AND subject < 'son~'",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, ticket_no FROM tickets WHERE subject LIKE 'son%' AND subject < 'son~'\", \"rationale\": \"LIKE 'son%'는 인덱스를 사용할 수 없으므로 범위 조건으로 바꾸어 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"전체 스캔 대신 subject 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=598500\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

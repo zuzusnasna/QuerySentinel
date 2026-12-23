@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 29.3,
+    "by_kind": {
+      "n-sort-only-limit": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-n-sort-only-limit-v1",
+      "kind": "n-sort-only-limit",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 29.3,
+      "detail": "invoices(issued_at, customer_name)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_invoices_issued_customer ON invoices (issued_at, customer_name)\", \"rationale\": \"issued_at로 정렬하려고 하는데 인덱스가 없으므로 issued_at, customer_name 복합 인덱스를 만듭니다.\", \"expected_improvement\": \"89.8만 건 정렬이 사라지고 20건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=898000, Extra=Using filesort\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

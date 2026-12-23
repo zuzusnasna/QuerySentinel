@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 35.7,
+    "by_kind": {
+      "n-eq-range-extend": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-n-eq-range-extend-v2",
+      "kind": "n-eq-range-extend",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 35.7,
+      "detail": "tickets(assignee_id, points)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_assignee_points ON tickets (assignee_id, points)\", \"rationale\": \"assignee_id로 거른 뒤 points로 필터하므로 (assignee_id, points) 복합 인덱스가 있으면 인덱스만으로 조건을 충족시킬 수 있습니다.\", \"expected_improvement\": \"assignee_id로 거른 후 points로 필터하는 행이 4만 건에서 해당 assignee의 points 필터 행 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, key=idx_assignee_id, rows=40000, Extra=Using index condition; Using where\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

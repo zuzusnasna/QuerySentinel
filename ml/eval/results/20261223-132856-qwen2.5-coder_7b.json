@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 26.8,
+    "by_kind": {
+      "h-arithmetic-on-column": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-h-arithmetic-on-column-v3",
+      "kind": "h-arithmetic-on-column",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 26.8,
+      "detail": "rewrite",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, carrier FROM shipments WHERE weight = 99\", \"rationale\": \"WHERE 절에서 컬럼에 수학 연산이 있어서 인덱스를 사용하지 못합니다. 연산을 상수 쪽으로 옮겨 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"weight 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=1195000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

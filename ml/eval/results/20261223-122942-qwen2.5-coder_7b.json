@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 123.8,
+    "by_kind": {
+      "n-scalar-subquery": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-n-scalar-subquery-v3",
+      "kind": "n-scalar-subquery",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 123.8,
+      "detail": "shipment_items(shipment_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_shipment_items_shipment_id ON shipment_items (shipment_id)\", \"rationale\": \"shipment_items 테이블의 shipment_id 컬럼에 인덱스를 추가하면, 서브쿼리가 shipment_id로 필터링할 수 있어 전체 스캔을 피할 수 있습니다.\", \"expected_improvement\": \"shipment_items 테이블의 shipment_id 컬럼에 인덱스를 추가하면 서브쿼리의 전체 스캔이 줄어듭니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ALL, rows=3591000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

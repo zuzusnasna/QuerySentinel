@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 32.6,
+    "by_kind": {
+      "hand": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "c13-not-in-subquery",
+      "kind": "hand",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 32.6,
+      "detail": "rewrite",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT u.id, u.name FROM users u WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.user_id = u.id)\", \"rationale\": \"NOT IN 서브쿼리가 행마다 전체 스캔하는 의존 서브쿼리로 실행됩니다. NOT EXISTS로 바꾸면 옵티마이저가 안티 조인으로 처리할 수 있습니다.\", \"expected_improvement\": \"중첩 전체 스캔이 줄어듭니다. orders(user_id) 인덱스가 있으면 더 좋아집니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ALL, rows=998000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

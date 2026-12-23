@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 27.1,
+    "by_kind": {
+      "h-leftmost-prefix": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-h-leftmost-prefix-v3",
+      "kind": "h-leftmost-prefix",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 27.1,
+      "detail": "shipments(shipped_at)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_shipments_shipped_at ON shipments (shipped_at)\", \"rationale\": \"shipped_at로 조회하므로 shipped_at 컬럼이 인덱스의 첫 번째 컬럼이 되어야 합니다.\", \"expected_improvement\": \"shipped_at 인덱스 범위 스캔이 사용되므로 rows가 줄어들 것으로 예상됩니다.\", \"evidence\": \"type=index, key=idx_fk_ts, rows=1198000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

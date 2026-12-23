@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 31.5,
+    "by_kind": {
+      "n-sort-only-limit": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-n-sort-only-limit-v3",
+      "kind": "n-sort-only-limit",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 31.5,
+      "detail": "shipments(shipped_at, carrier)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_shipments_shipped_at_carrier ON shipments (shipped_at, carrier)\", \"rationale\": \"shipped_at로 거른 뒤 carrier로 정렬하므로 (shipped_at, carrier) 복합 인덱스가 있으면 정렬 없이 상위 20건만 읽습니다.\", \"expected_improvement\": \"119만 건 정렬이 사라지고 20건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=1198000, Extra=Using filesort\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

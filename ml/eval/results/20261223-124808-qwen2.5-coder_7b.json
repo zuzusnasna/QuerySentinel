@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 54.9,
+    "by_kind": {
+      "n-trailing-wildcard": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-n-trailing-wildcard-v2",
+      "kind": "n-trailing-wildcard",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 54.9,
+      "detail": "tickets(subject)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_subject ON tickets (subject)\", \"rationale\": \"subject에 LIKE 'son%'를 사용하므로 B-tree 인덱스가 적합합니다. 이미 인덱스가 있으므로 새로 만들지 않고 추가합니다.\", \"expected_improvement\": \"전체 스캔 대신 subject 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=598500, Extra=Using where\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 31.5,
+    "by_kind": {
+      "implicit-cast": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-implicit-cast-v2",
+      "kind": "implicit-cast",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 31.5,
+      "detail": "rewrite",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, subject FROM tickets WHERE ticket_no = '5550001234'\", \"rationale\": \"VARCHAR 컬럼을 숫자와 비교해 암묵적 형변환이 일어나 인덱스를 쓰지 못합니다. 이미 인덱스가 있으므로 새로 만들지 않고 문자열 리터럴로 바꿉니다.\", \"expected_improvement\": \"idx_ticket_no를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"possible_keys=idx_ticket_no 이지만 key=NULL, type=ALL, rows=600000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 27.6,
+    "by_kind": {
+      "covering-index": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-covering-index-v3",
+      "kind": "covering-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 27.6,
+      "detail": "shipments(warehouse_id, weight)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_shipments_warehouse_weight ON shipments (warehouse_id, weight)\", \"rationale\": \"warehouse_id로 거른 뒤 weight로 합계하므로 (warehouse_id, weight) 복합 인덱스가 있으면 인덱스만으로 계산됩니다.\", \"expected_improvement\": \"9만 건 정렬이 사라지고 1건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, rows=90000, Extra=NULL (커버링 아님)\"}",
+      "done_reason": "stop"
+    }
+  ]
+}
