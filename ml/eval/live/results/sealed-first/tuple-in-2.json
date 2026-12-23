@@ -1,0 +1,104 @@
+{
+ "id": "tuple-in-2",
+ "kind": "tuple-in",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 46.77,
+  "min_ms": 41.9,
+  "max_ms": 53.23,
+  "reads": 250003,
+  "examined": 250000,
+  "rows": 0,
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "lab_results",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248672,
+    "filtered": 2.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=248672\n\n## Slow query\nSELECT id, value, taken_at FROM lab_results WHERE (chart_no, test_code) IN (('P0000100', 'LDL'), ('P0000200', 'CRP'))\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | lab_results | ALL | NULL | NULL | 248672 | 2.0 | Using where\n\n## Diagnosis hints\n- The expression (chart_no, test_code) hides column lab_results.chart_no from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- The expression (chart_no, test_code) hides column lab_results.test_code from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- lab_results: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, value, taken_at FROM lab_results WHERE (chart_no, test_code) IN (('P0000100', 'LDL'), ('P0000200', 'CRP'))\", \"rationale\": \"chart_no와 test_code가 인덱스에 포함되어 있지 않으므로, 해당 조건을 인덱스를 사용할 수 있게 바꾸어야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 (chart_no, test_code) 조건에 맞는 인덱스를 사용할 수 있게 됩니다.\", \"evidence\": \"type=ALL, rows=248672 (idx_labs_taken이 있지만 사용되지 않음)\"}",
+   "answer": {
+    "message": "로컬 LLM이 원래와 같은 쿼리를 돌려줬습니다.",
+    "gaveUp": false
+   },
+   "seconds": 34.4,
+   "tokens": 4241,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 원래와 같은 쿼리를 돌려줬습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 원래와 같은 쿼리를 돌려줬습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"쿼리가 이미 인덱스를 사용하지만, 전체 스캔이 일어나므로 캐싱이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, rows=248672 (idx_labs_taken이 있지만 사용되지 않음)\"}",
+   "answer": {
+    "message": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 0행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.",
+    "gaveUp": false
+   },
+   "seconds": 19.6,
+   "tokens": 4480,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 0행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 0행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, value, taken_at FROM lab_results WHERE chart_no IN ('P0000100', 'P0000200') AND test_code IN ('LDL', 'CRP')\", \"rationale\": \"IN 조건을 사용하여 chart_no와 test_code를 각각 분리하여 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"chart_no와 test_code 각각의 인덱스를 사용하여 조회를 줄일 수 있습니다.\", \"evidence\": \"type=range, key=idx_labs_taken, rows=248672\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, value, taken_at FROM lab_results WHERE chart_no IN ('P0000100', 'P0000200') AND test_code IN ('LDL', 'CRP')",
+    "rejected": null
+   },
+   "seconds": 26.7,
+   "tokens": 4697,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 36.05,
+    "min_ms": 34.39,
+    "max_ms": 50.2,
+    "reads": 250003,
+    "examined": 250000,
+    "rows": 1,
+    "result": [
+     1,
+     "48a7d4842e0bbd3b",
+     "48a7d4842e0bbd3b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "lab_results",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 248672,
+      "filtered": 4.0,
+      "extra": "Using where"
+     }
+    ],
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

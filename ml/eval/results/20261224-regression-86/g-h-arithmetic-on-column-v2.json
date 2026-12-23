@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 29.5,
+    "by_kind": {
+      "h-arithmetic-on-column": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-h-arithmetic-on-column-v2",
+      "kind": "h-arithmetic-on-column",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 29.5,
+      "detail": "rewrite",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, subject FROM tickets WHERE points = 99\", \"rationale\": \"points에 1을 더한 값을 비교하므로 points 컬럼에서 암묵적 형변환이 일어나 인덱스를 쓰지 못합니다. 이미 인덱스가 있으므로 새로 만들지 않고 숫자 리터럴로 바꿉니다.\", \"expected_improvement\": \"idx_points를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"possible_keys=NULL, type=ALL, rows=595000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+ "id": "comparison-is-true-2",
+ "kind": "comparison-is-true",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 49.79,
+  "min_ms": 45.81,
+  "max_ms": 51.7,
+  "reads": 400003,
+  "examined": 400000,
+  "rows": 401,
+  "result": [
+   401,
+   "257e5d9c3644275b",
+   "7866b90a0d4c754f"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397501,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397501\n\n## Slow query\nSELECT p.id, p.vehicle_id, p.speed FROM pings p WHERE (p.recorded_at >= '2026-12-03') IS TRUE\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 397501 | 100.0 | Using where\n\n## Diagnosis hints\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_recorded_true ON pings (recorded_at, (recorded_at >= '2026-12-03'))\", \"rationale\": \"recorded_at에 이미 인덱스가 있지만 (recorded_at >= '2026-12-03')는 함수로 감싸져 있어 사용되지 않습니다. 복합 인덱스를 만들어 함수를 피합니다.\", \"expected_improvement\": \"recorded_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=397501, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX idx_pings_recorded_true ON pings (recorded_at, (recorded_at >= '2026-12-03'))",
+    "sql": null,
+    "rejected": "인덱스를 추가하는 문장 하나만 허용합니다."
+   },
+   "seconds": 30.2,
+   "tokens": 4154,
+   "outcome": "REJECTED",
+   "problem": "인덱스를 추가하는 문장 하나만 허용합니다."
+  },
+  {
+   "question": "That answer cannot be used: 인덱스를 추가하는 문장 하나만 허용합니다. The statement must be exactly CREATE INDEX name ON table (column, ...) or one SELECT.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT p.id, p.vehicle_id, p.speed FROM pings p WHERE recorded_at >= '2026-12-03'\", \"rationale\": \"recorded_at에 이미 인덱스가 있지만 (recorded_at >= '2026-12-03')는 함수로 감싸져 있어 사용되지 않습니다. 함수를 피하고 인덱스를 사용하도록 쿼리를 재작성합니다.\", \"expected_improvement\": \"recorded_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=397501, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT p.id, p.vehicle_id, p.speed FROM pings p WHERE recorded_at >= '2026-12-03'",
+    "rejected": null
+   },
+   "seconds": 28.1,
+   "tokens": 4398,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.59,
+    "min_ms": 0.56,
+    "max_ms": 0.63,
+    "reads": 402,
+    "examined": 401,
+    "rows": 401,
+    "result": [
+     401,
+     "257e5d9c3644275b",
+     "7866b90a0d4c754f"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": "idx_pings_recorded",
+      "key": "idx_pings_recorded",
+      "rows": 401,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

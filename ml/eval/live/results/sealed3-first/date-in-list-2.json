@@ -1,0 +1,159 @@
+{
+ "id": "date-in-list-2",
+ "kind": "date-in-list",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 38.01,
+  "min_ms": 36.85,
+  "max_ms": 43.0,
+  "reads": 250003,
+  "examined": 250000,
+  "rows": 1080,
+  "result": [
+   1080,
+   "ebd2ed5b142f96f9",
+   "2e79fbc10b9c4404"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 246840,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=246840\n\n## Slow query\nSELECT v.id, v.fee, v.note FROM visits v WHERE DATE(v.visited_at) IN ('2025-12-24', '2025-12-25', '2025-12-31')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | ALL | NULL | NULL | 246840 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression DATE(v.visited_at) hides column v.visited_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- v: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT v.id, v.fee, v.note FROM visits v WHERE v.visited_at BETWEEN '2025-12-24 00:00:00' AND '2025-12-31 23:59:59'\", \"rationale\": \"visited_at에 이미 인덱스가 있지만 DATE()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 visited_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=246840 (idx_visits_visited_doctor가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT v.id, v.fee, v.note FROM visits v WHERE v.visited_at BETWEEN '2025-12-24 00:00:00' AND '2025-12-31 23:59:59'",
+    "rejected": null
+   },
+   "seconds": 37.0,
+   "tokens": 4275,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 5.52,
+    "min_ms": 5.08,
+    "max_ms": 9.43,
+    "reads": 2881,
+    "examined": 2880,
+    "rows": 2880,
+    "result": [
+     2880,
+     "405c56f66220b4f0",
+     "bf60b16ba851796a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "range",
+      "possibleKeys": "idx_visits_visited_doctor",
+      "key": "idx_visits_visited_doctor",
+      "rows": 2880,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 1080 -> 2880. Rows read: 250000 -> 2880. Time: 38.0 ms -> 5.5 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | range | idx_visits_visited_doctor | idx_visits_visited_doctor | 2880 | 100.0 | Using index condition\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_visits_visited_date_doctor ON visits (visited_at, doctor_id)\", \"rationale\": \"visited_at과 doctor_id를 포함한 복합 인덱스를 생성하면 visited_at의 범위 조건과 doctor_id로 필터링할 수 있습니다.\", \"expected_improvement\": \"idx_visits_visited_doctor와 idx_visits_visited_date_doctor 중 하나가 사용되므로 전체 스캔 대신 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=range, key=idx_visits_visited_doctor, rows=2880\"}",
+   "answer": {
+    "message": "로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다.",
+    "gaveUp": false
+   },
+   "seconds": 29.3,
+   "tokens": 4644,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT v.id, v.fee, v.note FROM visits v WHERE v.visited_at BETWEEN '2025-12-24 00:00:00' AND '2025-12-31 23:59:59' AND v.doctor_id IN (SELECT doctor_id FROM visits WHERE DATE(visited_at) IN ('2025-12-24', '2025-12-25', '2025-12-31'))\", \"rationale\": \"visited_at의 범위 조건과 doctor_id로 필터링할 수 있도록 하여 인덱스를 사용할 수 있도록 합니다.\", \"expected_improvement\": \"idx_visits_visited_doctor와 idx_visits_visited_date_doctor 중 하나가 사용되므로 전체 스캔 대신 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=range, key=idx_visits_visited_doctor, rows=2880\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT v.id, v.fee, v.note FROM visits v WHERE v.visited_at BETWEEN '2025-12-24 00:00:00' AND '2025-12-31 23:59:59' AND v.doctor_id IN (SELECT doctor_id FROM visits WHERE DATE(visited_at) IN ('2025-12-24', '2025-12-25', '2025-12-31'))",
+    "rejected": null
+   },
+   "seconds": 41.9,
+   "tokens": 4853,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 28.24,
+    "min_ms": 26.75,
+    "max_ms": 40.1,
+    "reads": 255757,
+    "examined": 255558,
+    "rows": 2678,
+    "result": [
+     2678,
+     "c8c8cb1f4d2ef6ad",
+     "4a08caac022ce5c7"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "range",
+      "possibleKeys": "idx_visits_visited_doctor,idx_visits_doctor",
+      "key": "idx_visits_visited_doctor",
+      "rows": 2880,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "<subquery2>",
+      "accessType": "eq_ref",
+      "possibleKeys": "<auto_distinct_key>",
+      "key": "<auto_distinct_key>",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "MATERIALIZED",
+      "table": "visits",
+      "accessType": "index",
+      "possibleKeys": "idx_visits_doctor",
+      "key": "idx_visits_visited_doctor",
+      "rows": 246083,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

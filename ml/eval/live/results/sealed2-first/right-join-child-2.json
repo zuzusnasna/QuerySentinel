@@ -1,0 +1,117 @@
+{
+ "id": "right-join-child-2",
+ "kind": "right-join-child",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 76.23,
+  "min_ms": 70.85,
+  "max_ms": 85.26,
+  "reads": 401025,
+  "examined": 401021,
+  "rows": 110,
+  "result": [
+   110,
+   "db6109f5d5a1391f",
+   "f7bf0c1c453689e5"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ref",
+    "possibleKeys": "idx_products_category",
+    "key": "idx_products_category",
+    "rows": 1021,
+    "filtered": 33.33,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "i",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 398958,
+    "filtered": 100.0,
+    "extra": "Using where; Using join buffer (hash join)"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE order_items (\n  id BIGINT,\n  order_id BIGINT,\n  product_id BIGINT,\n  qty INT,\n  unit_price DECIMAL,\n  KEY idx_items_order (order_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price DECIMAL,\n  stock INT,\n  attrs JSON,\n  brand VARCHAR,\n  discontinued_at DATETIME,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\n\n## Existing indexes (column lists)\n[[\"order_items.order_id\"],[\"order_items.id\"],[\"products.category_id\"],[\"products.id\"],[\"products.sku\"]]\n\n## Row counts\norder_items=398958, products=39818\n\n## Slow query\nSELECT p.id, p.name, i.qty FROM order_items i RIGHT JOIN products p ON i.product_id = p.id WHERE p.category_id = 5 AND p.stock < 5\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ref | idx_products_category | idx_products_category | 1021 | 33.33 | Using where\nSIMPLE | i | ALL | NULL | NULL | 398958 | 100.0 | Using where; Using join buffer (hash join)\n\n## Diagnosis hints\n- Columns of i (order_items) in this query: joined to another table: product_id. No existing index has them all. An index on order_items should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- Columns of p (products) in this query: compared with = or IN: category_id; range: stock. No existing index has them all. An index on products should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- Index idx_products_category finds the rows, but only 33% of them pass the remaining conditions. A composite index that starts with the columns of idx_products_category and then adds the remaining filtered column reads only those rows.\n- i: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_items_product_stock ON order_items (product_id, stock)\", \"rationale\": \"order_items와 products를 조인하면서 product_id와 stock을 사용하므로 (product_id, stock) 복합 인덱스가 있으면 조인과 필터링을 인덱스에서 처리할 수 있습니다.\", \"expected_improvement\": \"order_items의 전체 스캔이 사라지고 조인과 필터링이 인덱스에서 처리되므로 rows가 줄어들 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=398958 (idx_items_product_stock이 없음), Extra=Using where; Using join buffer (hash join)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_order_items_product_id_stock` ON `order_items` (`product_id`, `stock`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 38.9,
+   "tokens": 4432,
+   "outcome": "ERROR",
+   "problem": "샌드박스에서 실행하지 못했습니다: ERROR 1072 (42000) at line 67: Key column 'stock' doesn't exist in table"
+  },
+  {
+   "question": "That answer cannot be used: 샌드박스에서 실행하지 못했습니다: ERROR 1072 (42000) at line 67: Key column 'stock' doesn't exist in table\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_items_product ON order_items (product_id)\", \"rationale\": \"order_items와 products를 조인하면서 product_id를 사용하므로 product_id로 인덱스를 만듭니다.\", \"expected_improvement\": \"order_items의 전체 스캔이 사라지고 조인만 인덱스에서 처리되므로 rows가 줄어들 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=398958 (idx_items_product가 없음), Extra=Using where; Using join buffer (hash join)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_order_items_product_id` ON `order_items` (`product_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 26.3,
+   "tokens": 4682,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.69,
+    "min_ms": 1.6,
+    "max_ms": 1.75,
+    "reads": 1145,
+    "examined": 1131,
+    "rows": 110,
+    "result": [
+     110,
+     "db6109f5d5a1391f",
+     "9f834a02f1755719"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_products_category",
+      "key": "idx_products_category",
+      "rows": 1021,
+      "filtered": 33.33,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "i",
+      "accessType": "ref",
+      "possibleKeys": "idx_order_items_product_id",
+      "key": "idx_order_items_product_id",
+      "rows": 10,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

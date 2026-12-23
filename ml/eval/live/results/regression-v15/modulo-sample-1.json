@@ -1,0 +1,47 @@
+{
+ "id": "modulo-sample-1",
+ "kind": "modulo-sample",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 30.39,
+  "min_ms": 26.27,
+  "max_ms": 31.76,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 20000,
+  "result": [
+   20000,
+   "065e5338ede56fd9",
+   "4b499072252183fd"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "trips",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198382,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=198382\n\n## Slow query\nSELECT id, vehicle_id, remark FROM trips WHERE MOD(id, 10) = 4\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | ALL | NULL | NULL | 198382 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression MOD(id, 10) matches values scattered over the whole column trips.id, so neither an index nor a rewrite can find them; recommend caching.\n- trips: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"id에 대한 모듈러 연산은 테이블 전체를 스캔해야 하므로 인덱스나 재작성으로 해결할 수 없습니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, rows=198382\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 26.7,
+   "tokens": 4215,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

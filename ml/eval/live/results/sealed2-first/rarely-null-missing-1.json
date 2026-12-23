@@ -1,0 +1,81 @@
+{
+ "id": "rarely-null-missing-1",
+ "kind": "rarely-null-missing",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 28.68,
+  "min_ms": 25.92,
+  "max_ms": 30.7,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 1021,
+  "result": [
+   1021,
+   "17f04c90a749ab00",
+   "e3766757a911546e"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "trips",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198010,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=198010\n\n## Slow query\nSELECT id, vehicle_id, started_at, remark FROM trips WHERE ended_at IS NULL\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | ALL | NULL | NULL | 198010 | 10.0 | Using where\n\n## Diagnosis hints\n- trips: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_trips_ended ON trips (ended_at)\", \"rationale\": \"ended_at이 NULL인 행을 찾으므로 ended_at 컬럼을 포함한 인덱스가 필요합니다. 이미 ended_at 컬럼이 있는 인덱스가 있으므로 추가 인덱스를 만듭니다.\", \"expected_improvement\": \"ended_at 인덱스를 사용해 전체 스캔 대신 ended_at이 NULL인 행만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198010, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_trips_ended_at` ON `trips` (`ended_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.2,
+   "tokens": 4177,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 2.25,
+    "min_ms": 2.18,
+    "max_ms": 2.28,
+    "reads": 1022,
+    "examined": 1021,
+    "rows": 1021,
+    "result": [
+     1021,
+     "17f04c90a749ab00",
+     "e3766757a911546e"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "trips",
+      "accessType": "ref",
+      "possibleKeys": "idx_trips_ended_at",
+      "key": "idx_trips_ended_at",
+      "rows": 1021,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

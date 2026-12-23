@@ -1,0 +1,137 @@
+{
+ "id": "count-distinct-range-1",
+ "kind": "count-distinct-range",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 13.49,
+  "min_ms": 12.99,
+  "max_ms": 14.52,
+  "reads": 14041,
+  "examined": 14040,
+  "rows": 1,
+  "result": [
+   1,
+   "91f6fe0b6c6e4154",
+   "91f6fe0b6c6e4154"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "visits",
+    "accessType": "range",
+    "possibleKeys": "idx_visits_patient,idx_visits_visited_doctor",
+    "key": "idx_visits_visited_doctor",
+    "rows": 26702,
+    "filtered": 100.0,
+    "extra": "Using index condition"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"patients.birth_on\"],[\"patients.id\"],[\"patients.chart_no\"],[\"visits.doctor_id\"],[\"visits.patient_id\"],[\"visits.visited_at\",\"visits.doctor_id\"],[\"visits.id\"]]\n\n## Row counts\npatients=59945, visits=246386\n\n## Slow query\nSELECT COUNT(DISTINCT patient_id) AS patients FROM visits WHERE visited_at >= '2025-04-01' AND visited_at < '2025-05-10'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | visits | range | idx_visits_patient,idx_visits_visited_doctor | idx_visits_visited_doctor | 26702 | 100.0 | Using index condition\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_visits_patient_visited_at ON visits (patient_id, visited_at)\", \"rationale\": \"visited_at 범위 조건과 함께 patient_id를 사용하므로 (patient_id, visited_at) 복합 인덱스가 있으면 인덱스만으로 계산됩니다.\", \"expected_improvement\": \"26702건에서 해당 날짜 범위의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=range, key=idx_visits_visited_doctor, rows=26702\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_visits_patient_id_visited_at` ON `visits` (`patient_id`, `visited_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 29.8,
+   "tokens": 4234,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": "옵티마이저가 새 인덱스를 쓰지 않았습니다. 시간 차이가 있어도 측정 오차입니다.",
+   "after": {
+    "ms": 12.87,
+    "min_ms": 12.52,
+    "max_ms": 13.0,
+    "reads": 14041,
+    "examined": 14040,
+    "rows": 1,
+    "result": [
+     1,
+     "91f6fe0b6c6e4154",
+     "91f6fe0b6c6e4154"
+    ],
+    "used": false,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "visits",
+      "accessType": "range",
+      "possibleKeys": "idx_visits_patient,idx_visits_visited_doctor,idx_visits_patient_id_visited_at",
+      "key": "idx_visits_visited_doctor",
+      "rows": 26702,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 옵티마이저가 새 인덱스를 쓰지 않았습니다. 시간 차이가 있어도 측정 오차입니다.\nRows returned: 1 -> 1. Rows read: 14040 -> 14040. Time: 13.5 ms -> 12.9 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | visits | range | idx_visits_patient,idx_visits_visited_doctor,idx_visits_patient_id_visited_at | idx_visits_visited_doctor | 26702 | 100.0 | Using index condition\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"새 인덱스가 쓰이지 않아 측정 오차로 보입니다. 인덱스나 재작성으로 해결되지 않아 결과 캐싱을 권합니다.\", \"expected_improvement\": \"DB 조회를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"rows=14040, Extra=Using index condition\"}",
+   "answer": {
+    "message": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 1행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.",
+    "gaveUp": false
+   },
+   "seconds": 23.5,
+   "tokens": 4585,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 1행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 1행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT COUNT(DISTINCT patient_id) AS patients FROM visits WHERE visited_at BETWEEN '2025-04-01' AND '2025-05-09'\", \"rationale\": \"BETWEEN 연산자를 사용하면 범위 조건이 더 명확해지고, 인덱스를 더 잘 활용할 수 있습니다.\", \"expected_improvement\": \"범위 조건이 명확해져 인덱스를 더 잘 활용할 것으로 예상됩니다.\", \"evidence\": \"type=range, key=idx_visits_visited_doctor, rows=26702\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT COUNT(DISTINCT patient_id) AS patients FROM visits WHERE visited_at BETWEEN '2025-04-01' AND '2025-05-09'",
+    "rejected": null
+   },
+   "seconds": 26.5,
+   "tokens": 4804,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 17.84,
+    "min_ms": 17.68,
+    "max_ms": 22.72,
+    "reads": 13682,
+    "examined": 13681,
+    "rows": 1,
+    "result": [
+     1,
+     "aecb128b684ccfba",
+     "aecb128b684ccfba"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "visits",
+      "accessType": "range",
+      "possibleKeys": "idx_visits_patient,idx_visits_visited_doctor",
+      "key": "idx_visits_visited_doctor",
+      "rows": 26560,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

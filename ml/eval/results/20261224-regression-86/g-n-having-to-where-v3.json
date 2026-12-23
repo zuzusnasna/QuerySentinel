@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 32.4,
+    "by_kind": {
+      "n-having-to-where": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-n-having-to-where-v3",
+      "kind": "n-having-to-where",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 32.4,
+      "detail": "rewrite",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT route_id, COUNT(*) FROM shipments WHERE route_id = 5 GROUP BY route_id\", \"rationale\": \"HAVING 절은 GROUP BY 후에 필터링하므로 WHERE로 이동하면 전체 테이블을 읽는 행이 줄어듭니다.\", \"expected_improvement\": \"WHERE로 이동하면 GROUP BY와 HAVING 조건이 모두 만족하는 행만 읽으므로 전체 테이블 스캔 대신 인덱스를 사용할 수 있습니다.\", \"evidence\": \"type=ALL, rows=1197000, Extra=Using temporary\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

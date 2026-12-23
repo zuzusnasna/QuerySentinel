@@ -1,0 +1,47 @@
+{
+ "id": "computed-order-2",
+ "kind": "computed-order",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 47.94,
+  "min_ms": 45.42,
+  "max_ms": 57.1,
+  "reads": 120003,
+  "examined": 120010,
+  "rows": 10,
+  "result": [
+   10,
+   "b8b76dd07a205c67",
+   "67c8c7356927e1e4"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "reviews",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118579,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"product_id\"],[\"id\"]]\n\n## Row counts\nreviews=118579\n\n## Slow query\nSELECT id, body, helpful FROM reviews ORDER BY helpful / LENGTH(body) DESC, id LIMIT 10\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | reviews | ALL | NULL | NULL | 118579 | 100.0 | Using filesort\n\n## Diagnosis hints\n- ORDER BY sorts by a value calculated from columns, and nothing filters the rows. An index stores columns, not that value, so every row must be read and sorted; recommend caching.\n- reviews: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"ORDER BY가 계산된 값으로 정렬하므로 인덱스를 사용할 수 없습니다. 전체 테이블을 읽고 정렬해야 하므로 캐싱이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, rows=118579, Extra=Using filesort\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 24.9,
+   "tokens": 4169,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

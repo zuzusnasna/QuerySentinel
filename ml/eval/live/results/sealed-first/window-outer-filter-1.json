@@ -1,0 +1,187 @@
+{
+ "id": "window-outer-filter-1",
+ "kind": "window-outer-filter",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 46.99,
+  "min_ms": 44.67,
+  "max_ms": 51.02,
+  "reads": 400005,
+  "examined": 1,
+  "rows": 1,
+  "result": [
+   1,
+   "dd5fcc9a007f46a2",
+   "dd5fcc9a007f46a2"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ref",
+    "possibleKeys": "<auto_key0>",
+    "key": "<auto_key0>",
+    "rows": 10,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "e",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397393,
+    "filtered": 10.0,
+    "extra": "Using where; Using filesort"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"actor_id\"],[\"id\"]]\n\n## Row counts\nticket_events=397393\n\n## Slow query\nSELECT ranked.id, ranked.kind, ranked.created_at FROM (SELECT e.id, e.ticket_id, e.kind, e.created_at, ROW_NUMBER() OVER (PARTITION BY e.ticket_id ORDER BY e.created_at DESC) AS rn FROM ticket_events e) ranked WHERE ranked.ticket_id = 9001 AND ranked.rn = 1\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | ref | <auto_key0> | <auto_key0> | 10 | 100.0 | NULL\nDERIVED | e | ALL | NULL | NULL | 397393 | 10.0 | Using where; Using filesort\n\n## Diagnosis hints\n- ROW_NUMBER() sorts and numbers every row although only the first row of each group is kept. If the window is ordered by the unique id, REWRITE: join the table with (SELECT group_column, MAX(id) AS id ... GROUP BY group_column) on id, or MIN(id) for ascending order.\n- e: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT e.id, e.kind, e.created_at FROM ticket_events e JOIN (SELECT ticket_id, MAX(id) AS id FROM ticket_events GROUP BY ticket_id) latest ON e.id = latest.id WHERE e.ticket_id = 9001 AND e.id = latest.id\", \"rationale\": \"ROW_NUMBER()는 모든 행을 정렬하고 번호를 매지만, 여기서는 각 그룹의 첫 번째 행만 필요합니다. id를 기준으로 최신 행을 찾는 방법으로 바꾸면 정렬과 filesort를 피할 수 있습니다.\", \"expected_improvement\": \"정렬과 filesort가 사라져 전체 스캔 대신 최신 행만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=397393, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT e.id, e.kind, e.created_at FROM ticket_events e JOIN (SELECT ticket_id, MAX(id) AS id FROM ticket_events GROUP BY ticket_id) latest ON e.id = latest.id WHERE e.ticket_id = 9001 AND e.id = latest.id",
+    "rejected": null
+   },
+   "seconds": 38.3,
+   "tokens": 4243,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 277.04,
+    "min_ms": 268.55,
+    "max_ms": 312.55,
+    "reads": 1372780,
+    "examined": 400001,
+    "rows": 1,
+    "result": [
+     1,
+     "dd5fcc9a007f46a2",
+     "dd5fcc9a007f46a2"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "e",
+      "accessType": "ALL",
+      "possibleKeys": "PRIMARY",
+      "key": null,
+      "rows": 397649,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ref",
+      "possibleKeys": "<auto_key0>",
+      "key": "<auto_key0>",
+      "rows": 10,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "ticket_events",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 397649,
+      "filtered": 100.0,
+      "extra": "Using temporary"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 1 -> 1. Rows read: 1 -> 400001. Time: 47.0 ms -> 277.0 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | e | ALL | PRIMARY | NULL | 397649 | 10.0 | Using where\nPRIMARY | <derived2> | ref | <auto_key0> | <auto_key0> | 10 | 100.0 | NULL\nDERIVED | ticket_events | ALL | NULL | NULL | 397649 | 100.0 | Using temporary\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"기존 인덱스와 재작성 방법으로도 성능 개선이 이루어지지 않았습니다. 인덱스나 재작성으로 해결되지 않아 결과 캐싱을 권합니다.\", \"expected_improvement\": \"DB 조회를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"rows=400001, Extra=Using temporary\"}",
+   "answer": {
+    "message": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 1행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.",
+    "gaveUp": false
+   },
+   "seconds": 23.8,
+   "tokens": 4670,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 1행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 1행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT e.id, e.kind, e.created_at FROM ticket_events e JOIN (SELECT ticket_id, MIN(id) AS id FROM ticket_events WHERE ticket_id = 9001 GROUP BY ticket_id) latest ON e.id = latest.id WHERE e.ticket_id = 9001 AND e.id = latest.id\", \"rationale\": \"최신 행을 찾는 방법을 바꾸어 id를 기준으로 최신 행을 찾는 방법으로 바꾸면 정렬과 filesort를 피할 수 있습니다.\", \"expected_improvement\": \"정렬과 filesort가 사라져 전체 스캔 대신 최신 행만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=397649, Extra=Using where; Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT e.id, e.kind, e.created_at FROM ticket_events e JOIN (SELECT ticket_id, MIN(id) AS id FROM ticket_events WHERE ticket_id = 9001 GROUP BY ticket_id) latest ON e.id = latest.id WHERE e.ticket_id = 9001 AND e.id = latest.id",
+    "rejected": null
+   },
+   "seconds": 32.6,
+   "tokens": 4890,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 32.25,
+    "min_ms": 30.16,
+    "max_ms": 40.68,
+    "reads": 400005,
+    "examined": 400001,
+    "rows": 1,
+    "result": [
+     1,
+     "cef1e2217f78009a",
+     "cef1e2217f78009a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "system",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "e",
+      "accessType": "const",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "ticket_events",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 397649,
+      "filtered": 10.0,
+      "extra": "Using where"
+     }
+    ],
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

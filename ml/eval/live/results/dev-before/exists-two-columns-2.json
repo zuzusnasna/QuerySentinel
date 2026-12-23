@@ -1,0 +1,73 @@
+{
+ "id": "exists-two-columns-2",
+ "kind": "exists-two-columns",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE members (\n  id BIGINT,\n  workspace_id BIGINT,\n  email VARCHAR,\n  role VARCHAR,\n  last_seen_at DATETIME,\n  deleted_at DATETIME,\n  bio VARCHAR,\n  KEY idx_members_email (email),\n  KEY idx_members_workspace (workspace_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"members.email\"],[\"members.workspace_id\"],[\"members.id\"],[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"]]\n\n## Row counts\nmembers=49086, tickets=198685\n\n## Slow query\nSELECT m.id, m.email FROM members m WHERE m.workspace_id = 77 AND EXISTS (SELECT 1 FROM tickets t WHERE t.requester_id = m.id AND t.state = 'open')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | m | ref | PRIMARY,idx_members_workspace | idx_members_workspace | 30 | 100.0 | NULL\nSIMPLE | <subquery2> | eq_ref | <auto_distinct_key> | <auto_distinct_key> | 1 | 100.0 | NULL\nMATERIALIZED | t | ALL | NULL | NULL | 198685 | 10.0 | Using where\n\n## Diagnosis hints\n- t: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT m.id, m.email FROM members m WHERE m.workspace_id = 77 AND m.id IN (SELECT requester_id FROM tickets WHERE state = 'open')\", \"rationale\": \"EXISTS 서브쿼리가 전체 테이블 스캔을 하므로 IN으로 바꾸면 옵티마이저가 안티 조인으로 처리할 수 있습니다.\", \"expected_improvement\": \"tickets 테이블 전체 스캔이 줄어듭니다. tickets(requester_id, state) 인덱스가 있으면 더 좋아집니다.\", \"evidence\": \"type=ALL, rows=198685\"}",
+   "answer": {
+    "message": null,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT m.id, m.email FROM members m WHERE m.workspace_id = 77 AND m.id IN (SELECT requester_id FROM tickets WHERE state = 'open')",
+    "rejected": null
+   },
+   "seconds": 34.6,
+   "tokens": 4318,
+   "outcome": "NO_IMPROVEMENT",
+   "after": {
+    "ms": 31.47,
+    "min_ms": 30.4,
+    "max_ms": 54.63,
+    "reads": 200064,
+    "examined": 200047,
+    "rows": 17,
+    "result": [
+     17,
+     "53731630da65d1f5",
+     "dff96c76fe259d57"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "m",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_members_workspace",
+      "key": "idx_members_workspace",
+      "rows": 30,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "<subquery2>",
+      "accessType": "eq_ref",
+      "possibleKeys": "<auto_distinct_key>",
+      "key": "<auto_distinct_key>",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "MATERIALIZED",
+      "table": "tickets",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 199217,
+      "filtered": 10.0,
+      "extra": "Using where"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

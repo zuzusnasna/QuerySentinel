@@ -1,0 +1,111 @@
+{
+ "id": "latest-row-window-1",
+ "kind": "latest-row-window",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 357.25,
+  "min_ms": 349.01,
+  "max_ms": 359.85,
+  "reads": 268873,
+  "examined": 4800,
+  "rows": 4800,
+  "result": [
+   4800,
+   "806d3d984ee8645d",
+   "ea7dbd963b120666"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ref",
+    "possibleKeys": "<auto_key0>",
+    "key": "<auto_key0>",
+    "rows": 10,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198196,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=198196\n\n## Slow query\nSELECT z.id, z.vehicle_id, z.status, z.remark FROM (SELECT t.id, t.vehicle_id, t.status, t.remark, ROW_NUMBER() OVER (PARTITION BY t.vehicle_id ORDER BY t.id DESC) AS rn FROM trips t) z WHERE z.rn = 1\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | ref | <auto_key0> | <auto_key0> | 10 | 100.0 | NULL\nDERIVED | t | ALL | NULL | NULL | 198196 | 100.0 | Using filesort\n\n## Diagnosis hints\n- ROW_NUMBER() sorts and numbers every row although only the first row of each group is kept. If the window is ordered by the unique id, REWRITE: join the table with (SELECT group_column, MAX(id) AS id ... GROUP BY group_column) on id, or MIN(id) for ascending order.\n- t: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT t.id, t.vehicle_id, t.status, t.remark FROM trips t JOIN (SELECT vehicle_id, MAX(id) AS id FROM trips GROUP BY vehicle_id) m ON t.id = m.id\", \"rationale\": \"ROW_NUMBER()는 모든 행을 정렬하고 번호를 매지만, 여기서는 각 그룹의 첫 번째 행만 필요합니다. vehicle_id로 그룹화하고 id 최대값을 가져와서 조인하면 정렬 없이 최신 행만 가져올 수 있습니다.\", \"expected_improvement\": \"전체 테이블 스캔 대신 vehicle_id로 그룹화된 최대 id를 가져와서 조인하므로 filesort가 사라지고 성능이 향상됩니다.\", \"evidence\": \"type=ALL, rows=198196, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT t.id, t.vehicle_id, t.status, t.remark FROM trips t JOIN (SELECT vehicle_id, MAX(id) AS id FROM trips GROUP BY vehicle_id) m ON t.id = m.id",
+    "rejected": null
+   },
+   "seconds": 41.0,
+   "tokens": 4343,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 15.16,
+    "min_ms": 13.6,
+    "max_ms": 17.2,
+    "reads": 19205,
+    "examined": 9600,
+    "rows": 4800,
+    "result": [
+     4800,
+     "806d3d984ee8645d",
+     "ea7dbd963b120666"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 4731,
+      "filtered": 100.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "t",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "trips",
+      "accessType": "range",
+      "possibleKeys": "idx_trips_vehicle",
+      "key": "idx_trips_vehicle",
+      "rows": 4731,
+      "filtered": 100.0,
+      "extra": "Using index for group-by"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

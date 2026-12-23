@@ -1,0 +1,47 @@
+{
+ "id": "strip-dashes-2",
+ "kind": "strip-dashes",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 16.15,
+  "min_ms": 15.25,
+  "max_ms": 19.54,
+  "reads": 60003,
+  "examined": 60000,
+  "rows": 0,
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 59902,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\n\n## Existing indexes (column lists)\n[[\"birth_on\"],[\"id\"],[\"chart_no\"]]\n\n## Row counts\npatients=59902\n\n## Slow query\nSELECT p.id, p.name, p.region FROM patients p WHERE REPLACE(p.phone, '-', '') LIKE '%0420777'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 59902 | 100.0 | Using where\n\n## Diagnosis hints\n- LIKE with a leading % cannot use a B-tree index, and any prefix rewrite changes the result. No index or rewrite fixes it; recommend caching.\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"phone 컬럼에 '-'를 제거한 후 LIKE를 사용하므로 B-tree 인덱스를 사용할 수 없습니다. 접두 검색으로 바꾸면 결과 의미가 달라집니다. 인덱스나 재작성으로 해결되지 않아 결과 캐싱을 권합니다.\", \"expected_improvement\": \"DB 조회를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, rows=59902\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 26.6,
+   "tokens": 4171,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

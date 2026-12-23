@@ -1,0 +1,101 @@
+{
+ "id": "latest-child-scalar-2",
+ "kind": "latest-child-scalar",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 690.09,
+  "min_ms": 683.92,
+  "max_ms": 698.25,
+  "reads": 6400065,
+  "examined": 6400030,
+  "rows": 16,
+  "result": [
+   16,
+   "bdf70a30f79d7dc6",
+   "5bf34b0ee6a3a4e9"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "t",
+    "accessType": "ref",
+    "possibleKeys": "idx_tickets_workspace_state",
+    "key": "idx_tickets_workspace_state",
+    "rows": 16,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "e",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397521,
+    "filtered": 10.0,
+    "extra": "Using where; Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"ticket_events.actor_id\"],[\"ticket_events.id\"],[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"]]\n\n## Row counts\nticket_events=397521, tickets=198818\n\n## Slow query\nSELECT t.id, t.subject, (SELECT e.kind FROM ticket_events e WHERE e.ticket_id = t.id ORDER BY e.created_at DESC LIMIT 1) AS last_event FROM tickets t WHERE t.workspace_id = 340 AND t.state = 'waiting'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | t | ref | idx_tickets_workspace_state | idx_tickets_workspace_state | 16 | 100.0 | NULL\nDEPENDENT SUBQUERY | e | ALL | NULL | NULL | 397521 | 10.0 | Using where; Using filesort\n\n## Diagnosis hints\n- Columns of e (ticket_events) in this query: joined to another table: ticket_id; ORDER BY: created_at DESC. No existing index has them all. An index on ticket_events should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- e: full table scan and no candidate index.\n- The subquery on e runs once per outer row with a full scan because its correlation column (the column joined to the outer table) has no index. Rewriting EXISTS / IN / JOIN does not remove the scan; add an index on that column of e.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_ticket_created ON ticket_events (ticket_id, created_at)\", \"rationale\": \"ticket_id로 거른 뒤 created_at으로 정렬하므로 (ticket_id, created_at) 복합 인덱스가 있으면 정렬 없이 상위 1건만 읽습니다.\", \"expected_improvement\": \"39만 건 정렬이 사라지고 1건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=397521, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_ticket_events_ticket_id_created_at` ON `ticket_events` (`ticket_id`, `created_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 35.7,
+   "tokens": 4444,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.46,
+    "min_ms": 0.38,
+    "max_ms": 0.73,
+    "reads": 62,
+    "examined": 59,
+    "rows": 16,
+    "result": [
+     16,
+     "bdf70a30f79d7dc6",
+     "5bf34b0ee6a3a4e9"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_tickets_workspace_state",
+      "key": "idx_tickets_workspace_state",
+      "rows": 16,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "e",
+      "accessType": "ref",
+      "possibleKeys": "idx_ticket_events_ticket_id_created_at",
+      "key": "idx_ticket_events_ticket_id_created_at",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": "Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

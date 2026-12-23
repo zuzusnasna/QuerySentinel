@@ -1,0 +1,20 @@
+{
+ "id": "primary-key-range-2",
+ "kind": "primary-key-range",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at DATETIME,\n  referrer_id BIGINT,\n  KEY idx_customers_signup (signup_at),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_customers_email (email)\n);\n\n## Existing indexes (column lists)\n[[\"signup_at\"],[\"id\"],[\"email\"]]\n\n## Row counts\ncustomers=59879\n\n## Slow query\nSELECT id, email, name, tier FROM customers WHERE id > 40000 ORDER BY id LIMIT 5000\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | customers | range | PRIMARY | PRIMARY | 29939 | 100.0 | Using where\n\n## Diagnosis hints\n- Index PRIMARY already reads about 50% of customers. Another index cannot reduce that much; recommend caching.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"기본키 인덱스를 이미 쓰고 있고 전체의 절반 이상이 해당 값이라 인덱스를 더 만들어도 줄일 수 있는 행이 거의 없습니다. 집계 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=range, key=PRIMARY, rows=29939 (전체 59879의 50%)\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+   },
+   "seconds": 28.5,
+   "tokens": 4140,
+   "outcome": "NO_FIX"
+  }
+ ]
+}

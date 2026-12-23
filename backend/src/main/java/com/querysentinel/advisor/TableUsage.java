@@ -1,8 +1,10 @@
 package com.querysentinel.advisor;
 
 import com.querysentinel.measure.TableInfo;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.ArrayList;
 
@@ -23,6 +25,31 @@ class TableUsage {
 	final Set<String> range = new LinkedHashSet<>();
 
 	final Set<String> group = new LinkedHashSet<>();
+
+	/** 함수나 연산으로 감싸 인덱스로 찾을 수 없는 컬럼 → 그 표현식들 */
+	final Map<String, Set<String>> wrapped = new LinkedHashMap<>();
+
+	/** 스키마에 없는 이름(CTE, 파생 테이블)의 컬럼이나, 따로 한 번 실행하는 서브쿼리의 결과와 같은지 비교하는 컬럼. 규칙은 쓰지 않는다. */
+	final Set<String> derivedJoin = new LinkedHashSet<>();
+
+	/** {@code WHERE flagged}처럼 비교 없이 조건으로 쓴 컬럼. 0이 아닌 값의 범위를 찾는다. 규칙은 쓰지 않는다. */
+	final Set<String> truthy = new LinkedHashSet<>();
+
+	/** COALESCE나 IFNULL로 NULL 대신 넣은 값이 조건을 만족하는지. 상수끼리 비교할 수 있을 때만 있다. */
+	final Map<String, Boolean> nullMatches = new LinkedHashMap<>();
+
+	/** @param converted 숫자 컬럼을 문자열로 바꿔 쓴 비교 상대. 서브쿼리면 서브쿼리 전체다 */
+	record NumberSide(String column, String converted) {
+	}
+
+	/** range 중 IN 목록이나 같은 컬럼끼리의 OR로 정확한 값을 찾는 것 */
+	final Set<String> listed = new LinkedHashSet<>();
+
+	/** 숫자와 비교해 인덱스를 못 쓰는 문자열 컬럼 → 비교하는 상대 */
+	final Map<String, NumberSide> numberCompared = new LinkedHashMap<>();
+
+	/** 서로 다른 테이블의 조건을 OR로 묶은 식에 이 테이블이 있는지 */
+	boolean orAcrossTables;
 
 	/** ORDER BY 전체가 이 테이블 컬럼일 때만 채운다. */
 	final List<SortColumn> sort = new ArrayList<>();

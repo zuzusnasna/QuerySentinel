@@ -1,0 +1,43 @@
+{
+ "id": "common-value-export-1",
+ "kind": "common-value-export",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 77.23,
+  "min_ms": 75.85,
+  "max_ms": 86.9,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 166353,
+  "result": [
+   166353,
+   "ddc14c95038bd4a5",
+   "d7274ba7b603f7c8"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198500,
+    "filtered": 90.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "answer": {
+    "message": "읽은 200,000행 중 166,353행이 그대로 결과에 나갑니다. 인덱스나 재작성으로는 줄일 수 없으니, 필요한 행만 가져오도록 조건이나 LIMIT을 검토하세요."
+   },
+   "raw": "",
+   "seconds": 0,
+   "outcome": "NOT_ASKED"
+  }
+ ]
+}

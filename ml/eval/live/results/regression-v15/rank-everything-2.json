@@ -1,0 +1,43 @@
+{
+ "id": "rank-everything-2",
+ "kind": "rank-everything",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 37.99,
+  "min_ms": 37.04,
+  "max_ms": 46.44,
+  "reads": 60003,
+  "examined": 120000,
+  "rows": 60000,
+  "result": [
+   60000,
+   "5e14515de7d049e6",
+   "d1bb2c16fc858f7c"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 59902,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "answer": {
+    "message": "읽은 120,000행 중 60,000행이 그대로 결과에 나갑니다. 인덱스나 재작성으로는 줄일 수 없으니, 필요한 행만 가져오도록 조건이나 LIMIT을 검토하세요."
+   },
+   "raw": "",
+   "seconds": 0,
+   "outcome": "NOT_ASKED"
+  }
+ ]
+}

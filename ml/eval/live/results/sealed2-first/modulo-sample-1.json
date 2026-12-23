@@ -1,0 +1,93 @@
+{
+ "id": "modulo-sample-1",
+ "kind": "modulo-sample",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 29.0,
+  "min_ms": 28.35,
+  "max_ms": 37.51,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 20000,
+  "result": [
+   20000,
+   "065e5338ede56fd9",
+   "4b499072252183fd"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "trips",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198382,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=198382\n\n## Slow query\nSELECT id, vehicle_id, remark FROM trips WHERE MOD(id, 10) = 4\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | ALL | NULL | NULL | 198382 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression MOD(id, 10) hides column trips.id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- trips: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, vehicle_id, remark FROM trips WHERE id BETWEEN 4 AND 198382\", \"rationale\": \"id에 대해 모듈러 연산을 사용하여 인덱스를 사용하지 못하므로 범위 조건으로 바꾸어 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"전체 스캔 대신 id 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=198382 (idx_trips_driver_started, idx_trips_route, idx_trips_vehicle, idx_trips_driver_started가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, vehicle_id, remark FROM trips WHERE id BETWEEN 4 AND 198382",
+    "rejected": null
+   },
+   "seconds": 33.3,
+   "tokens": 4245,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 55.05,
+    "min_ms": 48.0,
+    "max_ms": 76.26,
+    "reads": 198380,
+    "examined": 198379,
+    "rows": 198379,
+    "result": [
+     198379,
+     "d34319f230f745fe",
+     "85e9a86a5bfa068c"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "trips",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 99330,
+      "filtered": 100.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 20000 -> 198379. Rows read: 200000 -> 198379. Time: 29.0 ms -> 55.1 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | range | PRIMARY | PRIMARY | 99330 | 100.0 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"재작성된 쿼리가 원래 쿼리와 결과가 달라서 적용할 수 없습니다. 전체 스캔이지만 인덱스를 사용하지 않는다는 점에서 캐싱이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=range, key=PRIMARY, rows=99330\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 25.9,
+   "tokens": 4593,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

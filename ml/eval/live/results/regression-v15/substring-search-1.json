@@ -1,0 +1,47 @@
+{
+ "id": "substring-search-1",
+ "kind": "substring-search",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 184.96,
+  "min_ms": 184.87,
+  "max_ms": 208.18,
+  "reads": 100003,
+  "examined": 100000,
+  "rows": 0,
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "service_logs",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98426,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"next_due_on\"],[\"kind\"],[\"id\"]]\n\n## Row counts\nservice_logs=98426\n\n## Slow query\nSELECT id, vehicle_id, note FROM service_logs WHERE LOCATE('gearbox', note) > 0\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | service_logs | ALL | NULL | NULL | 98426 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression LOCATE('gearbox', note) matches values scattered over the whole column service_logs.note, so neither an index nor a rewrite can find them; recommend caching.\n- service_logs: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"note 컬럼에서 'gearbox'를 찾는 조건은 인덱스나 재작성으로 해결할 수 없습니다. 해당 조건에 맞는 행이 흩어져 있어 전체 테이블을 스캔해야 합니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 27.5,
+   "tokens": 4178,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

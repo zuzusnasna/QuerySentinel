@@ -43,7 +43,8 @@ class LlmFixTests {
 
 	private static volatile String model;
 
-	private static volatile String answer;
+	/** 차례로 돌려줄 답. 마지막 답은 되풀이한다. */
+	private static final List<String> ANSWERS = new CopyOnWriteArrayList<>();
 
 	@DynamicPropertySource
 	static void properties(DynamicPropertyRegistry registry) {
@@ -64,6 +65,7 @@ class LlmFixTests {
 	@BeforeEach
 	void reset() {
 		QUESTIONS.clear();
+		ANSWERS.clear();
 		model = "{}";
 	}
 
@@ -94,6 +96,27 @@ class LlmFixTests {
 	@Test
 	void rewriteThatChangesResultFailsVerification() throws Exception {
 		answers("REWRITE", "SELECT user_id, COUNT(*) AS n FROM orders WHERE user_id = 6 GROUP BY user_id");
+		long id = measured(FILTER_AFTER_GROUPING);
+		assertThat(ask(id).get("status").asString()).isEqualTo("NO_FIX");
+		assertThat(fromLlm(id).at("/verification/status").asString()).isEqualTo("FAILED");
+		assertThat(QUESTIONS).hasSize(3);
+	}
+
+	@Test
+	void failedMeasurementIsSentBackAndNextAnswerIsUsed() throws Exception {
+		answers("INDEX", "CREATE INDEX wrong ON orders (status)");
+		answers("REWRITE", "SELECT user_id, COUNT(*) AS n FROM orders WHERE user_id = 5 GROUP BY user_id");
+		long id = measured(FILTER_AFTER_GROUPING);
+		assertThat(ask(id).get("status").asString()).isEqualTo("DONE");
+		assertThat(fromLlm(id).at("/verification/status").asString()).isEqualTo("VERIFIED");
+		assertThat(QUESTIONS).hasSize(2);
+		assertThat(QUESTIONS.get(1)).contains("CREATE INDEX wrong", "was applied to a copy of the database and measured", "Rows read:");
+	}
+
+	/** 지금은 음수 금액이 없어 결과가 같지만, 생기면 달라지는 재작성 */
+	@Test
+	void rewriteThatOnlyMatchesCurrentDataFails() throws Exception {
+		answers("REWRITE", "SELECT user_id, COUNT(*) AS n FROM orders WHERE user_id = 5 AND total_amount >= 0 GROUP BY user_id");
 		long id = measured(FILTER_AFTER_GROUPING);
 		ask(id);
 		assertThat(fromLlm(id).at("/verification/status").asString()).isEqualTo("FAILED");
@@ -128,10 +151,12 @@ class LlmFixTests {
 	@Test
 	void brokenOrUselessAnswerIsExplained() throws Exception {
 		long id = measured(FILTER_AFTER_GROUPING);
-		answer = "{\"type\": \"REWR";
+		ANSWERS.add("{\"type\": \"REWR");
 		assertThat(ask(id).get("message").asString()).contains("형식");
+		ANSWERS.clear();
 		answers("CACHE", null);
 		assertThat(ask(id).get("status").asString()).isEqualTo("NO_FIX");
+		ANSWERS.clear();
 		answers("INDEX", "CREATE INDEX again ON orders (id)");
 		assertThat(ask(id).get("message").asString()).contains("이미 있는 인덱스");
 	}
@@ -140,7 +165,7 @@ class LlmFixTests {
 		HashMap<String, Object> body = new HashMap<>(
 				Map.of("type", type, "rationale", "이유", "expected_improvement", "예상", "evidence", "type=index"));
 		body.put("statement", statement);
-		answer = json.writeValueAsString(body);
+		ANSWERS.add(json.writeValueAsString(body));
 	}
 
 	private long measured(String sql) throws Exception {
@@ -201,6 +226,7 @@ class LlmFixTests {
 			server.createContext("/api/show", exchange -> respond(exchange, model));
 			server.createContext("/api/chat", exchange -> {
 				QUESTIONS.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+				String answer = ANSWERS.size() > 1 ? ANSWERS.removeFirst() : ANSWERS.getFirst();
 				respond(exchange, new JsonMapper().writeValueAsString(Map.of("message", Map.of("content", answer))));
 			});
 			server.start();

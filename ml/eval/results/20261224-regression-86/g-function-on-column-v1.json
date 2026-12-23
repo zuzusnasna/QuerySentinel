@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 35.6,
+    "by_kind": {
+      "function-on-column": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-function-on-column-v1",
+      "kind": "function-on-column",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 35.6,
+      "detail": "rewrite",
+      "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, amount FROM invoices WHERE issued_at >= '2026-03-01 00:00:00' AND issued_at < '2026-03-02 00:00:00'\", \"rationale\": \"issued_at에 이미 인덱스가 있지만 DATE()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 issued_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=896000 (idx_issued_at가 있는데도 사용되지 않음)\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

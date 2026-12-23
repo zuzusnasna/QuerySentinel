@@ -1,0 +1,73 @@
+{
+ "id": "self-join-duplicates-1",
+ "kind": "self-join-duplicates",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at DATETIME,\n  referrer_id BIGINT,\n  KEY idx_customers_signup (signup_at),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_customers_email (email)\n);\n\n## Existing indexes (column lists)\n[[\"signup_at\"],[\"id\"],[\"email\"]]\n\n## Row counts\ncustomers=59879\n\n## Slow query\nSELECT a.id, b.id AS other_id, a.phone FROM customers a JOIN customers b ON a.phone = b.phone AND a.id < b.id WHERE a.country = 'IS'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | a | ALL | PRIMARY | NULL | 59879 | 10.0 | Using where\nSIMPLE | b | ALL | PRIMARY | NULL | 59879 | 3.33 | Range checked for each record (index map: 0x1)\n\n## Diagnosis hints\n- a: candidate index PRIMARY exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n- b: candidate index PRIMARY exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT a.id, b.id AS other_id, a.phone FROM customers a JOIN customers b ON a.phone = b.phone AND a.id < b.id WHERE a.country = 'IS' AND a.id < (SELECT MAX(id) FROM customers WHERE country = 'IS')\", \"rationale\": \"a, b 테이블 모두 기본 키를 사용하지만, 인덱스를 사용하지 못하고 있다. country 조건을 추가하여 각각의 테이블에서 해당 국가의 최대 id를 미리 조회해 해당 id보다 작은 id만 조회하도록 합니다.\", \"expected_improvement\": \"각 테이블에서 해당 국가의 최대 id를 미리 조회해 해당 id보다 작은 id만 조회하므로 전체 스캔 대신 해당 국가의 행 수에 따라 적은 수의 행만 읽게 됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=59879 (a, b 모두 ALL 타입으로 전체 스캔)\" }",
+   "answer": {
+    "message": null,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT a.id, b.id AS other_id, a.phone FROM customers a JOIN customers b ON a.phone = b.phone AND a.id < b.id WHERE a.country = 'IS' AND a.id < (SELECT MAX(id) FROM customers WHERE country = 'IS')",
+    "rejected": null
+   },
+   "seconds": 43.5,
+   "tokens": 4214,
+   "outcome": "VERIFIED",
+   "after": {
+    "ms": 511.73,
+    "min_ms": 498.7,
+    "max_ms": 539.84,
+    "reads": 4224488,
+    "examined": 119532,
+    "rows": 13,
+    "result": [
+     13,
+     "da02934140e760ec",
+     "5b43c7cfdf739a02"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "a",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 29930,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "b",
+      "accessType": "ALL",
+      "possibleKeys": "PRIMARY",
+      "key": null,
+      "rows": 59860,
+      "filtered": 3.33,
+      "extra": "Range checked for each record (index map: 0x1)"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "customers",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 59860,
+      "filtered": 10.0,
+      "extra": "Using where"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "id": "two-ranges-1",
+ "kind": "two-ranges",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 29.92,
+  "min_ms": 28.59,
+  "max_ms": 34.98,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 347,
+  "result": [
+   347,
+   "174a66be7bf14a0e",
+   "d59c1dc0e3628428"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "trips",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198568,
+    "filtered": 11.11,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=198568\n\n## Slow query\nSELECT id, vehicle_id, distance_km, started_at FROM trips WHERE started_at >= '2026-02-01' AND distance_km > 998\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | ALL | NULL | NULL | 198568 | 11.11 | Using where\n\n## Diagnosis hints\n- Columns of trips (trips) in this query: range: started_at, distance_km. No existing index has them all. An index on trips should start with the = / IN / join columns and then have the range column or the ORDER BY columns. Only the first range column narrows the search, so start with the one whose condition keeps the fewest rows (a condition near the end of the values, not one that most rows meet).\n- trips: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_trips_distance_started ON trips (distance_km, started_at)\", \"rationale\": \"distance_km이 먼저 range 조건이므로, distance_km, started_at 순으로 인덱스를 만듭니다. distance_km이 작은 값이 많으므로, 이 인덱스로 검색이 빨라집니다.\", \"expected_improvement\": \"rows가 198568에서 10000 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198568\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_trips_distance_km_started_at` ON `trips` (`distance_km`, `started_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 34.4,
+   "tokens": 4290,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.11,
+    "min_ms": 1.1,
+    "max_ms": 1.22,
+    "reads": 348,
+    "examined": 347,
+    "rows": 347,
+    "result": [
+     347,
+     "174a66be7bf14a0e",
+     "6e4faff5b0f2cc22"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "trips",
+      "accessType": "range",
+      "possibleKeys": "idx_trips_distance_km_started_at",
+      "key": "idx_trips_distance_km_started_at",
+      "rows": 373,
+      "filtered": 33.33,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

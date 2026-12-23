@@ -1,0 +1,53 @@
+{
+ "id": "join-type-mismatch-2",
+ "kind": "join-type-mismatch",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\nCREATE TABLE shipments (\n  id BIGINT,\n  order_ref BIGINT,\n  carrier VARCHAR,\n  tracking_no VARCHAR,\n  status VARCHAR,\n  promised_on DATE,\n  delivered_at DATETIME,\n  KEY idx_shipments_promised (promised_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_shipments_tracking (tracking_no)\n);\n\n## Existing indexes (column lists)\n[[\"orders.created_at\"],[\"orders.customer_id\"],[\"orders.id\"],[\"orders.order_no\"],[\"shipments.promised_on\"],[\"shipments.id\"],[\"shipments.tracking_no\"]]\n\n## Row counts\norders=198073, shipments=149531\n\n## Slow query\nSELECT o.id, o.status, o.total FROM orders o WHERE o.order_no = (SELECT s.order_ref FROM shipments s WHERE s.tracking_no = 'T000012345')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | o | ALL | uq_orders_no | NULL | 198073 | 10.0 | Using where\nSUBQUERY | s | const | uq_shipments_tracking | uq_shipments_tracking | 1 | 100.0 | NULL\n\n## Diagnosis hints\n- o: candidate index uq_orders_no exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT o.id, o.status, o.total FROM orders o JOIN shipments s ON o.id = s.order_ref WHERE s.tracking_no = 'T000012345'\", \"rationale\": \"order_no를 사용하는 서브쿼리를 JOIN으로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"orders 테이블에서 전체 스캔 대신 shipments 테이블의 uq_shipments_tracking 인덱스를 사용해 조회를 줄입니다.\", \"evidence\": \"type=ALL, key=uq_orders_no, rows=198073\"}",
+   "answer": {
+    "message": null,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT o.id, o.status, o.total FROM orders o JOIN shipments s ON o.id = s.order_ref WHERE s.tracking_no = 'T000012345'",
+    "rejected": null
+   },
+   "seconds": 29.1,
+   "tokens": 4313,
+   "outcome": "DIFFERENT",
+   "after": {
+    "ms": 0.16,
+    "min_ms": 0.14,
+    "max_ms": 0.16,
+    "reads": 2,
+    "examined": 0,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": null,
+      "accessType": null,
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "no matching row in const table"
+     }
+    ],
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

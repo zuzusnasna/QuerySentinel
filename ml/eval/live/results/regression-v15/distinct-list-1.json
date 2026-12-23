@@ -1,0 +1,81 @@
+{
+ "id": "distinct-list-1",
+ "kind": "distinct-list",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 6.36,
+  "min_ms": 5.98,
+  "max_ms": 7.15,
+  "reads": 40904,
+  "examined": 40000,
+  "rows": 900,
+  "result": [
+   900,
+   "0c4f292b90f8f8f1",
+   "058f424feec9dd47"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "products",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 39836,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price DECIMAL,\n  stock INT,\n  attrs JSON,\n  brand VARCHAR,\n  discontinued_at DATETIME,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\n\n## Existing indexes (column lists)\n[[\"category_id\"],[\"id\"],[\"sku\"]]\n\n## Row counts\nproducts=39836\n\n## Slow query\nSELECT DISTINCT seller_id FROM products\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | products | ALL | NULL | NULL | 39836 | 100.0 | Using temporary\n\n## Diagnosis hints\n- products: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_products_seller ON products (seller_id)\", \"rationale\": \"DISTINCT seller_id를 구할 때 전체 테이블을 스캔하므로 seller_id 컬럼에 인덱스를 추가하면 중복 제거를 인덱스에서 처리할 수 있습니다.\", \"expected_improvement\": \"Using temporary가 사라지고 인덱스만으로 처리할 수 있게 됩니다.\", \"evidence\": \"type=ALL, rows=39836, Extra=Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_products_seller_id` ON `products` (`seller_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.5,
+   "tokens": 4147,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.96,
+    "min_ms": 0.87,
+    "max_ms": 1.62,
+    "reads": 904,
+    "examined": 0,
+    "rows": 900,
+    "result": [
+     900,
+     "0c4f292b90f8f8f1",
+     "a4337cc11a8eed17"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "products",
+      "accessType": "range",
+      "possibleKeys": "idx_products_seller_id",
+      "key": "idx_products_seller_id",
+      "rows": 899,
+      "filtered": 100.0,
+      "extra": "Using index for group-by"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

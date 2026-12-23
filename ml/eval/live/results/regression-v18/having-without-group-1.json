@@ -1,0 +1,93 @@
+{
+ "id": "having-without-group-1",
+ "kind": "having-without-group",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 22.6,
+  "min_ms": 21.48,
+  "max_ms": 28.67,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 5,
+  "result": [
+   5,
+   "679372b04e98934a",
+   "aecb630a28ad6a69"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198756,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198756\n\n## Slow query\nSELECT id, customer_id, total FROM orders HAVING customer_id = 4321\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198756 | 100.0 | NULL\n\n## Diagnosis hints\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_customer ON orders (customer_id)\", \"rationale\": \"HAVING절에서 customer_id를 사용하므로 customer_id로 인덱스를 추가하면 전체 테이블을 스캔하지 않고 인덱스만으로 필터링할 수 있습니다.\", \"expected_improvement\": \"rows가 198756에서 해당 customer의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=198756\"}",
+   "answer": {
+    "message": "로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다.",
+    "gaveUp": false
+   },
+   "seconds": 27.3,
+   "tokens": 4161,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, customer_id, total FROM orders WHERE customer_id = 4321\", \"rationale\": \"HAVING절을 WHERE절로 변경하여 customer_id를 필터링할 수 있습니다. WHERE절은 인덱스를 사용할 수 있으므로 전체 테이블을 스캔하지 않습니다.\", \"expected_improvement\": \"WHERE절이 인덱스를 사용하므로 rows가 198756에서 해당 customer의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=198756\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, customer_id, total FROM orders WHERE customer_id = 4321",
+    "rejected": null
+   },
+   "seconds": 28.7,
+   "tokens": 4365,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.24,
+    "min_ms": 0.2,
+    "max_ms": 0.36,
+    "reads": 6,
+    "examined": 5,
+    "rows": 5,
+    "result": [
+     5,
+     "679372b04e98934a",
+     "aecb630a28ad6a69"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": "idx_orders_customer",
+      "key": "idx_orders_customer",
+      "rows": 5,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

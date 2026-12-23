@@ -1,0 +1,101 @@
+{
+ "id": "deferred-join-page-1",
+ "kind": "deferred-join-page",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 71.22,
+  "min_ms": 68.28,
+  "max_ms": 75.31,
+  "reads": 60003,
+  "examined": 110020,
+  "rows": 20,
+  "result": [
+   20,
+   "b5fec5965d5ced72",
+   "b8cf9623ccf90848"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "articles",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 59306,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE articles (\n  id BIGINT,\n  workspace_id BIGINT,\n  title VARCHAR,\n  body TEXT,\n  views INT,\n  lang CHAR,\n  published_at DATETIME,\n  KEY idx_articles_published (published_at),\n  KEY idx_articles_workspace (workspace_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"published_at\"],[\"workspace_id\"],[\"id\"]]\n\n## Row counts\narticles=59306\n\n## Slow query\nSELECT id, title, body FROM articles ORDER BY published_at, id LIMIT 20 OFFSET 50000\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | articles | ALL | NULL | NULL | 59306 | 100.0 | Using filesort\n\n## Diagnosis hints\n- The large OFFSET reads whole rows only to discard them, although an index already has the sort order. REWRITE as a deferred join that picks the keys first: SELECT the same columns, each with its table name, FROM articles JOIN (SELECT articles.id FROM articles ORDER BY published_at, id LIMIT 20 OFFSET 50000) page ON page.id = articles.id, then repeat the original ORDER BY with table names. Do not repeat LIMIT or OFFSET outside, and do not add a WHERE condition or a new index.\n- Columns of articles (articles) in this query: ORDER BY: published_at, id. No existing index has them all. An index on articles should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- articles: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT a.id, a.title, a.body FROM articles a JOIN (SELECT id FROM articles ORDER BY published_at, id LIMIT 20 OFFSET 50000) p ON p.id = a.id ORDER BY a.published_at, a.id LIMIT 20\", \"rationale\": \"OFFSET이 크면 건너뛸 5만 행을 모두 읽으므로, 페이지를 미리 조회한 후 다시 정렬합니다. 기존 인덱스를 재사용하여 정렬을 최적화합니다.\", \"expected_improvement\": \"중첩 전체 스캔이 줄어듭니다. published_at, id 인덱스가 있으면 더 좋아집니다.\", \"evidence\": \"type=ALL, rows=59306, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT a.id, a.title, a.body FROM articles a JOIN (SELECT id FROM articles ORDER BY published_at, id LIMIT 20 OFFSET 50000) p ON p.id = a.id ORDER BY a.published_at, a.id LIMIT 20",
+    "rejected": null
+   },
+   "seconds": 39.0,
+   "tokens": 4322,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 4.3,
+    "min_ms": 3.88,
+    "max_ms": 7.03,
+    "reads": 50062,
+    "examined": 60,
+    "rows": 20,
+    "result": [
+     20,
+     "b5fec5965d5ced72",
+     "b8cf9623ccf90848"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 50020,
+      "filtered": 100.0,
+      "extra": "Using temporary; Using filesort"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "a",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "articles",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_articles_published",
+      "rows": 50020,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

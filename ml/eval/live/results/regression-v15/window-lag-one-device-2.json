@@ -1,0 +1,81 @@
+{
+ "id": "window-lag-one-device-2",
+ "kind": "window-lag-one-device",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 36.22,
+  "min_ms": 35.46,
+  "max_ms": 40.53,
+  "reads": 250003,
+  "examined": 250000,
+  "rows": 0,
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248589,
+    "filtered": 1.0,
+    "extra": "Using where; Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=248589\n\n## Slow query\nSELECT l.id, l.taken_at, l.value, l.value - LAG(l.value) OVER (ORDER BY l.taken_at) AS diff FROM lab_results l WHERE l.chart_no = 'P0004321' AND l.test_code = 'LDL'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | l | ALL | NULL | NULL | 248589 | 1.0 | Using where; Using filesort\n\n## Diagnosis hints\n- Columns of l (lab_results) in this query: compared with = or IN: chart_no, test_code. No existing index has them all. An index on lab_results should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- l: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_chart_test_taken ON lab_results (chart_no, test_code, taken_at)\", \"rationale\": \"chart_no와 test_code로 거른 뒤 taken_at으로 정렬하므로 (chart_no, test_code, taken_at) 복합 인덱스가 있으면 정렬 없이 계산됩니다.\", \"expected_improvement\": \"24만 건 정렬이 사라지고 계산이 인덱스에서 이루어지도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=248589, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_lab_results_chart_no_test_code_taken_at` ON `lab_results` (`chart_no`, `test_code`, `taken_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 32.6,
+   "tokens": 4255,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.19,
+    "min_ms": 0.16,
+    "max_ms": 0.35,
+    "reads": 1,
+    "examined": 0,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "l",
+      "accessType": "ref",
+      "possibleKeys": "idx_lab_results_chart_no_test_code_taken_at",
+      "key": "idx_lab_results_chart_no_test_code_taken_at",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

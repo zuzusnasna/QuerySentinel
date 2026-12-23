@@ -1,0 +1,173 @@
+{
+ "id": "birthday-1",
+ "kind": "birthday",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 7.92,
+  "min_ms": 6.88,
+  "max_ms": 8.94,
+  "reads": 60003,
+  "examined": 60000,
+  "rows": 174,
+  "result": [
+   174,
+   "16eacddb018efa21",
+   "53aeff019e7c8782"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "patients",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 59945,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\n\n## Existing indexes (column lists)\n[[\"birth_on\"],[\"id\"],[\"chart_no\"]]\n\n## Row counts\npatients=59945\n\n## Slow query\nSELECT id, name, phone, birth_on FROM patients WHERE MONTH(birth_on) = 5 AND DAY(birth_on) = 5\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | patients | ALL | NULL | NULL | 59945 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression MONTH(birth_on) and DAY(birth_on) hides column patients.birth_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. Replace them together with one range on birth_on that meets all of them.\n- patients: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name, phone, birth_on FROM patients WHERE birth_on BETWEEN '2023-05-05' AND '2023-05-05'\", \"rationale\": \"MONTH()와 DAY()로 감싸서 사용하지 못하므로 birth_on에 범위 조건을 사용합니다. 2023년 5월 5일을 범위로 설정하면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 birth_on 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=59945 (idx_patients_birth가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, name, phone, birth_on FROM patients WHERE birth_on BETWEEN '2023-05-05' AND '2023-05-05'",
+    "rejected": null
+   },
+   "seconds": 33.7,
+   "tokens": 4225,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.26,
+    "min_ms": 0.18,
+    "max_ms": 0.3,
+    "reads": 1,
+    "examined": 0,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "patients",
+      "accessType": "ref",
+      "possibleKeys": "idx_patients_birth",
+      "key": "idx_patients_birth",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 174 -> 0. Rows read: 60000 -> 0. Time: 7.9 ms -> 0.3 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | patients | ref | idx_patients_birth | idx_patients_birth | 1 | 100.0 | NULL\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name, phone, birth_on FROM patients WHERE birth_on = '2023-05-05'\", \"rationale\": \"MONTH()와 DAY()로 감싸서 사용하지 못하므로 birth_on에 정확한 날짜를 사용합니다. 2023년 5월 5일을 정확한 날짜로 설정하면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 birth_on 인덱스를 사용하여 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, key=idx_patients_birth, rows=1\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, name, phone, birth_on FROM patients WHERE birth_on = '2023-05-05'",
+    "rejected": null
+   },
+   "seconds": 33.5,
+   "tokens": 4589,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.22,
+    "min_ms": 0.15,
+    "max_ms": 0.26,
+    "reads": 1,
+    "examined": 0,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "patients",
+      "accessType": "ref",
+      "possibleKeys": "idx_patients_birth",
+      "key": "idx_patients_birth",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 174 -> 0. Rows read: 60000 -> 0. Time: 7.9 ms -> 0.2 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | patients | ref | idx_patients_birth | idx_patients_birth | 1 | 100.0 | NULL\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name, phone, birth_on FROM patients WHERE YEAR(birth_on) = 2023 AND MONTH(birth_on) = 5 AND DAY(birth_on) = 5\", \"rationale\": \"년, 월, 일을 각각 비교하여 정확한 날짜를 사용합니다. 2023년 5월 5일을 정확한 날짜로 설정하면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 birth_on 인덱스를 사용하여 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, key=idx_patients_birth, rows=1\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, name, phone, birth_on FROM patients WHERE YEAR(birth_on) = 2023 AND MONTH(birth_on) = 5 AND DAY(birth_on) = 5",
+    "rejected": null
+   },
+   "seconds": 34.9,
+   "tokens": 4939,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 9.52,
+    "min_ms": 9.36,
+    "max_ms": 10.46,
+    "reads": 60003,
+    "examined": 60000,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "patients",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 59945,
+      "filtered": 100.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

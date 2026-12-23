@@ -1,0 +1,81 @@
+{
+ "id": "null-and-equality-2",
+ "kind": "null-and-equality",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 17.13,
+  "min_ms": 16.15,
+  "max_ms": 17.47,
+  "reads": 120003,
+  "examined": 120000,
+  "rows": 30,
+  "result": [
+   30,
+   "d7aef8e37c22ab61",
+   "3277d549f7531c6f"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "i",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 119028,
+    "filtered": 1.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE invoices (\n  id BIGINT,\n  workspace_id BIGINT,\n  invoice_no VARCHAR,\n  amount DECIMAL,\n  issued_on DATE,\n  paid_at DATETIME,\n  status VARCHAR,\n  memo VARCHAR,\n  KEY idx_invoices_issued (issued_on),\n  KEY idx_invoices_workspace_issued (workspace_id, issued_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_invoices_no (invoice_no)\n);\n\n## Existing indexes (column lists)\n[[\"issued_on\"],[\"workspace_id\",\"issued_on\"],[\"id\"],[\"invoice_no\"]]\n\n## Row counts\ninvoices=119028\n\n## Slow query\nSELECT i.id, i.invoice_no, i.amount FROM invoices i WHERE i.paid_at IS NULL AND i.status = 'disputed'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | i | ALL | NULL | NULL | 119028 | 1.0 | Using where\n\n## Diagnosis hints\n- Columns of i (invoices) in this query: compared with = or IN: paid_at, status. No existing index has them all. An index on invoices should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- i: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_invoices_paid_status ON invoices (paid_at, status)\", \"rationale\": \"paid_at과 status로 거르는 조건이 있으므로 (paid_at, status) 복합 인덱스가 있으면 필터링과 정렬을 인덱스에서 처리할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 인덱스만으로 필터링과 정렬이 가능해집니다.\", \"evidence\": \"type=ALL, rows=119028, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_invoices_paid_at_status` ON `invoices` (`paid_at`, `status`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.4,
+   "tokens": 4229,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.22,
+    "min_ms": 0.21,
+    "max_ms": 0.26,
+    "reads": 31,
+    "examined": 30,
+    "rows": 30,
+    "result": [
+     30,
+     "d7aef8e37c22ab61",
+     "3277d549f7531c6f"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "i",
+      "accessType": "ref",
+      "possibleKeys": "idx_invoices_paid_at_status",
+      "key": "idx_invoices_paid_at_status",
+      "rows": 30,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

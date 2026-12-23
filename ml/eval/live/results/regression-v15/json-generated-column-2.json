@@ -1,0 +1,81 @@
+{
+ "id": "json-generated-column-2",
+ "kind": "json-generated-column",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 152.5,
+  "min_ms": 129.8,
+  "max_ms": 154.32,
+  "reads": 400003,
+  "examined": 400000,
+  "rows": 1595,
+  "result": [
+   1595,
+   "de557af71e19abd4",
+   "c52f03f1dbf7b3f3"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397632,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397632\n\n## Slow query\nSELECT id, vehicle_id, recorded_at FROM pings WHERE JSON_UNQUOTE(JSON_EXTRACT(meta, '$.fw')) = 'v42'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | ALL | NULL | NULL | 397632 | 100.0 | Using where\n\n## Diagnosis hints\n- The JSON value in the condition is already stored in the generated column pings.firmware, and MySQL uses an index on that column for this expression. Keep the query as it is and add an index on pings (firmware).\n- pings: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_firmware ON pings (firmware)\", \"rationale\": \"JSON 함수를 사용해 인덱스를 사용하지 못하므로 firmware 컬럼에 별도 인덱스를 추가합니다.\", \"expected_improvement\": \"조회 행이 약 39만 건에서 firmware 인덱스 범위 스캔 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=397632\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_firmware` ON `pings` (`firmware`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 26.3,
+   "tokens": 4198,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 3.19,
+    "min_ms": 3.12,
+    "max_ms": 3.68,
+    "reads": 1596,
+    "examined": 1595,
+    "rows": 1595,
+    "result": [
+     1595,
+     "de557af71e19abd4",
+     "c52f03f1dbf7b3f3"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "ref",
+      "possibleKeys": "idx_pings_firmware",
+      "key": "idx_pings_firmware",
+      "rows": 1595,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

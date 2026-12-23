@@ -1,0 +1,53 @@
+{
+ "id": "sort-mixed-direction-2",
+ "kind": "sort-mixed-direction",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"product_id\"],[\"id\"]]\n\n## Row counts\nreviews=118579\n\n## Slow query\nSELECT r.id, r.rating, r.helpful, r.created_at FROM reviews AS r WHERE r.product_id = 501 ORDER BY r.rating DESC, r.created_at ASC LIMIT 10\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | r | ref | idx_reviews_product | idx_reviews_product | 17636 | 100.0 | Using filesort\n\n## Diagnosis hints\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_product_rating_created ON reviews (product_id, rating, created_at)\", \"rationale\": \"product_id로 거른 뒤 rating과 created_at으로 정렬하므로 (product_id, rating, created_at) 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"17636건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, rows=17636, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_product_id_rating_created_at` ON `reviews` (`product_id`, `rating`, `created_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 29.7,
+   "tokens": 4142,
+   "outcome": "NO_IMPROVEMENT",
+   "after": {
+    "ms": 11.07,
+    "min_ms": 10.23,
+    "max_ms": 11.83,
+    "reads": 9613,
+    "examined": 9622,
+    "rows": 10,
+    "result": [
+     10,
+     "05bf605b594cff3b",
+     "b3e642f8ea7723d4"
+    ],
+    "used": false,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "r",
+      "accessType": "ref",
+      "possibleKeys": "idx_reviews_product,idx_reviews_product_id_rating_created_at",
+      "key": "idx_reviews_product",
+      "rows": 17636,
+      "filtered": 100.0,
+      "extra": "Using filesort"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

@@ -15,6 +15,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class SuggestionGuard {
 
+	static final String ONE_INDEX_ONLY = "인덱스를 추가하는 문장 하나만 허용합니다.";
+
 	private static final Pattern ALTER_ADD_INDEX = DdlSyntax.alterTable(DdlSyntax.ADD_INDEX);
 
 	/** @return 거부 사유. 통과하면 null */
@@ -23,7 +25,7 @@ public class SuggestionGuard {
 		if (ddl != null) {
 			String table = indexedTable(ddl);
 			if (table == null) {
-				return "인덱스를 추가하는 문장 하나만 허용합니다.";
+				return ONE_INDEX_ONLY;
 			}
 			if (!allowedTables.contains(table)) {
 				return "원래 쿼리에 없는 테이블입니다: " + table;

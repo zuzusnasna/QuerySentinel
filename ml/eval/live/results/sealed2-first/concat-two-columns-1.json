@@ -1,0 +1,81 @@
+{
+ "id": "concat-two-columns-1",
+ "kind": "concat-two-columns",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 45.73,
+  "min_ms": 43.98,
+  "max_ms": 53.08,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 16,
+  "result": [
+   16,
+   "bf3e945df29858e6",
+   "d54c996906ef5dba"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198951,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=198951\n\n## Slow query\nSELECT id, subject, opened_at FROM tickets WHERE CONCAT(workspace_id, ':', state) = '340:waiting'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | tickets | ALL | NULL | NULL | 198951 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression CONCAT(workspace_id, ':', state) hides column tickets.workspace_id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- The expression CONCAT(workspace_id, ':', state) hides column tickets.state from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- tickets: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, subject, opened_at FROM tickets WHERE workspace_id = 340 AND state = 'waiting'\", \"rationale\": \"CONCAT() 함수로 인덱스를 사용할 수 없으므로 workspace_id와 state를 각각 비교하는 쿼리를 재작성합니다.\", \"expected_improvement\": \"workspace_id와 state에 대한 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, subject, opened_at FROM tickets WHERE workspace_id = 340 AND state = 'waiting'",
+    "rejected": null
+   },
+   "seconds": 29.9,
+   "tokens": 4301,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.21,
+    "min_ms": 0.21,
+    "max_ms": 0.32,
+    "reads": 17,
+    "examined": 16,
+    "rows": 16,
+    "result": [
+     16,
+     "bf3e945df29858e6",
+     "d54c996906ef5dba"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "ref",
+      "possibleKeys": "idx_tickets_workspace_state",
+      "key": "idx_tickets_workspace_state",
+      "rows": 16,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "id": "boolean-column-1",
+ "kind": "boolean-column",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 32.99,
+  "min_ms": 31.04,
+  "max_ms": 33.7,
+  "reads": 250003,
+  "examined": 250000,
+  "rows": 1000,
+  "result": [
+   1000,
+   "f1d55323d038f16f",
+   "292e911e3a834af6"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "lab_results",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248086,
+    "filtered": 90.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=248086\n\n## Slow query\nSELECT id, chart_no, test_code, value FROM lab_results WHERE flagged\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | lab_results | ALL | NULL | NULL | 248086 | 90.0 | Using where\n\n## Diagnosis hints\n- lab_results: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_flagged ON lab_results (flagged)\", \"rationale\": \"flagged 컬럼을 기준으로 조회하므로 flagged 컬럼을 시작으로 하는 인덱스가 필요합니다.\", \"expected_improvement\": \"flagged 컬럼이 90%의 데이터를 포함하므로 인덱스를 사용해 전체 스캔 대신 248086에서 해당 데이터 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=248086, filtered=90.0\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_lab_results_flagged` ON `lab_results` (`flagged`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.4,
+   "tokens": 4132,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 2.02,
+    "min_ms": 1.99,
+    "max_ms": 2.09,
+    "reads": 1003,
+    "examined": 1000,
+    "rows": 1000,
+    "result": [
+     1000,
+     "f1d55323d038f16f",
+     "292e911e3a834af6"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "lab_results",
+      "accessType": "range",
+      "possibleKeys": "idx_lab_results_flagged",
+      "key": "idx_lab_results_flagged",
+      "rows": 1001,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

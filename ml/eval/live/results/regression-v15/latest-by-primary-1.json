@@ -1,0 +1,43 @@
+{
+ "id": "latest-by-primary-1",
+ "kind": "latest-by-primary",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 0.14,
+  "min_ms": 0.12,
+  "max_ms": 0.14,
+  "reads": 11,
+  "examined": 10,
+  "rows": 10,
+  "result": [
+   10,
+   "4a6ae9fa7cfd6686",
+   "fa03e5b7f5c24535"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "PRIMARY",
+    "rows": 10,
+    "filtered": 100.0,
+    "extra": "Backward index scan"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "answer": {
+    "message": "읽은 10행 중 10행이 그대로 결과에 나갑니다. 인덱스나 재작성으로는 줄일 수 없으니, 필요한 행만 가져오도록 조건이나 LIMIT을 검토하세요."
+   },
+   "raw": "",
+   "seconds": 0,
+   "outcome": "NOT_ASKED"
+  }
+ ]
+}

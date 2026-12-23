@@ -1,0 +1,53 @@
+{
+ "id": "json-without-column-2",
+ "kind": "json-without-column",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=248254\n\n## Slow query\nSELECT id, chart_no, raw FROM lab_results WHERE JSON_EXTRACT(raw, '$.lot') = 77\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | lab_results | ALL | NULL | NULL | 248254 | 100.0 | Using where\n\n## Diagnosis hints\n- lab_results: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, chart_no, raw FROM lab_results WHERE raw->>'$.lot' = '77'\", \"rationale\": \"JSON_EXTRACT는 인덱스를 사용하지 못하므로 raw->>'$.lot'로 바꾸어 문자열로 비교합니다.\", \"expected_improvement\": \"전체 스캔 대신 raw->>'$.lot' 인덱스를 사용해 상위 248254건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=248254\"}",
+   "answer": {
+    "message": null,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, chart_no, raw FROM lab_results WHERE raw->>'$.lot' = '77'",
+    "rejected": null
+   },
+   "seconds": 27.1,
+   "tokens": 4121,
+   "outcome": "DIFFERENT",
+   "after": {
+    "ms": 90.58,
+    "min_ms": 84.93,
+    "max_ms": 118.97,
+    "reads": 250003,
+    "examined": 250000,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "lab_results",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 248672,
+      "filtered": 100.0,
+      "extra": "Using where"
+     }
+    ],
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

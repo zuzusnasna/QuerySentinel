@@ -1,0 +1,43 @@
+{
+ "id": "running-total-2",
+ "kind": "running-total",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 1189.22,
+  "min_ms": 1167.01,
+  "max_ms": 1277.0,
+  "reads": 2249973,
+  "examined": 500000,
+  "rows": 250000,
+  "result": [
+   250000,
+   "b084873a9b83d1c2",
+   "b5bdb1e7032a2cf3"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 247747,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "answer": {
+    "message": "읽은 500,000행 중 250,000행이 그대로 결과에 나갑니다. 인덱스나 재작성으로는 줄일 수 없으니, 필요한 행만 가져오도록 조건이나 LIMIT을 검토하세요."
+   },
+   "raw": "",
+   "seconds": 0,
+   "outcome": "NOT_ASKED"
+  }
+ ]
+}

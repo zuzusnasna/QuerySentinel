@@ -1,0 +1,53 @@
+{
+ "id": "fast-unique-join-2",
+ "kind": "fast-unique-join",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 0.14,
+  "min_ms": 0.13,
+  "max_ms": 0.3,
+  "reads": 2,
+  "examined": 1,
+  "rows": 1,
+  "result": [
+   1,
+   "6c96aeb6deb12805",
+   "6c96aeb6deb12805"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "i",
+    "accessType": "const",
+    "possibleKeys": "uq_invoices_no,idx_invoices_workspace_issued",
+    "key": "uq_invoices_no",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "w",
+    "accessType": "const",
+    "possibleKeys": "PRIMARY",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "answer": {
+    "message": "읽은 1행 중 1행이 그대로 결과에 나갑니다. 인덱스나 재작성으로는 줄일 수 없으니, 필요한 행만 가져오도록 조건이나 LIMIT을 검토하세요."
+   },
+   "raw": "",
+   "seconds": 0,
+   "outcome": "NOT_ASKED"
+  }
+ ]
+}

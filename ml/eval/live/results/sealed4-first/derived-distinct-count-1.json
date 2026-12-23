@@ -1,0 +1,101 @@
+{
+ "id": "derived-distinct-count-1",
+ "kind": "derived-distinct-count",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 86.38,
+  "min_ms": 82.72,
+  "max_ms": 92.0,
+  "reads": 476005,
+  "examined": 38000,
+  "rows": 1,
+  "result": [
+   1,
+   "5b29013ed0572493",
+   "5b29013ed0572493"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 398958,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "order_items",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 398958,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE order_items (\n  id BIGINT,\n  order_id BIGINT,\n  product_id BIGINT,\n  qty INT,\n  unit_price DECIMAL,\n  KEY idx_items_order (order_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"order_id\"],[\"id\"]]\n\n## Row counts\norder_items=398958\n\n## Slow query\nSELECT COUNT(*) FROM (SELECT DISTINCT product_id FROM order_items) sold\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | ALL | NULL | NULL | 398958 | 100.0 | NULL\nDERIVED | order_items | ALL | NULL | NULL | 398958 | 100.0 | Using temporary\n\n## Diagnosis hints\n- order_items: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_items_product ON order_items (product_id)\", \"rationale\": \"DISTINCT product_id를 구할 때 product_id 컬럼에 인덱스가 없어 전체 테이블을 스캔합니다. product_id 컬럼에 인덱스를 추가하면 중복 제거를 인덱스만으로 처리할 수 있습니다.\", \"expected_improvement\": \"테이블 접근이 사라져 Temporary table이 생성되지 않도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, Extra=Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_order_items_product_id` ON `order_items` (`product_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 29.0,
+   "tokens": 4159,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 24.38,
+    "min_ms": 24.01,
+    "max_ms": 25.01,
+    "reads": 76005,
+    "examined": 38000,
+    "rows": 1,
+    "result": [
+     1,
+     "5b29013ed0572493",
+     "5b29013ed0572493"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 37684,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "order_items",
+      "accessType": "range",
+      "possibleKeys": "idx_order_items_product_id",
+      "key": "idx_order_items_product_id",
+      "rows": 37684,
+      "filtered": 100.0,
+      "extra": "Using index for group-by"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

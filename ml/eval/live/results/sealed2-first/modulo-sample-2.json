@@ -1,0 +1,93 @@
+{
+ "id": "modulo-sample-2",
+ "kind": "modulo-sample",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 17.35,
+  "min_ms": 16.29,
+  "max_ms": 19.63,
+  "reads": 120003,
+  "examined": 120000,
+  "rows": 17143,
+  "result": [
+   17143,
+   "d782a358eb1b0d2d",
+   "ae094863c1e5a51e"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "invoices",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 119028,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE invoices (\n  id BIGINT,\n  workspace_id BIGINT,\n  invoice_no VARCHAR,\n  amount DECIMAL,\n  issued_on DATE,\n  paid_at DATETIME,\n  status VARCHAR,\n  memo VARCHAR,\n  KEY idx_invoices_issued (issued_on),\n  KEY idx_invoices_workspace_issued (workspace_id, issued_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_invoices_no (invoice_no)\n);\n\n## Existing indexes (column lists)\n[[\"issued_on\"],[\"workspace_id\",\"issued_on\"],[\"id\"],[\"invoice_no\"]]\n\n## Row counts\ninvoices=119028\n\n## Slow query\nSELECT id, workspace_id, memo FROM invoices WHERE id % 7 = 3\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | invoices | ALL | NULL | NULL | 119028 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression id % 7 hides column invoices.id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- invoices: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, workspace_id, memo FROM invoices WHERE id BETWEEN 3 AND 119028\", \"rationale\": \"id에 함수를 적용하여 인덱스를 사용하지 못하므로, id의 범위를 정확히 지정하여 인덱스를 사용할 수 있도록 바꿉니다.\", \"expected_improvement\": \"전체 스캔 대신 id 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=119028 (idx_invoices_issued가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, workspace_id, memo FROM invoices WHERE id BETWEEN 3 AND 119028",
+    "rejected": null
+   },
+   "seconds": 30.7,
+   "tokens": 4227,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 31.11,
+    "min_ms": 29.23,
+    "max_ms": 33.74,
+    "reads": 119027,
+    "examined": 119026,
+    "rows": 119026,
+    "result": [
+     119026,
+     "5fe36e939d9baa13",
+     "38775ae0a33835c8"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "invoices",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 59514,
+      "filtered": 100.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 17143 -> 119026. Rows read: 120000 -> 119026. Time: 17.4 ms -> 31.1 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | invoices | range | PRIMARY | PRIMARY | 59514 | 100.0 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다. 인덱스나 재작성으로 해결되지 않아 결과 캐싱을 권합니다.\", \"expected_improvement\": \"DB 조회를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"rows returned: 17143 -> 119026, rows read: 120000 -> 119026, Time: 17.4 ms -> 31.1 ms\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 31.2,
+   "tokens": 4560,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

@@ -1,0 +1,101 @@
+{
+ "id": "anti-join-2",
+ "kind": "anti-join",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 68.6,
+  "min_ms": 63.73,
+  "max_ms": 71.16,
+  "reads": 300547,
+  "examined": 300543,
+  "rows": 165,
+  "result": [
+   165,
+   "99c53836dc4f5cce",
+   "6d6732055e8e091b"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "ref",
+    "possibleKeys": "idx_visits_doctor",
+    "key": "idx_visits_doctor",
+    "rows": 543,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "rx",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 299268,
+    "filtered": 10.0,
+    "extra": "Using where; Not exists; Using join buffer (hash join)"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at DATETIME,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"prescriptions.drug_code\"],[\"prescriptions.id\"],[\"visits.doctor_id\"],[\"visits.patient_id\"],[\"visits.visited_at\",\"visits.doctor_id\"],[\"visits.id\"]]\n\n## Row counts\nprescriptions=299268, visits=248201\n\n## Slow query\nSELECT v.id, v.visited_at, v.fee FROM visits v LEFT JOIN prescriptions rx ON rx.visit_id = v.id WHERE v.doctor_id = 33 AND rx.id IS NULL\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | ref | idx_visits_doctor | idx_visits_doctor | 543 | 100.0 | NULL\nSIMPLE | rx | ALL | NULL | NULL | 299268 | 10.0 | Using where; Not exists; Using join buffer (hash join)\n\n## Diagnosis hints\n- Columns of rx (prescriptions) in this query: joined to another table: visit_id. No existing index has them all. An index on prescriptions should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- rx: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_prescriptions_visit ON prescriptions (visit_id)\", \"rationale\": \"visit_id로 조인하므로 visit_id로 시작하는 복합 인덱스가 있으면 효율적으로 조인할 수 있습니다.\", \"expected_improvement\": \"prescriptions 테이블의 전체 스캔이 사라지고 효율적인 조인으로 인해 rows가 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=299268\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_prescriptions_visit_id` ON `prescriptions` (`visit_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 30.9,
+   "tokens": 4375,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 2.25,
+    "min_ms": 2.23,
+    "max_ms": 2.43,
+    "reads": 1087,
+    "examined": 921,
+    "rows": 165,
+    "result": [
+     165,
+     "99c53836dc4f5cce",
+     "7850f73246f57185"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "ref",
+      "possibleKeys": "idx_visits_doctor",
+      "key": "idx_visits_doctor",
+      "rows": 543,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "rx",
+      "accessType": "ref",
+      "possibleKeys": "idx_prescriptions_visit_id",
+      "key": "idx_prescriptions_visit_id",
+      "rows": 1,
+      "filtered": 10.0,
+      "extra": "Using where; Not exists; Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

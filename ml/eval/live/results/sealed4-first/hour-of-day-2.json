@@ -1,0 +1,143 @@
+{
+ "id": "hour-of-day-2",
+ "kind": "hour-of-day",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 29.85,
+  "min_ms": 27.29,
+  "max_ms": 36.07,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 19906,
+  "result": [
+   19906,
+   "fcafd5b2ed7fdbe9",
+   "d8471b74382d1fad"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "o",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198756,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198756\n\n## Slow query\nSELECT o.id, o.order_no, o.memo FROM orders o WHERE HOUR(o.shipped_at) BETWEEN 2 AND 4\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | o | ALL | NULL | NULL | 198756 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression HOUR(o.shipped_at) hides column o.shipped_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- o: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT o.id, o.order_no, o.memo FROM orders o WHERE shipped_at BETWEEN '2023-04-01 02:00:00' AND '2023-04-01 04:59:59'\", \"rationale\": \"shipped_at에 이미 인덱스가 있지만 HOUR()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 shipped_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=198756 (idx_orders_created가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT o.id, o.order_no, o.memo FROM orders o WHERE shipped_at BETWEEN '2023-04-01 02:00:00' AND '2023-04-01 04:59:59'",
+    "rejected": null
+   },
+   "seconds": 34.4,
+   "tokens": 4234,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 47.68,
+    "min_ms": 46.02,
+    "max_ms": 62.83,
+    "reads": 200003,
+    "examined": 200000,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 198414,
+      "filtered": 11.11,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 19906 -> 0. Rows read: 200000 -> 200000. Time: 29.9 ms -> 47.7 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | o | ALL | NULL | NULL | 198414 | 11.11 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_shipped_hour ON orders (YEAR(shipped_at), MONTH(shipped_at), DAY(shipped_at), HOUR(shipped_at))\", \"rationale\": \"shipped_at의 HOUR()를 사용하려고 하므로, YEAR, MONTH, DAY, HOUR 순서로 복합 인덱스를 만듭니다. 이렇게 하면 HOUR()를 사용할 때 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"HOUR()를 사용할 때 인덱스를 사용할 수 있어 전체 스캔 대신 인덱스만으로 조회할 수 있습니다.\", \"evidence\": \"type=ALL, rows=198414, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX idx_orders_shipped_hour ON orders (YEAR(shipped_at), MONTH(shipped_at), DAY(shipped_at), HOUR(shipped_at))",
+    "sql": null,
+    "rejected": "인덱스를 추가하는 문장 하나만 허용합니다."
+   },
+   "seconds": 31.7,
+   "tokens": 4606,
+   "outcome": "REJECTED",
+   "problem": "인덱스를 추가하는 문장 하나만 허용합니다."
+  },
+  {
+   "question": "That answer cannot be used: 인덱스를 추가하는 문장 하나만 허용합니다. The statement must be exactly CREATE INDEX name ON table (column, ...) or one SELECT.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT o.id, o.order_no, o.memo FROM orders o WHERE HOUR(shipped_at) BETWEEN 2 AND 4\", \"rationale\": \"shipped_at의 HOUR()를 사용하려고 하므로, 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 shipped_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=198414, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT o.id, o.order_no, o.memo FROM orders o WHERE HOUR(shipped_at) BETWEEN 2 AND 4",
+    "rejected": null
+   },
+   "seconds": 23.3,
+   "tokens": 4862,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 30.01,
+    "min_ms": 27.77,
+    "max_ms": 37.73,
+    "reads": 200003,
+    "examined": 200000,
+    "rows": 19906,
+    "result": [
+     19906,
+     "fcafd5b2ed7fdbe9",
+     "d8471b74382d1fad"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 198414,
+      "filtered": 100.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

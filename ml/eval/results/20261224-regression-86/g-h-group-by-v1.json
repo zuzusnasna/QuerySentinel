@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 23.0,
+    "by_kind": {
+      "h-group-by": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-h-group-by-v1",
+      "kind": "h-group-by",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 23.0,
+      "detail": "invoices(region_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_invoices_region ON invoices (region_id)\", \"rationale\": \"GROUP BY region_id를 위해 region_id 컬럼에 인덱스를 추가하면 GROUP BY를 인덱스만으로 처리할 수 있습니다.\", \"expected_improvement\": \"Using temporary가 사라지고 GROUP BY가 인덱스만으로 처리됩니다.\", \"evidence\": \"type=ALL, Extra=Using temporary\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

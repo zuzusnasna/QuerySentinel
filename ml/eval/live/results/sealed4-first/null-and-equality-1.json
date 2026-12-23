@@ -1,0 +1,81 @@
+{
+ "id": "null-and-equality-1",
+ "kind": "null-and-equality",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 30.18,
+  "min_ms": 28.82,
+  "max_ms": 36.19,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 253,
+  "result": [
+   253,
+   "0fdf97a7d3fdb7e3",
+   "f343c57a6f70b794"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "trips",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198289,
+    "filtered": 1.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=198289\n\n## Slow query\nSELECT id, vehicle_id, started_at FROM trips WHERE ended_at IS NULL AND status = 'late'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | ALL | NULL | NULL | 198289 | 1.0 | Using where\n\n## Diagnosis hints\n- Columns of trips (trips) in this query: compared with = or IN: ended_at, status. No existing index has them all. An index on trips should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- trips: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_trips_ended_status ON trips (ended_at, status)\", \"rationale\": \"ended_at과 status를 비교하므로 ended_at, status로 시작하는 인덱스가 필요합니다.\", \"expected_improvement\": \"ended_at이 NULL인 행을 필터링하는 데 사용할 수 있어 전체 스캔 대신 인덱스를 사용할 수 있습니다.\", \"evidence\": \"type=ALL, key=NULL, rows=198289\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_trips_ended_at_status` ON `trips` (`ended_at`, `status`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.0,
+   "tokens": 4235,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.65,
+    "min_ms": 0.59,
+    "max_ms": 0.72,
+    "reads": 254,
+    "examined": 253,
+    "rows": 253,
+    "result": [
+     253,
+     "0fdf97a7d3fdb7e3",
+     "f343c57a6f70b794"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "trips",
+      "accessType": "ref",
+      "possibleKeys": "idx_trips_ended_at_status",
+      "key": "idx_trips_ended_at_status",
+      "rows": 253,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

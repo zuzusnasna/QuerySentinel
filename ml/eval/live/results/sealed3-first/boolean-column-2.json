@@ -1,0 +1,173 @@
+{
+ "id": "boolean-column-2",
+ "kind": "boolean-column",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 39.56,
+  "min_ms": 33.36,
+  "max_ms": 47.75,
+  "reads": 250380,
+  "examined": 250000,
+  "rows": 174,
+  "result": [
+   174,
+   "9579884060821581",
+   "3590831194d99a1c"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248170,
+    "filtered": 9.0,
+    "extra": "Using where; Using temporary"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=248170\n\n## Slow query\nSELECT l.staff_no, COUNT(*) AS alarms FROM lab_results l WHERE l.flagged AND l.test_code = 'CRP' GROUP BY l.staff_no\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | l | ALL | NULL | NULL | 248170 | 9.0 | Using where; Using temporary\n\n## Diagnosis hints\n- Columns of l (lab_results) in this query: compared with = or IN: test_code; GROUP BY: staff_no. No existing index has them all. An index on lab_results should start with the = / IN / join columns and then have the range column or the GROUP BY columns. Put test_code first and staff_no after it.\n- l: full table scan and no candidate index.\n- Temporary table: put the column compared with = or IN first in the index and the grouping column after it. An index starting with the grouping column still reads the whole table.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_test_staff ON lab_results (test_code, staff_no)\", \"rationale\": \"test_code와 staff_no를 포함한 인덱스가 없으므로, test_code를 먼저, staff_no를 뒤에 두는 복합 인덱스를 만듭니다.\", \"expected_improvement\": \"GROUP BY와 WHERE 조건을 만족하는 행을 인덱스에서 읽어올 수 있어 전체 테이블 스캔을 줄일 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=248170, Extra=Using where; Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_lab_results_test_code_staff_no` ON `lab_results` (`test_code`, `staff_no`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 29.5,
+   "tokens": 4255,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 62.72,
+    "min_ms": 60.97,
+    "max_ms": 73.12,
+    "reads": 50033,
+    "examined": 50032,
+    "rows": 174,
+    "result": [
+     174,
+     "9579884060821581",
+     "ce3b5d0275d8ef44"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "l",
+      "accessType": "ref",
+      "possibleKeys": "idx_lab_results_test_code_staff_no",
+      "key": "idx_lab_results_test_code_staff_no",
+      "rows": 103410,
+      "filtered": 90.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 174 -> 174. Rows read: 250000 -> 50032. Time: 39.6 ms -> 62.7 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | l | ref | idx_lab_results_test_code_staff_no | idx_lab_results_test_code_staff_no | 103410 | 90.0 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT l.staff_no, COUNT(*) AS alarms FROM lab_results l WHERE l.flagged AND l.test_code = 'CRP' GROUP BY l.staff_no WITH ROLLUP\", \"rationale\": \"WITH ROLLUP을 사용하면 GROUP BY 결과에 추가로 전체 그룹의 합계를 포함하여 결과를 반환합니다. 이로 인해 GROUP BY를 사용하는 쿼리의 성능이 향상될 수 있습니다.\", \"expected_improvement\": \"WITH ROLLUP을 사용하면 GROUP BY 결과에 추가로 전체 그룹의 합계를 포함하여 결과를 반환합니다. 이로 인해 GROUP BY를 사용하는 쿼리의 성능이 향상될 수 있습니다.\", \"evidence\": \"type=ALL, rows=248170, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT l.staff_no, COUNT(*) AS alarms FROM lab_results l WHERE l.flagged AND l.test_code = 'CRP' GROUP BY l.staff_no WITH ROLLUP",
+    "rejected": null
+   },
+   "seconds": 36.8,
+   "tokens": 4579,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 34.71,
+    "min_ms": 31.77,
+    "max_ms": 60.88,
+    "reads": 250003,
+    "examined": 250202,
+    "rows": 175,
+    "result": [
+     175,
+     "b71beaa77ad68f00",
+     "a1aec0124109c528"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "l",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 248421,
+      "filtered": 9.0,
+      "extra": "Using where; Using filesort"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 174 -> 175. Rows read: 250000 -> 250202. Time: 39.6 ms -> 34.7 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | l | ALL | NULL | NULL | 248421 | 9.0 | Using where; Using filesort\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_flagged_test_code ON lab_results (flagged, test_code)\", \"rationale\": \"flagged와 test_code를 포함한 인덱스가 없으므로, flagged를 먼저, test_code를 뒤에 두는 복합 인덱스를 만듭니다.\", \"expected_improvement\": \"WHERE 조건을 만족하는 행을 인덱스에서 읽어올 수 있어 전체 테이블 스캔을 줄일 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=248421, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_lab_results_flagged_test_code` ON `lab_results` (`flagged`, `test_code`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 30.4,
+   "tokens": 4959,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": "옵티마이저가 새 인덱스를 쓰지 않았습니다. 시간 차이가 있어도 측정 오차입니다.",
+   "after": {
+    "ms": 31.12,
+    "min_ms": 30.31,
+    "max_ms": 33.78,
+    "reads": 250380,
+    "examined": 250000,
+    "rows": 174,
+    "result": [
+     174,
+     "9579884060821581",
+     "3590831194d99a1c"
+    ],
+    "used": false,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "l",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 248589,
+      "filtered": 9.0,
+      "extra": "Using where; Using temporary"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

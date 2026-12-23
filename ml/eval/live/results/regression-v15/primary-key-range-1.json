@@ -1,0 +1,43 @@
+{
+ "id": "primary-key-range-1",
+ "kind": "primary-key-range",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 7.48,
+  "min_ms": 6.14,
+  "max_ms": 9.29,
+  "reads": 30002,
+  "examined": 30001,
+  "rows": 30001,
+  "result": [
+   30001,
+   "ca190e7475dac4ca",
+   "0952a19224025630"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "prescriptions",
+    "accessType": "range",
+    "possibleKeys": "PRIMARY",
+    "key": "PRIMARY",
+    "rows": 63186,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "answer": {
+    "message": "읽은 30,001행 중 30,001행이 그대로 결과에 나갑니다. 인덱스나 재작성으로는 줄일 수 없으니, 필요한 행만 가져오도록 조건이나 LIMIT을 검토하세요."
+   },
+   "raw": "",
+   "seconds": 0,
+   "outcome": "NOT_ASKED"
+  }
+ ]
+}

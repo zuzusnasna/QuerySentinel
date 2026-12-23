@@ -1,0 +1,101 @@
+{
+ "id": "above-own-average-1",
+ "kind": "above-own-average",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 902.71,
+  "min_ms": 890.82,
+  "max_ms": 916.15,
+  "reads": 8800353,
+  "examined": 8800088,
+  "rows": 41,
+  "result": [
+   41,
+   "68982746f01c2874",
+   "e5d0279c6e1155ba"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "s",
+    "accessType": "ref",
+    "possibleKeys": "idx_service_due",
+    "key": "idx_service_due",
+    "rows": 88,
+    "filtered": 100.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "x",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98341,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"next_due_on\"],[\"kind\"],[\"id\"]]\n\n## Row counts\nservice_logs=98341\n\n## Slow query\nSELECT s.id, s.vehicle_id, s.cost FROM service_logs s WHERE s.next_due_on = '2026-03-03' AND s.cost > (SELECT AVG(x.cost) FROM service_logs x WHERE x.vehicle_id = s.vehicle_id)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | s | ref | idx_service_due | idx_service_due | 88 | 100.0 | Using where\nDEPENDENT SUBQUERY | x | ALL | NULL | NULL | 98341 | 10.0 | Using where\n\n## Diagnosis hints\n- Columns of x (service_logs) in this query: joined to another table: vehicle_id. No existing index has them all. An index on service_logs should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- Index idx_service_due is used but every matching row is still fetched from the table (Extra lacks 'Using index'). A composite index that also includes the aggregated column makes it index-only.\n- x: full table scan and no candidate index.\n- The subquery on x runs once per outer row with a full scan because its correlation column (the column joined to the outer table) has no index. Rewriting EXISTS / IN / JOIN does not remove the scan; add an index on that column of x.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_service_vehicle_cost ON service_logs (vehicle_id, cost)\", \"rationale\": \"vehicle_id로 조인하고 cost로 평균을 계산하므로 (vehicle_id, cost) 복합 인덱스가 있으면 인덱스만으로 계산됩니다.\", \"expected_improvement\": \"x 테이블의 전체 스캔이 사라지고 인덱스만으로 계산할 수 있습니다.\", \"evidence\": \"type=ALL, rows=98341, Extra=NULL (커버링 아님)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_service_logs_vehicle_id_cost` ON `service_logs` (`vehicle_id`, `cost`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 33.7,
+   "tokens": 4347,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.96,
+    "min_ms": 0.92,
+    "max_ms": 1.02,
+    "reads": 2061,
+    "examined": 1972,
+    "rows": 41,
+    "result": [
+     41,
+     "68982746f01c2874",
+     "e5d0279c6e1155ba"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "s",
+      "accessType": "ref",
+      "possibleKeys": "idx_service_due",
+      "key": "idx_service_due",
+      "rows": 88,
+      "filtered": 100.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "x",
+      "accessType": "ref",
+      "possibleKeys": "idx_service_logs_vehicle_id_cost",
+      "key": "idx_service_logs_vehicle_id_cost",
+      "rows": 19,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

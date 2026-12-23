@@ -1,0 +1,81 @@
+{
+ "id": "month-and-year-2",
+ "kind": "month-and-year",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 8.47,
+  "min_ms": 7.51,
+  "max_ms": 8.88,
+  "reads": 60003,
+  "examined": 60000,
+  "rows": 16,
+  "result": [
+   16,
+   "bfc31e58b4c827ed",
+   "cbea9dfc153e1cf8"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 59945,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\n\n## Existing indexes (column lists)\n[[\"birth_on\"],[\"id\"],[\"chart_no\"]]\n\n## Row counts\npatients=59945\n\n## Slow query\nSELECT p.id, p.name FROM patients p WHERE YEAR(p.birth_on) = 1984 AND MONTH(p.birth_on) = 11 AND p.region = 'jeju'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 59945 | 10.0 | Using where\n\n## Diagnosis hints\n- The expression YEAR(p.birth_on) and MONTH(p.birth_on) hides column p.birth_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. Replace them together with one range on birth_on that meets all of them.\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT p.id, p.name FROM patients p WHERE p.birth_on BETWEEN '1984-11-01' AND '1984-11-30' AND p.region = 'jeju'\", \"rationale\": \"YEAR()와 MONTH()로 감싸서 사용하지 못하므로 birth_on에 범위 조건을 통합하여 바꿉니다.\", \"expected_improvement\": \"전체 스캔 대신 birth_on 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=59945 (idx_patients_birth가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT p.id, p.name FROM patients p WHERE p.birth_on BETWEEN '1984-11-01' AND '1984-11-30' AND p.region = 'jeju'",
+    "rejected": null
+   },
+   "seconds": 34.8,
+   "tokens": 4233,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.54,
+    "min_ms": 0.4,
+    "max_ms": 0.7,
+    "reads": 60,
+    "examined": 59,
+    "rows": 16,
+    "result": [
+     16,
+     "bfc31e58b4c827ed",
+     "7ba67607cd091bdf"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": "idx_patients_birth",
+      "key": "idx_patients_birth",
+      "rows": 59,
+      "filtered": 10.0,
+      "extra": "Using index condition; Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

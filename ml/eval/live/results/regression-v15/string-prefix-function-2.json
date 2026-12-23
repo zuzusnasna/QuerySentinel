@@ -1,0 +1,81 @@
+{
+ "id": "string-prefix-function-2",
+ "kind": "string-prefix-function",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 28.77,
+  "min_ms": 27.81,
+  "max_ms": 34.97,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 530,
+  "result": [
+   530,
+   "e1e6cde4d63880e3",
+   "3c998308b8e84b25"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "trips",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198382,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=198382\n\n## Slow query\nSELECT id, route_code, distance_km FROM trips WHERE SUBSTRING(route_code, 1, 9) = 'NORTH-004'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | ALL | NULL | NULL | 198382 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression SUBSTRING(route_code, 1, 9) hides column trips.route_code from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. Comparing the first characters with 'abc' is the same as route_code LIKE 'abc%'.\n- trips: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, route_code, distance_km FROM trips WHERE route_code LIKE 'NORTH-004%'\", \"rationale\": \"route_code에 이미 인덱스가 있지만 SUBSTRING()로 감싸서 사용하지 못하므로 LIKE로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 route_code 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=198382 (idx_trips_route가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, route_code, distance_km FROM trips WHERE route_code LIKE 'NORTH-004%'",
+    "rejected": null
+   },
+   "seconds": 30.1,
+   "tokens": 4280,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.64,
+    "min_ms": 1.49,
+    "max_ms": 2.11,
+    "reads": 531,
+    "examined": 530,
+    "rows": 530,
+    "result": [
+     530,
+     "e1e6cde4d63880e3",
+     "5b998cb6858f2d76"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "trips",
+      "accessType": "range",
+      "possibleKeys": "idx_trips_route",
+      "key": "idx_trips_route",
+      "rows": 530,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

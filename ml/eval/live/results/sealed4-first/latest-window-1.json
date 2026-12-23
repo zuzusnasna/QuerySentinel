@@ -1,0 +1,147 @@
+{
+ "id": "latest-window-1",
+ "kind": "latest-window",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 120.7,
+  "min_ms": 107.15,
+  "max_ms": 132.6,
+  "reads": 800006,
+  "examined": 800000,
+  "rows": 49,
+  "result": [
+   49,
+   "eb7d6ccc39b1dd0d",
+   "14604314d805d834"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "ticket_events",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397393,
+    "filtered": 33.33,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "ticket_events",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397393,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"actor_id\"],[\"id\"]]\n\n## Row counts\nticket_events=397393\n\n## Slow query\nSELECT id, ticket_id, kind FROM ticket_events WHERE created_at >= (SELECT MAX(created_at) - INTERVAL 1 HOUR FROM ticket_events)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | ticket_events | ALL | NULL | NULL | 397393 | 33.33 | Using where\nSUBQUERY | ticket_events | ALL | NULL | NULL | 397393 | 100.0 | NULL\n\n## Diagnosis hints\n- ticket_events: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, ticket_id, kind FROM ticket_events WHERE created_at >= DATE_SUB(NOW(), INTERVAL 1 HOUR)\", \"rationale\": \"서브쿼리로 최대 created_at을 가져오는 것이 전체 테이블 스캔을 일으킵니다. 현재 시간에서 1시간을 뺀 값으로 대체하면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"created_at 인덱스를 사용해 397393에서 397393/33.33 정도로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=397393\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, ticket_id, kind FROM ticket_events WHERE created_at >= DATE_SUB(NOW(), INTERVAL 1 HOUR)",
+    "rejected": null
+   },
+   "seconds": 30.9,
+   "tokens": 4162,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 50.13,
+    "min_ms": 46.1,
+    "max_ms": 66.12,
+    "reads": 400003,
+    "examined": 400000,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "ticket_events",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 397265,
+      "filtered": 33.33,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 49 -> 0. Rows read: 800000 -> 400000. Time: 120.7 ms -> 50.1 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | ticket_events | ALL | NULL | NULL | 397265 | 33.33 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_created_at ON ticket_events (created_at)\", \"rationale\": \"created_at 컬럼에 대한 인덱스가 없어 전체 테이블을 스캔합니다. created_at 컬럼에 대한 인덱스를 추가하면 WHERE 조건을 만족하는 행만 읽을 수 있습니다.\", \"expected_improvement\": \"rows가 397265에서 397265/33.33 정도로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=397265\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_ticket_events_created_at` ON `ticket_events` (`created_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.8,
+   "tokens": 4519,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.19,
+    "min_ms": 0.18,
+    "max_ms": 0.25,
+    "reads": 52,
+    "examined": 50,
+    "rows": 49,
+    "result": [
+     49,
+     "eb7d6ccc39b1dd0d",
+     "14604314d805d834"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "ticket_events",
+      "accessType": "range",
+      "possibleKeys": "idx_ticket_events_created_at",
+      "key": "idx_ticket_events_created_at",
+      "rows": 49,
+      "filtered": 100.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": null,
+      "accessType": null,
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Select tables optimized away"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

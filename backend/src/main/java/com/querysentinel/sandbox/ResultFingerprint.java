@@ -10,14 +10,23 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 /**
- * 쿼리 결과의 행 수와 순서에 무관한 해시 합. 두 결과가 같은 행 집합인지 비교하는 데 쓴다.
- * 행 순서까지 같은지는 확인하지 않는다.
+ * 쿼리 결과의 행 수와 해시. hashSum은 행 순서에 무관하고 orderHash는 순서까지 본다.
  */
-record ResultFingerprint(long rows, long hashSum) {
+record ResultFingerprint(long rows, long hashSum, long orderHash) {
+
+	boolean hasSameRows(ResultFingerprint other) {
+		return rows == other.rows && hashSum == other.hashSum;
+	}
 
 	static ResultFingerprint of(SqlDatabase database, String schema, String sql, int timeoutSeconds)
 			throws SQLException {
-		try (Connection connection = database.open(schema); Statement statement = connection.createStatement()) {
+		try (Connection connection = database.open(schema)) {
+			return of(connection, sql, timeoutSeconds);
+		}
+	}
+
+	static ResultFingerprint of(Connection connection, String sql, int timeoutSeconds) throws SQLException {
+		try (Statement statement = connection.createStatement()) {
 			statement.setQueryTimeout(timeoutSeconds);
 			statement.setFetchSize(Integer.MIN_VALUE);
 			try (ResultSet rs = statement.executeQuery(sql)) {
@@ -25,6 +34,7 @@ record ResultFingerprint(long rows, long hashSum) {
 				MessageDigest digest = sha256();
 				long rows = 0;
 				long sum = 0;
+				long order = 0;
 				while (rs.next()) {
 					rows++;
 					for (int i = 1; i <= columns; i++) {
@@ -35,9 +45,11 @@ record ResultFingerprint(long rows, long hashSum) {
 							digest.update(value);
 						}
 					}
-					sum += ByteBuffer.wrap(digest.digest()).getLong();
+					long hash = ByteBuffer.wrap(digest.digest()).getLong();
+					sum += hash;
+					order = order * 31 + hash;
 				}
-				return new ResultFingerprint(rows, sum);
+				return new ResultFingerprint(rows, sum, order);
 			}
 		}
 	}

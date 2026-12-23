@@ -1,0 +1,91 @@
+{
+ "id": "global-row-number-2",
+ "kind": "global-row-number",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 205.36,
+  "min_ms": 198.5,
+  "max_ms": 220.02,
+  "reads": 612617,
+  "examined": 250000,
+  "rows": 25,
+  "result": [
+   25,
+   "b7ec02fc4e173855",
+   "aa65094a14167673"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248672,
+    "filtered": 33.33,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "lab_results",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248672,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=248672\n\n## Slow query\nSELECT z.id, z.test_code, z.value FROM (SELECT id, test_code, value, taken_at, ROW_NUMBER() OVER (ORDER BY taken_at DESC, id DESC) AS pos FROM lab_results) z WHERE z.pos <= 25\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | ALL | NULL | NULL | 248672 | 33.33 | Using where\nDERIVED | lab_results | ALL | NULL | NULL | 248672 | 100.0 | Using filesort\n\n## Diagnosis hints\n- The window numbers and sorts every row only to keep the first 25. REWRITE without the derived table and without ROW_NUMBER(): SELECT the same output columns, then exactly FROM lab_results ORDER BY taken_at DESC, id DESC LIMIT 25\n- lab_results: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, test_code, value FROM lab_results ORDER BY taken_at DESC, id DESC LIMIT 25\", \"rationale\": \"ROW_NUMBER()와 derived table 없이 정렬 후 상위 25개만 선택하면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 taken_at, id 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=248672, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, test_code, value FROM lab_results ORDER BY taken_at DESC, id DESC LIMIT 25",
+    "rejected": null
+   },
+   "seconds": 33.4,
+   "tokens": 4274,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.18,
+    "min_ms": 0.17,
+    "max_ms": 0.19,
+    "reads": 26,
+    "examined": 25,
+    "rows": 25,
+    "result": [
+     25,
+     "b7ec02fc4e173855",
+     "aa65094a14167673"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "lab_results",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_labs_taken",
+      "rows": 25,
+      "filtered": 100.0,
+      "extra": "Backward index scan"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

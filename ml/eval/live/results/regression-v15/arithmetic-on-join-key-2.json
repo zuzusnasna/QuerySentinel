@@ -1,0 +1,101 @@
+{
+ "id": "arithmetic-on-join-key-2",
+ "kind": "arithmetic-on-join-key",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 161.04,
+  "min_ms": 158.25,
+  "max_ms": 187.4,
+  "reads": 400003,
+  "examined": 320000,
+  "rows": 59,
+  "result": [
+   59,
+   "08ce3da148ceb75d",
+   "8b303d76ea2793d1"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198951,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "i",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_invoices_workspace_issued",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE invoices (\n  id BIGINT,\n  workspace_id BIGINT,\n  invoice_no VARCHAR,\n  amount DECIMAL,\n  issued_on DATE,\n  paid_at DATETIME,\n  status VARCHAR,\n  memo VARCHAR,\n  KEY idx_invoices_issued (issued_on),\n  KEY idx_invoices_workspace_issued (workspace_id, issued_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_invoices_no (invoice_no)\n);\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"invoices.issued_on\"],[\"invoices.workspace_id\",\"invoices.issued_on\"],[\"invoices.id\"],[\"invoices.invoice_no\"],[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"]]\n\n## Row counts\ninvoices=119028, tickets=198951\n\n## Slow query\nSELECT i.invoice_no, t.subject FROM invoices i JOIN tickets t ON t.id - 1000 = i.id WHERE i.workspace_id = 88\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ALL | NULL | NULL | 198951 | 100.0 | NULL\nSIMPLE | i | eq_ref | PRIMARY,idx_invoices_workspace_issued | PRIMARY | 1 | 5.0 | Using where\n\n## Diagnosis hints\n- The expression t.id - 1000 hides column t.id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- t: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT i.invoice_no, t.subject FROM invoices i JOIN tickets t ON t.id = i.id + 1000 WHERE i.workspace_id = 88\", \"rationale\": \"tickets 테이블의 id 컬럼에 함수를 적용하여 인덱스를 사용하지 못합니다. id를 기준으로 하는 범위 조건으로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"tickets 테이블 전체 스캔 대신 idx_tickets_workspace_state 인덱스를 사용하여 조회가 빨라집니다.\", \"evidence\": \"type=ALL, table=t, Extra=NULL\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT i.invoice_no, t.subject FROM invoices i JOIN tickets t ON t.id = i.id + 1000 WHERE i.workspace_id = 88",
+    "rejected": null
+   },
+   "seconds": 36.6,
+   "tokens": 4395,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.63,
+    "min_ms": 0.55,
+    "max_ms": 0.66,
+    "reads": 119,
+    "examined": 118,
+    "rows": 59,
+    "result": [
+     59,
+     "08ce3da148ceb75d",
+     "ec86853823e7b97d"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "i",
+      "accessType": "ref",
+      "possibleKeys": "idx_invoices_workspace_issued",
+      "key": "idx_invoices_workspace_issued",
+      "rows": 59,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,127 @@
+{
+ "id": "null-safe-equals-1",
+ "kind": "null-safe-equals",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 28.16,
+  "min_ms": 24.75,
+  "max_ms": 29.44,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 14,
+  "result": [
+   14,
+   "2784cbfa4aed45b0",
+   "5ea9014f2aeb6c55"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 193458,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=193458\n\n## Slow query\nSELECT id, order_no, total FROM orders WHERE coupon_code <=> 'C120'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 193458 | 10.0 | Using where\n\n## Diagnosis hints\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, total FROM orders WHERE coupon_code = 'C120'\", \"rationale\": \"NULL-safe equality operator <=>는 인덱스를 사용하지 못하므로 정규 equality operator =로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 coupon_code 인덱스를 사용해 19만 건에서 해당 coupon_code의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=193458\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, total FROM orders WHERE coupon_code = 'C120'",
+    "rejected": null
+   },
+   "seconds": 26.7,
+   "tokens": 4160,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 24.8,
+    "min_ms": 21.59,
+    "max_ms": 30.85,
+    "reads": 200003,
+    "examined": 200000,
+    "rows": 14,
+    "result": [
+     14,
+     "2784cbfa4aed45b0",
+     "5ea9014f2aeb6c55"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 198414,
+      "filtered": 10.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 14 -> 14. Rows read: 200000 -> 200000. Time: 28.2 ms -> 24.8 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198414 | 10.0 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_coupon ON orders (coupon_code)\", \"rationale\": \"coupon_code로 조회하는데 사용할 인덱스가 없어 전체 테이블을 스캔합니다.\", \"expected_improvement\": \"rows가 약 19.8만에서 해당 coupon_code의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=198414\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_orders_coupon_code` ON `orders` (`coupon_code`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 21.9,
+   "tokens": 4471,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.17,
+    "min_ms": 0.16,
+    "max_ms": 0.19,
+    "reads": 15,
+    "examined": 14,
+    "rows": 14,
+    "result": [
+     14,
+     "2784cbfa4aed45b0",
+     "5ea9014f2aeb6c55"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": "idx_orders_coupon_code",
+      "key": "idx_orders_coupon_code",
+      "rows": 14,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

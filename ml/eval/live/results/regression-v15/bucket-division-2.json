@@ -1,0 +1,81 @@
+{
+ "id": "bucket-division-2",
+ "kind": "bucket-division",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 47.99,
+  "min_ms": 37.3,
+  "max_ms": 52.19,
+  "reads": 400003,
+  "examined": 400000,
+  "rows": 188,
+  "result": [
+   188,
+   "8113952e123c67dd",
+   "48111c52b08e6227"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "order_items",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 398958,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE order_items (\n  id BIGINT,\n  order_id BIGINT,\n  product_id BIGINT,\n  qty INT,\n  unit_price DECIMAL,\n  KEY idx_items_order (order_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"order_id\"],[\"id\"]]\n\n## Row counts\norder_items=398958\n\n## Slow query\nSELECT id, order_id, qty FROM order_items WHERE order_id DIV 100 = 730\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | order_items | ALL | NULL | NULL | 398958 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression order_id DIV 100 hides column order_items.order_id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- order_items: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_id, qty FROM order_items WHERE order_id BETWEEN 73000 AND 73099\", \"rationale\": \"order_id에 이미 인덱스가 있지만 DIV 연산자로 인해 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 order_id 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=398958 (idx_items_order가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_id, qty FROM order_items WHERE order_id BETWEEN 73000 AND 73099",
+    "rejected": null
+   },
+   "seconds": 28.0,
+   "tokens": 4191,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.63,
+    "min_ms": 0.57,
+    "max_ms": 0.85,
+    "reads": 189,
+    "examined": 188,
+    "rows": 188,
+    "result": [
+     188,
+     "8113952e123c67dd",
+     "af53465cff7b2458"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "order_items",
+      "accessType": "range",
+      "possibleKeys": "idx_items_order",
+      "key": "idx_items_order",
+      "rows": 188,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

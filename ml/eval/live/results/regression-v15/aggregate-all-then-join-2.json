@@ -1,0 +1,111 @@
+{
+ "id": "aggregate-all-then-join-2",
+ "kind": "aggregate-all-then-join",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 433.9,
+  "min_ms": 422.0,
+  "max_ms": 443.47,
+  "reads": 250005,
+  "examined": 1,
+  "rows": 1,
+  "result": [
+   1,
+   "058f4706771b5632",
+   "058f4706771b5632"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "p",
+    "accessType": "const",
+    "possibleKeys": "PRIMARY,uq_patients_chart",
+    "key": "uq_patients_chart",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ref",
+    "possibleKeys": "<auto_key0>",
+    "key": "<auto_key0>",
+    "rows": 10,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "visits",
+    "accessType": "index",
+    "possibleKeys": "idx_visits_patient",
+    "key": "idx_visits_patient",
+    "rows": 247747,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"patients.birth_on\"],[\"patients.id\"],[\"patients.chart_no\"],[\"visits.doctor_id\"],[\"visits.patient_id\"],[\"visits.visited_at\",\"visits.doctor_id\"],[\"visits.id\"]]\n\n## Row counts\npatients=59902, visits=247747\n\n## Slow query\nSELECT p.name, a.visits, a.fees FROM patients p JOIN (SELECT patient_id, COUNT(*) AS visits, SUM(fee) AS fees FROM visits GROUP BY patient_id) a ON a.patient_id = p.id WHERE p.chart_no = 'P0000777'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | p | const | PRIMARY,uq_patients_chart | uq_patients_chart | 1 | 100.0 | NULL\nPRIMARY | <derived2> | ref | <auto_key0> | <auto_key0> | 10 | 100.0 | NULL\nDERIVED | visits | index | idx_visits_patient | idx_visits_patient | 247747 | 100.0 | NULL\n\n## Diagnosis hints\n- The derived table or CTE groups all of visits (247747 rows) although the outer query needs only a few groups. REWRITE without it: join visits directly to the filtered table and put the aggregates and GROUP BY in the outer query.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT p.name, COUNT(v.id) AS visits, SUM(v.fee) AS fees FROM patients p JOIN visits v ON p.id = v.patient_id WHERE p.chart_no = 'P0000777' GROUP BY p.id, p.name\", \"rationale\": \"CTE를 사용해 모든 방문 기록을 그룹화하므로 전체 24만 건의 행을 읽습니다. 필요 없는 그룹화를 제거하고 필요한 그룹화를 외부 쿼리에서 수행합니다.\", \"expected_improvement\": \"visits 테이블을 직접 조인하고 필요한 그룹화를 외부 쿼리에서 수행하면 전체 행을 읽는 수를 줄일 수 있습니다.\", \"evidence\": \"type=index, key=idx_visits_patient, rows=247747\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT p.name, COUNT(v.id) AS visits, SUM(v.fee) AS fees FROM patients p JOIN visits v ON p.id = v.patient_id WHERE p.chart_no = 'P0000777' GROUP BY p.id, p.name",
+    "rejected": null
+   },
+   "seconds": 44.2,
+   "tokens": 4418,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.24,
+    "min_ms": 0.21,
+    "max_ms": 0.31,
+    "reads": 4,
+    "examined": 2,
+    "rows": 1,
+    "result": [
+     1,
+     "058f4706771b5632",
+     "058f4706771b5632"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "const",
+      "possibleKeys": "PRIMARY,uq_patients_chart",
+      "key": "uq_patients_chart",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "ref",
+      "possibleKeys": "idx_visits_patient",
+      "key": "idx_visits_patient",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

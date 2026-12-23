@@ -1,0 +1,81 @@
+{
+ "id": "absolute-distance-2",
+ "kind": "absolute-distance",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 7.4,
+  "min_ms": 6.99,
+  "max_ms": 7.92,
+  "reads": 60003,
+  "examined": 60000,
+  "rows": 18,
+  "result": [
+   18,
+   "db0d1d0501ca7ce6",
+   "efbc260e052c9172"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 59988,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\n\n## Existing indexes (column lists)\n[[\"birth_on\"],[\"id\"],[\"chart_no\"]]\n\n## Row counts\npatients=59988\n\n## Slow query\nSELECT p.id, p.name, p.birth_on FROM patients p WHERE ABS(DATEDIFF(p.birth_on, '1988-08-08')) <= 3\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 59988 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression ABS(DATEDIFF(p.birth_on, '1988-08-08')) hides column p.birth_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. ABS is a range on both sides: ABS(col - c) <= n means col BETWEEN c - n AND c + n; ABS(DATEDIFF(col, D)) <= n means col >= D - INTERVAL n DAY AND col < D + INTERVAL 1 DAY + INTERVAL n DAY. Write D as the quoted date with INTERVAL and let MySQL calculate.\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT p.id, p.name, p.birth_on FROM patients p WHERE p.birth_on BETWEEN '1988-08-05' AND '1988-08-11'\", \"rationale\": \"ABS(DATEDIFF())는 인덱스를 사용하지 못하므로 날짜 범위로 바꾸어 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"idx_patients_birth 인덱스를 사용해 5만 건에서 해당 날짜 범위에 해당하는 100건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=59988 (idx_patients_birth가 있지만 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT p.id, p.name, p.birth_on FROM patients p WHERE p.birth_on BETWEEN '1988-08-05' AND '1988-08-11'",
+    "rejected": null
+   },
+   "seconds": 37.3,
+   "tokens": 4298,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.25,
+    "min_ms": 0.21,
+    "max_ms": 0.36,
+    "reads": 19,
+    "examined": 18,
+    "rows": 18,
+    "result": [
+     18,
+     "db0d1d0501ca7ce6",
+     "f951e7a26d844b04"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": "idx_patients_birth",
+      "key": "idx_patients_birth",
+      "rows": 18,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

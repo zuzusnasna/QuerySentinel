@@ -1,0 +1,127 @@
+{
+ "id": "not-in-list-rare-2",
+ "kind": "not-in-list-rare",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 45.31,
+  "min_ms": 43.73,
+  "max_ms": 51.98,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 386,
+  "result": [
+   386,
+   "7b1aa8a8d2224c74",
+   "e04cfe85bac6d4ac"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "o",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 193202,
+    "filtered": 70.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=193202\n\n## Slow query\nSELECT o.id, o.order_no, o.memo FROM orders o WHERE o.status NOT IN ('paid', 'shipped', 'cancelled')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | o | ALL | NULL | NULL | 193202 | 70.0 | Using where\n\n## Diagnosis hints\n- o: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT o.id, o.order_no, o.memo FROM orders o WHERE o.status = 'pending' OR o.status = 'delivered' OR o.status = 'returned'\", \"rationale\": \"NOT IN 서브쿼리가 전체 스캔하는 의존 서브쿼리로 실행됩니다. IN으로 바꾸면 옵티마이저가 안티 조인으로 처리할 수 있습니다.\", \"expected_improvement\": \"중첩 전체 스캔이 줄어듭니다. status 인덱스가 있으면 더 좋아집니다.\", \"evidence\": \"select_type=ALL, type=ALL, rows=193202\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT o.id, o.order_no, o.memo FROM orders o WHERE o.status = 'pending' OR o.status = 'delivered' OR o.status = 'returned'",
+    "rejected": null
+   },
+   "seconds": 32.0,
+   "tokens": 4169,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 38.78,
+    "min_ms": 37.47,
+    "max_ms": 49.66,
+    "reads": 200003,
+    "examined": 200000,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 198500,
+      "filtered": 27.1,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 386 -> 0. Rows read: 200000 -> 200000. Time: 45.3 ms -> 38.8 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | o | ALL | NULL | NULL | 198500 | 27.1 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_status ON orders (status)\", \"rationale\": \"status 컬럼을 기준으로 조회하므로 status 컬럼에 대한 인덱스가 필요합니다.\", \"expected_improvement\": \"status 컬럼에 대한 인덱스가 있으므로 WHERE 절을 만족하는 행만 읽게 됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=198500\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_orders_status` ON `orders` (`status`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.1,
+   "tokens": 4504,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.08,
+    "min_ms": 1.02,
+    "max_ms": 1.21,
+    "reads": 391,
+    "examined": 386,
+    "rows": 386,
+    "result": [
+     386,
+     "7b1aa8a8d2224c74",
+     "e04cfe85bac6d4ac"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_status",
+      "key": "idx_orders_status",
+      "rows": 389,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

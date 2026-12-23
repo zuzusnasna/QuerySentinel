@@ -1,0 +1,53 @@
+{
+ "id": "computed-order-1",
+ "kind": "computed-order",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=198196\n\n## Slow query\nSELECT id, route_code, status, distance_km, remark FROM trips ORDER BY distance_km * 0.62 + LENGTH(remark) DESC LIMIT 20\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | ALL | NULL | NULL | 198196 | 100.0 | Using filesort\n\n## Diagnosis hints\n- trips: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_trips_distance_remark ON trips (distance_km, remark)\", \"rationale\": \"distance_km * 0.62 + LENGTH(remark)로 정렬하므로 distance_km와 remark를 포함한 복합 인덱스가 있으면 정렬 없이 상위 20건만 읽습니다.\", \"expected_improvement\": \"198196건 정렬이 사라지고 20건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198196, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_trips_distance_km_remark` ON `trips` (`distance_km`, `remark`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.5,
+   "tokens": 4196,
+   "outcome": "NO_IMPROVEMENT",
+   "after": {
+    "ms": 51.18,
+    "min_ms": 50.58,
+    "max_ms": 53.51,
+    "reads": 200003,
+    "examined": 200020,
+    "rows": 20,
+    "result": [
+     20,
+     "8853c590cb116e34",
+     "4e25bc5c51020423"
+    ],
+    "used": false,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "trips",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 198103,
+      "filtered": 100.0,
+      "extra": "Using filesort"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

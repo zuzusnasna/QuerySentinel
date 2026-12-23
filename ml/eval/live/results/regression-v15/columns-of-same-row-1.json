@@ -1,0 +1,143 @@
+{
+ "id": "columns-of-same-row-1",
+ "kind": "columns-of-same-row",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 49.58,
+  "min_ms": 42.47,
+  "max_ms": 51.34,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 1588,
+  "result": [
+   1588,
+   "cd7521ce1243d82b",
+   "82441b66cff2d363"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198927,
+    "filtered": 33.33,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198927\n\n## Slow query\nSELECT id, order_no, memo, created_at, shipped_at FROM orders WHERE shipped_at > created_at + INTERVAL 110 HOUR\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198927 | 33.33 | Using where\n\n## Diagnosis hints\n- The expression created_at + INTERVAL 110 HOUR hides column orders.created_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. Write the constant with the opposite INTERVAL, like '2020-01-31' - INTERVAL 7 DAY instead of a date you worked out yourself.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, memo, created_at, shipped_at FROM orders WHERE created_at < shipped_at - INTERVAL 110 HOUR\", \"rationale\": \"created_at에 함수를 적용하여 인덱스를 사용하지 못하므로 created_at보다 shipped_at이 110시간 이전인 조건으로 바꿉니다.\", \"expected_improvement\": \"전체 스캔 대신 created_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=198927, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, memo, created_at, shipped_at FROM orders WHERE created_at < shipped_at - INTERVAL 110 HOUR",
+    "rejected": null
+   },
+   "seconds": 30.5,
+   "tokens": 4273,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 45.22,
+    "min_ms": 42.52,
+    "max_ms": 53.71,
+    "reads": 200003,
+    "examined": 200000,
+    "rows": 1588,
+    "result": [
+     1588,
+     "cd7521ce1243d82b",
+     "82441b66cff2d363"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 197987,
+      "filtered": 33.33,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 1588 -> 1588. Rows read: 200000 -> 200000. Time: 49.6 ms -> 45.2 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 197987 | 33.33 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, memo, created_at, shipped_at FROM orders WHERE shipped_at - created_at > INTERVAL 110 HOUR\", \"rationale\": \"shipped_at - created_at의 결과를 비교하여 created_at보다 shipped_at이 110시간 이전인 조건으로 바꿉니다.\", \"expected_improvement\": \"전체 스캔 대신 created_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=197987, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, memo, created_at, shipped_at FROM orders WHERE shipped_at - created_at > INTERVAL 110 HOUR",
+    "rejected": null
+   },
+   "seconds": 27.3,
+   "tokens": 4579,
+   "outcome": "ERROR",
+   "problem": "샌드박스에서 실행하지 못했습니다: ERROR 1064 (42000) at line 117: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1"
+  },
+  {
+   "question": "That answer cannot be used: 샌드박스에서 실행하지 못했습니다: ERROR 1064 (42000) at line 117: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, memo, created_at, shipped_at FROM orders WHERE TIMESTAMPDIFF(HOUR, created_at, shipped_at) > 110\", \"rationale\": \"TIMESTAMPDIFF 함수를 사용하여 created_at과 shipped_at 사이의 시간 차이를 계산하여 110시간 이상인 조건으로 바꿉니다.\", \"expected_improvement\": \"전체 스캔 대신 created_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=197987, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, memo, created_at, shipped_at FROM orders WHERE TIMESTAMPDIFF(HOUR, created_at, shipped_at) > 110",
+    "rejected": null
+   },
+   "seconds": 27.2,
+   "tokens": 4819,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 35.41,
+    "min_ms": 35.0,
+    "max_ms": 47.09,
+    "reads": 200003,
+    "examined": 200000,
+    "rows": 164,
+    "result": [
+     164,
+     "e11f9a77e8bc5c8e",
+     "7a0a1e738c4eaf3b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 197987,
+      "filtered": 100.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

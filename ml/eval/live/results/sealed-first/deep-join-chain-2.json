@@ -1,0 +1,120 @@
+{
+ "id": "deep-join-chain-2",
+ "kind": "deep-join-chain",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 54.76,
+  "min_ms": 52.72,
+  "max_ms": 56.24,
+  "reads": 400072,
+  "examined": 400032,
+  "rows": 3,
+  "result": [
+   3,
+   "c60528ea55817f15",
+   "fabb100dec7edba2"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pr",
+    "accessType": "index_merge",
+    "possibleKeys": "PRIMARY,uq_products_sku",
+    "key": "uq_products_sku,PRIMARY",
+    "rows": 3,
+    "filtered": 100.0,
+    "extra": "Using sort_union(uq_products_sku,PRIMARY); Using where; Using temporary"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "oi",
+    "accessType": "ALL",
+    "possibleKeys": "idx_items_order",
+    "key": null,
+    "rows": 398958,
+    "filtered": 10.0,
+    "extra": "Using where; Using join buffer (hash join)"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "o",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": "Using index"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE order_items (\n  id BIGINT,\n  order_id BIGINT,\n  product_id BIGINT,\n  qty INT,\n  unit_price DECIMAL,\n  KEY idx_items_order (order_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price DECIMAL,\n  stock INT,\n  attrs JSON,\n  brand VARCHAR,\n  discontinued_at DATETIME,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\n\n## Existing indexes (column lists)\n[[\"order_items.order_id\"],[\"order_items.id\"],[\"orders.created_at\"],[\"orders.customer_id\"],[\"orders.id\"],[\"orders.order_no\"],[\"products.category_id\"],[\"products.id\"],[\"products.sku\"]]\n\n## Row counts\norder_items=398958, orders=198073, products=39783\n\n## Slow query\nSELECT pr.name, SUM(oi.qty) AS sold FROM products pr JOIN order_items oi ON oi.product_id = pr.id JOIN orders o ON o.id = oi.order_id WHERE pr.sku = 'JAR-000123' OR pr.sku = 'JAR-000456' OR pr.id = 88 GROUP BY pr.name\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pr | index_merge | PRIMARY,uq_products_sku | uq_products_sku,PRIMARY | 3 | 100.0 | Using sort_union(uq_products_sku,PRIMARY); Using where; Using temporary\nSIMPLE | oi | ALL | idx_items_order | NULL | 398958 | 10.0 | Using where; Using join buffer (hash join)\nSIMPLE | o | eq_ref | PRIMARY | PRIMARY | 1 | 100.0 | Using index\n\n## Diagnosis hints\n- Columns of oi (order_items) in this query: joined to another table: product_id, order_id. No existing index has them all. An index on order_items should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- Temporary table: an index on the grouping column avoids it.\n- oi: candidate index idx_items_order exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_items_product_order ON order_items (product_id, order_id)\", \"rationale\": \"order_items 테이블에서 product_id와 order_id를 기준으로 JOIN하는 쿼리이므로 (product_id, order_id) 복합 인덱스가 있으면 JOIN이 더 빨라집니다.\", \"expected_improvement\": \"oi 테이블에서 product_id와 order_id를 기준으로 JOIN하는 쿼리가 더 빨라집니다.\", \"evidence\": \"type=index_merge, key=uq_products_sku,PRIMARY, rows=3\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_order_items_product_id_order_id` ON `order_items` (`product_id`, `order_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 36.5,
+   "tokens": 4502,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.26,
+    "min_ms": 0.25,
+    "max_ms": 0.33,
+    "reads": 101,
+    "examined": 61,
+    "rows": 3,
+    "result": [
+     3,
+     "c60528ea55817f15",
+     "6e69dfff349f7497"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pr",
+      "accessType": "index_merge",
+      "possibleKeys": "PRIMARY,uq_products_sku",
+      "key": "uq_products_sku,PRIMARY",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": "Using sort_union(uq_products_sku,PRIMARY); Using where; Using temporary"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "oi",
+      "accessType": "ref",
+      "possibleKeys": "idx_items_order,idx_order_items_product_id_order_id",
+      "key": "idx_order_items_product_id_order_id",
+      "rows": 10,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

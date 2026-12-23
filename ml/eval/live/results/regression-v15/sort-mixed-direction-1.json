@@ -1,0 +1,81 @@
+{
+ "id": "sort-mixed-direction-1",
+ "kind": "sort-mixed-direction",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 22.66,
+  "min_ms": 21.62,
+  "max_ms": 25.85,
+  "reads": 16132,
+  "examined": 16151,
+  "rows": 20,
+  "result": [
+   20,
+   "3cdad0de755c1541",
+   "a0d262965d172185"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ref",
+    "possibleKeys": "idx_tickets_workspace_state",
+    "key": "idx_tickets_workspace_state",
+    "rows": 33852,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=198486\n\n## Slow query\nSELECT t.id, t.subject, t.priority, t.opened_at FROM tickets t WHERE t.workspace_id = 12 ORDER BY t.priority ASC, t.opened_at DESC LIMIT 20\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ref | idx_tickets_workspace_state | idx_tickets_workspace_state | 33852 | 100.0 | Using filesort\n\n## Diagnosis hints\n- Columns of t (tickets) in this query: compared with = or IN: workspace_id; ORDER BY: priority, opened_at DESC. No existing index has them all. An index on tickets should start with the = / IN / join columns and then have the range column or the ORDER BY columns. ORDER BY mixes directions, so the index must list these columns exactly as priority ASC, opened_at DESC; any other direction keeps the sort.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_workspace_priority_opened ON tickets (workspace_id, priority, opened_at DESC)\", \"rationale\": \"workspace_id로 거른 뒤 priority와 opened_at으로 정렬하므로 (workspace_id, priority, opened_at DESC) 복합 인덱스가 있으면 정렬 없이 상위 20건만 읽습니다.\", \"expected_improvement\": \"3만 3855건 정렬이 사라지고 20건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, rows=33852, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_tickets_workspace_id_priority_opened_at` ON `tickets` (`workspace_id`, `priority`, `opened_at` DESC)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 33.6,
+   "tokens": 4291,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.47,
+    "min_ms": 0.45,
+    "max_ms": 0.61,
+    "reads": 20,
+    "examined": 20,
+    "rows": 20,
+    "result": [
+     20,
+     "3cdad0de755c1541",
+     "a0d262965d172185"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_tickets_workspace_state,idx_tickets_workspace_id_priority_opened_at",
+      "key": "idx_tickets_workspace_id_priority_opened_at",
+      "rows": 29754,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "id": "month-and-year-2",
+ "kind": "month-and-year",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\n\n## Existing indexes (column lists)\n[[\"birth_on\"],[\"id\"],[\"chart_no\"]]\n\n## Row counts\npatients=59945\n\n## Slow query\nSELECT p.id, p.name FROM patients p WHERE YEAR(p.birth_on) = 1984 AND MONTH(p.birth_on) = 11 AND p.region = 'jeju'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 59945 | 10.0 | Using where\n\n## Diagnosis hints\n- A function wraps a column in WHERE, so an index on that column cannot be used. Rewrite the condition as a range on the bare column.\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT p.id, p.name FROM patients p WHERE p.birth_on BETWEEN '1984-11-01' AND '1984-11-30' AND p.region = 'jeju'\", \"rationale\": \"birth_on에 이미 인덱스가 있지만 YEAR()와 MONTH()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 birth_on 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=59945 (idx_patients_birth가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT p.id, p.name FROM patients p WHERE p.birth_on BETWEEN '1984-11-01' AND '1984-11-30' AND p.region = 'jeju'",
+    "rejected": null
+   },
+   "seconds": 31.7,
+   "tokens": 4158,
+   "outcome": "VERIFIED",
+   "after": {
+    "ms": 0.3,
+    "min_ms": 0.28,
+    "max_ms": 0.35,
+    "reads": 60,
+    "examined": 59,
+    "rows": 16,
+    "result": [
+     16,
+     "bfc31e58b4c827ed",
+     "7ba67607cd091bdf"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": "idx_patients_birth",
+      "key": "idx_patients_birth",
+      "rows": 59,
+      "filtered": 10.0,
+      "extra": "Using index condition; Using where"
+     }
+    ],
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

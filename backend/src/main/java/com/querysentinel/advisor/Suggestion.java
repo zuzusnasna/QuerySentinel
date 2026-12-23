@@ -128,7 +128,7 @@ public class Suggestion {
 				&& Objects.equals(cacheGuide, draft.cacheGuide());
 	}
 
-	boolean isFromLlm() {
+	public boolean isFromLlm() {
 		return LlmAdvisor.RULE_CODE.equals(ruleCode);
 	}
 

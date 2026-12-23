@@ -1,0 +1,109 @@
+{
+ "id": "text-length-stats-2",
+ "kind": "text-length-stats",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 52.97,
+  "min_ms": 50.08,
+  "max_ms": 61.47,
+  "reads": 100003,
+  "examined": 100000,
+  "rows": 1,
+  "result": [
+   1,
+   "dac52c4f3a719ecb",
+   "dac52c4f3a719ecb"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "service_logs",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98426,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"next_due_on\"],[\"kind\"],[\"id\"]]\n\n## Row counts\nservice_logs=98426\n\n## Slow query\nSELECT SUM(CHAR_LENGTH(note)) AS chars FROM service_logs\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | service_logs | ALL | NULL | NULL | 98426 | 100.0 | NULL\n\n## Diagnosis hints\n- service_logs: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"note 컬럼의 문자 길이를 계산하는 쿼리이므로 인덱스를 추가하거나 재작성할 수 없습니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, rows=98426\"}",
+   "answer": {
+    "message": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 1행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.",
+    "gaveUp": false
+   },
+   "seconds": 23.0,
+   "tokens": 4131,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 1행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 1행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT SUM(LENGTH(note)) AS chars FROM service_logs\", \"rationale\": \"CHAR_LENGTH() 대신 LENGTH()를 사용하면 문자열의 바이트 길이를 계산할 수 있습니다. 이는 인덱스를 사용할 수 있는 함수입니다.\", \"expected_improvement\": \"인덱스를 사용할 수 있는 함수로 바꾸면 인덱스를 사용할 수 있습니다.\", \"evidence\": \"type=ALL, rows=98426\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT SUM(LENGTH(note)) AS chars FROM service_logs",
+    "rejected": null
+   },
+   "seconds": 22.3,
+   "tokens": 4341,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 28.9,
+    "min_ms": 25.39,
+    "max_ms": 30.89,
+    "reads": 100003,
+    "examined": 100000,
+    "rows": 1,
+    "result": [
+     1,
+     "dac52c4f3a719ecb",
+     "dac52c4f3a719ecb"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "service_logs",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 98341,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 1 -> 1. Rows read: 100000 -> 100000. Time: 53.0 ms -> 28.9 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | service_logs | ALL | NULL | NULL | 98341 | 100.0 | NULL\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_service_logs_note ON service_logs (note(255))\", \"rationale\": \"note 컬럼의 문자 길이를 계산하는 쿼리이므로 note 컬럼에 인덱스를 추가하면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"note 컬럼에 인덱스를 추가하면 인덱스를 사용할 수 있습니다.\", \"evidence\": \"type=ALL, rows=98341\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_service_logs_note(255)` ON `service_logs` (`note`(255))",
+    "sql": null,
+    "rejected": "인덱스를 추가하는 문장 하나만 허용합니다."
+   },
+   "seconds": 24.7,
+   "tokens": 4619,
+   "outcome": "REJECTED",
+   "problem": "인덱스를 추가하는 문장 하나만 허용합니다."
+  }
+ ]
+}

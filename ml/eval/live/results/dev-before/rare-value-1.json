@@ -1,0 +1,53 @@
+{
+ "id": "rare-value-1",
+ "kind": "rare-value",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=197987\n\n## Slow query\nSELECT id, order_no, customer_id, memo FROM orders WHERE status = 'hold'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 197987 | 10.0 | Using where\n\n## Diagnosis hints\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_status ON orders (status)\", \"rationale\": \"status로 조회하는데 사용할 인덱스가 없어 전체 테이블을 스캔합니다.\", \"expected_improvement\": \"rows가 약 19.8만에서 해당 status의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=197987\"}",
+   "answer": {
+    "message": null,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_orders_status` ON `orders` (`status`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 22.5,
+   "tokens": 4138,
+   "outcome": "VERIFIED",
+   "after": {
+    "ms": 0.97,
+    "min_ms": 0.93,
+    "max_ms": 1.0,
+    "reads": 387,
+    "examined": 386,
+    "rows": 386,
+    "result": [
+     386,
+     "f7ce1fa459b0ddba",
+     "f7874dace50e8a7b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": "idx_orders_status",
+      "key": "idx_orders_status",
+      "rows": 386,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

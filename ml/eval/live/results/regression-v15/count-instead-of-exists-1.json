@@ -1,0 +1,101 @@
+{
+ "id": "count-instead-of-exists-1",
+ "kind": "count-instead-of-exists",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 27.35,
+  "min_ms": 25.79,
+  "max_ms": 30.62,
+  "reads": 216003,
+  "examined": 208000,
+  "rows": 5531,
+  "result": [
+   5531,
+   "2536996ec281e533",
+   "d875b52025cf83bd"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "d",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 8004,
+    "filtered": 33.33,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "t",
+    "accessType": "ref",
+    "possibleKeys": "idx_trips_driver_started",
+    "key": "idx_trips_driver_started",
+    "rows": 25,
+    "filtered": 100.0,
+    "extra": "Using index"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE drivers (\n  id BIGINT,\n  name VARCHAR,\n  license_no VARCHAR,\n  team_id INT,\n  hired_on DATE,\n  KEY idx_drivers_hired (hired_on),\n  PRIMARY KEY (id)\n);\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"drivers.hired_on\"],[\"drivers.id\"],[\"trips.driver_id\",\"trips.started_at\"],[\"trips.route_code\"],[\"trips.vehicle_id\"],[\"trips.id\"]]\n\n## Row counts\ndrivers=8004, trips=198196\n\n## Slow query\nSELECT d.id, d.name FROM drivers d WHERE (SELECT COUNT(*) FROM trips t WHERE t.driver_id = d.id) > 0 AND d.team_id < 150\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | d | ALL | NULL | NULL | 8004 | 33.33 | Using where\nDEPENDENT SUBQUERY | t | ref | idx_trips_driver_started | idx_trips_driver_started | 25 | 100.0 | Using index\n\n## Diagnosis hints\n- The subquery counts every matching row only to learn whether one exists. REWRITE: replace the whole comparison with EXISTS (SELECT 1 FROM trips t WHERE t.driver_id = d.id) and keep everything else. EXISTS stops at the first match; do not use a JOIN, which repeats rows.\n- d: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT d.id, d.name FROM drivers d WHERE EXISTS (SELECT 1 FROM trips t WHERE t.driver_id = d.id) AND d.team_id < 150\", \"rationale\": \"EXISTS 서브쿼리를 사용하면 처음에 일치하는 행이 하나라도 있으면 즉시 종료되므로 전체 행을 세는 COUNT보다 효율적입니다.\", \"expected_improvement\": \"중첩 전체 스캔이 줄어듭니다. trips(driver_id, started_at) 인덱스가 있으면 더 좋아집니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ref, rows=25\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT d.id, d.name FROM drivers d WHERE EXISTS (SELECT 1 FROM trips t WHERE t.driver_id = d.id) AND d.team_id < 150",
+    "rejected": null
+   },
+   "seconds": 35.8,
+   "tokens": 4362,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 17.57,
+    "min_ms": 13.21,
+    "max_ms": 22.11,
+    "reads": 13925,
+    "examined": 13531,
+    "rows": 5531,
+    "result": [
+     5531,
+     "2536996ec281e533",
+     "d875b52025cf83bd"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "d",
+      "accessType": "ALL",
+      "possibleKeys": "PRIMARY",
+      "key": null,
+      "rows": 8004,
+      "filtered": 33.33,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_trips_driver_started",
+      "key": "idx_trips_driver_started",
+      "rows": 26,
+      "filtered": 100.0,
+      "extra": "Using index; FirstMatch(d)"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

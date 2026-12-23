@@ -1,0 +1,63 @@
+{
+ "id": "having-aggregate-in-2",
+ "kind": "having-aggregate-in",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE doctors (\n  id BIGINT,\n  staff_no VARCHAR,\n  name VARCHAR,\n  dept VARCHAR,\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_doctors_staff (staff_no)\n);\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctors.id\"],[\"doctors.staff_no\"],[\"lab_results.taken_at\"],[\"lab_results.id\"]]\n\n## Row counts\ndoctors=500, lab_results=248170\n\n## Slow query\nSELECT d.id, d.name FROM doctors d WHERE d.dept = 'neuro' AND d.staff_no IN (SELECT l.staff_no FROM lab_results l WHERE l.flagged = 1 GROUP BY l.staff_no HAVING COUNT(*) > 4)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | d | ALL | NULL | NULL | 500 | 10.0 | Using where\nSUBQUERY | l | ALL | NULL | NULL | 248170 | 10.0 | Using where; Using temporary\n\n## Diagnosis hints\n- d: full table scan and no candidate index.\n- l: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_staff_flagged ON lab_results (staff_no, flagged)\", \"rationale\": \"staff_no와 flagged를 함께 인덱스하면 GROUP BY와 HAVING 조건을 인덱스에서 처리할 수 있습니다.\", \"expected_improvement\": \"서브쿼리에서 테이블 전체 스캔이 사라지고 인덱스를 사용해 성능이 향상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=248170, Extra=Using where; Using temporary\"}",
+   "answer": {
+    "message": null,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_lab_results_staff_no_flagged` ON `lab_results` (`staff_no`, `flagged`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 30.4,
+   "tokens": 4258,
+   "outcome": "VERIFIED",
+   "after": {
+    "ms": 19.17,
+    "min_ms": 18.8,
+    "max_ms": 19.75,
+    "reads": 250608,
+    "examined": 500,
+    "rows": 7,
+    "result": [
+     7,
+     "a484fa4d9d9f50b6",
+     "ed6ad41792e0aa1b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "d",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 500,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "l",
+      "accessType": "index",
+      "possibleKeys": "idx_lab_results_staff_no_flagged",
+      "key": "idx_lab_results_staff_no_flagged",
+      "rows": 248672,
+      "filtered": 10.0,
+      "extra": "Using where; Using index"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

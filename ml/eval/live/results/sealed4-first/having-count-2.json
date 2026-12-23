@@ -1,0 +1,81 @@
+{
+ "id": "having-count-2",
+ "kind": "having-count",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 160.12,
+  "min_ms": 134.27,
+  "max_ms": 213.23,
+  "reads": 972773,
+  "examined": 400000,
+  "rows": 53,
+  "result": [
+   53,
+   "4a663e495b5d765a",
+   "a6fc54dd8e9979fc"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "e",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397393,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"actor_id\"],[\"id\"]]\n\n## Row counts\nticket_events=397393\n\n## Slow query\nSELECT e.ticket_id FROM ticket_events e GROUP BY e.ticket_id HAVING COUNT(*) > 8\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | e | ALL | NULL | NULL | 397393 | 100.0 | Using temporary\n\n## Diagnosis hints\n- e: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_ticket_id ON ticket_events (ticket_id)\", \"rationale\": \"GROUP BY ticket_id를 위해 ticket_id 컬럼에 인덱스를 추가하면 GROUP BY와 HAVING 조건을 인덱스에서 처리할 수 있습니다.\", \"expected_improvement\": \"전체 테이블 스캔 대신 ticket_id 인덱스를 사용해 GROUP BY와 HAVING을 처리할 수 있습니다.\", \"evidence\": \"type=ALL, rows=397393, Extra=Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_ticket_events_ticket_id` ON `ticket_events` (`ticket_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.5,
+   "tokens": 4137,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 31.89,
+    "min_ms": 31.46,
+    "max_ms": 32.98,
+    "reads": 400002,
+    "examined": 400000,
+    "rows": 53,
+    "result": [
+     53,
+     "4a663e495b5d765a",
+     "2e8428c8642f0952"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "e",
+      "accessType": "index",
+      "possibleKeys": "idx_ticket_events_ticket_id",
+      "key": "idx_ticket_events_ticket_id",
+      "rows": 397265,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

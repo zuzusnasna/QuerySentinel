@@ -1,0 +1,81 @@
+{
+ "id": "top-groups-by-count-1",
+ "kind": "top-groups-by-count",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 107.84,
+  "min_ms": 96.28,
+  "max_ms": 110.83,
+  "reads": 838004,
+  "examined": 400010,
+  "rows": 10,
+  "result": [
+   10,
+   "93d75d40d60424ae",
+   "5406d24c3a1d9901"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "order_items",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 398958,
+    "filtered": 100.0,
+    "extra": "Using temporary; Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE order_items (\n  id BIGINT,\n  order_id BIGINT,\n  product_id BIGINT,\n  qty INT,\n  unit_price DECIMAL,\n  KEY idx_items_order (order_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"order_id\"],[\"id\"]]\n\n## Row counts\norder_items=398958\n\n## Slow query\nSELECT product_id, COUNT(*) AS sold FROM order_items GROUP BY product_id ORDER BY sold DESC LIMIT 10\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | order_items | ALL | NULL | NULL | 398958 | 100.0 | Using temporary; Using filesort\n\n## Diagnosis hints\n- order_items: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_items_product_sold ON order_items (product_id, qty)\", \"rationale\": \"product_id로 그룹화하고 sold로 정렬하므로 (product_id, qty) 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"39.9만 건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=398958, Extra=Using temporary; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_order_items_product_id_qty` ON `order_items` (`product_id`, `qty`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 30.5,
+   "tokens": 4163,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 29.89,
+    "min_ms": 28.53,
+    "max_ms": 30.28,
+    "reads": 400002,
+    "examined": 400010,
+    "rows": 10,
+    "result": [
+     10,
+     "3622f149f9584a95",
+     "db67196b04c55530"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "order_items",
+      "accessType": "index",
+      "possibleKeys": "idx_order_items_product_id_qty",
+      "key": "idx_order_items_product_id_qty",
+      "rows": 398958,
+      "filtered": 100.0,
+      "extra": "Using index; Using temporary; Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

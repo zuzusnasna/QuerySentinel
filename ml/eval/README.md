@@ -1,19 +1,23 @@
 # LLM 수정안 평가 (ml/eval)
 
-DB·백엔드 없이 로컬 Ollama 모델이 만드는 수정안의 품질을 재는 평가 세트입니다. 파이썬 표준 라이브러리만 씁니다.
+로컬 Ollama 모델이 만드는 수정안의 품질을 재는 평가 세트입니다. 파이썬 표준 라이브러리만 쓰고, 질문을 만들고 답을 읽는 일은 백엔드 코드가 합니다(`live/bridge.py`가 Gradle로 빌드해 부르므로 JDK 21이 필요합니다).
+
+- **`run_eval.py`**: DB 없이 86건의 답을 정답 조건과 비교합니다. 빠른 회귀 확인용입니다.
+- **[`live/`](live/README.md)**: 모델의 답을 실제 MySQL 8.4에 적용해 재고 판정합니다. 새 유형의 점수는 여기서 잽니다.
+
+아래 날짜별 기록은 그때의 코드 기준이라, 지금은 없는 `hints.py`, `--lang`, `--no-fewshot`, `--no-hints`가 나옵니다.
 
 ```powershell
 ollama serve                      # 이미 떠 있으면 생략
 ollama pull qwen2.5-coder:7b
-python -I ml/eval/run_eval.py --model qwen2.5-coder:7b            # 전체 10건
+python -I ml/eval/run_eval.py --model qwen2.5-coder:7b            # cases.json + cases_generated.json 50건
 python -I ml/eval/run_eval.py --model qwen2.5-coder:7b --only c04,c05   # 일부만
-python -I ml/eval/run_eval.py --model qwen2.5-coder:7b --lang en        # rationale 영어
 ```
 
-- `cases.json`: 사례 10개(스키마, 기존 인덱스, 행 수, 쿼리, EXPLAIN, 허용되는 정답 조건).
-- `run_eval.py`: 호출 → JSON 형식 확인 → 안전장치(`guard`, 백엔드 `SuggestionGuard`의 평가용 사본) → 정답 판정. 결과는 `results/`에 저장.
+- `cases.json`: 사례 14개(스키마, 기존 인덱스, 행 수, 쿼리, EXPLAIN, 허용되는 정답 조건).
+- `run_eval.py`: 호출 → JSON 형식 확인 → 안전장치(백엔드 `SuggestionGuard`) → 정답 판정. 결과는 `results/`에 저장.
 - 정답 판정은 규칙 기반이다. INDEX는 "대상 테이블 + 앞쪽 컬럼 순서"가 허용 목록과 맞고 기존 인덱스의 중복이 아니어야 하고, REWRITE는 정규식 조건을 쓴다. 실제 실측 검증은 M5 샌드박스가 한다.
-- 사례 10개는 평가 전용이다. 파인튜닝 학습 데이터에는 쓰지 않는다(평가 오염 방지).
+- 사례는 평가 전용이다. 파인튜닝 학습 데이터에는 쓰지 않는다(평가 오염 방지).
 
 ## 기준선 (2026-12-15, CPU/내장 GPU 환경, `temperature=0`)
 
@@ -259,19 +263,21 @@ c10(`group-by-range`)이 `(user_id, created_at)`을 내서 틀리는 원인을 �
 - 오답은 c10(범위 조건 + GROUP BY) 하나로, `(user_id, created_at)`을 냈다. 임시 테이블이 보이면 무조건 "그룹 컬럼에 인덱스"라고 안내한 힌트를 고쳐, 등치 조건 없이 범위 조건만 있으면 범위 컬럼으로 시작하라고 했다. 이 수정으로 프롬프트가 바뀐 것은 c10뿐이고, 다시 재니 `(created_at, user_id)`로 정답이다.
 - **일반화 근거가 아니다.** 86건 모두 틀린 답을 보고 힌트를 고친 세트다. 처음 보는 유형에 대한 값은 첫 실행의 14/18(6유형 중 4유형 전부 정답)이고, `cases_fresh.json`도 이제 홀드아웃이 아니다. 다음에 재려면 새 유형이 필요하다.
 
+## 실측 평가를 더한 뒤 86건 재측정 (2026-12-24)
+
+백엔드가 실제로 보내는 질문으로 한 건씩 모두 다시 쟀다. 86/86, JSON 86/86, 가드 통과 86/86(`results/20261224-regression-86`). 답을 보고 고친 세트이므로 회귀 확인용이다. 처음 보는 유형의 점수는 [`live/README.md`](live/README.md)에 있다.
+
 ## 백엔드와 맞추기
 
-백엔드(`advisor`의 `LlmAdvisor`, `LlmHints`)는 여기서 평가한 시스템 프롬프트, 예시, 힌트를 그대로 쓴다. `run_eval.py`, `hints.py`, `fewshot.json`을 고치면 아래를 실행하고 `LlmHints`도 함께 고친다. 힌트가 서로 다르면 `LlmAdvisorTests`가 실패한다.
+힌트와 질문 형식은 백엔드(`advisor`의 `LlmHints`, `LlmUsageHints`, `LlmAdvisor`)에만 있고, 평가는 그 코드를 불러 같은 질문을 보낸다. `run_eval.py`의 시스템 프롬프트, `fewshot.json`, 또는 힌트를 고치면 아래를 실행해 백엔드가 읽는 `llm/prompt.json`을 다시 만든다.
 
 ```powershell
 python -I ml/eval/export_prompt.py
 ```
 
-백엔드는 `information_schema`에서 읽은 스키마를 쓰므로 `CREATE TABLE`에 길이와 `NOT NULL`이 없고 EXPLAIN에 `id` 열이 없다. 이 차이가 정답률에 주는 영향은 재지 않았다.
-
 ## 알아둘 점
 
-- **출력 길이 제한이 필수**: 처음에는 한국어 장문(`expected_improvement`)이 끝나지 않고 계속 이어져 10건 중 5건이 타임아웃/잘림이 났다. 프롬프트의 "각 필드 한 문장, 150자 이내"와 `num_predict=600`으로 해결. 백엔드도 같은 제한을 쓴다.
+- **출력 길이 제한이 필수**: 처음에는 한국어 장문(`expected_improvement`)이 끝나지 않고 계속 이어져 10건 중 5건이 타임아웃/잘림이 났다. 프롬프트의 "각 필드 한 문장, 150자 이내"와 `num_predict=600`으로 해결. 긴 쿼리의 재작성이 잘려서 지금은 필드마다 `maxLength` 200을 걸고 1,500까지 쓴다. 백엔드도 같은 제한을 쓴다.
 - 한국어 rationale도 길이 제한이 있으면 문제없이 동작(영어와 정답률 차이 없음).
 - 첫 호출은 모델 로딩 때문에 30초 이상 걸릴 수 있다.
 - 약점이 "재작성/인덱스 불필요 판단"에 몰려 있으므로, 프롬프트 개선(few-shot)과 파인튜닝(M7) 데이터에서 이 유형을 충분히 만드는 것이 우선이다.

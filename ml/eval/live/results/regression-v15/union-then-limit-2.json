@@ -1,0 +1,121 @@
+{
+ "id": "union-then-limit-2",
+ "kind": "union-then-limit",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 174.25,
+  "min_ms": 173.33,
+  "max_ms": 202.14,
+  "reads": 1204511,
+  "examined": 1000010,
+  "rows": 10,
+  "result": [
+   10,
+   "64b9789cb3a6d095",
+   "d41d5971dcdcadac"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "visits",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_visits_visited_doctor",
+    "rows": 247747,
+    "filtered": 100.0,
+    "extra": "Using index"
+   },
+   {
+    "selectType": "UNION",
+    "table": "lab_results",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_labs_taken",
+    "rows": 248254,
+    "filtered": 100.0,
+    "extra": "Using index"
+   },
+   {
+    "selectType": "UNION RESULT",
+    "table": "<union1,2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": null,
+    "filtered": null,
+    "extra": "Using temporary; Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"lab_results.taken_at\"],[\"lab_results.id\"],[\"visits.doctor_id\"],[\"visits.patient_id\"],[\"visits.visited_at\",\"visits.doctor_id\"],[\"visits.id\"]]\n\n## Row counts\nlab_results=248254, visits=247747\n\n## Slow query\nSELECT 'visit' AS src, visited_at AS ts FROM visits UNION ALL SELECT 'lab', taken_at FROM lab_results ORDER BY ts DESC LIMIT 10\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | visits | index | NULL | idx_visits_visited_doctor | 247747 | 100.0 | Using index\nUNION | lab_results | index | NULL | idx_labs_taken | 248254 | 100.0 | Using index\nUNION RESULT | <union1,2> | ALL | NULL | NULL | NULL | NULL | Using temporary; Using filesort\n\n## Diagnosis hints\n- Every branch of the UNION ALL is read completely before the outer ORDER BY ... LIMIT keeps a few rows. REWRITE: wrap each branch in its own parentheses and end it with its own ORDER BY (the column of that table) and LIMIT 10, and keep the outer ORDER BY and LIMIT: (SELECT ... ORDER BY ... LIMIT 10) UNION ALL (SELECT ... ORDER BY ... LIMIT 10) ORDER BY ... LIMIT ... Do not add any WHERE condition.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"(SELECT 'visit' AS src, visited_at AS ts FROM visits ORDER BY visited_at DESC LIMIT 10) UNION ALL (SELECT 'lab', taken_at AS ts FROM lab_results ORDER BY taken_at DESC LIMIT 10) ORDER BY ts DESC LIMIT 10\", \"rationale\": \"UNION ALL의 각 브랜치는 완전히 읽고 나서 최종 ORDER BY로 정렬됩니다. 각 브랜치별로 ORDER BY와 LIMIT 10을 추가하면 최종 정렬이 더 효율적입니다.\", \"expected_improvement\": \"UNION ALL의 각 브랜치별로 최종 정렬이 줄어들고, 전체 결과가 10건으로 줄어듭니다.\", \"evidence\": \"type=ALL, Extra=Using temporary; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "(SELECT 'visit' AS src, visited_at AS ts FROM visits ORDER BY visited_at DESC LIMIT 10) UNION ALL (SELECT 'lab', taken_at AS ts FROM lab_results ORDER BY taken_at DESC LIMIT 10) ORDER BY ts DESC LIMIT 10",
+    "rejected": null
+   },
+   "seconds": 46.0,
+   "tokens": 4434,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.24,
+    "min_ms": 0.18,
+    "max_ms": 0.24,
+    "reads": 43,
+    "examined": 50,
+    "rows": 10,
+    "result": [
+     10,
+     "64b9789cb3a6d095",
+     "ab6b1e97b42a9636"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "visits",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_visits_visited_doctor",
+      "rows": 10,
+      "filtered": 100.0,
+      "extra": "Backward index scan; Using index"
+     },
+     {
+      "selectType": "UNION",
+      "table": "lab_results",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_labs_taken",
+      "rows": 10,
+      "filtered": 100.0,
+      "extra": "Backward index scan; Using index"
+     },
+     {
+      "selectType": "UNION RESULT",
+      "table": "<union1,2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Using temporary; Using filesort"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,121 @@
+{
+ "id": "intersect-sets-2",
+ "kind": "intersect-sets",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 15.84,
+  "min_ms": 14.45,
+  "max_ms": 16.7,
+  "reads": 120950,
+  "examined": 120945,
+  "rows": 85,
+  "result": [
+   85,
+   "936ee3c932e93c3c",
+   "abc5e4e47e749bb2"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "i",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 119028,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "INTERSECT",
+    "table": "a",
+    "accessType": "range",
+    "possibleKeys": "idx_articles_published",
+    "key": "idx_articles_published",
+    "rows": 588,
+    "filtered": 100.0,
+    "extra": "Using index condition"
+   },
+   {
+    "selectType": "INTERSECT RESULT",
+    "table": "<intersect1,2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": null,
+    "filtered": null,
+    "extra": "Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE articles (\n  id BIGINT,\n  workspace_id BIGINT,\n  title VARCHAR,\n  body TEXT,\n  views INT,\n  lang CHAR,\n  published_at DATETIME,\n  KEY idx_articles_published (published_at),\n  KEY idx_articles_workspace (workspace_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE invoices (\n  id BIGINT,\n  workspace_id BIGINT,\n  invoice_no VARCHAR,\n  amount DECIMAL,\n  issued_on DATE,\n  paid_at DATETIME,\n  status VARCHAR,\n  memo VARCHAR,\n  KEY idx_invoices_issued (issued_on),\n  KEY idx_invoices_workspace_issued (workspace_id, issued_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_invoices_no (invoice_no)\n);\n\n## Existing indexes (column lists)\n[[\"articles.published_at\"],[\"articles.workspace_id\"],[\"articles.id\"],[\"invoices.issued_on\"],[\"invoices.workspace_id\",\"invoices.issued_on\"],[\"invoices.id\"],[\"invoices.invoice_no\"]]\n\n## Row counts\narticles=58030, invoices=119028\n\n## Slow query\nSELECT i.workspace_id FROM invoices i WHERE i.status = 'disputed' INTERSECT SELECT a.workspace_id FROM articles a WHERE a.published_at >= '2026-11-25'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | i | ALL | NULL | NULL | 119028 | 10.0 | Using where\nINTERSECT | a | range | idx_articles_published | idx_articles_published | 588 | 100.0 | Using index condition\nINTERSECT RESULT | <intersect1,2> | ALL | NULL | NULL | NULL | NULL | Using temporary\n\n## Diagnosis hints\n- i: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_invoices_status ON invoices (status)\", \"rationale\": \"status로 INTERSECT 결과를 구할 때 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"i 테이블의 전체 스캔이 사라지고 status 인덱스를 사용해 11만 건에서 119028에서 588건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=119028 (idx_invoices_issued가 있지만 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_invoices_status` ON `invoices` (`status`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 33.6,
+   "tokens": 4346,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 2.39,
+    "min_ms": 2.31,
+    "max_ms": 2.79,
+    "reads": 1339,
+    "examined": 1336,
+    "rows": 85,
+    "result": [
+     85,
+     "936ee3c932e93c3c",
+     "abc5e4e47e749bb2"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "i",
+      "accessType": "ref",
+      "possibleKeys": "idx_invoices_status",
+      "key": "idx_invoices_status",
+      "rows": 391,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "INTERSECT",
+      "table": "a",
+      "accessType": "range",
+      "possibleKeys": "idx_articles_published",
+      "key": "idx_articles_published",
+      "rows": 588,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     },
+     {
+      "selectType": "INTERSECT RESULT",
+      "table": "<intersect1,2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Using temporary"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

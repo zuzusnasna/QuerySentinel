@@ -1,0 +1,121 @@
+{
+ "id": "except-set-1",
+ "kind": "except-set",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 43.28,
+  "min_ms": 37.85,
+  "max_ms": 45.57,
+  "reads": 400217,
+  "examined": 400212,
+  "rows": 96,
+  "result": [
+   96,
+   "1fda2ad0d569d446",
+   "7b34078c6b0f1d22"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "vehicles",
+    "accessType": "ref",
+    "possibleKeys": "idx_vehicles_depot",
+    "key": "idx_vehicles_depot",
+    "rows": 106,
+    "filtered": 100.0,
+    "extra": "Using index"
+   },
+   {
+    "selectType": "EXCEPT",
+    "table": "pings",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397632,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "EXCEPT RESULT",
+    "table": "<except1,2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": null,
+    "filtered": null,
+    "extra": "Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\nCREATE TABLE vehicles (\n  id BIGINT,\n  plate VARCHAR,\n  depot_id INT,\n  model VARCHAR,\n  active TINYINT,\n  commissioned_on DATE,\n  KEY idx_vehicles_depot (depot_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_vehicles_plate (plate)\n);\n\n## Existing indexes (column lists)\n[[\"pings.recorded_at\"],[\"pings.id\"],[\"vehicles.depot_id\"],[\"vehicles.id\"],[\"vehicles.plate\"]]\n\n## Row counts\npings=397632, vehicles=5000\n\n## Slow query\nSELECT id FROM vehicles WHERE depot_id = 3 EXCEPT SELECT vehicle_id FROM pings WHERE event_type = 'crash'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | vehicles | ref | idx_vehicles_depot | idx_vehicles_depot | 106 | 100.0 | Using index\nEXCEPT | pings | ALL | NULL | NULL | 397632 | 10.0 | Using where\nEXCEPT RESULT | <except1,2> | ALL | NULL | NULL | NULL | NULL | Using temporary\n\n## Diagnosis hints\n- pings: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_event_type ON pings (event_type)\", \"rationale\": \"EXCEPT 결과를 위해 임시 테이블이 생성됩니다. event_type으로 인덱스를 추가하면 임시 테이블 생성을 피할 수 있습니다.\", \"expected_improvement\": \"EXCEPT 결과를 위해 임시 테이블 생성이 사라지고 rows가 줄 것으로 예상됩니다.\", \"evidence\": \"EXCEPT RESULT | <except1,2> | ALL | NULL | NULL | NULL | NULL | Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_event_type` ON `pings` (`event_type`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 31.9,
+   "tokens": 4301,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.21,
+    "min_ms": 1.14,
+    "max_ms": 1.29,
+    "reads": 681,
+    "examined": 678,
+    "rows": 96,
+    "result": [
+     96,
+     "1fda2ad0d569d446",
+     "7b34078c6b0f1d22"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "vehicles",
+      "accessType": "ref",
+      "possibleKeys": "idx_vehicles_depot",
+      "key": "idx_vehicles_depot",
+      "rows": 106,
+      "filtered": 100.0,
+      "extra": "Using index"
+     },
+     {
+      "selectType": "EXCEPT",
+      "table": "pings",
+      "accessType": "ref",
+      "possibleKeys": "idx_pings_event_type",
+      "key": "idx_pings_event_type",
+      "rows": 466,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "EXCEPT RESULT",
+      "table": "<except1,2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Using temporary"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

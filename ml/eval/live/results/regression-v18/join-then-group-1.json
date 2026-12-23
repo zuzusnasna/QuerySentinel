@@ -1,0 +1,117 @@
+{
+ "id": "join-then-group-1",
+ "kind": "join-then-group",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 157.19,
+  "min_ms": 123.35,
+  "max_ms": 165.98,
+  "reads": 241582,
+  "examined": 240000,
+  "rows": 477,
+  "result": [
+   477,
+   "4a96f9f971626a4f",
+   "70a2226e362d1c7f"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "r",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118579,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "c",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_customers_signup",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at DATETIME,\n  referrer_id BIGINT,\n  KEY idx_customers_signup (signup_at),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_customers_email (email)\n);\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"customers.signup_at\"],[\"customers.id\"],[\"customers.email\"],[\"reviews.product_id\"],[\"reviews.id\"]]\n\n## Row counts\ncustomers=59860, reviews=118579\n\n## Slow query\nSELECT c.id, c.name, COUNT(*) AS reviews, AVG(r.rating) AS avg_rating FROM customers c JOIN reviews r ON r.customer_id = c.id WHERE c.signup_at >= '2026-11-25' GROUP BY c.id, c.name\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | r | ALL | NULL | NULL | 118579 | 100.0 | Using temporary\nSIMPLE | c | eq_ref | PRIMARY,idx_customers_signup | PRIMARY | 1 | 5.0 | Using where\n\n## Diagnosis hints\n- Columns of r (reviews) in this query: joined to another table: customer_id. No existing index has them all. An index on reviews should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- r: full table scan and no candidate index.\n- Temporary table: grouping is cheap once few rows are left. WHERE has only a range condition, so the index must start with that range column; an index starting with the grouping column still reads the whole table.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_customer_signup ON reviews (customer_id, signup_at)\", \"rationale\": \"customer_id로 join하고, signup_at으로 range 조건이 있으므로 (customer_id, signup_at) 복합 인덱스가 있으면 grouping이 효율적입니다.\", \"expected_improvement\": \"WHERE와 GROUP BY 조건을 만족하는 행만 인덱스에서 읽어 grouping이 빨라집니다.\", \"evidence\": \"type=ALL, key=NULL, rows=118579, Extra=Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_customer_id_signup_at` ON `reviews` (`customer_id`, `signup_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 39.0,
+   "tokens": 4376,
+   "outcome": "ERROR",
+   "problem": "샌드박스에서 실행하지 못했습니다: ERROR 1072 (42000) at line 67: Key column 'signup_at' doesn't exist in table"
+  },
+  {
+   "question": "That answer cannot be used: 샌드박스에서 실행하지 못했습니다: ERROR 1072 (42000) at line 67: Key column 'signup_at' doesn't exist in table\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_customer ON reviews (customer_id)\", \"rationale\": \"customer_id로 join하는 컬럼만 포함한 인덱스가 필요합니다. signup_at은 필요하지 않으므로.\", \"expected_improvement\": \"customer_id로 join하는 행만 인덱스에서 읽어 grouping이 빨라집니다.\", \"evidence\": \"type=ALL, key=NULL, rows=118579, Extra=Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_customer_id` ON `reviews` (`customer_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.9,
+   "tokens": 4610,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 5.95,
+    "min_ms": 5.8,
+    "max_ms": 6.91,
+    "reads": 3799,
+    "examined": 1660,
+    "rows": 477,
+    "result": [
+     477,
+     "4a96f9f971626a4f",
+     "94d3521597af4cb7"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY,idx_customers_signup",
+      "key": "idx_customers_signup",
+      "rows": 557,
+      "filtered": 100.0,
+      "extra": "Using index condition; Using temporary"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "r",
+      "accessType": "ref",
+      "possibleKeys": "idx_reviews_customer_id",
+      "key": "idx_reviews_customer_id",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

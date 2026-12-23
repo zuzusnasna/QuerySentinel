@@ -1,0 +1,101 @@
+{
+ "id": "join-charset-mismatch-2",
+ "kind": "join-charset-mismatch",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 24.8,
+  "min_ms": 22.35,
+  "max_ms": 25.31,
+  "reads": 250004,
+  "examined": 250001,
+  "rows": 1,
+  "result": [
+   1,
+   "19d87d61c040df4a",
+   "19d87d61c040df4a"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "p",
+    "accessType": "const",
+    "possibleKeys": "uq_patients_chart",
+    "key": "uq_patients_chart",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": "Using index"
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248505,
+    "filtered": 1.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\n\n## Existing indexes (column lists)\n[[\"lab_results.taken_at\"],[\"lab_results.id\"],[\"patients.birth_on\"],[\"patients.id\"],[\"patients.chart_no\"]]\n\n## Row counts\nlab_results=248505, patients=59988\n\n## Slow query\nSELECT p.id, (SELECT COUNT(*) FROM lab_results l WHERE l.chart_no = p.chart_no AND l.flagged = 1) AS alarms FROM patients p WHERE p.chart_no = 'P0012345'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | p | const | uq_patients_chart | uq_patients_chart | 1 | 100.0 | Using index\nDEPENDENT SUBQUERY | l | ALL | NULL | NULL | 248505 | 1.0 | Using where\n\n## Diagnosis hints\n- Columns of l (lab_results) in this query: compared with = or IN: flagged; joined to another table: chart_no. No existing index has them all. An index on lab_results should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- l: full table scan and no candidate index.\n- The subquery on l runs once per outer row with a full scan because its correlation column (the column joined to the outer table) has no index. Rewriting EXISTS / IN / JOIN does not remove the scan; add an index on that column of l.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_chart_flagged ON lab_results (chart_no, flagged)\", \"rationale\": \"chart_no와 flagged를 모두 포함하는 인덱스가 없으므로, 이 두 컬럼을 포함한 복합 인덱스를 추가합니다.\", \"expected_improvement\": \"subquery가 전체 스캔 대신 인덱스를 사용하여 성능이 향상됩니다.\", \"evidence\": \"type=DEPENDENT SUBQUERY, table=l, type=ALL, rows=248505\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_lab_results_chart_no_flagged` ON `lab_results` (`chart_no`, `flagged`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.3,
+   "tokens": 4394,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.16,
+    "min_ms": 0.16,
+    "max_ms": 0.17,
+    "reads": 2,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "19d87d61c040df4a",
+     "19d87d61c040df4a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "p",
+      "accessType": "const",
+      "possibleKeys": "uq_patients_chart",
+      "key": "uq_patients_chart",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using index"
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "l",
+      "accessType": "ref",
+      "possibleKeys": "idx_lab_results_chart_no_flagged",
+      "key": "idx_lab_results_chart_no_flagged",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

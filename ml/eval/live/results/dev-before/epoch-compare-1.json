@@ -1,0 +1,53 @@
+{
+ "id": "epoch-compare-1",
+ "kind": "epoch-compare",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397632\n\n## Slow query\nSELECT id, vehicle_id, speed FROM pings WHERE UNIX_TIMESTAMP(recorded_at) >= 1796000000\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | ALL | NULL | NULL | 397632 | 100.0 | Using where\n\n## Diagnosis hints\n- pings: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, vehicle_id, speed FROM pings WHERE recorded_at >= FROM_UNIXTIME(1796000000)\", \"rationale\": \"UNIX_TIMESTAMP() 함수로 감싸서 인덱스를 사용하지 못하므로, FROM_UNIXTIME()로 바꾸어 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"recorded_at 인덱스를 사용해 전체 스캔 대신 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=397632\"}",
+   "answer": {
+    "message": null,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, vehicle_id, speed FROM pings WHERE recorded_at >= FROM_UNIXTIME(1796000000)",
+    "rejected": null
+   },
+   "seconds": 30.0,
+   "tokens": 4129,
+   "outcome": "VERIFIED",
+   "after": {
+    "ms": 7.29,
+    "min_ms": 6.07,
+    "max_ms": 10.58,
+    "reads": 5992,
+    "examined": 5991,
+    "rows": 5991,
+    "result": [
+     5991,
+     "0a24fa0f2d2ed35f",
+     "aa1bd1e3b5b42116"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "range",
+      "possibleKeys": "idx_pings_recorded",
+      "key": "idx_pings_recorded",
+      "rows": 5991,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,121 @@
+{
+ "id": "intersect-sets-1",
+ "kind": "intersect-sets",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 13.73,
+  "min_ms": 12.87,
+  "max_ms": 14.65,
+  "reads": 122494,
+  "examined": 122489,
+  "rows": 11,
+  "result": [
+   11,
+   "60a71bda4697b858",
+   "f45eb0b192318e88"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "orders",
+    "accessType": "range",
+    "possibleKeys": "idx_orders_created",
+    "key": "idx_orders_created",
+    "rows": 1281,
+    "filtered": 100.0,
+    "extra": "Using index condition"
+   },
+   {
+    "selectType": "INTERSECT",
+    "table": "reviews",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118421,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "INTERSECT RESULT",
+    "table": "<intersect1,2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": null,
+    "filtered": null,
+    "extra": "Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"orders.created_at\"],[\"orders.customer_id\"],[\"orders.id\"],[\"orders.order_no\"],[\"reviews.product_id\"],[\"reviews.id\"]]\n\n## Row counts\norders=198500, reviews=118421\n\n## Slow query\nSELECT customer_id FROM orders WHERE created_at >= '2026-12-12' INTERSECT SELECT customer_id FROM reviews WHERE helpful = 299\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | orders | range | idx_orders_created | idx_orders_created | 1281 | 100.0 | Using index condition\nINTERSECT | reviews | ALL | NULL | NULL | 118421 | 10.0 | Using where\nINTERSECT RESULT | <intersect1,2> | ALL | NULL | NULL | NULL | NULL | Using temporary\n\n## Diagnosis hints\n- reviews: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_helpful ON reviews (helpful)\", \"rationale\": \"reviews 테이블에서 helpful 컬럼을 인덱스로 하면 INTERSECT에서 사용할 수 있는 인덱스가 생깁니다.\", \"expected_improvement\": \"reviews 테이블 전체 스캔이 사라지고 INTERSECT에서 인덱스를 사용할 수 있습니다.\", \"evidence\": \"INTERSECT | reviews | type=ALL, key=NULL, rows=118421\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_helpful` ON `reviews` (`helpful`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.1,
+   "tokens": 4325,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 2.34,
+    "min_ms": 2.26,
+    "max_ms": 2.42,
+    "reads": 2887,
+    "examined": 2884,
+    "rows": 11,
+    "result": [
+     11,
+     "60a71bda4697b858",
+     "f45eb0b192318e88"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_created",
+      "key": "idx_orders_created",
+      "rows": 1281,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     },
+     {
+      "selectType": "INTERSECT",
+      "table": "reviews",
+      "accessType": "ref",
+      "possibleKeys": "idx_reviews_helpful",
+      "key": "idx_reviews_helpful",
+      "rows": 395,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "INTERSECT RESULT",
+      "table": "<intersect1,2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Using temporary"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

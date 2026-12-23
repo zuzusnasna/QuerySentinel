@@ -1,0 +1,101 @@
+{
+ "id": "join-order-limit-1",
+ "kind": "join-order-limit",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 39.0,
+  "min_ms": 34.59,
+  "max_ms": 40.33,
+  "reads": 120013,
+  "examined": 120020,
+  "rows": 10,
+  "result": [
+   10,
+   "b8b2eb718e75255c",
+   "c287915b2fde8a51"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "r",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 115814,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "c",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at DATETIME,\n  referrer_id BIGINT,\n  KEY idx_customers_signup (signup_at),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_customers_email (email)\n);\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"customers.signup_at\"],[\"customers.id\"],[\"customers.email\"],[\"reviews.product_id\"],[\"reviews.id\"]]\n\n## Row counts\ncustomers=59731, reviews=115814\n\n## Slow query\nSELECT r.id, r.helpful, c.name FROM reviews r JOIN customers c ON c.id = r.customer_id ORDER BY r.helpful DESC, r.id DESC LIMIT 10\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | r | ALL | NULL | NULL | 115814 | 100.0 | Using filesort\nSIMPLE | c | eq_ref | PRIMARY | PRIMARY | 1 | 100.0 | NULL\n\n## Diagnosis hints\n- Nothing filters the rows and ORDER BY ... LIMIT needs only the first ones, so an index on reviews with just the ORDER BY columns (helpful DESC, id DESC) is read in order and stops early. Do not put the join column in it.\n- r: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_helpful_id ON reviews (helpful DESC, id DESC)\", \"rationale\": \"helpful와 id로 정렬하므로 (helpful DESC, id DESC) 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"11만 건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=115814, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_helpful_id` ON `reviews` (`helpful` DESC, `id` DESC)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 31.3,
+   "tokens": 4333,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.21,
+    "min_ms": 0.2,
+    "max_ms": 0.22,
+    "reads": 21,
+    "examined": 20,
+    "rows": 10,
+    "result": [
+     10,
+     "b8b2eb718e75255c",
+     "c287915b2fde8a51"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "r",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_reviews_helpful_id",
+      "rows": 10,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

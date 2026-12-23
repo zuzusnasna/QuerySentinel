@@ -1,0 +1,81 @@
+{
+ "id": "concat-two-columns-2",
+ "kind": "concat-two-columns",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 73.54,
+  "min_ms": 71.63,
+  "max_ms": 78.25,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 0,
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198196,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=198196\n\n## Slow query\nSELECT t.id, t.distance_km FROM trips t WHERE CONCAT(t.driver_id, '/', DATE(t.started_at)) = '5150/2026-03-04' OR CONCAT(t.driver_id, '/', DATE(t.started_at)) = '5150/2026-04-09'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ALL | NULL | NULL | 198196 | 100.0 | Using where\n\n## Diagnosis hints\n- t: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT t.id, t.distance_km FROM trips t WHERE (t.driver_id = 5150 AND DATE(t.started_at) = '2026-03-04') OR (t.driver_id = 5150 AND DATE(t.started_at) = '2026-04-09')\", \"rationale\": \"CONCAT 함수로 인덱스를 사용할 수 없으므로 driver_id와 started_at을 각각 비교하는 방식으로 바꿉니다.\", \"expected_improvement\": \"driver_id와 started_at에 대한 복합 인덱스를 사용해 전체 스캔 대신 인덱스만으로 조회할 수 있습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT t.id, t.distance_km FROM trips t WHERE (t.driver_id = 5150 AND DATE(t.started_at) = '2026-03-04') OR (t.driver_id = 5150 AND DATE(t.started_at) = '2026-04-09')",
+    "rejected": null
+   },
+   "seconds": 37.1,
+   "tokens": 4230,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.25,
+    "min_ms": 0.16,
+    "max_ms": 0.32,
+    "reads": 1,
+    "examined": 0,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_trips_driver_started",
+      "key": "idx_trips_driver_started",
+      "rows": 24,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

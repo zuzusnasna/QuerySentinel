@@ -1,0 +1,101 @@
+{
+ "id": "having-aggregate-in-2",
+ "kind": "having-aggregate-in",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 29.32,
+  "min_ms": 25.42,
+  "max_ms": 30.37,
+  "reads": 252042,
+  "examined": 500,
+  "rows": 7,
+  "result": [
+   7,
+   "a484fa4d9d9f50b6",
+   "ed6ad41792e0aa1b"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "d",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 500,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248170,
+    "filtered": 10.0,
+    "extra": "Using where; Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE doctors (\n  id BIGINT,\n  staff_no VARCHAR,\n  name VARCHAR,\n  dept VARCHAR,\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_doctors_staff (staff_no)\n);\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctors.id\"],[\"doctors.staff_no\"],[\"lab_results.taken_at\"],[\"lab_results.id\"]]\n\n## Row counts\ndoctors=500, lab_results=248170\n\n## Slow query\nSELECT d.id, d.name FROM doctors d WHERE d.dept = 'neuro' AND d.staff_no IN (SELECT l.staff_no FROM lab_results l WHERE l.flagged = 1 GROUP BY l.staff_no HAVING COUNT(*) > 4)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | d | ALL | NULL | NULL | 500 | 10.0 | Using where\nSUBQUERY | l | ALL | NULL | NULL | 248170 | 10.0 | Using where; Using temporary\n\n## Diagnosis hints\n- Columns of l (lab_results) in this query: compared with = or IN: flagged; GROUP BY: staff_no. No existing index has them all. An index on lab_results should start with the = / IN / join columns and then have the range column or the GROUP BY columns. Put flagged first and staff_no after it.\n- d: full table scan and no candidate index.\n- l: full table scan and no candidate index.\n- Temporary table: put the column compared with = or IN first in the index and the grouping column after it. An index starting with the grouping column still reads the whole table.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_flagged_staff ON lab_results (flagged, staff_no)\", \"rationale\": \"flagged와 staff_no를 포함한 인덱스가 없어 IN 서브쿼리와 GROUP BY가 모두 해당 컬럼을 사용합니다. flagged를 먼저, staff_no를 뒤에 두면 IN 서브쿼리와 GROUP BY를 모두 인덱스에서 처리할 수 있습니다.\", \"expected_improvement\": \"IN 서브쿼리와 GROUP BY를 인덱스에서 처리하므로 전체 테이블 스캔이 줄어듭니다.\", \"evidence\": \"type=ALL, key=NULL, rows=248170 (idx_labs_taken 사용)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_lab_results_flagged_staff_no` ON `lab_results` (`flagged`, `staff_no`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 37.5,
+   "tokens": 4371,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.41,
+    "min_ms": 0.39,
+    "max_ms": 0.45,
+    "reads": 1607,
+    "examined": 500,
+    "rows": 7,
+    "result": [
+     7,
+     "a484fa4d9d9f50b6",
+     "ed6ad41792e0aa1b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "d",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 500,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "l",
+      "accessType": "ref",
+      "possibleKeys": "idx_lab_results_flagged_staff_no",
+      "key": "idx_lab_results_flagged_staff_no",
+      "rows": 1000,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

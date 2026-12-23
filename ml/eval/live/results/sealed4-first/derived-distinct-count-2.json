@@ -1,0 +1,101 @@
+{
+ "id": "derived-distinct-count-2",
+ "kind": "derived-distinct-count",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 18.23,
+  "min_ms": 17.93,
+  "max_ms": 21.6,
+  "reads": 110005,
+  "examined": 5000,
+  "rows": 1,
+  "result": [
+   1,
+   "949889b34af56e8b",
+   "949889b34af56e8b"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98341,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "s",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98341,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"next_due_on\"],[\"kind\"],[\"id\"]]\n\n## Row counts\nservice_logs=98341\n\n## Slow query\nSELECT COUNT(*) AS serviced FROM (SELECT s.vehicle_id FROM service_logs s GROUP BY s.vehicle_id) x\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | ALL | NULL | NULL | 98341 | 100.0 | NULL\nDERIVED | s | ALL | NULL | NULL | 98341 | 100.0 | Using temporary\n\n## Diagnosis hints\n- s: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_service_logs_vehicle ON service_logs (vehicle_id)\", \"rationale\": \"GROUP BY를 위해 vehicle_id를 인덱스로 추가하면 중복된 vehicle_id를 제거하는 데 필요한 임시 테이블을 사용하지 않습니다.\", \"expected_improvement\": \"임시 테이블 생성이 사라지고 GROUP BY가 인덱스를 사용해 더 빠르게 처리됩니다.\", \"evidence\": \"type=ALL, key=NULL, Extra=Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_service_logs_vehicle_id` ON `service_logs` (`vehicle_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.5,
+   "tokens": 4182,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 4.17,
+    "min_ms": 3.99,
+    "max_ms": 4.58,
+    "reads": 10005,
+    "examined": 5000,
+    "rows": 1,
+    "result": [
+     1,
+     "949889b34af56e8b",
+     "949889b34af56e8b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 4848,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "s",
+      "accessType": "range",
+      "possibleKeys": "idx_service_logs_vehicle_id",
+      "key": "idx_service_logs_vehicle_id",
+      "rows": 4848,
+      "filtered": 100.0,
+      "extra": "Using index for group-by"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,124 @@
+{
+ "id": "count-instead-of-exists-2",
+ "kind": "count-instead-of-exists",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 19.31,
+  "min_ms": 19.04,
+  "max_ms": 20.49,
+  "reads": 251003,
+  "examined": 250500,
+  "rows": 480,
+  "result": [
+   480,
+   "795bed07899ed639",
+   "52050e87b1a07d4b"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "d",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 500,
+    "filtered": 100.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "v",
+    "accessType": "ref",
+    "possibleKeys": "idx_visits_doctor",
+    "key": "idx_visits_doctor",
+    "rows": 502,
+    "filtered": 100.0,
+    "extra": "Using index"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE doctors (\n  id BIGINT,\n  staff_no VARCHAR,\n  name VARCHAR,\n  dept VARCHAR,\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_doctors_staff (staff_no)\n);\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctors.id\"],[\"doctors.staff_no\"],[\"visits.doctor_id\"],[\"visits.patient_id\"],[\"visits.visited_at\",\"visits.doctor_id\"],[\"visits.id\"]]\n\n## Row counts\ndoctors=500, visits=248503\n\n## Slow query\nSELECT d.id, d.name FROM doctors d WHERE (SELECT COUNT(v.id) FROM visits v WHERE v.doctor_id = d.id) >= 1\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | d | ALL | NULL | NULL | 500 | 100.0 | Using where\nDEPENDENT SUBQUERY | v | ref | idx_visits_doctor | idx_visits_doctor | 502 | 100.0 | Using index\n\n## Diagnosis hints\n- d: full table scan and no candidate index.\n- The subquery on v runs once per outer row with a full scan because its correlation column (the column joined to the outer table) has no index. Rewriting EXISTS / IN / JOIN does not remove the scan; add an index on that column of v.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_visits_doctor_id ON visits (doctor_id)\", \"rationale\": \"visits 테이블의 doctor_id에 인덱스가 없어 서브쿼리가 행마다 전체 스캔합니다. doctor_id에 인덱스를 추가하면 서브쿼리도 효율적으로 실행됩니다.\", \"expected_improvement\": \"visits 테이블의 doctor_id 인덱스가 있으면 서브쿼리의 전체 스캔이 줄어듭니다.\", \"evidence\": \"type=DEPENDENT SUBQUERY, rows=502\"}",
+   "answer": {
+    "message": "로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다.",
+    "gaveUp": false
+   },
+   "seconds": 30.3,
+   "tokens": 4287,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"visits 테이블의 doctor_id에 인덱스가 없어 서브쿼리가 행마다 전체 스캔합니다. 이 문제는 인덱스를 추가하거나 재작성할 수 없으므로 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=DEPENDENT SUBQUERY, rows=502\"}",
+   "answer": {
+    "message": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 480행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.",
+    "gaveUp": false
+   },
+   "seconds": 21.9,
+   "tokens": 4497,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 480행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 480행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT d.id, d.name FROM doctors d JOIN visits v ON d.id = v.doctor_id GROUP BY d.id, d.name HAVING COUNT(v.id) >= 1\", \"rationale\": \"EXISTS/IN/JOIN을 사용해 서브쿼리를 대체하면 서브쿼리가 행마다 전체 스캔하는 문제를 해결할 수 있습니다.\", \"expected_improvement\": \"visits 테이블의 doctor_id 인덱스가 있으면 서브쿼리의 전체 스캔이 줄어듭니다.\", \"evidence\": \"type=DEPENDENT SUBQUERY, rows=502\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT d.id, d.name FROM doctors d JOIN visits v ON d.id = v.doctor_id GROUP BY d.id, d.name HAVING COUNT(v.id) >= 1",
+    "rejected": null
+   },
+   "seconds": 26.4,
+   "tokens": 4732,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 64.7,
+    "min_ms": 63.22,
+    "max_ms": 79.77,
+    "reads": 501484,
+    "examined": 250500,
+    "rows": 480,
+    "result": [
+     480,
+     "795bed07899ed639",
+     "52050e87b1a07d4b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "d",
+      "accessType": "ALL",
+      "possibleKeys": "PRIMARY",
+      "key": null,
+      "rows": 500,
+      "filtered": 100.0,
+      "extra": "Using temporary"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "ref",
+      "possibleKeys": "idx_visits_doctor",
+      "key": "idx_visits_doctor",
+      "rows": 522,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

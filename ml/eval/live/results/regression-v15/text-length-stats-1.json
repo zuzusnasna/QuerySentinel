@@ -1,0 +1,47 @@
+{
+ "id": "text-length-stats-1",
+ "kind": "text-length-stats",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 15.98,
+  "min_ms": 15.79,
+  "max_ms": 16.59,
+  "reads": 60003,
+  "examined": 60000,
+  "rows": 1,
+  "result": [
+   1,
+   "0d1fb01304ae3feb",
+   "0d1fb01304ae3feb"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "articles",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 58941,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE articles (\n  id BIGINT,\n  workspace_id BIGINT,\n  title VARCHAR,\n  body TEXT,\n  views INT,\n  lang CHAR,\n  published_at DATETIME,\n  KEY idx_articles_published (published_at),\n  KEY idx_articles_workspace (workspace_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"published_at\"],[\"workspace_id\"],[\"id\"]]\n\n## Row counts\narticles=58941\n\n## Slow query\nSELECT AVG(LENGTH(body)) AS avg_len, MAX(LENGTH(body)) AS max_len FROM articles\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | articles | ALL | NULL | NULL | 58941 | 100.0 | NULL\n\n## Diagnosis hints\n- The aggregate has no condition and needs the whole text column of every row, which an index cannot store; recommend caching.\n- articles: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"AVG와 MAX는 모든 행의 body 컬럼을 읽어야 하므로 인덱스를 사용할 수 없습니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, rows=58941\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 25.2,
+   "tokens": 4158,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "id": "epoch-compare-2",
+ "kind": "epoch-compare",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 10.12,
+  "min_ms": 9.26,
+  "max_ms": 11.77,
+  "reads": 60003,
+  "examined": 60000,
+  "rows": 193,
+  "result": [
+   193,
+   "df995485a60f2c85",
+   "44ed0e4162c4cd73"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "articles",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 58395,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE articles (\n  id BIGINT,\n  workspace_id BIGINT,\n  title VARCHAR,\n  body TEXT,\n  views INT,\n  lang CHAR,\n  published_at DATETIME,\n  KEY idx_articles_published (published_at),\n  KEY idx_articles_workspace (workspace_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"published_at\"],[\"workspace_id\"],[\"id\"]]\n\n## Row counts\narticles=58395\n\n## Slow query\nSELECT id, title, lang FROM articles WHERE UNIX_TIMESTAMP(published_at) BETWEEN 1780000000 AND 1780200000\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | articles | ALL | NULL | NULL | 58395 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression UNIX_TIMESTAMP(published_at) hides column articles.published_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- articles: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, title, lang FROM articles WHERE published_at BETWEEN FROM_UNIXTIME(1780000000) AND FROM_UNIXTIME(1780200000)\", \"rationale\": \"published_at에 이미 인덱스가 있지만 UNIX_TIMESTAMP()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 published_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=58395, Extra=NULL (커버링 아님)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, title, lang FROM articles WHERE published_at BETWEEN FROM_UNIXTIME(1780000000) AND FROM_UNIXTIME(1780200000)",
+    "rejected": null
+   },
+   "seconds": 31.8,
+   "tokens": 4217,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.77,
+    "min_ms": 0.74,
+    "max_ms": 1.01,
+    "reads": 194,
+    "examined": 193,
+    "rows": 193,
+    "result": [
+     193,
+     "df995485a60f2c85",
+     "59252cce562b9af2"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "articles",
+      "accessType": "range",
+      "possibleKeys": "idx_articles_published",
+      "key": "idx_articles_published",
+      "rows": 193,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,47 @@
+{
+ "id": "sort-by-date-function-1",
+ "kind": "sort-by-date-function",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 49.27,
+  "min_ms": 48.89,
+  "max_ms": 52.39,
+  "reads": 200003,
+  "examined": 200020,
+  "rows": 20,
+  "result": [
+   20,
+   "4505a21cf742c32c",
+   "c9f2e9e684ca8724"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 197902,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=197902\n\n## Slow query\nSELECT id, order_no, memo FROM orders ORDER BY DATE(created_at) DESC, created_at DESC LIMIT 20\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 197902 | 100.0 | Using filesort\n\n## Diagnosis hints\n- ORDER BY sorts by a value calculated from columns, and nothing filters the rows. An index stores columns, not that value, so every row must be read and sorted; recommend caching.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"ORDER BY에서 DATE(created_at)를 사용하므로 인덱스를 사용할 수 없습니다. 전체 테이블을 읽고 정렬해야 하므로 캐싱을 권장합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, rows=197902\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 24.3,
+   "tokens": 4206,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

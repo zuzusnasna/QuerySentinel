@@ -1,0 +1,81 @@
+{
+ "id": "row-constructor-keyset-1",
+ "kind": "row-constructor-keyset",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 162.55,
+  "min_ms": 145.38,
+  "max_ms": 172.1,
+  "reads": 176982,
+  "examined": 176981,
+  "rows": 20,
+  "result": [
+   20,
+   "5cd98276bb6ec114",
+   "65bc4931e9b32e21"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_tickets_opened",
+    "rows": 20,
+    "filtered": 100.0,
+    "extra": "Using where; Backward index scan"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=199350\n\n## Slow query\nSELECT id, subject, opened_at FROM tickets WHERE (opened_at, id) < ('2026-02-10 00:00:00', 23000) ORDER BY opened_at DESC, id DESC LIMIT 20\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | tickets | index | NULL | idx_tickets_opened | 20 | 100.0 | Using where; Backward index scan\n\n## Diagnosis hints\n- MySQL cannot search an index with the row comparison (opened_at, id) < ('2026-02-10 00:00:00', 23000). REWRITE it as opened_at <= '2026-02-10 00:00:00' AND (opened_at < '2026-02-10 00:00:00' OR (opened_at = '2026-02-10 00:00:00' AND id < 23000)) and keep everything else; comparing each column separately with AND would lose rows.\n- Full scan of index idx_tickets_opened with a WHERE filter: the filtered column is not the leading column of that index. The filtered column needs its own index starting with it.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, subject, opened_at FROM tickets WHERE opened_at <= '2026-02-10 00:00:00' AND (opened_at < '2026-02-10 00:00:00' OR (opened_at = '2026-02-10 00:00:00' AND id < 23000)) ORDER BY opened_at DESC, id DESC LIMIT 20\", \"rationale\": \"MySQL은 (opened_at, id) < ('2026-02-10 00:00:00', 23000)와 같은 행 비교를 인덱스로 사용할 수 없습니다. opened_at <= '2026-02-10 00:00:00' AND (opened_at < '2026-02-10 00:00:00' OR (opened_at = '2026-02-10 00:00:00' AND 2\",\"expected_improvement\": \"idx_tickets_opened 인덱스를 사용해 20건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=index, rows=20, Extra=Using where; Backward index scan\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, subject, opened_at FROM tickets WHERE opened_at <= '2026-02-10 00:00:00' AND (opened_at < '2026-02-10 00:00:00' OR (opened_at = '2026-02-10 00:00:00' AND id < 23000)) ORDER BY opened_at DESC, id DESC LIMIT 20",
+    "rejected": null
+   },
+   "seconds": 61.1,
+   "tokens": 4382,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.46,
+    "min_ms": 0.41,
+    "max_ms": 0.5,
+    "reads": 21,
+    "examined": 20,
+    "rows": 20,
+    "result": [
+     20,
+     "5cd98276bb6ec114",
+     "65bc4931e9b32e21"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY,idx_tickets_opened",
+      "key": "idx_tickets_opened",
+      "rows": 44951,
+      "filtered": 100.0,
+      "extra": "Using index condition; Backward index scan"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

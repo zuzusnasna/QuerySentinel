@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 25.4,
+    "by_kind": {
+      "n-trailing-wildcard": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-n-trailing-wildcard-v3",
+      "kind": "n-trailing-wildcard",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 25.4,
+      "detail": "shipments(carrier)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_shipments_carrier ON shipments (carrier)\", \"rationale\": \"LIKE 'son%'는 carrier의 접두어를 찾는 범위 조건입니다. carrier 컬럼에 B-tree 인덱스를 추가하면 효율적으로 조회할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=1198500\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

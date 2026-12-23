@@ -1,0 +1,81 @@
+{
+ "id": "boolean-column-2",
+ "kind": "boolean-column",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 32.34,
+  "min_ms": 30.3,
+  "max_ms": 35.21,
+  "reads": 250380,
+  "examined": 250000,
+  "rows": 174,
+  "result": [
+   174,
+   "9579884060821581",
+   "3590831194d99a1c"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248170,
+    "filtered": 9.0,
+    "extra": "Using where; Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=248170\n\n## Slow query\nSELECT l.staff_no, COUNT(*) AS alarms FROM lab_results l WHERE l.flagged AND l.test_code = 'CRP' GROUP BY l.staff_no\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | l | ALL | NULL | NULL | 248170 | 9.0 | Using where; Using temporary\n\n## Diagnosis hints\n- Columns of l (lab_results) in this query: compared with = or IN: test_code; range: flagged; GROUP BY: staff_no. No existing index has them all. An index on lab_results should start with the = / IN / join columns and then have the range column or the GROUP BY columns. Put test_code first and staff_no after it.\n- l: full table scan and no candidate index.\n- Temporary table: put the column compared with = or IN first in the index and the grouping column after it. An index starting with the grouping column still reads the whole table.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_test_staff ON lab_results (test_code, flagged, staff_no)\", \"rationale\": \"test_code와 flagged로 걸러지고 staff_no로 그룹화하므로 (test_code, flagged, staff_no) 복합 인덱스가 있으면 GROUP BY와 COUNT가 인덱스에서 처리됩니다.\", \"expected_improvement\": \"전체 스캔 대신 인덱스만으로 계산되므로 GROUP BY와 COUNT가 빨라집니다.\", \"evidence\": \"type=ALL, rows=248170, Extra=Using where; Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_lab_results_test_code_flagged_staff_no` ON `lab_results` (`test_code`, `flagged`, `staff_no`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 31.6,
+   "tokens": 4259,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.24,
+    "min_ms": 0.23,
+    "max_ms": 0.29,
+    "reads": 581,
+    "examined": 202,
+    "rows": 174,
+    "result": [
+     174,
+     "9579884060821581",
+     "ce3b5d0275d8ef44"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "l",
+      "accessType": "range",
+      "possibleKeys": "idx_lab_results_test_code_flagged_staff_no",
+      "key": "idx_lab_results_test_code_flagged_staff_no",
+      "rows": 203,
+      "filtered": 100.0,
+      "extra": "Using where; Using index; Using temporary"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

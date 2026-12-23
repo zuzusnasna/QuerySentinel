@@ -1,0 +1,81 @@
+{
+ "id": "json-generated-column-1",
+ "kind": "json-generated-column",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 14.52,
+  "min_ms": 13.4,
+  "max_ms": 19.24,
+  "reads": 40003,
+  "examined": 40000,
+  "rows": 103,
+  "result": [
+   103,
+   "68f644bc9bbe5995",
+   "8eda805389d88213"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "products",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 39783,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price DECIMAL,\n  stock INT,\n  attrs JSON,\n  brand VARCHAR,\n  discontinued_at DATETIME,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\n\n## Existing indexes (column lists)\n[[\"category_id\"],[\"id\"],[\"sku\"]]\n\n## Row counts\nproducts=39783\n\n## Slow query\nSELECT id, sku, price FROM products WHERE attrs->>'$.brand' = 'b17'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | products | ALL | NULL | NULL | 39783 | 100.0 | Using where\n\n## Diagnosis hints\n- The JSON value in the condition is already stored in the generated column products.brand, and MySQL uses an index on that column for this expression. Keep the query as it is and add an index on products (brand).\n- products: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_products_brand ON products (brand)\", \"rationale\": \"attrs->>'$.brand'로 검색하려고 하는데 이미 brand 컬럼이 생성되어 있고 인덱스가 있으므로 새로 인덱스를 추가합니다.\", \"expected_improvement\": \"idx_products_brand를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"possible_keys=NULL, type=ALL, rows=39783\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_products_brand` ON `products` (`brand`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.6,
+   "tokens": 4192,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.42,
+    "min_ms": 0.41,
+    "max_ms": 0.43,
+    "reads": 104,
+    "examined": 103,
+    "rows": 103,
+    "result": [
+     103,
+     "68f644bc9bbe5995",
+     "8eda805389d88213"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "products",
+      "accessType": "ref",
+      "possibleKeys": "idx_products_brand",
+      "key": "idx_products_brand",
+      "rows": 103,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

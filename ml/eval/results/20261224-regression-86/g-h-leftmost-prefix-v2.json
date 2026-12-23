@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 29.1,
+    "by_kind": {
+      "h-leftmost-prefix": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-h-leftmost-prefix-v2",
+      "kind": "h-leftmost-prefix",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 29.1,
+      "detail": "tickets(opened_at)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_opened_at ON tickets (opened_at)\", \"rationale\": \"opened_at로 조회하는데 사용할 인덱스가 없어 전체 인덱스를 스캔합니다. opened_at 컬럼만으로 인덱스를 만듭니다.\", \"expected_improvement\": \"rows가 약 59.8만에서 해당 날짜의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=index, key=idx_fk_ts, rows=598000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

@@ -1,0 +1,173 @@
+{
+ "id": "join-then-group-1",
+ "kind": "join-then-group",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 136.69,
+  "min_ms": 117.25,
+  "max_ms": 150.31,
+  "reads": 241582,
+  "examined": 240000,
+  "rows": 477,
+  "result": [
+   477,
+   "4a96f9f971626a4f",
+   "70a2226e362d1c7f"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "r",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118579,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "c",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_customers_signup",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at DATETIME,\n  referrer_id BIGINT,\n  KEY idx_customers_signup (signup_at),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_customers_email (email)\n);\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"customers.signup_at\"],[\"customers.id\"],[\"customers.email\"],[\"reviews.product_id\"],[\"reviews.id\"]]\n\n## Row counts\ncustomers=59860, reviews=118579\n\n## Slow query\nSELECT c.id, c.name, COUNT(*) AS reviews, AVG(r.rating) AS avg_rating FROM customers c JOIN reviews r ON r.customer_id = c.id WHERE c.signup_at >= '2026-11-25' GROUP BY c.id, c.name\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | r | ALL | NULL | NULL | 118579 | 100.0 | Using temporary\nSIMPLE | c | eq_ref | PRIMARY,idx_customers_signup | PRIMARY | 1 | 5.0 | Using where\n\n## Diagnosis hints\n- Columns of r (reviews) in this query: joined to another table: customer_id. No existing index has them all. An index on reviews should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- r: full table scan and no candidate index.\n- Temporary table: grouping is cheap once few rows are left. WHERE has only a range condition, so the index must start with that range column; an index starting with the grouping column still reads the whole table.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_customer_signup ON reviews (customer_id, signup_at)\", \"rationale\": \"customer_id로 join하고, signup_at으로 range 조건이 있으므로 (customer_id, signup_at) 복합 인덱스가 있으면 grouping이 효율적입니다.\", \"expected_improvement\": \"WHERE와 GROUP BY 조건을 만족하는 행만 인덱스에서 읽어 grouping이 빨라집니다.\", \"evidence\": \"type=ALL, key=NULL, rows=118579, Extra=Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_customer_id_signup_at` ON `reviews` (`customer_id`, `signup_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 34.4,
+   "tokens": 4376,
+   "outcome": "ERROR",
+   "problem": "샌드박스에서 실행하지 못했습니다: ERROR 1072 (42000) at line 67: Key column 'signup_at' doesn't exist in table"
+  },
+  {
+   "question": "That answer cannot be used: 샌드박스에서 실행하지 못했습니다: ERROR 1072 (42000) at line 67: Key column 'signup_at' doesn't exist in table\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT c.id, c.name, COUNT(*) AS reviews, AVG(r.rating) AS avg_rating FROM customers c JOIN reviews r ON r.customer_id = c.id WHERE c.signup_at >= '2026-11-25' GROUP BY c.id, c.name ORDER BY c.id\", \"rationale\": \"WHERE 조건을 유지하면서 GROUP BY와 ORDER BY를 추가하여 인덱스를 사용할 수 있도록 합니다.\", \"expected_improvement\": \"WHERE와 GROUP BY 조건을 만족하는 행만 인덱스에서 읽어 grouping이 빨라집니다.\", \"evidence\": \"type=ALL, key=NULL, rows=118579, Extra=Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT c.id, c.name, COUNT(*) AS reviews, AVG(r.rating) AS avg_rating FROM customers c JOIN reviews r ON r.customer_id = c.id WHERE c.signup_at >= '2026-11-25' GROUP BY c.id, c.name ORDER BY c.id",
+    "rejected": null
+   },
+   "seconds": 31.1,
+   "tokens": 4595,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 행 순서가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 134.07,
+    "min_ms": 127.18,
+    "max_ms": 160.79,
+    "reads": 241582,
+    "examined": 240477,
+    "rows": 477,
+    "result": [
+     477,
+     "4a96f9f971626a4f",
+     "c3f30406f2a8ea4e"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "r",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 118421,
+      "filtered": 100.0,
+      "extra": "Using temporary; Using filesort"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY,idx_customers_signup",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 5.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 행 순서가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 477 -> 477. Rows read: 240000 -> 240477. Time: 136.7 ms -> 134.1 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | r | ALL | NULL | NULL | 118421 | 100.0 | Using temporary; Using filesort\nSIMPLE | c | eq_ref | PRIMARY,idx_customers_signup | PRIMARY | 1 | 5.0 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_customer ON reviews (customer_id)\", \"rationale\": \"customer_id로 join하는 컬럼만 인덱스를 추가하면 grouping이 효율적입니다.\", \"expected_improvement\": \"WHERE 조건을 만족하는 행만 인덱스에서 읽어 grouping이 빨라집니다.\", \"evidence\": \"type=ALL, key=NULL, rows=118421, Extra=Using temporary; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_customer_id` ON `reviews` (`customer_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.2,
+   "tokens": 4982,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 5.88,
+    "min_ms": 5.77,
+    "max_ms": 6.09,
+    "reads": 3799,
+    "examined": 1660,
+    "rows": 477,
+    "result": [
+     477,
+     "4a96f9f971626a4f",
+     "94d3521597af4cb7"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY,idx_customers_signup",
+      "key": "idx_customers_signup",
+      "rows": 557,
+      "filtered": 100.0,
+      "extra": "Using index condition; Using temporary"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "r",
+      "accessType": "ref",
+      "possibleKeys": "idx_reviews_customer_id",
+      "key": "idx_reviews_customer_id",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

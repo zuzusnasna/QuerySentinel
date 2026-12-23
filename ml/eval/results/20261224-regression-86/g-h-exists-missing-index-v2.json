@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 34.7,
+    "by_kind": {
+      "h-exists-missing-index": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-h-exists-missing-index-v2",
+      "kind": "h-exists-missing-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 34.7,
+      "detail": "ticket_comments(ticket_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_ticket_comments_ticket_id ON ticket_comments (ticket_id)\", \"rationale\": \"ticket_comments 테이블의 ticket_id 컬럼에 인덱스를 추가하면 EXISTS 서브쿼리가 테이블 전체를 스캔하는 것을 방지할 수 있습니다.\", \"expected_improvement\": \"ticket_id 인덱스가 있으면 서브쿼리의 전체 스캔이 줄어들 것으로 예상됩니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ALL, rows=1793000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

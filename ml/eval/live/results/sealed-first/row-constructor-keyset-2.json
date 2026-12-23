@@ -1,0 +1,80 @@
+{
+ "id": "row-constructor-keyset-2",
+ "kind": "row-constructor-keyset",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 186.4,
+  "min_ms": 181.71,
+  "max_ms": 203.91,
+  "reads": 247730,
+  "examined": 247729,
+  "rows": 50,
+  "result": [
+   50,
+   "55679e40a9a67c3a",
+   "5c37e01fe030d14a"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "visits",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_visits_visited_doctor",
+    "rows": 50,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=247142\n\n## Slow query\nSELECT id, patient_id, visited_at FROM visits WHERE (visited_at, doctor_id) > ('2026-11-20 00:00:00', 100) ORDER BY visited_at, doctor_id LIMIT 50\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | visits | index | NULL | idx_visits_visited_doctor | 50 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression (visited_at, doctor_id) hides column visits.visited_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- The expression (visited_at, doctor_id) hides column visits.doctor_id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- Full scan of index idx_visits_visited_doctor with a WHERE filter: the filtered column is not the leading column of that index. The filtered column needs its own index starting with it.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, patient_id, visited_at FROM visits WHERE visited_at > '2026-11-20 00:00:00' OR (visited_at = '2026-11-20 00:00:00' AND doctor_id > 100) ORDER BY visited_at, doctor_id LIMIT 50\", \"rationale\": \"visited_at, doctor_id 튜플을 사용한 범위 조건이지만, 인덱스의 첫 번째 컬럼이 아니므로 별도의 인덱스가 필요합니다. visited_at과 doctor_id를 각각 비교하는 조건으로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"idx_visits_visited_doctor를 사용해 50건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=index, rows=50, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, patient_id, visited_at FROM visits WHERE visited_at > '2026-11-20 00:00:00' OR (visited_at = '2026-11-20 00:00:00' AND doctor_id > 100) ORDER BY visited_at, doctor_id LIMIT 50",
+    "rejected": null
+   },
+   "seconds": 43.5,
+   "tokens": 4318,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.41,
+    "min_ms": 0.36,
+    "max_ms": 0.44,
+    "reads": 51,
+    "examined": 50,
+    "rows": 50,
+    "result": [
+     50,
+     "55679e40a9a67c3a",
+     "5c37e01fe030d14a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "visits",
+      "accessType": "range",
+      "possibleKeys": "idx_visits_visited_doctor,idx_visits_doctor",
+      "key": "idx_visits_visited_doctor",
+      "rows": 2321,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 30.0,
+    "by_kind": {
+      "wrong-order": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-wrong-order-v1",
+      "kind": "wrong-order",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 30.0,
+      "detail": "invoices(customer_id, issued_at)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_invoices_customer_issued ON invoices (customer_id, issued_at)\", \"rationale\": \"customer_id로 거른 뒤 issued_at으로 정렬하므로 (customer_id, issued_at) 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"72만 건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=range, rows=720000, Extra=Using index condition\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

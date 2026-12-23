@@ -1,0 +1,93 @@
+{
+ "id": "having-without-group-2",
+ "kind": "having-without-group",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 28.35,
+  "min_ms": 26.13,
+  "max_ms": 31.48,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 16,
+  "result": [
+   16,
+   "ba0a6da4c7ba8372",
+   "b175daa831970b8c"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 199150,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=199150\n\n## Slow query\nSELECT t.id, t.workspace_id, t.state, t.priority FROM tickets t HAVING t.workspace_id = 340 AND t.state = 'waiting'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ALL | NULL | NULL | 199150 | 100.0 | NULL\n\n## Diagnosis hints\n- t: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_workspace_state ON tickets (workspace_id, state)\", \"rationale\": \"workspace_id와 state로 필터링하므로 workspace_id, state 순으로 인덱스를 만듭니다. 이미 idx_tickets_workspace_state가 있지만, 전체 테이블 스캔이므로 추가 인덱스가 필요합니다.\", \"expected_improvement\": \"rows가 199150에서 해당 workspace와 state의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=199150\"}",
+   "answer": {
+    "message": "로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다.",
+    "gaveUp": false
+   },
+   "seconds": 28.4,
+   "tokens": 4176,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT t.id, t.workspace_id, t.state, t.priority FROM tickets t WHERE t.workspace_id = 340 AND t.state = 'waiting'\", \"rationale\": \"HAVING절을 WHERE절로 변경하여 인덱스를 사용할 수 있도록 합니다. workspace_id와 state로 필터링하므로 해당 컬럼 순으로 인덱스가 필요합니다.\", \"expected_improvement\": \"rows가 199150에서 해당 workspace와 state의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=199150\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT t.id, t.workspace_id, t.state, t.priority FROM tickets t WHERE t.workspace_id = 340 AND t.state = 'waiting'",
+    "rejected": null
+   },
+   "seconds": 26.9,
+   "tokens": 4378,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.28,
+    "min_ms": 0.24,
+    "max_ms": 0.35,
+    "reads": 17,
+    "examined": 16,
+    "rows": 16,
+    "result": [
+     16,
+     "ba0a6da4c7ba8372",
+     "b175daa831970b8c"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_tickets_workspace_state",
+      "key": "idx_tickets_workspace_state",
+      "rows": 16,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

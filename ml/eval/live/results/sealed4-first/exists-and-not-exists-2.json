@@ -1,0 +1,131 @@
+{
+ "id": "exists-and-not-exists-2",
+ "kind": "exists-and-not-exists",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 45.38,
+  "min_ms": 42.49,
+  "max_ms": 51.59,
+  "reads": 200030,
+  "examined": 200026,
+  "rows": 0,
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "m",
+    "accessType": "ref",
+    "possibleKeys": "PRIMARY,idx_members_workspace",
+    "key": "idx_members_workspace",
+    "rows": 13,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "<subquery3>",
+    "accessType": "eq_ref",
+    "possibleKeys": "<auto_distinct_key>",
+    "key": "<auto_distinct_key>",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": "Using where; Not exists"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "e",
+    "accessType": "ref",
+    "possibleKeys": "idx_events_actor",
+    "key": "idx_events_actor",
+    "rows": 7,
+    "filtered": 100.0,
+    "extra": "Using index; FirstMatch(<subquery3>)"
+   },
+   {
+    "selectType": "MATERIALIZED",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 199084,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE members (\n  id BIGINT,\n  workspace_id BIGINT,\n  email VARCHAR,\n  role VARCHAR,\n  last_seen_at DATETIME,\n  deleted_at DATETIME,\n  bio VARCHAR,\n  KEY idx_members_email (email),\n  KEY idx_members_workspace (workspace_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"members.email\"],[\"members.workspace_id\"],[\"members.id\"],[\"ticket_events.actor_id\"],[\"ticket_events.id\"],[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"]]\n\n## Row counts\nmembers=50139, ticket_events=397393, tickets=199084\n\n## Slow query\nSELECT m.id, m.email FROM members m WHERE m.workspace_id = 900 AND EXISTS (SELECT 1 FROM ticket_events e WHERE e.actor_id = m.id) AND NOT EXISTS (SELECT 1 FROM tickets t WHERE t.requester_id = m.id)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | m | ref | PRIMARY,idx_members_workspace | idx_members_workspace | 13 | 100.0 | NULL\nSIMPLE | <subquery3> | eq_ref | <auto_distinct_key> | <auto_distinct_key> | 1 | 100.0 | Using where; Not exists\nSIMPLE | e | ref | idx_events_actor | idx_events_actor | 7 | 100.0 | Using index; FirstMatch(<subquery3>)\nMATERIALIZED | t | ALL | NULL | NULL | 199084 | 100.0 | NULL\n\n## Diagnosis hints\n- Columns of t (tickets) in this query: joined to another table: requester_id. No existing index has them all. An index on tickets should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- t: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_requester ON tickets (requester_id)\", \"rationale\": \"tickets 테이블에서 requester_id로 조인하므로 requester_id로 시작하는 인덱스가 필요합니다. 현재 인덱스는 requester_id가 포함되어 있지 않아 전체 테이블 스캔이 일어납니다.\", \"expected_improvement\": \"requester_id로 시작하는 인덱스가 있으므로 requester_id로 조인하는 부분이 인덱스를 사용할 수 있게 됩니다.\", \"evidence\": \"type=ALL, rows=199084\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_tickets_requester_id` ON `tickets` (`requester_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 37.6,
+   "tokens": 4515,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.36,
+    "min_ms": 0.32,
+    "max_ms": 0.51,
+    "reads": 40,
+    "examined": 39,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "m",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_members_workspace",
+      "key": "idx_members_workspace",
+      "rows": 13,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "e",
+      "accessType": "ref",
+      "possibleKeys": "idx_events_actor",
+      "key": "idx_events_actor",
+      "rows": 8,
+      "filtered": 100.0,
+      "extra": "Using index; FirstMatch(m)"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_tickets_requester_id",
+      "key": "idx_tickets_requester_id",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": "Using where; Not exists; Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

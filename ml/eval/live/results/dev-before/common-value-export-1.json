@@ -1,0 +1,53 @@
+{
+ "id": "common-value-export-1",
+ "kind": "common-value-export",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198500\n\n## Slow query\nSELECT id, order_no, customer_id, total, memo, created_at FROM orders WHERE status <> 'cancelled'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198500 | 90.0 | Using where\n\n## Diagnosis hints\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_status ON orders (status)\", \"rationale\": \"status 컬럼을 사용하는 WHERE 조건이 있지만 인덱스가 없어 전체 테이블을 스캔합니다. status 컬럼에 대한 인덱스를 추가하면 WHERE 조건을 만족하는 행만 읽을 수 있습니다.\", \"expected_improvement\": \"rows가 198500에서 178650(90%) 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=198500\"}",
+   "answer": {
+    "message": null,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_orders_status` ON `orders` (`status`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 29.9,
+   "tokens": 4143,
+   "outcome": "NO_IMPROVEMENT",
+   "after": {
+    "ms": 77.35,
+    "min_ms": 75.87,
+    "max_ms": 80.27,
+    "reads": 200003,
+    "examined": 200000,
+    "rows": 166353,
+    "result": [
+     166353,
+     "ddc14c95038bd4a5",
+     "d7274ba7b603f7c8"
+    ],
+    "used": false,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ALL",
+      "possibleKeys": "idx_orders_status",
+      "key": null,
+      "rows": 198585,
+      "filtered": 50.0,
+      "extra": "Using where"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

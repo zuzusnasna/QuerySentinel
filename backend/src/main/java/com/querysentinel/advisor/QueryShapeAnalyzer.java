@@ -3,14 +3,21 @@ package com.querysentinel.advisor;
 import com.querysentinel.advisor.TableUsage.SortColumn;
 import com.querysentinel.measure.TableInfo;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.IntStream;
+import net.sf.jsqlparser.expression.BinaryExpression;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.ExpressionVisitorAdapter;
 import net.sf.jsqlparser.expression.Function;
+import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.NotExpression;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
@@ -24,6 +31,7 @@ import net.sf.jsqlparser.expression.operators.relational.IsNullExpression;
 import net.sf.jsqlparser.expression.operators.relational.LikeExpression;
 import net.sf.jsqlparser.expression.operators.relational.MinorThan;
 import net.sf.jsqlparser.expression.operators.relational.MinorThanEquals;
+import net.sf.jsqlparser.expression.operators.relational.OldOracleJoinBinaryExpression;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.expression.StringValue;
 import net.sf.jsqlparser.schema.Column;
@@ -32,6 +40,7 @@ import net.sf.jsqlparser.statement.select.AllColumns;
 import net.sf.jsqlparser.statement.select.AllTableColumns;
 import net.sf.jsqlparser.statement.select.FromItem;
 import net.sf.jsqlparser.statement.select.Join;
+import net.sf.jsqlparser.statement.select.LateralSubSelect;
 import net.sf.jsqlparser.statement.select.OrderByElement;
 import net.sf.jsqlparser.statement.select.ParenthesedSelect;
 import net.sf.jsqlparser.statement.select.PlainSelect;
@@ -41,6 +50,10 @@ import net.sf.jsqlparser.statement.select.SetOperationList;
 
 /** 구문 트리에서 테이블별 조건, 조인, 정렬, 그룹 컬럼을 모은다. OR는 모든 갈래에 조건이 있는 테이블만 따로 담는다. */
 class QueryShapeAnalyzer {
+
+	private static final Set<String> TEXTS = Set.of("char", "varchar", "text");
+
+	private static final Set<String> NUMBERS = Set.of("tinyint", "smallint", "mediumint", "int", "bigint", "decimal");
 
 	private final Map<String, TableInfo> schema;
 
@@ -153,7 +166,8 @@ class QueryShapeAnalyzer {
 			}
 		}
 		else if (item instanceof ParenthesedSelect derived) {
-			visit(derived, List.of());
+			// LATERAL은 앞에 나온 테이블의 행마다 실행한다
+			visit(derived, derived instanceof LateralSubSelect ? List.copyOf(own) : List.of());
 		}
 	}
 
@@ -170,7 +184,10 @@ class QueryShapeAnalyzer {
 				condition(and.getRightExpression(), own, scope);
 			}
 			case ParenthesedExpressionList<?> group when group.size() == 1 -> condition(group.get(0), own, scope);
-			case EqualsTo equals -> equality(equals, own, scope);
+			case EqualsTo equals -> {
+				nullMatches(equals, own, scope);
+				equality(equals, own, scope);
+			}
 			case IsNullExpression isNull when !isNull.isNot() -> {
 				Resolved column = resolve(isNull.getLeftExpression(), scope);
 				// 외부 조인에서 짝이 없는 행을 고르는 IS NULL은 인덱스로 찾을 수 없다
@@ -179,22 +196,27 @@ class QueryShapeAnalyzer {
 				}
 			}
 			case OrExpression or -> alternatives(or, own, scope);
-			case GreaterThan e -> range(e.getLeftExpression(), e.getRightExpression(), own, scope);
-			case GreaterThanEquals e -> range(e.getLeftExpression(), e.getRightExpression(), own, scope);
-			case MinorThan e -> range(e.getLeftExpression(), e.getRightExpression(), own, scope);
-			case MinorThanEquals e -> range(e.getLeftExpression(), e.getRightExpression(), own, scope);
+			case OldOracleJoinBinaryExpression e when e instanceof GreaterThan || e instanceof GreaterThanEquals || e instanceof MinorThan
+					|| e instanceof MinorThanEquals -> {
+				nullMatches(e, own, scope);
+				range(e.getLeftExpression(), e.getRightExpression(), own, scope);
+			}
 			case Between between when !between.isNot() && !containsColumn(between.getBetweenExpressionStart())
 					&& !containsColumn(between.getBetweenExpressionEnd()) ->
 				range(between.getLeftExpression(), null, own, scope);
-			case LikeExpression like when !like.isNot() && isPrefixPattern(like.getRightExpression()) ->
+			case LikeExpression like when !like.isNot() && like.getLikeKeyWord() == LikeExpression.KeyWord.LIKE && isPrefixPattern(like.getRightExpression()) ->
 				range(like.getLeftExpression(), null, own, scope);
 			case InExpression in -> {
 				if (in.getRightExpression() instanceof Select subquery) {
-					visit(subquery, scope);
+					comparedWithSubquery(in.isNot() ? null : resolve(in.getLeftExpression(), scope), subquery, own, scope);
 				}
 				else if (!in.isNot()) {
 					// IN 목록은 여러 지점을 찾으므로 뒤 컬럼의 정렬에 쓸 수 없다. 범위로 다룬다
 					range(in.getLeftExpression(), null, own, scope);
+					// (a, b) IN ((1, 2), ...)는 컬럼마다 정확한 값을 찾는다
+					List<?> compared = in.getLeftExpression() instanceof ParenthesedExpressionList<?> row ? row : List.of(in.getLeftExpression());
+					compared.stream().map(each -> resolve(each, scope)).filter(column -> column != null && own.contains(column.usage()))
+						.forEach(column -> column.usage().listed.add(column.name()));
 				}
 			}
 			case ExistsExpression exists when exists.getRightExpression() instanceof Select subquery -> {
@@ -207,8 +229,19 @@ class QueryShapeAnalyzer {
 					.forEach(usage -> usage.correlated = false);
 			}
 			case NotExpression not when not.getExpression() instanceof ExistsExpression -> condition(not.getExpression(), own, scope);
+			case Column flag -> Optional.ofNullable(resolve(flag, own)).ifPresent(column -> column.usage().truthy.add(column.name()));
 			default -> {
 			}
+		}
+	}
+
+	/** 바깥 행과 상관없는 서브쿼리의 결과와 비교하는 컬럼은, 그 결과로 행을 찾을 수 있다. 이미 인덱스가 있으면 적지 않는다. */
+	private void comparedWithSubquery(Resolved column, Select subquery, List<TableUsage> own, List<TableUsage> scope) {
+		int before = usages.size();
+		visit(subquery, scope);
+		if (column != null && own.contains(column.usage()) && usages.subList(before, usages.size()).stream().noneMatch(usage -> usage.correlated)
+				&& schema.get(column.usage().table).indexes().stream().noneMatch(index -> index.columns().getFirst().equals(column.name()))) {
+			column.usage().derivedJoin.add(column.name());
 		}
 	}
 
@@ -223,6 +256,12 @@ class QueryShapeAnalyzer {
 			List<TableUsage> visible = scope.stream().map(usage -> own.contains(usage) ? copies.get(own.indexOf(usage)) : usage).toList();
 			new QueryShapeAnalyzer(schema).condition(branch, copies, visible);
 			branches.add(copies);
+		}
+		boolean everyBranchFilters = branches.stream().allMatch(copies -> copies.stream().anyMatch(TableUsage::hasFilter));
+		boolean oneTableCovers = IntStream.range(0, own.size()).anyMatch(i -> branches.stream().allMatch(copies -> copies.get(i).hasFilter()));
+		if (everyBranchFilters && !oneTableCovers) {
+			IntStream.range(0, own.size()).filter(i -> branches.stream().anyMatch(copies -> copies.get(i).hasFilter()))
+				.forEach(i -> own.get(i).orAcrossTables = true);
 		}
 		for (int i = 0; i < own.size(); i++) {
 			int table = i;
@@ -243,6 +282,8 @@ class QueryShapeAnalyzer {
 	private void equality(EqualsTo equals, List<TableUsage> own, List<TableUsage> scope) {
 		Resolved left = resolve(equals.getLeftExpression(), scope);
 		Resolved right = resolve(equals.getRightExpression(), scope);
+		numberCompared(left, equals.getRightExpression(), own, scope);
+		numberCompared(right, equals.getLeftExpression(), own, scope);
 		if (left != null && right != null) {
 			for (Resolved side : List.of(left, right)) {
 				if (left.usage() != right.usage() && own.contains(side.usage())) {
@@ -252,15 +293,98 @@ class QueryShapeAnalyzer {
 			}
 			return;
 		}
+		wrapped(equals.getLeftExpression(), own, scope);
+		wrapped(equals.getRightExpression(), own, scope);
 		Resolved column = left != null ? left : right;
 		Expression value = left != null ? equals.getRightExpression() : equals.getLeftExpression();
-		visitSubquery(value, scope);
-		if (column != null && own.contains(column.usage()) && !containsColumn(value)) {
-			column.usage().equality.add(column.name());
+		if (value instanceof Select subquery) {
+			comparedWithSubquery(column, subquery, own, scope);
+		}
+		if (column != null && own.contains(column.usage())) {
+			if (value instanceof Column) {
+				column.usage().derivedJoin.add(column.name());
+			}
+			else if (!containsColumn(value)) {
+				column.usage().equality.add(column.name());
+			}
 		}
 	}
 
+	/** {@code COALESCE(컬럼, 상수) 비교 상수}에서 컬럼이 NULL인 행이 조건을 만족하는지 계산해 둔다. */
+	private void nullMatches(BinaryExpression comparison, List<TableUsage> own, List<TableUsage> scope) {
+		if (!(comparison.getLeftExpression() instanceof Function function) || function.getParameters() == null
+				|| !Set.of("COALESCE", "IFNULL").contains(function.getName().toUpperCase(Locale.ROOT)) || function.getParameters().size() != 2) {
+			return;
+		}
+		Resolved column = resolve(function.getParameters().get(0), scope);
+		Integer order = compare(function.getParameters().get(1), comparison.getRightExpression());
+		if (column == null || order == null || !own.contains(column.usage())) {
+			return;
+		}
+		column.usage().nullMatches.put(column.name(), switch (comparison.getStringExpression()) {
+			case ">" -> order > 0;
+			case ">=" -> order >= 0;
+			case "<" -> order < 0;
+			case "<=" -> order <= 0;
+			default -> order == 0;
+		});
+	}
+
+	private static Integer compare(Object left, Expression right) {
+		if (left instanceof StringValue a && right instanceof StringValue b) {
+			return a.getValue().compareToIgnoreCase(b.getValue());
+		}
+		return left instanceof LongValue a && right instanceof LongValue b ? a.getBigIntegerValue().compareTo(b.getBigIntegerValue()) : null;
+	}
+
+	/** 문자열 컬럼을 숫자 컬럼(서브쿼리가 돌려주는 것도)과 비교하면 적어 둔다. */
+	private void numberCompared(Resolved column, Expression other, List<TableUsage> own, List<TableUsage> scope) {
+		if (column == null || !own.contains(column.usage()) || !TEXTS.contains(type(column))) {
+			return;
+		}
+		Resolved source = resolve(other, scope);
+		String converted = "CAST(" + other + " AS CHAR)";
+		if (other instanceof ParenthesedSelect subquery && subquery.getSelect() instanceof PlainSelect plain && plain.getSelectItems().size() == 1) {
+			QueryShapeAnalyzer inner = new QueryShapeAnalyzer(schema);
+			inner.visit(plain, scope);
+			Expression selected = plain.getSelectItem(0).getExpression();
+			source = resolve(selected, inner.usages);
+			converted = other.toString().replaceFirst(Pattern.quote(selected.toString()), Matcher.quoteReplacement("CAST(" + selected + " AS CHAR)"));
+		}
+		if (source != null && NUMBERS.contains(type(source))) {
+			column.usage().numberCompared.put(column.name(), new TableUsage.NumberSide(source.usage().alias + "." + source.name(), converted));
+		}
+	}
+
+	private String type(Resolved column) {
+		return schema.get(column.usage().table).columns().get(column.name());
+	}
+
+	/** 비교하는 한쪽이 컬럼을 감싼 함수나 연산이면 그 컬럼을 적어 둔다. */
+	private void wrapped(Expression side, List<TableUsage> own, List<TableUsage> scope) {
+		if (side == null || side instanceof Column || side instanceof Select || side instanceof ParenthesedExpressionList<?> row && row.size() > 1) {
+			return;
+		}
+		side.accept(new ExpressionVisitorAdapter<Void>() {
+			@Override
+			public <S> Void visit(Column column, S context) {
+				Resolved resolved = resolve(column, scope);
+				if (resolved != null && own.contains(resolved.usage()) && !"json".equals(type(resolved))) {
+					resolved.usage().wrapped.computeIfAbsent(resolved.name(), name -> new LinkedHashSet<>()).add(side.toString());
+				}
+				return null;
+			}
+
+			@Override
+			public <S> Void visit(ParenthesedSelect select, S context) {
+				return null;
+			}
+		}, null);
+	}
+
 	private void range(Expression left, Expression right, List<TableUsage> own, List<TableUsage> scope) {
+		wrapped(left, own, scope);
+		wrapped(right, own, scope);
 		Resolved column = resolve(left, scope);
 		Expression value = column == null ? left : right;
 		if (column == null) {

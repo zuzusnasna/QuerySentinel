@@ -1,0 +1,173 @@
+{
+ "id": "sounds-like-1",
+ "kind": "sounds-like",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 1.23,
+  "min_ms": 1.15,
+  "max_ms": 1.56,
+  "reads": 8003,
+  "examined": 8000,
+  "rows": 0,
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "drivers",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 7852,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE drivers (\n  id BIGINT,\n  name VARCHAR,\n  license_no VARCHAR,\n  team_id INT,\n  hired_on DATE,\n  KEY idx_drivers_hired (hired_on),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"hired_on\"],[\"id\"]]\n\n## Row counts\ndrivers=7852\n\n## Slow query\nSELECT id, name, license_no, team_id FROM drivers WHERE SOUNDEX(name) = SOUNDEX('Driwer 12')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | drivers | ALL | NULL | NULL | 7852 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression SOUNDEX(name) hides column drivers.name from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- drivers: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name, license_no, team_id FROM drivers WHERE name = 'Driwer 12'\", \"rationale\": \"SOUNDEX() 함수로 인덱스를 사용할 수 없으므로 정확한 문자열로 바꾸어 비교합니다.\", \"expected_improvement\": \"전체 스캔 대신 SOUNDEX 인덱스를 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=7852 (idx_drivers_hired가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, name, license_no, team_id FROM drivers WHERE name = 'Driwer 12'",
+    "rejected": null
+   },
+   "seconds": 27.9,
+   "tokens": 4186,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 1.47,
+    "min_ms": 1.29,
+    "max_ms": 2.01,
+    "reads": 8003,
+    "examined": 8000,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "drivers",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 7852,
+      "filtered": 10.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 0 -> 0. Rows read: 8000 -> 8000. Time: 1.2 ms -> 1.5 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | drivers | ALL | NULL | NULL | 7852 | 10.0 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name, license_no, team_id FROM drivers WHERE name LIKE 'Driwer%' OR name LIKE 'Driwe%' OR name LIKE 'Driw%' OR name LIKE 'Dri%' OR name LIKE 'Dr%' OR name LIKE 'D%'\", \"rationale\": \"SOUNDEX() 함수로 인덱스를 사용할 수 없으므로 정확한 문자열로 바꾸어 비교합니다.\", \"expected_improvement\": \"전체 스캔 대신 SOUNDEX 인덱스를 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=7852 (idx_drivers_hired가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, name, license_no, team_id FROM drivers WHERE name LIKE 'Driwer%' OR name LIKE 'Driwe%' OR name LIKE 'Driw%' OR name LIKE 'Dri%' OR name LIKE 'Dr%' OR name LIKE 'D%'",
+    "rejected": null
+   },
+   "seconds": 32.3,
+   "tokens": 4480,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 3.8,
+    "min_ms": 2.82,
+    "max_ms": 6.36,
+    "reads": 8003,
+    "examined": 8000,
+    "rows": 8000,
+    "result": [
+     8000,
+     "f06c009de43dc952",
+     "7d2ae8fdd334521d"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "drivers",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 7852,
+      "filtered": 50.67,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 0 -> 8000. Rows read: 8000 -> 8000. Time: 1.2 ms -> 3.8 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | drivers | ALL | NULL | NULL | 7852 | 50.67 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name, license_no, team_id FROM drivers WHERE name LIKE 'Driwe%' OR name LIKE 'Driw%' OR name LIKE 'Dri%' OR name LIKE 'Dr%' OR name LIKE 'D%'\", \"rationale\": \"SOUNDEX() 함수로 인덱스를 사용할 수 없으므로 정확한 문자열로 바꾸어 비교합니다.\", \"expected_improvement\": \"전체 스캔 대신 SOUNDEX 인덱스를 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=7852 (idx_drivers_hired가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, name, license_no, team_id FROM drivers WHERE name LIKE 'Driwe%' OR name LIKE 'Driw%' OR name LIKE 'Dri%' OR name LIKE 'Dr%' OR name LIKE 'D%'",
+    "rejected": null
+   },
+   "seconds": 32.6,
+   "tokens": 4831,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 3.21,
+    "min_ms": 2.67,
+    "max_ms": 3.88,
+    "reads": 8003,
+    "examined": 8000,
+    "rows": 8000,
+    "result": [
+     8000,
+     "f06c009de43dc952",
+     "7d2ae8fdd334521d"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "drivers",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 7852,
+      "filtered": 44.5,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

@@ -1,0 +1,73 @@
+{
+ "id": "lateral-top-n-2",
+ "kind": "lateral-top-n",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at DATETIME,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"prescriptions.drug_code\"],[\"prescriptions.id\"],[\"visits.doctor_id\"],[\"visits.patient_id\"],[\"visits.visited_at\",\"visits.doctor_id\"],[\"visits.id\"]]\n\n## Row counts\nprescriptions=299268, visits=248201\n\n## Slow query\nSELECT v.id, v.visited_at, rx.drug_code, rx.dose FROM visits v JOIN LATERAL (SELECT p.drug_code, p.dose FROM prescriptions p WHERE p.visit_id = v.id ORDER BY p.dose DESC LIMIT 2) rx ON TRUE WHERE v.patient_id BETWEEN 100 AND 110\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | v | range | idx_visits_patient | idx_visits_patient | 38 | 100.0 | Using index condition; Rematerialize (<derived2>)\nPRIMARY | <derived2> | ALL | NULL | NULL | 2 | 100.0 | NULL\nDEPENDENT DERIVED | p | ALL | NULL | NULL | 299268 | 10.0 | Using where; Using filesort\n\n## Diagnosis hints\n- <derived2>: full table scan and no candidate index.\n- p: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_prescriptions_visit_drug ON prescriptions (visit_id, drug_code)\", \"rationale\": \"visit_id로 거른 뒤 drug_code로 정렬하므로 (visit_id, drug_code) 복합 인덱스가 있으면 정렬 없이 상위 2건만 읽습니다.\", \"expected_improvement\": \"299268에서 2~3건으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=299268, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_prescriptions_visit_id_drug_code` ON `prescriptions` (`visit_id`, `drug_code`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 34.6,
+   "tokens": 4392,
+   "outcome": "VERIFIED",
+   "after": {
+    "ms": 0.49,
+    "min_ms": 0.47,
+    "max_ms": 0.57,
+    "reads": 189,
+    "examined": 73,
+    "rows": 35,
+    "result": [
+     35,
+     "7f37ebb6130a7c2b",
+     "1c0bb1d5d3a3643b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "v",
+      "accessType": "range",
+      "possibleKeys": "idx_visits_patient",
+      "key": "idx_visits_patient",
+      "rows": 38,
+      "filtered": 100.0,
+      "extra": "Using index condition; Rematerialize (<derived2>)"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DEPENDENT DERIVED",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_prescriptions_visit_id_drug_code",
+      "key": "idx_prescriptions_visit_id_drug_code",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using filesort"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

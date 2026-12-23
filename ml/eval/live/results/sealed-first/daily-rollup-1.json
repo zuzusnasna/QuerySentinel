@@ -1,0 +1,80 @@
+{
+ "id": "daily-rollup-1",
+ "kind": "daily-rollup",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 47.35,
+  "min_ms": 41.21,
+  "max_ms": 49.57,
+  "reads": 86422,
+  "examined": 43200,
+  "rows": 20,
+  "result": [
+   20,
+   "d126dfd36db6dcaf",
+   "49284cf50b2a02da"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "range",
+    "possibleKeys": "idx_pings_recorded",
+    "key": "idx_pings_recorded",
+    "rows": 85976,
+    "filtered": 100.0,
+    "extra": "Using index condition; Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397632\n\n## Slow query\nSELECT DATE(recorded_at) AS day, AVG(speed) AS avg_speed, MAX(fuel_pct) AS max_fuel FROM pings WHERE recorded_at >= '2026-07-01' AND recorded_at < '2026-07-21' GROUP BY DATE(recorded_at)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | range | idx_pings_recorded | idx_pings_recorded | 85976 | 100.0 | Using index condition; Using temporary\n\n## Diagnosis hints\n- Temporary table: grouping is cheap once few rows are left. WHERE has only a range condition, so the index must start with that range column; an index starting with the grouping column still reads the whole table.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_recorded_speed_fuel ON pings (recorded_at, speed, fuel_pct)\", \"rationale\": \"WHERE 조건이 recorded_at 범위이므로, 그 다음으로 speed와 fuel_pct를 포함한 복합 인덱스가 있어야 합니다. GROUP BY와 함께 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"WHERE 조건을 만족하는 행만 인덱스를 사용해 GROUP BY와 함께 계산할 수 있습니다.\", \"evidence\": \"type=range, key=idx_pings_recorded, rows=85976, Extra=Using index condition; Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_recorded_at_speed_fuel_pct` ON `pings` (`recorded_at`, `speed`, `fuel_pct`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 30.1,
+   "tokens": 4176,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 10.92,
+    "min_ms": 8.27,
+    "max_ms": 11.4,
+    "reads": 86422,
+    "examined": 43200,
+    "rows": 20,
+    "result": [
+     20,
+     "d126dfd36db6dcaf",
+     "49284cf50b2a02da"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "range",
+      "possibleKeys": "idx_pings_recorded,idx_pings_recorded_at_speed_fuel_pct",
+      "key": "idx_pings_recorded_at_speed_fuel_pct",
+      "rows": 79320,
+      "filtered": 100.0,
+      "extra": "Using where; Using index; Using temporary"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

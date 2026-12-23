@@ -1,0 +1,80 @@
+{
+ "id": "window-lag-one-device-1",
+ "kind": "window-lag-one-device",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 43.91,
+  "min_ms": 39.14,
+  "max_ms": 45.93,
+  "reads": 400789,
+  "examined": 400176,
+  "rows": 88,
+  "result": [
+   88,
+   "d338c4528b50c4e6",
+   "79430faf81d9bcac"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397632,
+    "filtered": 10.0,
+    "extra": "Using where; Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397632\n\n## Slow query\nSELECT id, recorded_at, fuel_pct, LAG(fuel_pct) OVER (ORDER BY recorded_at) AS prev_fuel FROM pings WHERE vehicle_id = 321 ORDER BY recorded_at\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | ALL | NULL | NULL | 397632 | 10.0 | Using where; Using filesort\n\n## Diagnosis hints\n- Columns of pings (pings) in this query: compared with = or IN: vehicle_id; ORDER BY: recorded_at. No existing index has them all. An index on pings should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- pings: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle_recorded ON pings (vehicle_id, recorded_at)\", \"rationale\": \"vehicle_id로 거른 뒤 recorded_at으로 정렬하므로 (vehicle_id, recorded_at) 복합 인덱스가 있으면 정렬 없이 데이터를 읽습니다.\", \"expected_improvement\": \"39만 건 정렬이 사라지고 데이터를 읽는 행이 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=397632, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_vehicle_id_recorded_at` ON `pings` (`vehicle_id`, `recorded_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.1,
+   "tokens": 4195,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.41,
+    "min_ms": 0.4,
+    "max_ms": 0.76,
+    "reads": 875,
+    "examined": 264,
+    "rows": 88,
+    "result": [
+     88,
+     "d338c4528b50c4e6",
+     "79430faf81d9bcac"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "ref",
+      "possibleKeys": "idx_pings_vehicle_id_recorded_at",
+      "key": "idx_pings_vehicle_id_recorded_at",
+      "rows": 88,
+      "filtered": 100.0,
+      "extra": "Using filesort"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

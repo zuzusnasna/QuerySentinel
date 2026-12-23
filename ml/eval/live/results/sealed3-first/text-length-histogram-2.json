@@ -1,0 +1,47 @@
+{
+ "id": "text-length-histogram-2",
+ "kind": "text-length-histogram",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 22.06,
+  "min_ms": 20.06,
+  "max_ms": 25.17,
+  "reads": 120008,
+  "examined": 60000,
+  "rows": 4,
+  "result": [
+   4,
+   "5a66aa73b8875b85",
+   "03a827b5bc785d39"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "a",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 58395,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE articles (\n  id BIGINT,\n  workspace_id BIGINT,\n  title VARCHAR,\n  body TEXT,\n  views INT,\n  lang CHAR,\n  published_at DATETIME,\n  KEY idx_articles_published (published_at),\n  KEY idx_articles_workspace (workspace_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"published_at\"],[\"workspace_id\"],[\"id\"]]\n\n## Row counts\narticles=58395\n\n## Slow query\nSELECT LENGTH(a.body) DIV 100 AS size, COUNT(*) AS n FROM articles a GROUP BY LENGTH(a.body) DIV 100\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | a | ALL | NULL | NULL | 58395 | 100.0 | Using temporary\n\n## Diagnosis hints\n- The aggregate has no condition and needs the whole text column of every row, which an index cannot store; recommend caching.\n- a: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"GROUP BY와 LENGTH() 함수를 사용하여 모든 행의 body 컬럼을 읽어와야 하므로 인덱스를 사용할 수 없습니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, Extra=Using temporary\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 26.1,
+   "tokens": 4183,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

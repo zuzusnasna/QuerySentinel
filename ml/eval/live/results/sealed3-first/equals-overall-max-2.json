@@ -1,0 +1,157 @@
+{
+ "id": "equals-overall-max-2",
+ "kind": "equals-overall-max",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 61.14,
+  "min_ms": 55.22,
+  "max_ms": 69.23,
+  "reads": 500006,
+  "examined": 500000,
+  "rows": 2,
+  "result": [
+   2,
+   "7c0153a70d425b9d",
+   "7c0153a70d425b9d"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248589,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "m",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248589,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=248589\n\n## Slow query\nSELECT l.id, l.chart_no, l.value FROM lab_results l WHERE l.value = (SELECT MIN(m.value) FROM lab_results m)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | l | ALL | NULL | NULL | 248589 | 10.0 | Using where\nSUBQUERY | m | ALL | NULL | NULL | 248589 | 100.0 | NULL\n\n## Diagnosis hints\n- l: full table scan and no candidate index.\n- m: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT l.id, l.chart_no, l.value FROM lab_results l WHERE l.value = (SELECT MIN(value) FROM lab_results)\", \"rationale\": \"서브쿼리에서 MIN(value)를 계산하므로 전체 테이블을 스캔합니다. 서브쿼리를 MIN(value)로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"전체 테이블 스캔이 줄어듭니다. idx_labs_taken 인덱스가 있으면 더 좋아집니다.\", \"evidence\": \"select_type=SUBQUERY, type=ALL, rows=248589\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT l.id, l.chart_no, l.value FROM lab_results l WHERE l.value = (SELECT MIN(value) FROM lab_results)",
+    "rejected": null
+   },
+   "seconds": 32.8,
+   "tokens": 4181,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 51.1,
+    "min_ms": 49.89,
+    "max_ms": 58.0,
+    "reads": 500006,
+    "examined": 500000,
+    "rows": 2,
+    "result": [
+     2,
+     "7c0153a70d425b9d",
+     "7c0153a70d425b9d"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "l",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 248589,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "lab_results",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 248589,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 2 -> 2. Rows read: 500000 -> 500000. Time: 61.1 ms -> 51.1 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | l | ALL | NULL | NULL | 248589 | 10.0 | Using where\nSUBQUERY | lab_results | ALL | NULL | NULL | 248589 | 100.0 | NULL\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_value ON lab_results (value)\", \"rationale\": \"value 컬럼을 기준으로 MIN(value)를 계산하므로 value 컬럼에 인덱스를 추가하면 서브쿼리가 더 빨라집니다.\", \"expected_improvement\": \"서브쿼리의 전체 테이블 스캔이 줄어듭니다. idx_labs_value 인덱스가 있으면 더 좋아집니다.\", \"evidence\": \"select_type=SUBQUERY, type=ALL, rows=248589\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_lab_results_value` ON `lab_results` (`value`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.9,
+   "tokens": 4521,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.15,
+    "min_ms": 0.14,
+    "max_ms": 0.2,
+    "reads": 5,
+    "examined": 3,
+    "rows": 2,
+    "result": [
+     2,
+     "7c0153a70d425b9d",
+     "7c0153a70d425b9d"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "l",
+      "accessType": "ref",
+      "possibleKeys": "idx_lab_results_value",
+      "key": "idx_lab_results_value",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": null,
+      "accessType": null,
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Select tables optimized away"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

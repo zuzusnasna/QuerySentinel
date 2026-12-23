@@ -1,0 +1,63 @@
+{
+ "id": "self-join-duplicates-2",
+ "kind": "self-join-duplicates",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\n\n## Existing indexes (column lists)\n[[\"birth_on\"],[\"id\"],[\"chart_no\"]]\n\n## Row counts\npatients=59945\n\n## Slow query\nSELECT p1.id, p2.id AS twin_id FROM patients p1 INNER JOIN patients p2 ON p2.phone = p1.phone AND p2.id > p1.id WHERE p1.birth_on BETWEEN '1990-01-01' AND '1990-03-31'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p1 | range | PRIMARY,idx_patients_birth | idx_patients_birth | 166 | 100.0 | Using index condition\nSIMPLE | p2 | ALL | PRIMARY | NULL | 59945 | 3.33 | Range checked for each record (index map: 0x1)\n\n## Diagnosis hints\n- p2: candidate index PRIMARY exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT p1.id, p2.id AS twin_id FROM patients p1 INNER JOIN patients p2 ON p2.phone = p1.phone AND p2.id > p1.id WHERE p1.birth_on BETWEEN '1990-01-01' AND '1990-03-31' AND p2.phone IS NOT NULL\", \"rationale\": \"p2의 phone 컬럼이 NULL일 경우 조인 조건이 거짓이 되므로, phone이 NULL인 행은 제외합니다. 이미 PRIMARY 인덱스가 있으므로 새로 만들지 않고 NULL을 제외한 조건으로 바꿉니다.\", \"expected_improvement\": \"p2의 phone이 NULL인 행을 제외하면 조인 조건이 더 쉽게 만족할 수 있어 인덱스를 사용할 가능성이 높아집니다.\", \"evidence\": \"type=ALL, key=NULL, rows=59945, Extra=Range checked for each record (index map: 0x1)\"}",
+   "answer": {
+    "message": null,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT p1.id, p2.id AS twin_id FROM patients p1 INNER JOIN patients p2 ON p2.phone = p1.phone AND p2.id > p1.id WHERE p1.birth_on BETWEEN '1990-01-01' AND '1990-03-31' AND p2.phone IS NOT NULL",
+    "rejected": null
+   },
+   "seconds": 46.4,
+   "tokens": 4219,
+   "outcome": "VERIFIED",
+   "after": {
+    "ms": 649.91,
+    "min_ms": 637.05,
+    "max_ms": 682.32,
+    "reads": 5026977,
+    "examined": 166,
+    "rows": 22,
+    "result": [
+     22,
+     "bd7467286508785b",
+     "4bbb2e104cdb8b47"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p1",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY,idx_patients_birth",
+      "key": "idx_patients_birth",
+      "rows": 166,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p2",
+      "accessType": "ALL",
+      "possibleKeys": "PRIMARY",
+      "key": null,
+      "rows": 59988,
+      "filtered": 3.33,
+      "extra": "Range checked for each record (index map: 0x1)"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

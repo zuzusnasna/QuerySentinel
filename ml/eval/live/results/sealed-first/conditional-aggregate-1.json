@@ -1,0 +1,137 @@
+{
+ "id": "conditional-aggregate-1",
+ "kind": "conditional-aggregate",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 22.48,
+  "min_ms": 21.52,
+  "max_ms": 25.64,
+  "reads": 35718,
+  "examined": 17856,
+  "rows": 4,
+  "result": [
+   4,
+   "2d06ba6989a6c3d4",
+   "732f4add4b37768a"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "range",
+    "possibleKeys": "idx_orders_created",
+    "key": "idx_orders_created",
+    "rows": 34480,
+    "filtered": 100.0,
+    "extra": "Using index condition; Using temporary"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=197816\n\n## Slow query\nSELECT status, COUNT(*) AS orders, SUM(total) AS amount, SUM(CASE WHEN coupon_code IS NOT NULL THEN 1 ELSE 0 END) AS with_coupon FROM orders WHERE created_at >= '2026-03-01' AND created_at < '2026-04-01' GROUP BY status\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | range | idx_orders_created | idx_orders_created | 34480 | 100.0 | Using index condition; Using temporary\n\n## Diagnosis hints\n- Temporary table: grouping is cheap once few rows are left. WHERE has only a range condition, so the index must start with that range column; an index starting with the grouping column still reads the whole table.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_created_status ON orders (created_at, status)\", \"rationale\": \"created_at 범위 조건이 있으므로 created_at으로 시작하는 인덱스가 필요합니다. status로 그룹화하므로 created_at, status 순으로 인덱스를 만듭니다.\", \"expected_improvement\": \"WHERE절의 범위 조건을 만족하는 행만 읽고, GROUP BY로 인한 집계도 인덱스에서 처리할 수 있습니다.\", \"evidence\": \"type=range, key=idx_orders_created, rows=34480, Extra=Using index condition; Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_orders_created_at_status` ON `orders` (`created_at`, `status`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 30.2,
+   "tokens": 4200,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 21.01,
+    "min_ms": 19.44,
+    "max_ms": 21.19,
+    "reads": 35718,
+    "examined": 17856,
+    "rows": 4,
+    "result": [
+     4,
+     "2d06ba6989a6c3d4",
+     "732f4add4b37768a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_created,idx_orders_created_at_status",
+      "key": "idx_orders_created_at_status",
+      "rows": 34106,
+      "filtered": 100.0,
+      "extra": "Using index condition; Using temporary"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 4 -> 4. Rows read: 17856 -> 17856. Time: 22.5 ms -> 21.0 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | range | idx_orders_created,idx_orders_created_at_status | idx_orders_created_at_status | 34106 | 100.0 | Using index condition; Using temporary\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"기존 인덱스가 범위 조건을 만족하는 행만 읽지만, GROUP BY로 인한 집계를 위해 임시 테이블이 생성됩니다. 이로 인해 성능 향상이 미미하거나 없을 수 있습니다. 캐싱을 사용하여 DB 조회를 줄이는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=range, key=idx_orders_created_at_status, rows=34106, Extra=Using index condition; Using temporary\"}",
+   "answer": {
+    "message": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 4행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.",
+    "gaveUp": false
+   },
+   "seconds": 30.0,
+   "tokens": 4533,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 4행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 4행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT status, COUNT(*) AS orders, SUM(total) AS amount, SUM(CASE WHEN coupon_code IS NOT NULL THEN 1 ELSE 0 END) AS with_coupon FROM (SELECT status, total, coupon_code FROM orders WHERE created_at >= '2026-03-01' AND created_at < '2026-04-01') AS subquery GROUP BY status\", \"rationale\": \"원래 쿼리의 모든 조건과 조인을 유지하면서, 서브쿼리를 사용하여 범위 조건을 먼저 걸고, 그 결과를 GROUP BY로 집계합니다. 이렇게 하면 인덱스를 더 효율적으로 사용할 수 있습니다.\", \"expected_improvement\": \"WHERE절의 범위 조건을 만족하는 행만 읽고, GROUP BY로 인한 집계도 인덱스에서 처리할 수 있습니다.\", \"evidence\": \"type=range, key=idx_orders_created, rows=34480, Extra=Using index condition; Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT status, COUNT(*) AS orders, SUM(total) AS amount, SUM(CASE WHEN coupon_code IS NOT NULL THEN 1 ELSE 0 END) AS with_coupon FROM (SELECT status, total, coupon_code FROM orders WHERE created_at >= '2026-03-01' AND created_at < '2026-04-01') AS subquery GROUP BY status",
+    "rejected": null
+   },
+   "seconds": 40.0,
+   "tokens": 4803,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 29.31,
+    "min_ms": 22.07,
+    "max_ms": 31.98,
+    "reads": 35718,
+    "examined": 17856,
+    "rows": 4,
+    "result": [
+     4,
+     "2d06ba6989a6c3d4",
+     "732f4add4b37768a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_created",
+      "key": "idx_orders_created",
+      "rows": 34480,
+      "filtered": 100.0,
+      "extra": "Using index condition; Using temporary"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

@@ -1,0 +1,63 @@
+{
+ "id": "latest-row-window-1",
+ "kind": "latest-row-window",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=198196\n\n## Slow query\nSELECT z.id, z.vehicle_id, z.status, z.remark FROM (SELECT t.id, t.vehicle_id, t.status, t.remark, ROW_NUMBER() OVER (PARTITION BY t.vehicle_id ORDER BY t.id DESC) AS rn FROM trips t) z WHERE z.rn = 1\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | ref | <auto_key0> | <auto_key0> | 10 | 100.0 | NULL\nDERIVED | t | ALL | NULL | NULL | 198196 | 100.0 | Using filesort\n\n## Diagnosis hints\n- t: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_trips_vehicle_id_id ON trips (vehicle_id, id)\", \"rationale\": \"vehicle_id로 거른 뒤 id로 정렬하므로 (vehicle_id, id) 복합 인덱스가 있으면 정렬 없이 상위 1건만 읽습니다.\", \"expected_improvement\": \"19.8만 건 정렬이 사라지고 1건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198196, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_trips_vehicle_id_id` ON `trips` (`vehicle_id`, `id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 30.6,
+   "tokens": 4258,
+   "outcome": "NO_IMPROVEMENT",
+   "after": {
+    "ms": 334.76,
+    "min_ms": 326.41,
+    "max_ms": 342.98,
+    "reads": 268873,
+    "examined": 4800,
+    "rows": 4800,
+    "result": [
+     4800,
+     "806d3d984ee8645d",
+     "ea7dbd963b120666"
+    ],
+    "used": false,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ref",
+      "possibleKeys": "<auto_key0>",
+      "key": "<auto_key0>",
+      "rows": 10,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "t",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 198382,
+      "filtered": 100.0,
+      "extra": "Using filesort"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

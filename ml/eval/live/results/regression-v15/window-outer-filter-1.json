@@ -1,0 +1,101 @@
+{
+ "id": "window-outer-filter-1",
+ "kind": "window-outer-filter",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 55.29,
+  "min_ms": 48.94,
+  "max_ms": 63.4,
+  "reads": 400005,
+  "examined": 1,
+  "rows": 1,
+  "result": [
+   1,
+   "dd5fcc9a007f46a2",
+   "dd5fcc9a007f46a2"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ref",
+    "possibleKeys": "<auto_key0>",
+    "key": "<auto_key0>",
+    "rows": 10,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "e",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397393,
+    "filtered": 10.0,
+    "extra": "Using where; Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"actor_id\"],[\"id\"]]\n\n## Row counts\nticket_events=397393\n\n## Slow query\nSELECT ranked.id, ranked.kind, ranked.created_at FROM (SELECT e.id, e.ticket_id, e.kind, e.created_at, ROW_NUMBER() OVER (PARTITION BY e.ticket_id ORDER BY e.created_at DESC) AS rn FROM ticket_events e) ranked WHERE ranked.ticket_id = 9001 AND ranked.rn = 1\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | ref | <auto_key0> | <auto_key0> | 10 | 100.0 | NULL\nDERIVED | e | ALL | NULL | NULL | 397393 | 10.0 | Using where; Using filesort\n\n## Diagnosis hints\n- The outer condition on ticket_id is applied before the window function, because it is the PARTITION BY column. An index on ticket_events that starts with ticket_id and then has the ORDER BY columns of the window (created_at) reads only those rows; the query can stay as it is.\n- e: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_ticket_created ON ticket_events (ticket_id, created_at)\", \"rationale\": \"ticket_id로 분할하고 created_at으로 정렬하므로 (ticket_id, created_at) 복합 인덱스가 있으면 정렬 없이 상위 1건만 읽습니다.\", \"expected_improvement\": \"39.7만 건 정렬이 사라지고 1건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=397393, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_ticket_events_ticket_id_created_at` ON `ticket_events` (`ticket_id`, `created_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 31.8,
+   "tokens": 4292,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.21,
+    "min_ms": 0.19,
+    "max_ms": 0.23,
+    "reads": 6,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "dd5fcc9a007f46a2",
+     "dd5fcc9a007f46a2"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ref",
+      "possibleKeys": "<auto_key0>",
+      "key": "<auto_key0>",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "e",
+      "accessType": "ref",
+      "possibleKeys": "idx_ticket_events_ticket_id_created_at",
+      "key": "idx_ticket_events_ticket_id_created_at",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": "Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

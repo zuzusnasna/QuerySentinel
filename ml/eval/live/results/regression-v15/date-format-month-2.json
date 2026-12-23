@@ -1,0 +1,81 @@
+{
+ "id": "date-format-month-2",
+ "kind": "date-format-month",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 34.04,
+  "min_ms": 33.54,
+  "max_ms": 37.4,
+  "reads": 250003,
+  "examined": 250000,
+  "rows": 48,
+  "result": [
+   48,
+   "826ab2a9ca0cedb6",
+   "9c6fadab06f86428"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248756,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=248756\n\n## Slow query\nSELECT l.id, l.chart_no, l.value FROM lab_results l WHERE DATE_FORMAT(l.taken_at, '%Y%m') = '202503' AND l.flagged = 1\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | l | ALL | NULL | NULL | 248756 | 10.0 | Using where\n\n## Diagnosis hints\n- The expression DATE_FORMAT(l.taken_at, '%Y%m') hides column l.taken_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- l: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT l.id, l.chart_no, l.value FROM lab_results l WHERE l.taken_at >= '2025-03-01' AND l.taken_at < '2025-04-01' AND l.flagged = 1\", \"rationale\": \"taken_at에 이미 인덱스가 있지만 DATE_FORMAT()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 taken_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=248756 (idx_labs_taken이 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT l.id, l.chart_no, l.value FROM lab_results l WHERE l.taken_at >= '2025-03-01' AND l.taken_at < '2025-04-01' AND l.flagged = 1",
+    "rejected": null
+   },
+   "seconds": 35.2,
+   "tokens": 4227,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 12.2,
+    "min_ms": 11.04,
+    "max_ms": 13.19,
+    "reads": 11161,
+    "examined": 11160,
+    "rows": 48,
+    "result": [
+     48,
+     "826ab2a9ca0cedb6",
+     "9c6fadab06f86428"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "l",
+      "accessType": "range",
+      "possibleKeys": "idx_labs_taken",
+      "key": "idx_labs_taken",
+      "rows": 20456,
+      "filtered": 10.0,
+      "extra": "Using index condition; Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

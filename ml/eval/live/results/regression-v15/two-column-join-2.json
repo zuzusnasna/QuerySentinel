@@ -1,0 +1,101 @@
+{
+ "id": "two-column-join-2",
+ "kind": "two-column-join",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 43.31,
+  "min_ms": 42.58,
+  "max_ms": 49.21,
+  "reads": 400100,
+  "examined": 400096,
+  "rows": 12,
+  "result": [
+   12,
+   "1fc89b9d79784475",
+   "3d80da667aea6500"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "s",
+    "accessType": "ref",
+    "possibleKeys": "idx_service_due",
+    "key": "idx_service_due",
+    "rows": 96,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397501,
+    "filtered": 1.0,
+    "extra": "Using where; Using join buffer (hash join)"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"pings.recorded_at\"],[\"pings.id\"],[\"service_logs.next_due_on\"],[\"service_logs.kind\"],[\"service_logs.id\"]]\n\n## Row counts\npings=397501, service_logs=98426\n\n## Slow query\nSELECT s.id, s.kind, p.speed FROM service_logs s JOIN pings p ON p.vehicle_id = s.vehicle_id AND p.event_type = 'crash' WHERE s.next_due_on = '2026-02-14'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | s | ref | idx_service_due | idx_service_due | 96 | 100.0 | NULL\nSIMPLE | p | ALL | NULL | NULL | 397501 | 1.0 | Using where; Using join buffer (hash join)\n\n## Diagnosis hints\n- Columns of p (pings) in this query: compared with = or IN: event_type; joined to another table: vehicle_id. No existing index has them all. An index on pings should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle_event ON pings (vehicle_id, event_type)\", \"rationale\": \"pings 테이블에서 vehicle_id와 event_type으로 조회하므로 (vehicle_id, event_type) 복합 인덱스가 있으면 조인과 필터링을 인덱스에서 처리할 수 있습니다.\", \"expected_improvement\": \"pings 테이블 전체 스캔이 사라지고 조인과 필터링이 인덱스에서 처리됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=397501, Extra=Using where; Using join buffer (hash join)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_vehicle_id_event_type` ON `pings` (`vehicle_id`, `event_type`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 35.9,
+   "tokens": 4358,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.72,
+    "min_ms": 0.69,
+    "max_ms": 0.74,
+    "reads": 205,
+    "examined": 108,
+    "rows": 12,
+    "result": [
+     12,
+     "1fc89b9d79784475",
+     "a04c4fdb72591b61"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "s",
+      "accessType": "ref",
+      "possibleKeys": "idx_service_due",
+      "key": "idx_service_due",
+      "rows": 96,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_pings_vehicle_id_event_type",
+      "key": "idx_pings_vehicle_id_event_type",
+      "rows": 25,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

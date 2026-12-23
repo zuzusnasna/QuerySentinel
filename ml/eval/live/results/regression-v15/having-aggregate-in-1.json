@@ -1,0 +1,101 @@
+{
+ "id": "having-aggregate-in-1",
+ "kind": "having-aggregate-in",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 44.57,
+  "min_ms": 40.51,
+  "max_ms": 49.59,
+  "reads": 352054,
+  "examined": 60000,
+  "rows": 7,
+  "result": [
+   7,
+   "4e56a9682040c9b0",
+   "2ccf7172e31c3032"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "c",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 59749,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "r",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118737,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at DATETIME,\n  referrer_id BIGINT,\n  KEY idx_customers_signup (signup_at),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_customers_email (email)\n);\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"customers.signup_at\"],[\"customers.id\"],[\"customers.email\"],[\"reviews.product_id\"],[\"reviews.id\"]]\n\n## Row counts\ncustomers=59749, reviews=118737\n\n## Slow query\nSELECT c.id, c.email FROM customers c WHERE c.country = 'IS' AND c.id IN (SELECT r.customer_id FROM reviews r GROUP BY r.customer_id HAVING COUNT(*) >= 5)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | c | ALL | NULL | NULL | 59749 | 10.0 | Using where\nSUBQUERY | r | ALL | NULL | NULL | 118737 | 100.0 | Using temporary\n\n## Diagnosis hints\n- c: full table scan and no candidate index.\n- r: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_customer_id ON reviews (customer_id)\", \"rationale\": \"IN 서브쿼리에서 GROUP BY customer_id를 사용하므로 customer_id로 인덱스를 추가하면 GROUP BY와 HAVING 조건을 인덱스에서 처리할 수 있습니다.\", \"expected_improvement\": \"서브쿼리에서 GROUP BY와 HAVING을 인덱스에서 처리하므로 전체 테이블 스캔이 줄어듭니다.\", \"evidence\": \"type=ALL, key=NULL, rows=118737, Extra=Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_customer_id` ON `reviews` (`customer_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 31.4,
+   "tokens": 4288,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 17.86,
+    "min_ms": 17.4,
+    "max_ms": 18.41,
+    "reads": 180140,
+    "examined": 60000,
+    "rows": 7,
+    "result": [
+     7,
+     "4e56a9682040c9b0",
+     "2ccf7172e31c3032"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "c",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 59693,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "r",
+      "accessType": "index",
+      "possibleKeys": "idx_reviews_customer_id",
+      "key": "idx_reviews_customer_id",
+      "rows": 118342,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

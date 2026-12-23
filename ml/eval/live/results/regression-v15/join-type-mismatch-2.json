@@ -1,0 +1,101 @@
+{
+ "id": "join-type-mismatch-2",
+ "kind": "join-type-mismatch",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 32.46,
+  "min_ms": 29.39,
+  "max_ms": 33.57,
+  "reads": 200004,
+  "examined": 200001,
+  "rows": 1,
+  "result": [
+   1,
+   "cf50c00241bc154c",
+   "cf50c00241bc154c"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "o",
+    "accessType": "ALL",
+    "possibleKeys": "uq_orders_no",
+    "key": null,
+    "rows": 198073,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "s",
+    "accessType": "const",
+    "possibleKeys": "uq_shipments_tracking",
+    "key": "uq_shipments_tracking",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\nCREATE TABLE shipments (\n  id BIGINT,\n  order_ref BIGINT,\n  carrier VARCHAR,\n  tracking_no VARCHAR,\n  status VARCHAR,\n  promised_on DATE,\n  delivered_at DATETIME,\n  KEY idx_shipments_promised (promised_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_shipments_tracking (tracking_no)\n);\n\n## Existing indexes (column lists)\n[[\"orders.created_at\"],[\"orders.customer_id\"],[\"orders.id\"],[\"orders.order_no\"],[\"shipments.promised_on\"],[\"shipments.id\"],[\"shipments.tracking_no\"]]\n\n## Row counts\norders=198073, shipments=149531\n\n## Slow query\nSELECT o.id, o.status, o.total FROM orders o WHERE o.order_no = (SELECT s.order_ref FROM shipments s WHERE s.tracking_no = 'T000012345')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | o | ALL | uq_orders_no | NULL | 198073 | 10.0 | Using where\nSUBQUERY | s | const | uq_shipments_tracking | uq_shipments_tracking | 1 | 100.0 | NULL\n\n## Diagnosis hints\n- o.order_no is a string column but is compared with the number s.order_ref, so MySQL converts every order_no and its index cannot be used. REWRITE: keep the same tables and columns and write the condition as o.order_no = (SELECT CAST(s.order_ref AS CHAR) FROM shipments s WHERE s.tracking_no = 'T000012345'). The CAST goes on the number, never on order_no.\n- o: candidate index uq_orders_no exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT o.id, o.status, o.total FROM orders o WHERE o.order_no = (SELECT CAST(s.order_ref AS CHAR) FROM shipments s WHERE s.tracking_no = 'T000012345')\", \"rationale\": \"order_no는 문자열이지만 order_ref는 숫자이므로 암묵적 형변환이 일어나 인덱스를 사용하지 못합니다. order_ref를 문자열로 변환하여 비교합니다.\", \"expected_improvement\": \"uq_orders_no 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=uq_orders_no, rows=198073\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT o.id, o.status, o.total FROM orders o WHERE o.order_no = (SELECT CAST(s.order_ref AS CHAR) FROM shipments s WHERE s.tracking_no = 'T000012345')",
+    "rejected": null
+   },
+   "seconds": 34.8,
+   "tokens": 4425,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.28,
+    "min_ms": 0.2,
+    "max_ms": 0.28,
+    "reads": 2,
+    "examined": 2,
+    "rows": 1,
+    "result": [
+     1,
+     "cf50c00241bc154c",
+     "cf50c00241bc154c"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "o",
+      "accessType": "const",
+      "possibleKeys": "uq_orders_no",
+      "key": "uq_orders_no",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "s",
+      "accessType": "const",
+      "possibleKeys": "uq_shipments_tracking",
+      "key": "uq_shipments_tracking",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

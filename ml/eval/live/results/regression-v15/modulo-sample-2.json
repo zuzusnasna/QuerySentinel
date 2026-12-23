@@ -1,0 +1,47 @@
+{
+ "id": "modulo-sample-2",
+ "kind": "modulo-sample",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 17.03,
+  "min_ms": 16.24,
+  "max_ms": 20.82,
+  "reads": 120003,
+  "examined": 120000,
+  "rows": 17143,
+  "result": [
+   17143,
+   "d782a358eb1b0d2d",
+   "ae094863c1e5a51e"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "invoices",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 119028,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE invoices (\n  id BIGINT,\n  workspace_id BIGINT,\n  invoice_no VARCHAR,\n  amount DECIMAL,\n  issued_on DATE,\n  paid_at DATETIME,\n  status VARCHAR,\n  memo VARCHAR,\n  KEY idx_invoices_issued (issued_on),\n  KEY idx_invoices_workspace_issued (workspace_id, issued_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_invoices_no (invoice_no)\n);\n\n## Existing indexes (column lists)\n[[\"issued_on\"],[\"workspace_id\",\"issued_on\"],[\"id\"],[\"invoice_no\"]]\n\n## Row counts\ninvoices=119028\n\n## Slow query\nSELECT id, workspace_id, memo FROM invoices WHERE id % 7 = 3\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | invoices | ALL | NULL | NULL | 119028 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression id % 7 matches values scattered over the whole column invoices.id, so neither an index nor a rewrite can find them; recommend caching.\n- invoices: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"id에 대한 조건이 흩어져 있어 인덱스나 재작성이 불가능합니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, rows=119028\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 24.6,
+   "tokens": 4197,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

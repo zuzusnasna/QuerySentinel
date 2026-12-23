@@ -17,10 +17,13 @@ import com.querysentinel.query.QueryService;
 import com.querysentinel.query.SelectParser;
 import com.querysentinel.sandbox.Verification.Status;
 import com.querysentinel.team.TeamDatabase;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -32,6 +35,12 @@ public class VerificationService {
 
 	/** 한 번에 하나씩 돌므로, 더 받으면 언제 끝날지 알 수 없다. */
 	private static final int MAX_WAITING = 20;
+
+	/** 수정안 하나의 검증이 끝났다. */
+	record Finished(long teamId, long queryId) {
+	}
+
+	private final ApplicationEventPublisher events;
 
 	private final SuggestionService suggestions;
 
@@ -65,7 +74,8 @@ public class VerificationService {
 			VerificationRepository verifications, MeasurementRepository measurements, QueryMeasurer measurer,
 			ClusterLock locks, AppInstance instance,
 			SandboxRunner runner, SandboxSchema sandbox, ImpactProbe impactProbe,
-			RowMultiplier rows, RegressionJudge judge, QsProperties properties) {
+			RowMultiplier rows, RegressionJudge judge, QsProperties properties, ApplicationEventPublisher events) {
+		this.events = events;
 		this.suggestions = suggestions;
 		this.queries = queries;
 		this.guard = guard;
@@ -127,6 +137,10 @@ public class VerificationService {
 		return verification;
 	}
 
+	Optional<Verification> latest(long suggestionId) {
+		return verifications.findFirstBySuggestionIdOrderByIdDesc(suggestionId);
+	}
+
 	public Verification get(long teamId, long id) {
 		Verification verification = verifications.findById(id).orElseThrow(() -> notFound(id));
 		try {
@@ -151,6 +165,7 @@ public class VerificationService {
 			.ifPresent(failure -> verification.finish(failure.skipped() ? Status.SKIPPED : Status.FAILED,
 					failure.message()));
 		verifications.save(verification);
+		events.publishEvent(new Finished(query.getTeamId(), query.getId()));
 	}
 
 	private void verify(TeamDatabase database, Verification verification, Suggestion suggestion, MonitoredQuery query) throws SQLException {
@@ -165,12 +180,32 @@ public class VerificationService {
 		}
 		Measurement after = measure(database, suggestion, Kind.SANDBOX_AFTER, schema, fixed);
 
-		Boolean equivalent = null;
-		if (suggestion.getRewrittenSql() != null) {
-			equivalent = ResultFingerprint.of(database.sandbox(), schema, original, timeoutSeconds)
-				.equals(ResultFingerprint.of(database.sandbox(), schema, fixed, timeoutSeconds));
+		String mismatch = suggestion.getRewrittenSql() == null ? null : mismatch(database, schema, tables, original, suggestion);
+		verification.complete(before, after, suggestion.getRewrittenSql() == null ? null : mismatch == null, mismatch);
+	}
+
+	/** 재작성한 쿼리를 쓰면 안 되는 이유. 같은 결과를 내면 null */
+	private String mismatch(TeamDatabase database, String schema, Set<String> tables, String original, Suggestion suggestion)
+			throws SQLException {
+		String fixed = suggestion.getRewrittenSql();
+		ResultFingerprint expected = ResultFingerprint.of(database.sandbox(), schema, original, timeoutSeconds);
+		ResultFingerprint actual = ResultFingerprint.of(database.sandbox(), schema, fixed, timeoutSeconds);
+		if (!expected.hasSameRows(actual)) {
+			return "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.";
 		}
-		verification.complete(before, after, equivalent);
+		if (expected.orderHash() != actual.orderHash() && RewriteCheck.changesOrder(original, fixed)) {
+			return "재작성한 쿼리의 행 순서가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.";
+		}
+		RewriteCheck.Result edges;
+		try (Connection connection = database.sandbox().open(schema)) {
+			edges = RewriteCheck.compare(connection, schema, tables, original, fixed, timeoutSeconds);
+		}
+		if (edges == RewriteCheck.Result.DIFFERENT) {
+			return "지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.";
+		}
+		// 규칙의 재작성은 뜻이 같다고 정해 둔 것만 한다. LLM의 재작성은 비교할 행이 없으면 믿을 근거가 없다
+		return edges == RewriteCheck.Result.UNKNOWN && expected.rows() == 0 && suggestion.isFromLlm()
+				? "결과가 비어 있어 원래 쿼리와 같은지 확인하지 못했습니다." : null;
 	}
 
 	/** 인덱스를 더하면서, 같은 테이블만 쓰는 다른 감시 쿼리의 전후와 인덱스 크기, 쓰기 시간도 잰다. */

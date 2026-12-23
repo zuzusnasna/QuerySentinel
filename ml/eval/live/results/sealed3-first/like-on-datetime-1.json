@@ -1,0 +1,81 @@
+{
+ "id": "like-on-datetime-1",
+ "kind": "like-on-datetime",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 43.02,
+  "min_ms": 40.14,
+  "max_ms": 49.53,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 576,
+  "result": [
+   576,
+   "91cd3ff580158cdb",
+   "5e368fc52b18f118"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": "idx_orders_created",
+    "key": null,
+    "rows": 198842,
+    "filtered": 11.11,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198842\n\n## Slow query\nSELECT id, order_no, status FROM orders WHERE created_at LIKE '2026-03-17%'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | idx_orders_created | NULL | 198842 | 11.11 | Using where\n\n## Diagnosis hints\n- orders: candidate index idx_orders_created exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, status FROM orders WHERE created_at >= '2026-03-17 00:00:00' AND created_at < '2026-03-18 00:00:00'\", \"rationale\": \"LIKE '2026-03-17%'는 인덱스를 사용하지 못하므로 created_at에 범위 조건으로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"idx_orders_created를 사용해 198842에서 198842로 줄어들 것입니다.\", \"evidence\": \"type=ALL, key=NULL, rows=198842\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, status FROM orders WHERE created_at >= '2026-03-17 00:00:00' AND created_at < '2026-03-18 00:00:00'",
+    "rejected": null
+   },
+   "seconds": 34.7,
+   "tokens": 4187,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.81,
+    "min_ms": 0.75,
+    "max_ms": 0.83,
+    "reads": 577,
+    "examined": 576,
+    "rows": 576,
+    "result": [
+     576,
+     "91cd3ff580158cdb",
+     "5e368fc52b18f118"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_created",
+      "key": "idx_orders_created",
+      "rows": 576,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,101 @@
+{
+ "id": "union-branch-1",
+ "kind": "union-branch",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 62.29,
+  "min_ms": 57.87,
+  "max_ms": 67.57,
+  "reads": 400044,
+  "examined": 400040,
+  "rows": 40,
+  "result": [
+   40,
+   "fd222990c65320e5",
+   "9f6856ae662e0ca7"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "t",
+    "accessType": "ref",
+    "possibleKeys": "idx_trips_vehicle",
+    "key": "idx_trips_vehicle",
+    "rows": 40,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "UNION",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397632,
+    "filtered": 1.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"pings.recorded_at\"],[\"pings.id\"],[\"trips.driver_id\",\"trips.started_at\"],[\"trips.route_code\"],[\"trips.vehicle_id\"],[\"trips.id\"]]\n\n## Row counts\npings=397632, trips=198382\n\n## Slow query\nSELECT 'trip' AS kind, t.id, t.started_at AS happened FROM trips t WHERE t.vehicle_id = 45 UNION ALL SELECT 'ping', p.id, p.recorded_at FROM pings p WHERE p.vehicle_id = 45 AND p.event_type = 'crash'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | t | ref | idx_trips_vehicle | idx_trips_vehicle | 40 | 100.0 | NULL\nUNION | p | ALL | NULL | NULL | 397632 | 1.0 | Using where\n\n## Diagnosis hints\n- Columns of p (pings) in this query: compared with = or IN: vehicle_id, event_type. No existing index has them all. An index on pings should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle_event ON pings (vehicle_id, event_type)\", \"rationale\": \"vehicle_id와 event_type으로 거르고 있으므로 (vehicle_id, event_type) 복합 인덱스가 있으면 전체 테이블 스캔 없이 조회할 수 있습니다.\", \"expected_improvement\": \"pings 테이블 전체 스캔이 사라지고 idx_pings_vehicle_event 인덱스를 사용해 39만 건을 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=397632\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_vehicle_id_event_type` ON `pings` (`vehicle_id`, `event_type`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 36.1,
+   "tokens": 4400,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.32,
+    "min_ms": 0.28,
+    "max_ms": 0.39,
+    "reads": 42,
+    "examined": 40,
+    "rows": 40,
+    "result": [
+     40,
+     "fd222990c65320e5",
+     "9f6856ae662e0ca7"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_trips_vehicle",
+      "key": "idx_trips_vehicle",
+      "rows": 40,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "UNION",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_pings_vehicle_id_event_type",
+      "key": "idx_pings_vehicle_id_event_type",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

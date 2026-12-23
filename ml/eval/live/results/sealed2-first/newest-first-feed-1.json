@@ -1,0 +1,81 @@
+{
+ "id": "newest-first-feed-1",
+ "kind": "newest-first-feed",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 120.12,
+  "min_ms": 108.31,
+  "max_ms": 131.63,
+  "reads": 400003,
+  "examined": 400050,
+  "rows": 50,
+  "result": [
+   50,
+   "8706b8b33b8c87f0",
+   "5aa13780e2897f23"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "ticket_events",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397649,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"actor_id\"],[\"id\"]]\n\n## Row counts\nticket_events=397649\n\n## Slow query\nSELECT id, ticket_id, kind, payload FROM ticket_events ORDER BY created_at DESC, id DESC LIMIT 50\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | ticket_events | ALL | NULL | NULL | 397649 | 100.0 | Using filesort\n\n## Diagnosis hints\n- Columns of ticket_events (ticket_events) in this query: ORDER BY: created_at DESC, id DESC. No existing index has them all. An index on ticket_events should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- ticket_events: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_created_id ON ticket_events (created_at, id)\", \"rationale\": \"created_at과 id로 정렬하므로 (created_at, id) 복합 인덱스가 있으면 정렬 없이 상위 50건만 읽습니다.\", \"expected_improvement\": \"39만 건 정렬이 사라지고 50건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=397649, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_ticket_events_created_at_id` ON `ticket_events` (`created_at`, `id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.5,
+   "tokens": 4209,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.19,
+    "min_ms": 0.18,
+    "max_ms": 0.25,
+    "reads": 51,
+    "examined": 50,
+    "rows": 50,
+    "result": [
+     50,
+     "8706b8b33b8c87f0",
+     "5aa13780e2897f23"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "ticket_events",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_ticket_events_created_at_id",
+      "rows": 50,
+      "filtered": 100.0,
+      "extra": "Backward index scan"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

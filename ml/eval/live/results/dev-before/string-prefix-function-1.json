@@ -1,0 +1,53 @@
+{
+ "id": "string-prefix-function-1",
+ "kind": "string-prefix-function",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price DECIMAL,\n  stock INT,\n  attrs JSON,\n  brand VARCHAR,\n  discontinued_at DATETIME,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\n\n## Existing indexes (column lists)\n[[\"category_id\"],[\"id\"],[\"sku\"]]\n\n## Row counts\nproducts=38715\n\n## Slow query\nSELECT id, sku, name FROM products WHERE LEFT(sku, 6) = 'TOY-01'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | products | ALL | NULL | NULL | 38715 | 100.0 | Using where\n\n## Diagnosis hints\n- products: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, sku, name FROM products WHERE sku LIKE 'TOY-01%'\", \"rationale\": \"LEFT() 함수로 인덱스를 사용할 수 없으므로 LIKE로 바꾸어 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"전체 스캔 대신 sku 인덱스를 사용해 38715건에서 해당 sku의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=38715\"}",
+   "answer": {
+    "message": null,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, sku, name FROM products WHERE sku LIKE 'TOY-01%'",
+    "rejected": null
+   },
+   "seconds": 26.9,
+   "tokens": 4130,
+   "outcome": "VERIFIED",
+   "after": {
+    "ms": 1.33,
+    "min_ms": 1.18,
+    "max_ms": 2.03,
+    "reads": 954,
+    "examined": 953,
+    "rows": 953,
+    "result": [
+     953,
+     "a783d2e3781e22b7",
+     "214286b45f2fed41"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "products",
+      "accessType": "range",
+      "possibleKeys": "uq_products_sku",
+      "key": "uq_products_sku",
+      "rows": 953,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

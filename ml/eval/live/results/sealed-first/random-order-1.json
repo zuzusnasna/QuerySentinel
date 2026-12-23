@@ -1,0 +1,71 @@
+{
+ "id": "random-order-1",
+ "kind": "random-order",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 17.99,
+  "min_ms": 15.88,
+  "max_ms": 19.89,
+  "reads": 40003,
+  "examined": 40005,
+  "rows": 5,
+  "result": [
+   5,
+   "28f92dd1c4f12a70",
+   "ed2aa16cce5e7ffd"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "products",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 39729,
+    "filtered": 100.0,
+    "extra": "Using temporary; Using filesort"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price DECIMAL,\n  stock INT,\n  attrs JSON,\n  brand VARCHAR,\n  discontinued_at DATETIME,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\n\n## Existing indexes (column lists)\n[[\"category_id\"],[\"id\"],[\"sku\"]]\n\n## Row counts\nproducts=39729\n\n## Slow query\nSELECT id, name, price, attrs FROM products ORDER BY RAND() LIMIT 5\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | products | ALL | NULL | NULL | 39729 | 100.0 | Using temporary; Using filesort\n\n## Diagnosis hints\n- products: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_products_random ON products (id)\", \"rationale\": \"랜덤 순서로 정렬하려면 id를 기준으로 하는 인덱스가 필요합니다. 기존 인덱스는 모든 컬럼을 포함하고 있으므로 추가 인덱스가 필요합니다.\", \"expected_improvement\": \"랜덤 순서로 정렬하는 데 필요한 filesort와 temporary table이 사라집니다.\", \"evidence\": \"type=ALL, rows=39729, Extra=Using temporary; Using filesort\"}",
+   "answer": {
+    "message": "로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다.",
+    "gaveUp": false
+   },
+   "seconds": 26.1,
+   "tokens": 4130,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"랜덤 순서로 정렬하려면 모든 행을 읽고 섞어야 하므로 인덱스나 재작성이 효과적이지 않습니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, rows=39729, Extra=Using temporary; Using filesort\"}",
+   "answer": {
+    "message": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 5행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.",
+    "gaveUp": false
+   },
+   "seconds": 21.4,
+   "tokens": 4334,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 5행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 5행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name, price, attrs FROM products ORDER BY RAND() LIMIT 5\", \"rationale\": \"랜덤 순서로 정렬하려면 모든 행을 읽고 섞어야 하므로 인덱스나 재작성이 효과적이지 않습니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, rows=39729, Extra=Using temporary; Using filesort\"}",
+   "answer": {
+    "message": "로컬 LLM이 원래와 같은 쿼리를 돌려줬습니다.",
+    "gaveUp": false
+   },
+   "seconds": 25.3,
+   "tokens": 4563,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 원래와 같은 쿼리를 돌려줬습니다."
+  }
+ ]
+}

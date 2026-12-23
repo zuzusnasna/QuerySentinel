@@ -1,0 +1,81 @@
+{
+ "id": "string-prefix-function-1",
+ "kind": "string-prefix-function",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 5.12,
+  "min_ms": 5.01,
+  "max_ms": 5.92,
+  "reads": 40003,
+  "examined": 40000,
+  "rows": 953,
+  "result": [
+   953,
+   "a783d2e3781e22b7",
+   "214286b45f2fed41"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "products",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 38715,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price DECIMAL,\n  stock INT,\n  attrs JSON,\n  brand VARCHAR,\n  discontinued_at DATETIME,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\n\n## Existing indexes (column lists)\n[[\"category_id\"],[\"id\"],[\"sku\"]]\n\n## Row counts\nproducts=38715\n\n## Slow query\nSELECT id, sku, name FROM products WHERE LEFT(sku, 6) = 'TOY-01'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | products | ALL | NULL | NULL | 38715 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression LEFT(sku, 6) hides column products.sku from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. Comparing the first characters with 'abc' is the same as sku LIKE 'abc%'.\n- products: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, sku, name FROM products WHERE sku LIKE 'TOY-01%'\", \"rationale\": \"sku에 이미 인덱스가 있지만 LEFT()로 감싸서 사용하지 못하므로 LIKE로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 sku 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=38715 (idx_products_sku가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, sku, name FROM products WHERE sku LIKE 'TOY-01%'",
+    "rejected": null
+   },
+   "seconds": 27.1,
+   "tokens": 4235,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 2.11,
+    "min_ms": 1.28,
+    "max_ms": 2.59,
+    "reads": 954,
+    "examined": 953,
+    "rows": 953,
+    "result": [
+     953,
+     "a783d2e3781e22b7",
+     "214286b45f2fed41"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "products",
+      "accessType": "range",
+      "possibleKeys": "uq_products_sku",
+      "key": "uq_products_sku",
+      "rows": 953,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

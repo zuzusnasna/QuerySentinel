@@ -1,0 +1,137 @@
+{
+ "id": "conditional-aggregate-2",
+ "kind": "conditional-aggregate",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 20.73,
+  "min_ms": 19.05,
+  "max_ms": 24.25,
+  "reads": 32409,
+  "examined": 16201,
+  "rows": 5,
+  "result": [
+   5,
+   "379ccb0664d2474f",
+   "210b70b79eac3631"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "range",
+    "possibleKeys": "idx_visits_visited_doctor",
+    "key": "idx_visits_visited_doctor",
+    "rows": 30050,
+    "filtered": 100.0,
+    "extra": "Using index condition; Using temporary"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=246688\n\n## Slow query\nSELECT v.dept, SUM(IF(v.outcome = 'admit', v.fee, 0)) AS admitted_fee, COUNT(*) AS visits FROM visits v WHERE v.visited_at BETWEEN '2025-05-01' AND '2025-06-15' GROUP BY v.dept\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | range | idx_visits_visited_doctor | idx_visits_visited_doctor | 30050 | 100.0 | Using index condition; Using temporary\n\n## Diagnosis hints\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_visits_dept ON visits (dept)\", \"rationale\": \"GROUP BY dept를 위해 dept 컬럼에 인덱스를 추가하면 임시 테이블을 사용하지 않습니다.\", \"expected_improvement\": \"Using temporary가 사라지고 인덱스만으로 계산할 수 있습니다.\", \"evidence\": \"Extra=Using index condition; Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_visits_dept` ON `visits` (`dept`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 22.2,
+   "tokens": 4185,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": "옵티마이저가 새 인덱스를 쓰지 않았습니다. 시간 차이가 있어도 측정 오차입니다.",
+   "after": {
+    "ms": 18.14,
+    "min_ms": 17.72,
+    "max_ms": 18.91,
+    "reads": 32409,
+    "examined": 16201,
+    "rows": 5,
+    "result": [
+     5,
+     "379ccb0664d2474f",
+     "210b70b79eac3631"
+    ],
+    "used": false,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "range",
+      "possibleKeys": "idx_visits_visited_doctor,idx_visits_dept",
+      "key": "idx_visits_visited_doctor",
+      "rows": 30050,
+      "filtered": 100.0,
+      "extra": "Using index condition; Using temporary"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 옵티마이저가 새 인덱스를 쓰지 않았습니다. 시간 차이가 있어도 측정 오차입니다.\nRows returned: 5 -> 5. Rows read: 16201 -> 16201. Time: 20.7 ms -> 18.1 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | range | idx_visits_visited_doctor,idx_visits_dept | idx_visits_visited_doctor | 30050 | 100.0 | Using index condition; Using temporary\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"OPTIMIZER가 새 인덱스를 쓰지 않았으므로 캐싱을 사용합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"rows=16201, Extra=Using index condition; Using temporary\"}",
+   "answer": {
+    "message": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 5행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.",
+    "gaveUp": false
+   },
+   "seconds": 20.8,
+   "tokens": 4492,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 5행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 5행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT v.dept, SUM(CASE WHEN v.outcome = 'admit' THEN v.fee ELSE 0 END) AS admitted_fee, COUNT(*) AS visits FROM visits v WHERE v.visited_at BETWEEN '2025-05-01' AND '2025-06-15' GROUP BY v.dept\", \"rationale\": \"CASE WHEN을 사용하여 IF 함수 대신 사용하면 OPTIMIZER가 더 잘 최적화할 수 있습니다.\", \"expected_improvement\": \"OPTIMIZER가 더 잘 최적화할 수 있어 인덱스를 사용할 수 있습니다.\", \"evidence\": \"rows=16201, Extra=Using index condition; Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT v.dept, SUM(CASE WHEN v.outcome = 'admit' THEN v.fee ELSE 0 END) AS admitted_fee, COUNT(*) AS visits FROM visits v WHERE v.visited_at BETWEEN '2025-05-01' AND '2025-06-15' GROUP BY v.dept",
+    "rejected": null
+   },
+   "seconds": 29.8,
+   "tokens": 4696,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 28.14,
+    "min_ms": 19.91,
+    "max_ms": 33.69,
+    "reads": 32409,
+    "examined": 16201,
+    "rows": 5,
+    "result": [
+     5,
+     "379ccb0664d2474f",
+     "210b70b79eac3631"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "range",
+      "possibleKeys": "idx_visits_visited_doctor",
+      "key": "idx_visits_visited_doctor",
+      "rows": 30050,
+      "filtered": 100.0,
+      "extra": "Using index condition; Using temporary"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

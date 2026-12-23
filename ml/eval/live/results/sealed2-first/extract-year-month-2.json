@@ -1,0 +1,81 @@
+{
+ "id": "extract-year-month-2",
+ "kind": "extract-year-month",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 8.01,
+  "min_ms": 7.58,
+  "max_ms": 9.45,
+  "reads": 60003,
+  "examined": 60000,
+  "rows": 86,
+  "result": [
+   86,
+   "f0184b5939f0441c",
+   "a3e5231a1885c272"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "c",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 59731,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at DATETIME,\n  referrer_id BIGINT,\n  KEY idx_customers_signup (signup_at),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_customers_email (email)\n);\n\n## Existing indexes (column lists)\n[[\"signup_at\"],[\"id\"],[\"email\"]]\n\n## Row counts\ncustomers=59731\n\n## Slow query\nSELECT c.id, c.email FROM customers c WHERE TO_DAYS(c.signup_at) = TO_DAYS('2026-04-04')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | c | ALL | NULL | NULL | 59731 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression TO_DAYS(c.signup_at) hides column c.signup_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- c: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT c.id, c.email FROM customers c WHERE c.signup_at >= '2026-04-04' AND c.signup_at < '2026-04-05'\", \"rationale\": \"signup_at에 이미 인덱스가 있지만 TO_DAYS()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 signup_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=59731 (idx_customers_signup_at가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT c.id, c.email FROM customers c WHERE c.signup_at >= '2026-04-04' AND c.signup_at < '2026-04-05'",
+    "rejected": null
+   },
+   "seconds": 32.3,
+   "tokens": 4215,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.45,
+    "min_ms": 0.39,
+    "max_ms": 0.56,
+    "reads": 87,
+    "examined": 86,
+    "rows": 86,
+    "result": [
+     86,
+     "f0184b5939f0441c",
+     "7b55ab3b95a01358"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "range",
+      "possibleKeys": "idx_customers_signup",
+      "key": "idx_customers_signup",
+      "rows": 86,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

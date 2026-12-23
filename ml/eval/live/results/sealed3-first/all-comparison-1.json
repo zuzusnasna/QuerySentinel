@@ -1,0 +1,101 @@
+{
+ "id": "all-comparison-1",
+ "kind": "all-comparison",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 23.88,
+  "min_ms": 22.3,
+  "max_ms": 24.86,
+  "reads": 200006,
+  "examined": 200000,
+  "rows": 1,
+  "result": [
+   1,
+   "cdf891bbbe0ab157",
+   "cdf891bbbe0ab157"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "s",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98341,
+    "filtered": 6.67,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "x",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98341,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"next_due_on\"],[\"kind\"],[\"id\"]]\n\n## Row counts\nservice_logs=98341\n\n## Slow query\nSELECT s.id, s.kind, s.cost FROM service_logs s WHERE s.vehicle_id = 88 AND s.cost >= ALL (SELECT x.cost FROM service_logs x WHERE x.vehicle_id = 88)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | s | ALL | NULL | NULL | 98341 | 6.67 | Using where\nSUBQUERY | x | ALL | NULL | NULL | 98341 | 10.0 | Using where\n\n## Diagnosis hints\n- Columns of s (service_logs) in this query: compared with = or IN: vehicle_id; range: cost. No existing index has them all. An index on service_logs should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- s: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_service_vehicle_cost ON service_logs (vehicle_id, cost)\", \"rationale\": \"vehicle_id로 거른 뒤 cost로 최대값을 찾으므로 (vehicle_id, cost) 복합 인덱스가 있으면 최대값을 인덱스에서 찾을 수 있습니다.\", \"expected_improvement\": \"98341건에서 해당 vehicle_id의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=98341 (idx_service_due, idx_service_kind, idx_service_vehicle_cost가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_service_logs_vehicle_id_cost` ON `service_logs` (`vehicle_id`, `cost`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 30.3,
+   "tokens": 4244,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.19,
+    "min_ms": 0.17,
+    "max_ms": 0.2,
+    "reads": 21,
+    "examined": 20,
+    "rows": 1,
+    "result": [
+     1,
+     "cdf891bbbe0ab157",
+     "cdf891bbbe0ab157"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "s",
+      "accessType": "ref",
+      "possibleKeys": "idx_service_logs_vehicle_id_cost",
+      "key": "idx_service_logs_vehicle_id_cost",
+      "rows": 19,
+      "filtered": 66.67,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": null,
+      "accessType": null,
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Select tables optimized away"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

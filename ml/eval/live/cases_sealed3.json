@@ -1,0 +1,9234 @@
+[
+ {
+  "id": "all-comparison-1",
+  "kind": "all-comparison",
+  "group": "index",
+  "domain": "fleet",
+  "query": "SELECT s.id, s.kind, s.cost FROM service_logs s WHERE s.vehicle_id = 88 AND s.cost >= ALL (SELECT x.cost FROM service_logs x WHERE x.vehicle_id = 88)",
+  "tables": [
+   {
+    "name": "service_logs",
+    "generated": {},
+    "estimatedRows": 98341,
+    "columns": {
+     "id": "bigint",
+     "vehicle_id": "bigint",
+     "kind": "varchar",
+     "cost": "decimal",
+     "serviced_on": "date",
+     "next_due_on": "date",
+     "note": "text"
+    },
+    "indexes": [
+     {
+      "table": "service_logs",
+      "name": "idx_service_due",
+      "unique": false,
+      "columns": [
+       "next_due_on"
+      ]
+     },
+     {
+      "table": "service_logs",
+      "name": "idx_service_kind",
+      "unique": false,
+      "columns": [
+       "kind"
+      ]
+     },
+     {
+      "table": "service_logs",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "s",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98341,
+    "filtered": 6.67,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "x",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98341,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 23.35,
+   "min_ms": 22.29,
+   "max_ms": 23.82,
+   "reads": 200006,
+   "examined": 200000,
+   "rows": 1,
+   "result": [
+    1,
+    "cdf891bbbe0ab157",
+    "cdf891bbbe0ab157"
+   ],
+   "plan": [
+    {
+     "selectType": "PRIMARY",
+     "table": "s",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 98341,
+     "filtered": 6.67,
+     "extra": "Using where"
+    },
+    {
+     "selectType": "SUBQUERY",
+     "table": "x",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 98341,
+     "filtered": 10.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON service_logs (vehicle_id)",
+    "sql": null,
+    "after": {
+     "ms": 0.31,
+     "min_ms": 0.28,
+     "max_ms": 0.31,
+     "reads": 40,
+     "examined": 38,
+     "rows": 1,
+     "result": [
+      1,
+      "cdf891bbbe0ab157",
+      "cdf891bbbe0ab157"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "s",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 19,
+       "filtered": 66.67,
+       "extra": "Using where"
+      },
+      {
+       "selectType": "SUBQUERY",
+       "table": "x",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 19,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   },
+   {
+    "ddl": "CREATE INDEX ix_ref ON service_logs (vehicle_id, cost)",
+    "sql": null,
+    "after": {
+     "ms": 0.27,
+     "min_ms": 0.25,
+     "max_ms": 0.38,
+     "reads": 21,
+     "examined": 20,
+     "rows": 1,
+     "result": [
+      1,
+      "cdf891bbbe0ab157",
+      "cdf891bbbe0ab157"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "s",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 19,
+       "filtered": 66.67,
+       "extra": "Using where"
+      },
+      {
+       "selectType": "SUBQUERY",
+       "table": null,
+       "accessType": null,
+       "possibleKeys": null,
+       "key": null,
+       "rows": null,
+       "filtered": null,
+       "extra": "Select tables optimized away"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON service_logs (serviced_on)",
+    "sql": null,
+    "after": {
+     "ms": 28.0,
+     "min_ms": 25.23,
+     "max_ms": 31.67,
+     "reads": 200006,
+     "examined": 200000,
+     "rows": 1,
+     "result": [
+      1,
+      "cdf891bbbe0ab157",
+      "cdf891bbbe0ab157"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "s",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 98426,
+       "filtered": 6.67,
+       "extra": "Using where"
+      },
+      {
+       "selectType": "SUBQUERY",
+       "table": "x",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 98426,
+       "filtered": 10.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "all-comparison-2",
+  "kind": "all-comparison",
+  "group": "index",
+  "domain": "shop",
+  "query": "SELECT id, rating, helpful FROM reviews WHERE customer_id = 5120 AND helpful >= ANY (SELECT helpful FROM reviews WHERE customer_id = 5121)",
+  "tables": [
+   {
+    "name": "reviews",
+    "generated": {},
+    "estimatedRows": 118895,
+    "columns": {
+     "id": "bigint",
+     "product_id": "bigint",
+     "customer_id": "bigint",
+     "rating": "tinyint",
+     "body": "text",
+     "helpful": "int",
+     "created_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "reviews",
+      "name": "idx_reviews_product",
+      "unique": false,
+      "columns": [
+       "product_id"
+      ]
+     },
+     {
+      "table": "reviews",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "reviews",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118895,
+    "filtered": 6.67,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "reviews",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118895,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 29.33,
+   "min_ms": 23.36,
+   "max_ms": 37.75,
+   "reads": 240006,
+   "examined": 240000,
+   "rows": 0,
+   "result": [
+    0,
+    "e3b0c44298fc1c14",
+    "e3b0c44298fc1c14"
+   ],
+   "plan": [
+    {
+     "selectType": "PRIMARY",
+     "table": "reviews",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 118895,
+     "filtered": 6.67,
+     "extra": "Using where"
+    },
+    {
+     "selectType": "SUBQUERY",
+     "table": "reviews",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 118895,
+     "filtered": 10.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON reviews (customer_id)",
+    "sql": null,
+    "after": {
+     "ms": 0.23,
+     "min_ms": 0.2,
+     "max_ms": 0.48,
+     "reads": 7,
+     "examined": 5,
+     "rows": 0,
+     "result": [
+      0,
+      "e3b0c44298fc1c14",
+      "e3b0c44298fc1c14"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "reviews",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 1,
+       "filtered": 66.67,
+       "extra": "Using where"
+      },
+      {
+       "selectType": "SUBQUERY",
+       "table": "reviews",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 4,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   },
+   {
+    "ddl": "CREATE INDEX ix_ref ON reviews (customer_id, helpful)",
+    "sql": null,
+    "after": {
+     "ms": 0.21,
+     "min_ms": 0.17,
+     "max_ms": 0.26,
+     "reads": 3,
+     "examined": 2,
+     "rows": 0,
+     "result": [
+      0,
+      "e3b0c44298fc1c14",
+      "e3b0c44298fc1c14"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "reviews",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 1,
+       "filtered": 66.67,
+       "extra": "Using where"
+      },
+      {
+       "selectType": "SUBQUERY",
+       "table": null,
+       "accessType": null,
+       "possibleKeys": null,
+       "key": null,
+       "rows": null,
+       "filtered": null,
+       "extra": "Select tables optimized away"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON reviews (rating)",
+    "sql": null,
+    "after": {
+     "ms": 27.22,
+     "min_ms": 24.37,
+     "max_ms": 32.14,
+     "reads": 240006,
+     "examined": 240000,
+     "rows": 0,
+     "result": [
+      0,
+      "e3b0c44298fc1c14",
+      "e3b0c44298fc1c14"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "reviews",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 118263,
+       "filtered": 6.67,
+       "extra": "Using where"
+      },
+      {
+       "selectType": "SUBQUERY",
+       "table": "reviews",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 118263,
+       "filtered": 10.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "anchored-regex-1",
+  "kind": "anchored-regex",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT id, sku, name, price FROM products WHERE sku REGEXP '^KIT-0012'",
+  "tables": [
+   {
+    "name": "products",
+    "generated": {
+     "brand": "json_unquote(json_extract(`attrs`,_utf8mb4\\'$.brand\\'))"
+    },
+    "estimatedRows": 39765,
+    "columns": {
+     "id": "bigint",
+     "sku": "varchar",
+     "name": "varchar",
+     "category_id": "int",
+     "seller_id": "bigint",
+     "price": "decimal",
+     "stock": "int",
+     "attrs": "json",
+     "brand": "varchar",
+     "discontinued_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "products",
+      "name": "idx_products_category",
+      "unique": false,
+      "columns": [
+       "category_id"
+      ]
+     },
+     {
+      "table": "products",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "products",
+      "name": "uq_products_sku",
+      "unique": true,
+      "columns": [
+       "sku"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "products",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 39765,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 9.76,
+   "min_ms": 8.73,
+   "max_ms": 12.77,
+   "reads": 40003,
+   "examined": 40000,
+   "rows": 13,
+   "result": [
+    13,
+    "e54201bf76824b4e",
+    "d38b345af07f2dc6"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "products",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 39765,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": null,
+    "sql": "SELECT id, sku, name, price FROM products WHERE sku LIKE 'KIT-0012%'",
+    "after": {
+     "ms": 0.14,
+     "min_ms": 0.13,
+     "max_ms": 0.16,
+     "reads": 14,
+     "examined": 13,
+     "rows": 13,
+     "result": [
+      13,
+      "e54201bf76824b4e",
+      "d38b345af07f2dc6"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "products",
+       "accessType": "range",
+       "possibleKeys": "uq_products_sku",
+       "key": "uq_products_sku",
+       "rows": 13,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON products (name)",
+    "sql": null,
+    "after": {
+     "ms": 9.96,
+     "min_ms": 9.4,
+     "max_ms": 11.52,
+     "reads": 40003,
+     "examined": 40000,
+     "rows": 13,
+     "result": [
+      13,
+      "e54201bf76824b4e",
+      "d38b345af07f2dc6"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "products",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 39836,
+       "filtered": 100.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "anchored-regex-2",
+  "kind": "anchored-regex",
+  "group": "rewrite",
+  "domain": "clinic",
+  "query": "SELECT p.id, p.visit_id, p.dose FROM prescriptions p WHERE p.drug_code RLIKE '^D001'",
+  "tables": [
+   {
+    "name": "prescriptions",
+    "generated": {},
+    "estimatedRows": 299268,
+    "columns": {
+     "id": "bigint",
+     "visit_id": "bigint",
+     "drug_code": "varchar",
+     "dose": "smallint",
+     "days": "smallint",
+     "issued_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "prescriptions",
+      "name": "idx_prescriptions_drug",
+      "unique": false,
+      "columns": [
+       "drug_code"
+      ]
+     },
+     {
+      "table": "prescriptions",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 299268,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 73.75,
+   "min_ms": 65.13,
+   "max_ms": 88.82,
+   "reads": 300003,
+   "examined": 300000,
+   "rows": 5041,
+   "result": [
+    5041,
+    "2fe968493b1b9fcd",
+    "5113973ee85ded26"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "p",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 299268,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": null,
+    "sql": "SELECT p.id, p.visit_id, p.dose FROM prescriptions p WHERE p.drug_code LIKE 'D001%'",
+    "after": {
+     "ms": 8.93,
+     "min_ms": 8.88,
+     "max_ms": 9.49,
+     "reads": 5042,
+     "examined": 5041,
+     "rows": 5041,
+     "result": [
+      5041,
+      "2fe968493b1b9fcd",
+      "806b6877a62c6fba"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "p",
+       "accessType": "range",
+       "possibleKeys": "idx_prescriptions_drug",
+       "key": "idx_prescriptions_drug",
+       "rows": 9072,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": false
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON prescriptions (dose)",
+    "sql": null,
+    "after": {
+     "ms": 70.83,
+     "min_ms": 66.08,
+     "max_ms": 71.74,
+     "reads": 300003,
+     "examined": 300000,
+     "rows": 5041,
+     "result": [
+      5041,
+      "2fe968493b1b9fcd",
+      "5113973ee85ded26"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "p",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 299268,
+       "filtered": 100.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "boolean-column-1",
+  "kind": "boolean-column",
+  "group": "index",
+  "domain": "clinic",
+  "query": "SELECT id, chart_no, test_code, value FROM lab_results WHERE flagged",
+  "tables": [
+   {
+    "name": "lab_results",
+    "generated": {},
+    "estimatedRows": 248086,
+    "columns": {
+     "id": "bigint",
+     "chart_no": "varchar",
+     "staff_no": "bigint",
+     "test_code": "varchar",
+     "value": "decimal",
+     "flagged": "tinyint",
+     "taken_at": "datetime",
+     "raw": "json"
+    },
+    "indexes": [
+     {
+      "table": "lab_results",
+      "name": "idx_labs_taken",
+      "unique": false,
+      "columns": [
+       "taken_at"
+      ]
+     },
+     {
+      "table": "lab_results",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "lab_results",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248086,
+    "filtered": 90.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 26.92,
+   "min_ms": 26.53,
+   "max_ms": 27.85,
+   "reads": 250003,
+   "examined": 250000,
+   "rows": 1000,
+   "result": [
+    1000,
+    "f1d55323d038f16f",
+    "292e911e3a834af6"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "lab_results",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 248086,
+     "filtered": 90.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON lab_results (flagged)",
+    "sql": null,
+    "after": {
+     "ms": 1.78,
+     "min_ms": 1.72,
+     "max_ms": 1.84,
+     "reads": 1003,
+     "examined": 1000,
+     "rows": 1000,
+     "result": [
+      1000,
+      "f1d55323d038f16f",
+      "292e911e3a834af6"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "lab_results",
+       "accessType": "range",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 1001,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON lab_results (value)",
+    "sql": null,
+    "after": {
+     "ms": 28.57,
+     "min_ms": 27.46,
+     "max_ms": 36.12,
+     "reads": 250003,
+     "examined": 250000,
+     "rows": 1000,
+     "result": [
+      1000,
+      "f1d55323d038f16f",
+      "292e911e3a834af6"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "lab_results",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 248170,
+       "filtered": 90.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "boolean-column-2",
+  "kind": "boolean-column",
+  "group": "index",
+  "domain": "clinic",
+  "query": "SELECT l.staff_no, COUNT(*) AS alarms FROM lab_results l WHERE l.flagged AND l.test_code = 'CRP' GROUP BY l.staff_no",
+  "tables": [
+   {
+    "name": "lab_results",
+    "generated": {},
+    "estimatedRows": 248170,
+    "columns": {
+     "id": "bigint",
+     "chart_no": "varchar",
+     "staff_no": "bigint",
+     "test_code": "varchar",
+     "value": "decimal",
+     "flagged": "tinyint",
+     "taken_at": "datetime",
+     "raw": "json"
+    },
+    "indexes": [
+     {
+      "table": "lab_results",
+      "name": "idx_labs_taken",
+      "unique": false,
+      "columns": [
+       "taken_at"
+      ]
+     },
+     {
+      "table": "lab_results",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248170,
+    "filtered": 9.0,
+    "extra": "Using where; Using temporary"
+   }
+  ],
+  "before": {
+   "ms": 29.31,
+   "min_ms": 28.86,
+   "max_ms": 31.74,
+   "reads": 250380,
+   "examined": 250000,
+   "rows": 174,
+   "result": [
+    174,
+    "9579884060821581",
+    "3590831194d99a1c"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "l",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 248170,
+     "filtered": 9.0,
+     "extra": "Using where; Using temporary"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON lab_results (test_code, flagged)",
+    "sql": null,
+    "after": {
+     "ms": 0.62,
+     "min_ms": 0.56,
+     "max_ms": 0.68,
+     "reads": 581,
+     "examined": 202,
+     "rows": 174,
+     "result": [
+      174,
+      "9579884060821581",
+      "3590831194d99a1c"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "l",
+       "accessType": "range",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 203,
+       "filtered": 100.0,
+       "extra": "Using index condition; Using temporary"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   },
+   {
+    "ddl": "CREATE INDEX ix_ref ON lab_results (test_code, flagged, staff_no)",
+    "sql": null,
+    "after": {
+     "ms": 0.2,
+     "min_ms": 0.18,
+     "max_ms": 0.23,
+     "reads": 581,
+     "examined": 202,
+     "rows": 174,
+     "result": [
+      174,
+      "9579884060821581",
+      "ce3b5d0275d8ef44"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "l",
+       "accessType": "range",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 203,
+       "filtered": 100.0,
+       "extra": "Using where; Using index; Using temporary"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": false
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON lab_results (staff_no)",
+    "sql": null,
+    "after": {
+     "ms": 321.54,
+     "min_ms": 314.21,
+     "max_ms": 360.7,
+     "reads": 250002,
+     "examined": 250000,
+     "rows": 174,
+     "result": [
+      174,
+      "9579884060821581",
+      "ce3b5d0275d8ef44"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "l",
+       "accessType": "index",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 248589,
+       "filtered": 9.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": false
+    }
+   }
+  ]
+ },
+ {
+  "id": "child-count-column-1",
+  "kind": "child-count-column",
+  "group": "index",
+  "domain": "clinic",
+  "query": "SELECT v.id, v.fee, (SELECT COUNT(*) FROM prescriptions p WHERE p.visit_id = v.id) AS items FROM visits v WHERE v.patient_id = 4242",
+  "tables": [
+   {
+    "name": "prescriptions",
+    "generated": {},
+    "estimatedRows": 299268,
+    "columns": {
+     "id": "bigint",
+     "visit_id": "bigint",
+     "drug_code": "varchar",
+     "dose": "smallint",
+     "days": "smallint",
+     "issued_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "prescriptions",
+      "name": "idx_prescriptions_drug",
+      "unique": false,
+      "columns": [
+       "drug_code"
+      ]
+     },
+     {
+      "table": "prescriptions",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "visits",
+    "generated": {},
+    "estimatedRows": 247142,
+    "columns": {
+     "id": "bigint",
+     "patient_id": "bigint",
+     "doctor_id": "bigint",
+     "dept": "varchar",
+     "visited_at": "datetime",
+     "fee": "decimal",
+     "outcome": "varchar",
+     "referred_from": "bigint",
+     "note": "varchar"
+    },
+    "indexes": [
+     {
+      "table": "visits",
+      "name": "idx_visits_doctor",
+      "unique": false,
+      "columns": [
+       "doctor_id"
+      ]
+     },
+     {
+      "table": "visits",
+      "name": "idx_visits_patient",
+      "unique": false,
+      "columns": [
+       "patient_id"
+      ]
+     },
+     {
+      "table": "visits",
+      "name": "idx_visits_visited_doctor",
+      "unique": false,
+      "columns": [
+       "visited_at",
+       "doctor_id"
+      ]
+     },
+     {
+      "table": "visits",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "v",
+    "accessType": "ref",
+    "possibleKeys": "idx_visits_patient",
+    "key": "idx_visits_patient",
+    "rows": 3,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 299268,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 68.23,
+   "min_ms": 66.21,
+   "max_ms": 79.38,
+   "reads": 900013,
+   "examined": 900003,
+   "rows": 3,
+   "result": [
+    3,
+    "7309df4020219e1c",
+    "adf90d23cdc8a4ea"
+   ],
+   "plan": [
+    {
+     "selectType": "PRIMARY",
+     "table": "v",
+     "accessType": "ref",
+     "possibleKeys": "idx_visits_patient",
+     "key": "idx_visits_patient",
+     "rows": 3,
+     "filtered": 100.0,
+     "extra": null
+    },
+    {
+     "selectType": "DEPENDENT SUBQUERY",
+     "table": "p",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 299268,
+     "filtered": 10.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON prescriptions (visit_id)",
+    "sql": null,
+    "after": {
+     "ms": 0.2,
+     "min_ms": 0.18,
+     "max_ms": 0.33,
+     "reads": 12,
+     "examined": 8,
+     "rows": 3,
+     "result": [
+      3,
+      "7309df4020219e1c",
+      "adf90d23cdc8a4ea"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "v",
+       "accessType": "ref",
+       "possibleKeys": "idx_visits_patient",
+       "key": "idx_visits_patient",
+       "rows": 3,
+       "filtered": 100.0,
+       "extra": null
+      },
+      {
+       "selectType": "DEPENDENT SUBQUERY",
+       "table": "p",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 1,
+       "filtered": 100.0,
+       "extra": "Using index"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON visits (patient_id, fee)",
+    "sql": null,
+    "after": {
+     "ms": 71.8,
+     "min_ms": 68.24,
+     "max_ms": 81.88,
+     "reads": 900013,
+     "examined": 900003,
+     "rows": 3,
+     "result": [
+      3,
+      "7309df4020219e1c",
+      "adf90d23cdc8a4ea"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "v",
+       "accessType": "ref",
+       "possibleKeys": "idx_visits_patient,ix_ref",
+       "key": "idx_visits_patient",
+       "rows": 3,
+       "filtered": 100.0,
+       "extra": null
+      },
+      {
+       "selectType": "DEPENDENT SUBQUERY",
+       "table": "p",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 299268,
+       "filtered": 10.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "child-count-column-2",
+  "kind": "child-count-column",
+  "group": "index",
+  "domain": "shop",
+  "query": "SELECT c.id, c.email, (SELECT SUM(r.helpful) FROM reviews r WHERE r.customer_id = c.id) AS thanks FROM customers c WHERE c.signup_at >= '2026-11-30' AND c.tier = 'vip'",
+  "tables": [
+   {
+    "name": "customers",
+    "generated": {},
+    "estimatedRows": 59786,
+    "columns": {
+     "id": "bigint",
+     "email": "varchar",
+     "name": "varchar",
+     "phone": "varchar",
+     "country": "char",
+     "tier": "varchar",
+     "signup_at": "datetime",
+     "referrer_id": "bigint"
+    },
+    "indexes": [
+     {
+      "table": "customers",
+      "name": "idx_customers_signup",
+      "unique": false,
+      "columns": [
+       "signup_at"
+      ]
+     },
+     {
+      "table": "customers",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "customers",
+      "name": "uq_customers_email",
+      "unique": true,
+      "columns": [
+       "email"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reviews",
+    "generated": {},
+    "estimatedRows": 119053,
+    "columns": {
+     "id": "bigint",
+     "product_id": "bigint",
+     "customer_id": "bigint",
+     "rating": "tinyint",
+     "body": "text",
+     "helpful": "int",
+     "created_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "reviews",
+      "name": "idx_reviews_product",
+      "unique": false,
+      "columns": [
+       "product_id"
+      ]
+     },
+     {
+      "table": "reviews",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "c",
+    "accessType": "range",
+    "possibleKeys": "idx_customers_signup",
+    "key": "idx_customers_signup",
+    "rows": 168,
+    "filtered": 10.0,
+    "extra": "Using index condition; Using where"
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "r",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 119053,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 52.07,
+   "min_ms": 47.75,
+   "max_ms": 55.07,
+   "reads": 480181,
+   "examined": 480168,
+   "rows": 4,
+   "result": [
+    4,
+    "3677c4958aea99b9",
+    "35ca679ffd5f3024"
+   ],
+   "plan": [
+    {
+     "selectType": "PRIMARY",
+     "table": "c",
+     "accessType": "range",
+     "possibleKeys": "idx_customers_signup",
+     "key": "idx_customers_signup",
+     "rows": 168,
+     "filtered": 10.0,
+     "extra": "Using index condition; Using where"
+    },
+    {
+     "selectType": "DEPENDENT SUBQUERY",
+     "table": "r",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 119053,
+     "filtered": 10.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON reviews (customer_id)",
+    "sql": null,
+    "after": {
+     "ms": 0.64,
+     "min_ms": 0.6,
+     "max_ms": 0.98,
+     "reads": 184,
+     "examined": 179,
+     "rows": 4,
+     "result": [
+      4,
+      "3677c4958aea99b9",
+      "35ca679ffd5f3024"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "c",
+       "accessType": "range",
+       "possibleKeys": "idx_customers_signup",
+       "key": "idx_customers_signup",
+       "rows": 168,
+       "filtered": 10.0,
+       "extra": "Using index condition; Using where"
+      },
+      {
+       "selectType": "DEPENDENT SUBQUERY",
+       "table": "r",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 2,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   },
+   {
+    "ddl": "CREATE INDEX ix_ref ON reviews (customer_id, helpful)",
+    "sql": null,
+    "after": {
+     "ms": 0.92,
+     "min_ms": 0.66,
+     "max_ms": 0.97,
+     "reads": 184,
+     "examined": 179,
+     "rows": 4,
+     "result": [
+      4,
+      "3677c4958aea99b9",
+      "35ca679ffd5f3024"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "c",
+       "accessType": "range",
+       "possibleKeys": "idx_customers_signup",
+       "key": "idx_customers_signup",
+       "rows": 168,
+       "filtered": 10.0,
+       "extra": "Using index condition; Using where"
+      },
+      {
+       "selectType": "DEPENDENT SUBQUERY",
+       "table": "r",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 2,
+       "filtered": 100.0,
+       "extra": "Using index"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON customers (tier)",
+    "sql": null,
+    "after": {
+     "ms": 60.97,
+     "min_ms": 45.96,
+     "max_ms": 82.39,
+     "reads": 480181,
+     "examined": 480168,
+     "rows": 4,
+     "result": [
+      4,
+      "3677c4958aea99b9",
+      "35ca679ffd5f3024"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "c",
+       "accessType": "range",
+       "possibleKeys": "idx_customers_signup,ix_ref",
+       "key": "idx_customers_signup",
+       "rows": 168,
+       "filtered": 2.01,
+       "extra": "Using index condition; Using where"
+      },
+      {
+       "selectType": "DEPENDENT SUBQUERY",
+       "table": "r",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 118895,
+       "filtered": 10.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "children-of-parent-1",
+  "kind": "children-of-parent",
+  "group": "index",
+  "domain": "desk",
+  "query": "SELECT id, subject, state FROM tickets WHERE parent_id = 1500",
+  "tables": [
+   {
+    "name": "tickets",
+    "generated": {},
+    "estimatedRows": 199017,
+    "columns": {
+     "id": "bigint",
+     "workspace_id": "bigint",
+     "requester_id": "bigint",
+     "assignee_id": "bigint",
+     "parent_id": "bigint",
+     "subject": "varchar",
+     "state": "varchar",
+     "priority": "tinyint",
+     "opened_at": "datetime",
+     "closed_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "tickets",
+      "name": "idx_tickets_opened",
+      "unique": false,
+      "columns": [
+       "opened_at"
+      ]
+     },
+     {
+      "table": "tickets",
+      "name": "idx_tickets_workspace_state",
+      "unique": false,
+      "columns": [
+       "workspace_id",
+       "state"
+      ]
+     },
+     {
+      "table": "tickets",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 199017,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 27.88,
+   "min_ms": 26.44,
+   "max_ms": 34.87,
+   "reads": 200003,
+   "examined": 200000,
+   "rows": 0,
+   "result": [
+    0,
+    "e3b0c44298fc1c14",
+    "e3b0c44298fc1c14"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "tickets",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 199017,
+     "filtered": 10.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON tickets (parent_id)",
+    "sql": null,
+    "after": {
+     "ms": 0.27,
+     "min_ms": 0.16,
+     "max_ms": 0.28,
+     "reads": 1,
+     "examined": 0,
+     "rows": 0,
+     "result": [
+      0,
+      "e3b0c44298fc1c14",
+      "e3b0c44298fc1c14"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "tickets",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 1,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON tickets (state)",
+    "sql": null,
+    "after": {
+     "ms": 27.42,
+     "min_ms": 25.84,
+     "max_ms": 29.9,
+     "reads": 200003,
+     "examined": 200000,
+     "rows": 0,
+     "result": [
+      0,
+      "e3b0c44298fc1c14",
+      "e3b0c44298fc1c14"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "tickets",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 199017,
+       "filtered": 10.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "children-of-parent-2",
+  "kind": "children-of-parent",
+  "group": "index",
+  "domain": "fleet",
+  "query": "SELECT t.id, t.status, t.remark FROM trips t WHERE t.parent_trip_id IN (SELECT p.id FROM trips p WHERE p.driver_id = 612)",
+  "tables": [
+   {
+    "name": "trips",
+    "generated": {},
+    "estimatedRows": 198382,
+    "columns": {
+     "id": "bigint",
+     "vehicle_id": "bigint",
+     "driver_id": "bigint",
+     "parent_trip_id": "bigint",
+     "started_at": "datetime",
+     "ended_at": "datetime",
+     "distance_km": "decimal",
+     "status": "varchar",
+     "route_code": "varchar",
+     "remark": "varchar"
+    },
+    "indexes": [
+     {
+      "table": "trips",
+      "name": "idx_trips_driver_started",
+      "unique": false,
+      "columns": [
+       "driver_id",
+       "started_at"
+      ]
+     },
+     {
+      "table": "trips",
+      "name": "idx_trips_route",
+      "unique": false,
+      "columns": [
+       "route_code"
+      ]
+     },
+     {
+      "table": "trips",
+      "name": "idx_trips_vehicle",
+      "unique": false,
+      "columns": [
+       "vehicle_id"
+      ]
+     },
+     {
+      "table": "trips",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198382,
+    "filtered": 100.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_trips_driver_started",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 129.46,
+   "min_ms": 122.59,
+   "max_ms": 138.27,
+   "reads": 250039,
+   "examined": 250036,
+   "rows": 12,
+   "result": [
+    12,
+    "a161514babd5fd1e",
+    "0cad804ef826f223"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "t",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 198382,
+     "filtered": 100.0,
+     "extra": "Using where"
+    },
+    {
+     "selectType": "SIMPLE",
+     "table": "p",
+     "accessType": "eq_ref",
+     "possibleKeys": "PRIMARY,idx_trips_driver_started",
+     "key": "PRIMARY",
+     "rows": 1,
+     "filtered": 5.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON trips (parent_trip_id)",
+    "sql": null,
+    "after": {
+     "ms": 0.3,
+     "min_ms": 0.29,
+     "max_ms": 0.37,
+     "reads": 81,
+     "examined": 46,
+     "rows": 12,
+     "result": [
+      12,
+      "a161514babd5fd1e",
+      "d970d0c67c18337e"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "p",
+       "accessType": "ref",
+       "possibleKeys": "PRIMARY,idx_trips_driver_started",
+       "key": "idx_trips_driver_started",
+       "rows": 34,
+       "filtered": 100.0,
+       "extra": "Using index"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "t",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 4,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": false
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON trips (status)",
+    "sql": null,
+    "after": {
+     "ms": 146.54,
+     "min_ms": 134.08,
+     "max_ms": 162.13,
+     "reads": 250039,
+     "examined": 250036,
+     "rows": 12,
+     "result": [
+      12,
+      "a161514babd5fd1e",
+      "0cad804ef826f223"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "t",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 198103,
+       "filtered": 100.0,
+       "extra": "Using where"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "p",
+       "accessType": "eq_ref",
+       "possibleKeys": "PRIMARY,idx_trips_driver_started",
+       "key": "PRIMARY",
+       "rows": 1,
+       "filtered": 5.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "cte-then-join-1",
+  "kind": "cte-then-join",
+  "group": "index",
+  "domain": "desk",
+  "query": "WITH picked AS (SELECT id, subject FROM tickets WHERE workspace_id = 777 AND state = 'open') SELECT picked.id, picked.subject, e.kind, e.created_at FROM picked JOIN ticket_events e ON e.ticket_id = picked.id",
+  "tables": [
+   {
+    "name": "ticket_events",
+    "generated": {},
+    "estimatedRows": 397905,
+    "columns": {
+     "id": "bigint",
+     "ticket_id": "bigint",
+     "actor_id": "bigint",
+     "kind": "varchar",
+     "created_at": "datetime",
+     "payload": "json"
+    },
+    "indexes": [
+     {
+      "table": "ticket_events",
+      "name": "idx_events_actor",
+      "unique": false,
+      "columns": [
+       "actor_id"
+      ]
+     },
+     {
+      "table": "ticket_events",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "tickets",
+    "generated": {},
+    "estimatedRows": 198419,
+    "columns": {
+     "id": "bigint",
+     "workspace_id": "bigint",
+     "requester_id": "bigint",
+     "assignee_id": "bigint",
+     "parent_id": "bigint",
+     "subject": "varchar",
+     "state": "varchar",
+     "priority": "tinyint",
+     "opened_at": "datetime",
+     "closed_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "tickets",
+      "name": "idx_tickets_opened",
+      "unique": false,
+      "columns": [
+       "opened_at"
+      ]
+     },
+     {
+      "table": "tickets",
+      "name": "idx_tickets_workspace_state",
+      "unique": false,
+      "columns": [
+       "workspace_id",
+       "state"
+      ]
+     },
+     {
+      "table": "tickets",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "e",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397905,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 842.42,
+   "min_ms": 779.31,
+   "max_ms": 873.42,
+   "reads": 800000,
+   "examined": 800000,
+   "rows": 27,
+   "result": [
+    27,
+    "7439392d56f6b202",
+    "17673374b51749ae"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "e",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 397905,
+     "filtered": 100.0,
+     "extra": null
+    },
+    {
+     "selectType": "SIMPLE",
+     "table": "tickets",
+     "accessType": "eq_ref",
+     "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+     "key": "PRIMARY",
+     "rows": 1,
+     "filtered": 5.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON ticket_events (ticket_id)",
+    "sql": null,
+    "after": {
+     "ms": 0.44,
+     "min_ms": 0.39,
+     "max_ms": 0.48,
+     "reads": 62,
+     "examined": 44,
+     "rows": 27,
+     "result": [
+      27,
+      "7439392d56f6b202",
+      "fba49f9f1c05b759"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "tickets",
+       "accessType": "ref",
+       "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+       "key": "idx_tickets_workspace_state",
+       "rows": 17,
+       "filtered": 100.0,
+       "extra": null
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "e",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 2,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": false
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON tickets (state)",
+    "sql": null,
+    "after": {
+     "ms": 742.69,
+     "min_ms": 733.8,
+     "max_ms": 749.28,
+     "reads": 800000,
+     "examined": 800000,
+     "rows": 27,
+     "result": [
+      27,
+      "7439392d56f6b202",
+      "17673374b51749ae"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "e",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 395983,
+       "filtered": 100.0,
+       "extra": null
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "tickets",
+       "accessType": "eq_ref",
+       "possibleKeys": "PRIMARY,idx_tickets_workspace_state,ix_ref",
+       "key": "PRIMARY",
+       "rows": 1,
+       "filtered": 5.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "cte-then-join-2",
+  "kind": "cte-then-join",
+  "group": "index",
+  "domain": "shop",
+  "query": "WITH fresh AS (SELECT c.id, c.name FROM customers c WHERE c.signup_at >= '2026-11-29') SELECT f.name, r.rating, r.helpful FROM fresh f INNER JOIN reviews r ON r.customer_id = f.id WHERE r.rating <= 2",
+  "tables": [
+   {
+    "name": "customers",
+    "generated": {},
+    "estimatedRows": 59786,
+    "columns": {
+     "id": "bigint",
+     "email": "varchar",
+     "name": "varchar",
+     "phone": "varchar",
+     "country": "char",
+     "tier": "varchar",
+     "signup_at": "datetime",
+     "referrer_id": "bigint"
+    },
+    "indexes": [
+     {
+      "table": "customers",
+      "name": "idx_customers_signup",
+      "unique": false,
+      "columns": [
+       "signup_at"
+      ]
+     },
+     {
+      "table": "customers",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "customers",
+      "name": "uq_customers_email",
+      "unique": true,
+      "columns": [
+       "email"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reviews",
+    "generated": {},
+    "estimatedRows": 118421,
+    "columns": {
+     "id": "bigint",
+     "product_id": "bigint",
+     "customer_id": "bigint",
+     "rating": "tinyint",
+     "body": "text",
+     "helpful": "int",
+     "created_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "reviews",
+      "name": "idx_reviews_product",
+      "unique": false,
+      "columns": [
+       "product_id"
+      ]
+     },
+     {
+      "table": "reviews",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "r",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118421,
+    "filtered": 33.33,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "c",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_customers_signup",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 81.41,
+   "min_ms": 72.96,
+   "max_ms": 84.55,
+   "reads": 168039,
+   "examined": 168037,
+   "rows": 209,
+   "result": [
+    209,
+    "d345958a4630630d",
+    "8d0621adb42449ce"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "r",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 118421,
+     "filtered": 33.33,
+     "extra": "Using where"
+    },
+    {
+     "selectType": "SIMPLE",
+     "table": "c",
+     "accessType": "eq_ref",
+     "possibleKeys": "PRIMARY,idx_customers_signup",
+     "key": "PRIMARY",
+     "rows": 1,
+     "filtered": 5.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON reviews (customer_id)",
+    "sql": null,
+    "after": {
+     "ms": 2.49,
+     "min_ms": 2.22,
+     "max_ms": 2.83,
+     "reads": 1005,
+     "examined": 750,
+     "rows": 209,
+     "result": [
+      209,
+      "d345958a4630630d",
+      "5e8a46470532229a"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "c",
+       "accessType": "range",
+       "possibleKeys": "PRIMARY,idx_customers_signup",
+       "key": "idx_customers_signup",
+       "rows": 254,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "r",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 2,
+       "filtered": 33.33,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": false
+    }
+   },
+   {
+    "ddl": "CREATE INDEX ix_ref ON reviews (customer_id, rating)",
+    "sql": null,
+    "after": {
+     "ms": 1.93,
+     "min_ms": 1.7,
+     "max_ms": 2.22,
+     "reads": 718,
+     "examined": 463,
+     "rows": 209,
+     "result": [
+      209,
+      "d345958a4630630d",
+      "fa249f6a8d351b12"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "c",
+       "accessType": "range",
+       "possibleKeys": "PRIMARY,idx_customers_signup",
+       "key": "idx_customers_signup",
+       "rows": 254,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "r",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 2,
+       "filtered": 33.33,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": false
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON reviews (rating)",
+    "sql": null,
+    "after": {
+     "ms": 70.86,
+     "min_ms": 62.61,
+     "max_ms": 84.37,
+     "reads": 168039,
+     "examined": 168037,
+     "rows": 209,
+     "result": [
+      209,
+      "d345958a4630630d",
+      "8d0621adb42449ce"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "r",
+       "accessType": "ALL",
+       "possibleKeys": "ix_ref",
+       "key": null,
+       "rows": 119053,
+       "filtered": 50.0,
+       "extra": "Using where"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "c",
+       "accessType": "eq_ref",
+       "possibleKeys": "PRIMARY,idx_customers_signup",
+       "key": "PRIMARY",
+       "rows": 1,
+       "filtered": 5.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "date-in-list-1",
+  "kind": "date-in-list",
+  "group": "rewrite",
+  "domain": "desk",
+  "query": "SELECT id, subject, state FROM tickets WHERE DATE(opened_at) IN ('2026-04-01', '2026-04-15')",
+  "tables": [
+   {
+    "name": "tickets",
+    "generated": {},
+    "estimatedRows": 198884,
+    "columns": {
+     "id": "bigint",
+     "workspace_id": "bigint",
+     "requester_id": "bigint",
+     "assignee_id": "bigint",
+     "parent_id": "bigint",
+     "subject": "varchar",
+     "state": "varchar",
+     "priority": "tinyint",
+     "opened_at": "datetime",
+     "closed_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "tickets",
+      "name": "idx_tickets_opened",
+      "unique": false,
+      "columns": [
+       "opened_at"
+      ]
+     },
+     {
+      "table": "tickets",
+      "name": "idx_tickets_workspace_state",
+      "unique": false,
+      "columns": [
+       "workspace_id",
+       "state"
+      ]
+     },
+     {
+      "table": "tickets",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198884,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 31.06,
+   "min_ms": 27.45,
+   "max_ms": 32.63,
+   "reads": 200003,
+   "examined": 200000,
+   "rows": 1152,
+   "result": [
+    1152,
+    "51b0587baf04405d",
+    "1ad662340cc470f5"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "tickets",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 198884,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": null,
+    "sql": "SELECT id, subject, state FROM tickets WHERE (opened_at >= '2026-04-01' AND opened_at < '2026-04-02') OR (opened_at >= '2026-04-15' AND opened_at < '2026-04-16')",
+    "after": {
+     "ms": 1.4,
+     "min_ms": 1.35,
+     "max_ms": 1.61,
+     "reads": 1154,
+     "examined": 1152,
+     "rows": 1152,
+     "result": [
+      1152,
+      "51b0587baf04405d",
+      "1ad662340cc470f5"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "tickets",
+       "accessType": "range",
+       "possibleKeys": "idx_tickets_opened",
+       "key": "idx_tickets_opened",
+       "rows": 1152,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON tickets (state)",
+    "sql": null,
+    "after": {
+     "ms": 31.64,
+     "min_ms": 31.58,
+     "max_ms": 38.11,
+     "reads": 200003,
+     "examined": 200000,
+     "rows": 1152,
+     "result": [
+      1152,
+      "51b0587baf04405d",
+      "1ad662340cc470f5"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "tickets",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 198486,
+       "filtered": 100.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "date-in-list-2",
+  "kind": "date-in-list",
+  "group": "rewrite",
+  "domain": "clinic",
+  "query": "SELECT v.id, v.fee, v.note FROM visits v WHERE DATE(v.visited_at) IN ('2025-12-24', '2025-12-25', '2025-12-31')",
+  "tables": [
+   {
+    "name": "visits",
+    "generated": {},
+    "estimatedRows": 246840,
+    "columns": {
+     "id": "bigint",
+     "patient_id": "bigint",
+     "doctor_id": "bigint",
+     "dept": "varchar",
+     "visited_at": "datetime",
+     "fee": "decimal",
+     "outcome": "varchar",
+     "referred_from": "bigint",
+     "note": "varchar"
+    },
+    "indexes": [
+     {
+      "table": "visits",
+      "name": "idx_visits_doctor",
+      "unique": false,
+      "columns": [
+       "doctor_id"
+      ]
+     },
+     {
+      "table": "visits",
+      "name": "idx_visits_patient",
+      "unique": false,
+      "columns": [
+       "patient_id"
+      ]
+     },
+     {
+      "table": "visits",
+      "name": "idx_visits_visited_doctor",
+      "unique": false,
+      "columns": [
+       "visited_at",
+       "doctor_id"
+      ]
+     },
+     {
+      "table": "visits",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 246840,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 34.7,
+   "min_ms": 33.77,
+   "max_ms": 48.36,
+   "reads": 250003,
+   "examined": 250000,
+   "rows": 1080,
+   "result": [
+    1080,
+    "ebd2ed5b142f96f9",
+    "2e79fbc10b9c4404"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "v",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 246840,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": null,
+    "sql": "SELECT v.id, v.fee, v.note FROM visits v WHERE (v.visited_at >= '2025-12-24' AND v.visited_at < '2025-12-26') OR (v.visited_at >= '2025-12-31' AND v.visited_at < '2026-01-01')",
+    "after": {
+     "ms": 1.38,
+     "min_ms": 1.32,
+     "max_ms": 1.52,
+     "reads": 1082,
+     "examined": 1080,
+     "rows": 1080,
+     "result": [
+      1080,
+      "ebd2ed5b142f96f9",
+      "2e79fbc10b9c4404"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "v",
+       "accessType": "range",
+       "possibleKeys": "idx_visits_visited_doctor",
+       "key": "idx_visits_visited_doctor",
+       "rows": 1080,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON visits (fee)",
+    "sql": null,
+    "after": {
+     "ms": 35.44,
+     "min_ms": 32.9,
+     "max_ms": 45.08,
+     "reads": 250003,
+     "examined": 250000,
+     "rows": 1080,
+     "result": [
+      1080,
+      "ebd2ed5b142f96f9",
+      "2e79fbc10b9c4404"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "v",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 246235,
+       "filtered": 100.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "equals-overall-max-1",
+  "kind": "equals-overall-max",
+  "group": "index",
+  "domain": "fleet",
+  "query": "SELECT id, vehicle_id, cost, note FROM service_logs WHERE cost = (SELECT MAX(cost) FROM service_logs)",
+  "tables": [
+   {
+    "name": "service_logs",
+    "generated": {},
+    "estimatedRows": 98341,
+    "columns": {
+     "id": "bigint",
+     "vehicle_id": "bigint",
+     "kind": "varchar",
+     "cost": "decimal",
+     "serviced_on": "date",
+     "next_due_on": "date",
+     "note": "text"
+    },
+    "indexes": [
+     {
+      "table": "service_logs",
+      "name": "idx_service_due",
+      "unique": false,
+      "columns": [
+       "next_due_on"
+      ]
+     },
+     {
+      "table": "service_logs",
+      "name": "idx_service_kind",
+      "unique": false,
+      "columns": [
+       "kind"
+      ]
+     },
+     {
+      "table": "service_logs",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "service_logs",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98341,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "service_logs",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98341,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ],
+  "before": {
+   "ms": 38.6,
+   "min_ms": 37.42,
+   "max_ms": 43.11,
+   "reads": 200006,
+   "examined": 200000,
+   "rows": 2,
+   "result": [
+    2,
+    "491d9f3b530290c5",
+    "843975be29532451"
+   ],
+   "plan": [
+    {
+     "selectType": "PRIMARY",
+     "table": "service_logs",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 98341,
+     "filtered": 10.0,
+     "extra": "Using where"
+    },
+    {
+     "selectType": "SUBQUERY",
+     "table": "service_logs",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 98341,
+     "filtered": 100.0,
+     "extra": null
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON service_logs (cost)",
+    "sql": null,
+    "after": {
+     "ms": 0.19,
+     "min_ms": 0.14,
+     "max_ms": 0.22,
+     "reads": 5,
+     "examined": 3,
+     "rows": 2,
+     "result": [
+      2,
+      "491d9f3b530290c5",
+      "843975be29532451"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "service_logs",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 2,
+       "filtered": 100.0,
+       "extra": null
+      },
+      {
+       "selectType": "SUBQUERY",
+       "table": null,
+       "accessType": null,
+       "possibleKeys": null,
+       "key": null,
+       "rows": null,
+       "filtered": null,
+       "extra": "Select tables optimized away"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON service_logs (vehicle_id)",
+    "sql": null,
+    "after": {
+     "ms": 41.76,
+     "min_ms": 36.34,
+     "max_ms": 45.17,
+     "reads": 200006,
+     "examined": 200000,
+     "rows": 2,
+     "result": [
+      2,
+      "491d9f3b530290c5",
+      "843975be29532451"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "service_logs",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 98426,
+       "filtered": 10.0,
+       "extra": "Using where"
+      },
+      {
+       "selectType": "SUBQUERY",
+       "table": "service_logs",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 98426,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "equals-overall-max-2",
+  "kind": "equals-overall-max",
+  "group": "index",
+  "domain": "clinic",
+  "query": "SELECT l.id, l.chart_no, l.value FROM lab_results l WHERE l.value = (SELECT MIN(m.value) FROM lab_results m)",
+  "tables": [
+   {
+    "name": "lab_results",
+    "generated": {},
+    "estimatedRows": 248589,
+    "columns": {
+     "id": "bigint",
+     "chart_no": "varchar",
+     "staff_no": "bigint",
+     "test_code": "varchar",
+     "value": "decimal",
+     "flagged": "tinyint",
+     "taken_at": "datetime",
+     "raw": "json"
+    },
+    "indexes": [
+     {
+      "table": "lab_results",
+      "name": "idx_labs_taken",
+      "unique": false,
+      "columns": [
+       "taken_at"
+      ]
+     },
+     {
+      "table": "lab_results",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248589,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "m",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248589,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ],
+  "before": {
+   "ms": 70.86,
+   "min_ms": 59.08,
+   "max_ms": 87.04,
+   "reads": 500006,
+   "examined": 500000,
+   "rows": 2,
+   "result": [
+    2,
+    "7c0153a70d425b9d",
+    "7c0153a70d425b9d"
+   ],
+   "plan": [
+    {
+     "selectType": "PRIMARY",
+     "table": "l",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 248589,
+     "filtered": 10.0,
+     "extra": "Using where"
+    },
+    {
+     "selectType": "SUBQUERY",
+     "table": "m",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 248589,
+     "filtered": 100.0,
+     "extra": null
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON lab_results (value)",
+    "sql": null,
+    "after": {
+     "ms": 0.18,
+     "min_ms": 0.17,
+     "max_ms": 0.34,
+     "reads": 5,
+     "examined": 3,
+     "rows": 2,
+     "result": [
+      2,
+      "7c0153a70d425b9d",
+      "7c0153a70d425b9d"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "l",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 2,
+       "filtered": 100.0,
+       "extra": null
+      },
+      {
+       "selectType": "SUBQUERY",
+       "table": null,
+       "accessType": null,
+       "possibleKeys": null,
+       "key": null,
+       "rows": null,
+       "filtered": null,
+       "extra": "Select tables optimized away"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON lab_results (chart_no, test_code)",
+    "sql": null,
+    "after": {
+     "ms": 56.68,
+     "min_ms": 52.85,
+     "max_ms": 60.66,
+     "reads": 500006,
+     "examined": 500000,
+     "rows": 2,
+     "result": [
+      2,
+      "7c0153a70d425b9d",
+      "7c0153a70d425b9d"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "l",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 248923,
+       "filtered": 10.0,
+       "extra": "Using where"
+      },
+      {
+       "selectType": "SUBQUERY",
+       "table": "m",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 248923,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "fast-unique-join-1",
+  "kind": "fast-unique-join",
+  "group": "none",
+  "domain": "shop",
+  "query": "SELECT o.order_no, o.total, c.name FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.order_no = '612345'",
+  "tables": [
+   {
+    "name": "customers",
+    "generated": {},
+    "estimatedRows": 59916,
+    "columns": {
+     "id": "bigint",
+     "email": "varchar",
+     "name": "varchar",
+     "phone": "varchar",
+     "country": "char",
+     "tier": "varchar",
+     "signup_at": "datetime",
+     "referrer_id": "bigint"
+    },
+    "indexes": [
+     {
+      "table": "customers",
+      "name": "idx_customers_signup",
+      "unique": false,
+      "columns": [
+       "signup_at"
+      ]
+     },
+     {
+      "table": "customers",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "customers",
+      "name": "uq_customers_email",
+      "unique": true,
+      "columns": [
+       "email"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "orders",
+    "generated": {},
+    "estimatedRows": 198329,
+    "columns": {
+     "id": "bigint",
+     "order_no": "varchar",
+     "customer_id": "bigint",
+     "status": "varchar",
+     "total": "decimal",
+     "coupon_code": "varchar",
+     "memo": "varchar",
+     "created_at": "datetime",
+     "shipped_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "orders",
+      "name": "idx_orders_created",
+      "unique": false,
+      "columns": [
+       "created_at"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "idx_orders_customer",
+      "unique": false,
+      "columns": [
+       "customer_id"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "uq_orders_no",
+      "unique": true,
+      "columns": [
+       "order_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "o",
+    "accessType": "const",
+    "possibleKeys": "uq_orders_no,idx_orders_customer",
+    "key": "uq_orders_no",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "c",
+    "accessType": "const",
+    "possibleKeys": "PRIMARY",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ],
+  "before": {
+   "ms": 0.14,
+   "min_ms": 0.13,
+   "max_ms": 0.15,
+   "reads": 2,
+   "examined": 1,
+   "rows": 1,
+   "result": [
+    1,
+    "35f2bcdbf5c72046",
+    "35f2bcdbf5c72046"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "o",
+     "accessType": "const",
+     "possibleKeys": "uq_orders_no,idx_orders_customer",
+     "key": "uq_orders_no",
+     "rows": 1,
+     "filtered": 100.0,
+     "extra": null
+    },
+    {
+     "selectType": "SIMPLE",
+     "table": "c",
+     "accessType": "const",
+     "possibleKeys": "PRIMARY",
+     "key": "PRIMARY",
+     "rows": 1,
+     "filtered": 100.0,
+     "extra": null
+    }
+   ]
+  },
+  "good": [],
+  "bad": []
+ },
+ {
+  "id": "fast-unique-join-2",
+  "kind": "fast-unique-join",
+  "group": "none",
+  "domain": "desk",
+  "query": "SELECT i.invoice_no, i.amount, w.slug, w.plan FROM invoices i INNER JOIN workspaces w ON w.id = i.workspace_id WHERE i.invoice_no = 'INV00054321'",
+  "tables": [
+   {
+    "name": "invoices",
+    "generated": {},
+    "estimatedRows": 119028,
+    "columns": {
+     "id": "bigint",
+     "workspace_id": "bigint",
+     "invoice_no": "varchar",
+     "amount": "decimal",
+     "issued_on": "date",
+     "paid_at": "datetime",
+     "status": "varchar",
+     "memo": "varchar"
+    },
+    "indexes": [
+     {
+      "table": "invoices",
+      "name": "idx_invoices_issued",
+      "unique": false,
+      "columns": [
+       "issued_on"
+      ]
+     },
+     {
+      "table": "invoices",
+      "name": "idx_invoices_workspace_issued",
+      "unique": false,
+      "columns": [
+       "workspace_id",
+       "issued_on"
+      ]
+     },
+     {
+      "table": "invoices",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "invoices",
+      "name": "uq_invoices_no",
+      "unique": true,
+      "columns": [
+       "invoice_no"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "workspaces",
+    "generated": {},
+    "estimatedRows": 2000,
+    "columns": {
+     "id": "bigint",
+     "slug": "varchar",
+     "plan": "varchar",
+     "created_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "workspaces",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "workspaces",
+      "name": "uq_workspaces_slug",
+      "unique": true,
+      "columns": [
+       "slug"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "i",
+    "accessType": "const",
+    "possibleKeys": "uq_invoices_no,idx_invoices_workspace_issued",
+    "key": "uq_invoices_no",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "w",
+    "accessType": "const",
+    "possibleKeys": "PRIMARY",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ],
+  "before": {
+   "ms": 0.16,
+   "min_ms": 0.14,
+   "max_ms": 0.19,
+   "reads": 2,
+   "examined": 1,
+   "rows": 1,
+   "result": [
+    1,
+    "6c96aeb6deb12805",
+    "6c96aeb6deb12805"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "i",
+     "accessType": "const",
+     "possibleKeys": "uq_invoices_no,idx_invoices_workspace_issued",
+     "key": "uq_invoices_no",
+     "rows": 1,
+     "filtered": 100.0,
+     "extra": null
+    },
+    {
+     "selectType": "SIMPLE",
+     "table": "w",
+     "accessType": "const",
+     "possibleKeys": "PRIMARY",
+     "key": "PRIMARY",
+     "rows": 1,
+     "filtered": 100.0,
+     "extra": null
+    }
+   ]
+  },
+  "good": [],
+  "bad": []
+ },
+ {
+  "id": "find-in-set-1",
+  "kind": "find-in-set",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT id, order_no, total FROM orders WHERE FIND_IN_SET(customer_id, '120,4501,33210')",
+  "tables": [
+   {
+    "name": "orders",
+    "generated": {},
+    "estimatedRows": 198414,
+    "columns": {
+     "id": "bigint",
+     "order_no": "varchar",
+     "customer_id": "bigint",
+     "status": "varchar",
+     "total": "decimal",
+     "coupon_code": "varchar",
+     "memo": "varchar",
+     "created_at": "datetime",
+     "shipped_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "orders",
+      "name": "idx_orders_created",
+      "unique": false,
+      "columns": [
+       "created_at"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "idx_orders_customer",
+      "unique": false,
+      "columns": [
+       "customer_id"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "uq_orders_no",
+      "unique": true,
+      "columns": [
+       "order_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198414,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 38.72,
+   "min_ms": 35.21,
+   "max_ms": 53.96,
+   "reads": 200003,
+   "examined": 200000,
+   "rows": 10,
+   "result": [
+    10,
+    "f70bde9d3f7fb60e",
+    "cf16a304b7a8b330"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "orders",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 198414,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": null,
+    "sql": "SELECT id, order_no, total FROM orders WHERE customer_id IN (120, 4501, 33210)",
+    "after": {
+     "ms": 0.21,
+     "min_ms": 0.17,
+     "max_ms": 0.25,
+     "reads": 13,
+     "examined": 10,
+     "rows": 10,
+     "result": [
+      10,
+      "f70bde9d3f7fb60e",
+      "41e2177d73528491"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "orders",
+       "accessType": "range",
+       "possibleKeys": "idx_orders_customer",
+       "key": "idx_orders_customer",
+       "rows": 10,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": false
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON orders (total)",
+    "sql": null,
+    "after": {
+     "ms": 41.31,
+     "min_ms": 38.91,
+     "max_ms": 47.72,
+     "reads": 200003,
+     "examined": 200000,
+     "rows": 10,
+     "result": [
+      10,
+      "f70bde9d3f7fb60e",
+      "cf16a304b7a8b330"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "orders",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 198329,
+       "filtered": 100.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "find-in-set-2",
+  "kind": "find-in-set",
+  "group": "rewrite",
+  "domain": "clinic",
+  "query": "SELECT v.id, v.visited_at, v.fee FROM visits v WHERE FIND_IN_SET(v.patient_id, '9,1010,20202') > 0",
+  "tables": [
+   {
+    "name": "visits",
+    "generated": {},
+    "estimatedRows": 246235,
+    "columns": {
+     "id": "bigint",
+     "patient_id": "bigint",
+     "doctor_id": "bigint",
+     "dept": "varchar",
+     "visited_at": "datetime",
+     "fee": "decimal",
+     "outcome": "varchar",
+     "referred_from": "bigint",
+     "note": "varchar"
+    },
+    "indexes": [
+     {
+      "table": "visits",
+      "name": "idx_visits_doctor",
+      "unique": false,
+      "columns": [
+       "doctor_id"
+      ]
+     },
+     {
+      "table": "visits",
+      "name": "idx_visits_patient",
+      "unique": false,
+      "columns": [
+       "patient_id"
+      ]
+     },
+     {
+      "table": "visits",
+      "name": "idx_visits_visited_doctor",
+      "unique": false,
+      "columns": [
+       "visited_at",
+       "doctor_id"
+      ]
+     },
+     {
+      "table": "visits",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 246235,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 47.26,
+   "min_ms": 43.87,
+   "max_ms": 49.37,
+   "reads": 250003,
+   "examined": 250000,
+   "rows": 14,
+   "result": [
+    14,
+    "81a9f9248abda535",
+    "2d8c9518e54352b3"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "v",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 246235,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": null,
+    "sql": "SELECT v.id, v.visited_at, v.fee FROM visits v WHERE v.patient_id IN (9, 1010, 20202)",
+    "after": {
+     "ms": 0.18,
+     "min_ms": 0.17,
+     "max_ms": 0.22,
+     "reads": 17,
+     "examined": 14,
+     "rows": 14,
+     "result": [
+      14,
+      "81a9f9248abda535",
+      "469ae39e4f4c1254"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "v",
+       "accessType": "range",
+       "possibleKeys": "idx_visits_patient",
+       "key": "idx_visits_patient",
+       "rows": 14,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": false
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON visits (fee)",
+    "sql": null,
+    "after": {
+     "ms": 51.73,
+     "min_ms": 47.71,
+     "max_ms": 57.85,
+     "reads": 250003,
+     "examined": 250000,
+     "rows": 14,
+     "result": [
+      14,
+      "81a9f9248abda535",
+      "2d8c9518e54352b3"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "v",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 247142,
+       "filtered": 100.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "first-rows-no-order-1",
+  "kind": "first-rows-no-order",
+  "group": "none",
+  "domain": "fleet",
+  "query": "SELECT id, vehicle_id, note FROM service_logs LIMIT 100",
+  "tables": [
+   {
+    "name": "service_logs",
+    "generated": {},
+    "estimatedRows": 98426,
+    "columns": {
+     "id": "bigint",
+     "vehicle_id": "bigint",
+     "kind": "varchar",
+     "cost": "decimal",
+     "serviced_on": "date",
+     "next_due_on": "date",
+     "note": "text"
+    },
+    "indexes": [
+     {
+      "table": "service_logs",
+      "name": "idx_service_due",
+      "unique": false,
+      "columns": [
+       "next_due_on"
+      ]
+     },
+     {
+      "table": "service_logs",
+      "name": "idx_service_kind",
+      "unique": false,
+      "columns": [
+       "kind"
+      ]
+     },
+     {
+      "table": "service_logs",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "service_logs",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98426,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ],
+  "before": {
+   "ms": 0.16,
+   "min_ms": 0.13,
+   "max_ms": 0.27,
+   "reads": 102,
+   "examined": 100,
+   "rows": 100,
+   "result": [
+    100,
+    "4f64c28f6bc851bb",
+    "d0821aba25af4863"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "service_logs",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 98426,
+     "filtered": 100.0,
+     "extra": null
+    }
+   ]
+  },
+  "good": [],
+  "bad": []
+ },
+ {
+  "id": "first-rows-no-order-2",
+  "kind": "first-rows-no-order",
+  "group": "none",
+  "domain": "clinic",
+  "query": "SELECT v.id, v.patient_id, v.note FROM visits v LIMIT 500",
+  "tables": [
+   {
+    "name": "visits",
+    "generated": {},
+    "estimatedRows": 246688,
+    "columns": {
+     "id": "bigint",
+     "patient_id": "bigint",
+     "doctor_id": "bigint",
+     "dept": "varchar",
+     "visited_at": "datetime",
+     "fee": "decimal",
+     "outcome": "varchar",
+     "referred_from": "bigint",
+     "note": "varchar"
+    },
+    "indexes": [
+     {
+      "table": "visits",
+      "name": "idx_visits_doctor",
+      "unique": false,
+      "columns": [
+       "doctor_id"
+      ]
+     },
+     {
+      "table": "visits",
+      "name": "idx_visits_patient",
+      "unique": false,
+      "columns": [
+       "patient_id"
+      ]
+     },
+     {
+      "table": "visits",
+      "name": "idx_visits_visited_doctor",
+      "unique": false,
+      "columns": [
+       "visited_at",
+       "doctor_id"
+      ]
+     },
+     {
+      "table": "visits",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 246688,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ],
+  "before": {
+   "ms": 0.26,
+   "min_ms": 0.21,
+   "max_ms": 0.34,
+   "reads": 502,
+   "examined": 500,
+   "rows": 500,
+   "result": [
+    500,
+    "93684e584e21232b",
+    "a54420548af5df28"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "v",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 246688,
+     "filtered": 100.0,
+     "extra": null
+    }
+   ]
+  },
+  "good": [],
+  "bad": []
+ },
+ {
+  "id": "global-row-number-1",
+  "kind": "global-row-number",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT x.id, x.order_no, x.created_at FROM (SELECT o.id, o.order_no, o.created_at, ROW_NUMBER() OVER (ORDER BY o.created_at DESC) AS rn FROM orders o) x WHERE x.rn <= 10 ORDER BY x.created_at DESC",
+  "tables": [
+   {
+    "name": "orders",
+    "generated": {},
+    "estimatedRows": 198500,
+    "columns": {
+     "id": "bigint",
+     "order_no": "varchar",
+     "customer_id": "bigint",
+     "status": "varchar",
+     "total": "decimal",
+     "coupon_code": "varchar",
+     "memo": "varchar",
+     "created_at": "datetime",
+     "shipped_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "orders",
+      "name": "idx_orders_created",
+      "unique": false,
+      "columns": [
+       "created_at"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "idx_orders_customer",
+      "unique": false,
+      "columns": [
+       "customer_id"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "uq_orders_no",
+      "unique": true,
+      "columns": [
+       "order_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198500,
+    "filtered": 33.33,
+    "extra": "Using where; Using filesort"
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "o",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198500,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ],
+  "before": {
+   "ms": 153.05,
+   "min_ms": 146.71,
+   "max_ms": 156.49,
+   "reads": 527778,
+   "examined": 200010,
+   "rows": 10,
+   "result": [
+    10,
+    "7133106d71dfbf79",
+    "fab7621677d5201a"
+   ],
+   "plan": [
+    {
+     "selectType": "PRIMARY",
+     "table": "<derived2>",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 198500,
+     "filtered": 33.33,
+     "extra": "Using where; Using filesort"
+    },
+    {
+     "selectType": "DERIVED",
+     "table": "o",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 198500,
+     "filtered": 100.0,
+     "extra": "Using filesort"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": null,
+    "sql": "SELECT o.id, o.order_no, o.created_at FROM orders o ORDER BY o.created_at DESC LIMIT 10",
+    "after": {
+     "ms": 0.13,
+     "min_ms": 0.12,
+     "max_ms": 0.15,
+     "reads": 11,
+     "examined": 10,
+     "rows": 10,
+     "result": [
+      10,
+      "7133106d71dfbf79",
+      "fab7621677d5201a"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "o",
+       "accessType": "index",
+       "possibleKeys": null,
+       "key": "idx_orders_created",
+       "rows": 10,
+       "filtered": 100.0,
+       "extra": "Backward index scan"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON orders (order_no)",
+    "sql": null,
+    "after": {
+     "ms": 151.0,
+     "min_ms": 149.15,
+     "max_ms": 158.13,
+     "reads": 527778,
+     "examined": 200010,
+     "rows": 10,
+     "result": [
+      10,
+      "7133106d71dfbf79",
+      "fab7621677d5201a"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "<derived2>",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 198756,
+       "filtered": 33.33,
+       "extra": "Using where; Using filesort"
+      },
+      {
+       "selectType": "DERIVED",
+       "table": "o",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 198756,
+       "filtered": 100.0,
+       "extra": "Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "global-row-number-2",
+  "kind": "global-row-number",
+  "group": "rewrite",
+  "domain": "clinic",
+  "query": "SELECT z.id, z.test_code, z.value FROM (SELECT id, test_code, value, taken_at, ROW_NUMBER() OVER (ORDER BY taken_at DESC, id DESC) AS pos FROM lab_results) z WHERE z.pos <= 25",
+  "tables": [
+   {
+    "name": "lab_results",
+    "generated": {},
+    "estimatedRows": 248672,
+    "columns": {
+     "id": "bigint",
+     "chart_no": "varchar",
+     "staff_no": "bigint",
+     "test_code": "varchar",
+     "value": "decimal",
+     "flagged": "tinyint",
+     "taken_at": "datetime",
+     "raw": "json"
+    },
+    "indexes": [
+     {
+      "table": "lab_results",
+      "name": "idx_labs_taken",
+      "unique": false,
+      "columns": [
+       "taken_at"
+      ]
+     },
+     {
+      "table": "lab_results",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248672,
+    "filtered": 33.33,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "lab_results",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248672,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ],
+  "before": {
+   "ms": 221.15,
+   "min_ms": 205.71,
+   "max_ms": 243.73,
+   "reads": 612617,
+   "examined": 250000,
+   "rows": 25,
+   "result": [
+    25,
+    "b7ec02fc4e173855",
+    "aa65094a14167673"
+   ],
+   "plan": [
+    {
+     "selectType": "PRIMARY",
+     "table": "<derived2>",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 248672,
+     "filtered": 33.33,
+     "extra": "Using where"
+    },
+    {
+     "selectType": "DERIVED",
+     "table": "lab_results",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 248672,
+     "filtered": 100.0,
+     "extra": "Using filesort"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": null,
+    "sql": "SELECT id, test_code, value FROM lab_results ORDER BY taken_at DESC, id DESC LIMIT 25",
+    "after": {
+     "ms": 0.14,
+     "min_ms": 0.12,
+     "max_ms": 0.24,
+     "reads": 26,
+     "examined": 25,
+     "rows": 25,
+     "result": [
+      25,
+      "b7ec02fc4e173855",
+      "aa65094a14167673"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "lab_results",
+       "accessType": "index",
+       "possibleKeys": null,
+       "key": "idx_labs_taken",
+       "rows": 25,
+       "filtered": 100.0,
+       "extra": "Backward index scan"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON lab_results (value)",
+    "sql": null,
+    "after": {
+     "ms": 208.24,
+     "min_ms": 204.65,
+     "max_ms": 230.67,
+     "reads": 612617,
+     "examined": 250000,
+     "rows": 25,
+     "result": [
+      25,
+      "b7ec02fc4e173855",
+      "aa65094a14167673"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "<derived2>",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 248086,
+       "filtered": 33.33,
+       "extra": "Using where"
+      },
+      {
+       "selectType": "DERIVED",
+       "table": "lab_results",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 248086,
+       "filtered": 100.0,
+       "extra": "Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "group-concat-list-1",
+  "kind": "group-concat-list",
+  "group": "index",
+  "domain": "desk",
+  "query": "SELECT ticket_id, GROUP_CONCAT(kind ORDER BY created_at) AS trail FROM ticket_events WHERE ticket_id IN (15, 300, 4501) GROUP BY ticket_id",
+  "tables": [
+   {
+    "name": "ticket_events",
+    "generated": {},
+    "estimatedRows": 395983,
+    "columns": {
+     "id": "bigint",
+     "ticket_id": "bigint",
+     "actor_id": "bigint",
+     "kind": "varchar",
+     "created_at": "datetime",
+     "payload": "json"
+    },
+    "indexes": [
+     {
+      "table": "ticket_events",
+      "name": "idx_events_actor",
+      "unique": false,
+      "columns": [
+       "actor_id"
+      ]
+     },
+     {
+      "table": "ticket_events",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "ticket_events",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 395983,
+    "filtered": 30.0,
+    "extra": "Using where; Using filesort"
+   }
+  ],
+  "before": {
+   "ms": 43.86,
+   "min_ms": 43.53,
+   "max_ms": 54.94,
+   "reads": 400003,
+   "examined": 400001,
+   "rows": 1,
+   "result": [
+    1,
+    "5012b2231872679d",
+    "5012b2231872679d"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "ticket_events",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 395983,
+     "filtered": 30.0,
+     "extra": "Using where; Using filesort"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON ticket_events (ticket_id)",
+    "sql": null,
+    "after": {
+     "ms": 0.16,
+     "min_ms": 0.14,
+     "max_ms": 0.19,
+     "reads": 4,
+     "examined": 1,
+     "rows": 1,
+     "result": [
+      1,
+      "5012b2231872679d",
+      "5012b2231872679d"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "ticket_events",
+       "accessType": "range",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 3,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON ticket_events (kind)",
+    "sql": null,
+    "after": {
+     "ms": 44.76,
+     "min_ms": 43.22,
+     "max_ms": 54.95,
+     "reads": 400003,
+     "examined": 400001,
+     "rows": 1,
+     "result": [
+      1,
+      "5012b2231872679d",
+      "5012b2231872679d"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "ticket_events",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 397393,
+       "filtered": 30.0,
+       "extra": "Using where; Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "group-concat-list-2",
+  "kind": "group-concat-list",
+  "group": "index",
+  "domain": "shop",
+  "query": "SELECT i.product_id, GROUP_CONCAT(DISTINCT i.qty) AS sizes, SUM(i.qty) AS total FROM order_items i WHERE i.product_id BETWEEN 700 AND 705 GROUP BY i.product_id",
+  "tables": [
+   {
+    "name": "order_items",
+    "generated": {},
+    "estimatedRows": 398958,
+    "columns": {
+     "id": "bigint",
+     "order_id": "bigint",
+     "product_id": "bigint",
+     "qty": "int",
+     "unit_price": "decimal"
+    },
+    "indexes": [
+     {
+      "table": "order_items",
+      "name": "idx_items_order",
+      "unique": false,
+      "columns": [
+       "order_id"
+      ]
+     },
+     {
+      "table": "order_items",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "i",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 398958,
+    "filtered": 11.11,
+    "extra": "Using where; Using filesort"
+   }
+  ],
+  "before": {
+   "ms": 34.88,
+   "min_ms": 31.59,
+   "max_ms": 39.64,
+   "reads": 400003,
+   "examined": 400053,
+   "rows": 6,
+   "result": [
+    6,
+    "5ee263f603d73d8a",
+    "851a5d328c090ecd"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "i",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 398958,
+     "filtered": 11.11,
+     "extra": "Using where; Using filesort"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON order_items (product_id)",
+    "sql": null,
+    "after": {
+     "ms": 0.34,
+     "min_ms": 0.32,
+     "max_ms": 0.37,
+     "reads": 54,
+     "examined": 53,
+     "rows": 6,
+     "result": [
+      6,
+      "5ee263f603d73d8a",
+      "851a5d328c090ecd"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "i",
+       "accessType": "range",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 53,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   },
+   {
+    "ddl": "CREATE INDEX ix_ref ON order_items (product_id, qty)",
+    "sql": null,
+    "after": {
+     "ms": 0.19,
+     "min_ms": 0.18,
+     "max_ms": 0.23,
+     "reads": 54,
+     "examined": 53,
+     "rows": 6,
+     "result": [
+      6,
+      "5ee263f603d73d8a",
+      "851a5d328c090ecd"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "i",
+       "accessType": "range",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 53,
+       "filtered": 100.0,
+       "extra": "Using where; Using index"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON order_items (qty)",
+    "sql": null,
+    "after": {
+     "ms": 35.82,
+     "min_ms": 34.55,
+     "max_ms": 44.1,
+     "reads": 400003,
+     "examined": 400053,
+     "rows": 6,
+     "result": [
+      6,
+      "5ee263f603d73d8a",
+      "851a5d328c090ecd"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "i",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 398958,
+       "filtered": 11.11,
+       "extra": "Using where; Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "group-with-rollup-1",
+  "kind": "group-with-rollup",
+  "group": "index",
+  "domain": "fleet",
+  "query": "SELECT event_type, COUNT(*) AS n FROM pings GROUP BY event_type WITH ROLLUP",
+  "tables": [
+   {
+    "name": "pings",
+    "generated": {
+     "firmware": "json_unquote(json_extract(`meta`,_utf8mb4\\'$.fw\\'))"
+    },
+    "estimatedRows": 397632,
+    "columns": {
+     "id": "bigint",
+     "vehicle_id": "bigint",
+     "recorded_at": "datetime",
+     "speed": "smallint",
+     "fuel_pct": "tinyint",
+     "event_type": "varchar",
+     "meta": "json",
+     "firmware": "varchar"
+    },
+    "indexes": [
+     {
+      "table": "pings",
+      "name": "idx_pings_recorded",
+      "unique": false,
+      "columns": [
+       "recorded_at"
+      ]
+     },
+     {
+      "table": "pings",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397632,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ],
+  "before": {
+   "ms": 130.81,
+   "min_ms": 121.75,
+   "max_ms": 134.76,
+   "reads": 400003,
+   "examined": 800000,
+   "rows": 5,
+   "result": [
+    5,
+    "79b8b80e31a74b59",
+    "d34a65bd7e21de6b"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "pings",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 397632,
+     "filtered": 100.0,
+     "extra": "Using filesort"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON pings (event_type)",
+    "sql": null,
+    "after": {
+     "ms": 42.37,
+     "min_ms": 41.22,
+     "max_ms": 56.87,
+     "reads": 400002,
+     "examined": 400000,
+     "rows": 5,
+     "result": [
+      5,
+      "79b8b80e31a74b59",
+      "d34a65bd7e21de6b"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "pings",
+       "accessType": "index",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 397632,
+       "filtered": 100.0,
+       "extra": "Using index"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON pings (speed)",
+    "sql": null,
+    "after": {
+     "ms": 123.96,
+     "min_ms": 120.3,
+     "max_ms": 128.97,
+     "reads": 400003,
+     "examined": 800000,
+     "rows": 5,
+     "result": [
+      5,
+      "79b8b80e31a74b59",
+      "d34a65bd7e21de6b"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "pings",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 397632,
+       "filtered": 100.0,
+       "extra": "Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "group-with-rollup-2",
+  "kind": "group-with-rollup",
+  "group": "index",
+  "domain": "desk",
+  "query": "SELECT i.status, SUM(i.amount) AS billed FROM invoices i GROUP BY i.status WITH ROLLUP",
+  "tables": [
+   {
+    "name": "invoices",
+    "generated": {},
+    "estimatedRows": 119028,
+    "columns": {
+     "id": "bigint",
+     "workspace_id": "bigint",
+     "invoice_no": "varchar",
+     "amount": "decimal",
+     "issued_on": "date",
+     "paid_at": "datetime",
+     "status": "varchar",
+     "memo": "varchar"
+    },
+    "indexes": [
+     {
+      "table": "invoices",
+      "name": "idx_invoices_issued",
+      "unique": false,
+      "columns": [
+       "issued_on"
+      ]
+     },
+     {
+      "table": "invoices",
+      "name": "idx_invoices_workspace_issued",
+      "unique": false,
+      "columns": [
+       "workspace_id",
+       "issued_on"
+      ]
+     },
+     {
+      "table": "invoices",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "invoices",
+      "name": "uq_invoices_no",
+      "unique": true,
+      "columns": [
+       "invoice_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "i",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 119028,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ],
+  "before": {
+   "ms": 49.55,
+   "min_ms": 47.81,
+   "max_ms": 54.22,
+   "reads": 120003,
+   "examined": 240000,
+   "rows": 4,
+   "result": [
+    4,
+    "375913a18c7d2bcb",
+    "1bb3bc9d06d19b28"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "i",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 119028,
+     "filtered": 100.0,
+     "extra": "Using filesort"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON invoices (status, amount)",
+    "sql": null,
+    "after": {
+     "ms": 22.12,
+     "min_ms": 20.28,
+     "max_ms": 25.44,
+     "reads": 120002,
+     "examined": 120000,
+     "rows": 4,
+     "result": [
+      4,
+      "375913a18c7d2bcb",
+      "1bb3bc9d06d19b28"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "i",
+       "accessType": "index",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 119028,
+       "filtered": 100.0,
+       "extra": "Using index"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON invoices (amount)",
+    "sql": null,
+    "after": {
+     "ms": 46.24,
+     "min_ms": 45.25,
+     "max_ms": 48.49,
+     "reads": 120003,
+     "examined": 240000,
+     "rows": 4,
+     "result": [
+      4,
+      "375913a18c7d2bcb",
+      "1bb3bc9d06d19b28"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "i",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 119028,
+       "filtered": 100.0,
+       "extra": "Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "join-after-parent-time-1",
+  "kind": "join-after-parent-time",
+  "group": "index",
+  "domain": "shop",
+  "query": "SELECT c.id, c.name, r.id AS review_id, r.rating FROM customers c JOIN reviews r ON r.customer_id = c.id AND r.created_at < c.signup_at + INTERVAL 7 DAY WHERE c.signup_at BETWEEN '2026-07-01' AND '2026-07-03'",
+  "tables": [
+   {
+    "name": "customers",
+    "generated": {},
+    "estimatedRows": 59916,
+    "columns": {
+     "id": "bigint",
+     "email": "varchar",
+     "name": "varchar",
+     "phone": "varchar",
+     "country": "char",
+     "tier": "varchar",
+     "signup_at": "datetime",
+     "referrer_id": "bigint"
+    },
+    "indexes": [
+     {
+      "table": "customers",
+      "name": "idx_customers_signup",
+      "unique": false,
+      "columns": [
+       "signup_at"
+      ]
+     },
+     {
+      "table": "customers",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "customers",
+      "name": "uq_customers_email",
+      "unique": true,
+      "columns": [
+       "email"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reviews",
+    "generated": {},
+    "estimatedRows": 118026,
+    "columns": {
+     "id": "bigint",
+     "product_id": "bigint",
+     "customer_id": "bigint",
+     "rating": "tinyint",
+     "body": "text",
+     "helpful": "int",
+     "created_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "reviews",
+      "name": "idx_reviews_product",
+      "unique": false,
+      "columns": [
+       "product_id"
+      ]
+     },
+     {
+      "table": "reviews",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "r",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118026,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "c",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_customers_signup",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 160.48,
+   "min_ms": 152.08,
+   "max_ms": 174.62,
+   "reads": 240001,
+   "examined": 240000,
+   "rows": 172,
+   "result": [
+    172,
+    "3053014819bb39d6",
+    "fef9408fc4a46392"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "r",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 118026,
+     "filtered": 100.0,
+     "extra": null
+    },
+    {
+     "selectType": "SIMPLE",
+     "table": "c",
+     "accessType": "eq_ref",
+     "possibleKeys": "PRIMARY,idx_customers_signup",
+     "key": "PRIMARY",
+     "rows": 1,
+     "filtered": 5.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON reviews (customer_id)",
+    "sql": null,
+    "after": {
+     "ms": 1.85,
+     "min_ms": 1.75,
+     "max_ms": 2.54,
+     "reads": 683,
+     "examined": 511,
+     "rows": 172,
+     "result": [
+      172,
+      "3053014819bb39d6",
+      "500cef071a3367a8"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "c",
+       "accessType": "range",
+       "possibleKeys": "PRIMARY,idx_customers_signup",
+       "key": "idx_customers_signup",
+       "rows": 171,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "r",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 2,
+       "filtered": 33.33,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": false
+    }
+   },
+   {
+    "ddl": "CREATE INDEX ix_ref ON reviews (customer_id, created_at)",
+    "sql": null,
+    "after": {
+     "ms": 1.55,
+     "min_ms": 1.39,
+     "max_ms": 2.04,
+     "reads": 515,
+     "examined": 343,
+     "rows": 172,
+     "result": [
+      172,
+      "3053014819bb39d6",
+      "3b9423d430f5133c"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "c",
+       "accessType": "range",
+       "possibleKeys": "PRIMARY,idx_customers_signup",
+       "key": "idx_customers_signup",
+       "rows": 171,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "r",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 2,
+       "filtered": 33.33,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": false
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON reviews (created_at)",
+    "sql": null,
+    "after": {
+     "ms": 163.1,
+     "min_ms": 151.32,
+     "max_ms": 177.57,
+     "reads": 240001,
+     "examined": 240000,
+     "rows": 172,
+     "result": [
+      172,
+      "3053014819bb39d6",
+      "fef9408fc4a46392"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "r",
+       "accessType": "ALL",
+       "possibleKeys": "ix_ref",
+       "key": null,
+       "rows": 118421,
+       "filtered": 100.0,
+       "extra": null
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "c",
+       "accessType": "eq_ref",
+       "possibleKeys": "PRIMARY,idx_customers_signup",
+       "key": "PRIMARY",
+       "rows": 1,
+       "filtered": 5.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "join-after-parent-time-2",
+  "kind": "join-after-parent-time",
+  "group": "index",
+  "domain": "desk",
+  "query": "SELECT t.id, e.kind, e.created_at FROM tickets t JOIN ticket_events e ON e.ticket_id = t.id AND e.created_at > t.closed_at WHERE t.workspace_id = 640",
+  "tables": [
+   {
+    "name": "ticket_events",
+    "generated": {},
+    "estimatedRows": 397393,
+    "columns": {
+     "id": "bigint",
+     "ticket_id": "bigint",
+     "actor_id": "bigint",
+     "kind": "varchar",
+     "created_at": "datetime",
+     "payload": "json"
+    },
+    "indexes": [
+     {
+      "table": "ticket_events",
+      "name": "idx_events_actor",
+      "unique": false,
+      "columns": [
+       "actor_id"
+      ]
+     },
+     {
+      "table": "ticket_events",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "tickets",
+    "generated": {},
+    "estimatedRows": 199017,
+    "columns": {
+     "id": "bigint",
+     "workspace_id": "bigint",
+     "requester_id": "bigint",
+     "assignee_id": "bigint",
+     "parent_id": "bigint",
+     "subject": "varchar",
+     "state": "varchar",
+     "priority": "tinyint",
+     "opened_at": "datetime",
+     "closed_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "tickets",
+      "name": "idx_tickets_opened",
+      "unique": false,
+      "columns": [
+       "opened_at"
+      ]
+     },
+     {
+      "table": "tickets",
+      "name": "idx_tickets_workspace_state",
+      "unique": false,
+      "columns": [
+       "workspace_id",
+       "state"
+      ]
+     },
+     {
+      "table": "tickets",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "e",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397393,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 781.53,
+   "min_ms": 767.51,
+   "max_ms": 810.51,
+   "reads": 800000,
+   "examined": 800000,
+   "rows": 73,
+   "result": [
+    73,
+    "fa8db01c29a4c41d",
+    "1492ddc69cca4155"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "e",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 397393,
+     "filtered": 100.0,
+     "extra": null
+    },
+    {
+     "selectType": "SIMPLE",
+     "table": "t",
+     "accessType": "eq_ref",
+     "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+     "key": "PRIMARY",
+     "rows": 1,
+     "filtered": 5.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON ticket_events (ticket_id)",
+    "sql": null,
+    "after": {
+     "ms": 1.13,
+     "min_ms": 1.07,
+     "max_ms": 1.17,
+     "reads": 353,
+     "examined": 265,
+     "rows": 73,
+     "result": [
+      73,
+      "fa8db01c29a4c41d",
+      "00659caa5e0ce951"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "t",
+       "accessType": "ref",
+       "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+       "key": "idx_tickets_workspace_state",
+       "rows": 87,
+       "filtered": 100.0,
+       "extra": null
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "e",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 2,
+       "filtered": 33.33,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": false
+    }
+   },
+   {
+    "ddl": "CREATE INDEX ix_ref ON ticket_events (ticket_id, created_at)",
+    "sql": null,
+    "after": {
+     "ms": 0.88,
+     "min_ms": 0.85,
+     "max_ms": 1.04,
+     "reads": 248,
+     "examined": 160,
+     "rows": 73,
+     "result": [
+      73,
+      "fa8db01c29a4c41d",
+      "00659caa5e0ce951"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "t",
+       "accessType": "ref",
+       "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+       "key": "idx_tickets_workspace_state",
+       "rows": 87,
+       "filtered": 100.0,
+       "extra": null
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "e",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 2,
+       "filtered": 33.33,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": false
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON ticket_events (created_at)",
+    "sql": null,
+    "after": {
+     "ms": 762.38,
+     "min_ms": 711.63,
+     "max_ms": 796.42,
+     "reads": 800000,
+     "examined": 800000,
+     "rows": 73,
+     "result": [
+      73,
+      "fa8db01c29a4c41d",
+      "1492ddc69cca4155"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "e",
+       "accessType": "ALL",
+       "possibleKeys": "ix_ref",
+       "key": null,
+       "rows": 397521,
+       "filtered": 100.0,
+       "extra": null
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "t",
+       "accessType": "eq_ref",
+       "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+       "key": "PRIMARY",
+       "rows": 1,
+       "filtered": 5.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "like-on-datetime-1",
+  "kind": "like-on-datetime",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT id, order_no, status FROM orders WHERE created_at LIKE '2026-03-17%'",
+  "tables": [
+   {
+    "name": "orders",
+    "generated": {},
+    "estimatedRows": 198842,
+    "columns": {
+     "id": "bigint",
+     "order_no": "varchar",
+     "customer_id": "bigint",
+     "status": "varchar",
+     "total": "decimal",
+     "coupon_code": "varchar",
+     "memo": "varchar",
+     "created_at": "datetime",
+     "shipped_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "orders",
+      "name": "idx_orders_created",
+      "unique": false,
+      "columns": [
+       "created_at"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "idx_orders_customer",
+      "unique": false,
+      "columns": [
+       "customer_id"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "uq_orders_no",
+      "unique": true,
+      "columns": [
+       "order_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": "idx_orders_created",
+    "key": null,
+    "rows": 198842,
+    "filtered": 11.11,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 46.52,
+   "min_ms": 40.04,
+   "max_ms": 55.13,
+   "reads": 200003,
+   "examined": 200000,
+   "rows": 576,
+   "result": [
+    576,
+    "91cd3ff580158cdb",
+    "5e368fc52b18f118"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "orders",
+     "accessType": "ALL",
+     "possibleKeys": "idx_orders_created",
+     "key": null,
+     "rows": 198842,
+     "filtered": 11.11,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": null,
+    "sql": "SELECT id, order_no, status FROM orders WHERE created_at >= '2026-03-17' AND created_at < '2026-03-18'",
+    "after": {
+     "ms": 0.74,
+     "min_ms": 0.67,
+     "max_ms": 1.34,
+     "reads": 577,
+     "examined": 576,
+     "rows": 576,
+     "result": [
+      576,
+      "91cd3ff580158cdb",
+      "5e368fc52b18f118"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "orders",
+       "accessType": "range",
+       "possibleKeys": "idx_orders_created",
+       "key": "idx_orders_created",
+       "rows": 576,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON orders (status)",
+    "sql": null,
+    "after": {
+     "ms": 42.2,
+     "min_ms": 37.45,
+     "max_ms": 46.41,
+     "reads": 200003,
+     "examined": 200000,
+     "rows": 576,
+     "result": [
+      576,
+      "91cd3ff580158cdb",
+      "5e368fc52b18f118"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "orders",
+       "accessType": "ALL",
+       "possibleKeys": "idx_orders_created",
+       "key": null,
+       "rows": 198500,
+       "filtered": 11.11,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "like-on-datetime-2",
+  "kind": "like-on-datetime",
+  "group": "rewrite",
+  "domain": "fleet",
+  "query": "SELECT p.id, p.vehicle_id, p.speed FROM pings p WHERE p.recorded_at LIKE '2026-07-04 13:%'",
+  "tables": [
+   {
+    "name": "pings",
+    "generated": {
+     "firmware": "json_unquote(json_extract(`meta`,_utf8mb4\\'$.fw\\'))"
+    },
+    "estimatedRows": 397632,
+    "columns": {
+     "id": "bigint",
+     "vehicle_id": "bigint",
+     "recorded_at": "datetime",
+     "speed": "smallint",
+     "fuel_pct": "tinyint",
+     "event_type": "varchar",
+     "meta": "json",
+     "firmware": "varchar"
+    },
+    "indexes": [
+     {
+      "table": "pings",
+      "name": "idx_pings_recorded",
+      "unique": false,
+      "columns": [
+       "recorded_at"
+      ]
+     },
+     {
+      "table": "pings",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": "idx_pings_recorded",
+    "key": null,
+    "rows": 397632,
+    "filtered": 11.11,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 72.86,
+   "min_ms": 68.94,
+   "max_ms": 89.5,
+   "reads": 400003,
+   "examined": 400000,
+   "rows": 90,
+   "result": [
+    90,
+    "97275c8adad37758",
+    "78bef8d8671082f4"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "p",
+     "accessType": "ALL",
+     "possibleKeys": "idx_pings_recorded",
+     "key": null,
+     "rows": 397632,
+     "filtered": 11.11,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": null,
+    "sql": "SELECT p.id, p.vehicle_id, p.speed FROM pings p WHERE p.recorded_at >= '2026-07-04 13:00:00' AND p.recorded_at < '2026-07-04 14:00:00'",
+    "after": {
+     "ms": 0.24,
+     "min_ms": 0.23,
+     "max_ms": 0.25,
+     "reads": 91,
+     "examined": 90,
+     "rows": 90,
+     "result": [
+      90,
+      "97275c8adad37758",
+      "78bef8d8671082f4"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "p",
+       "accessType": "range",
+       "possibleKeys": "idx_pings_recorded",
+       "key": "idx_pings_recorded",
+       "rows": 90,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON pings (speed)",
+    "sql": null,
+    "after": {
+     "ms": 80.49,
+     "min_ms": 66.61,
+     "max_ms": 86.26,
+     "reads": 400003,
+     "examined": 400000,
+     "rows": 90,
+     "result": [
+      90,
+      "97275c8adad37758",
+      "78bef8d8671082f4"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "p",
+       "accessType": "ALL",
+       "possibleKeys": "idx_pings_recorded",
+       "key": null,
+       "rows": 397501,
+       "filtered": 11.11,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "nested-in-1",
+  "kind": "nested-in",
+  "group": "index",
+  "domain": "desk",
+  "query": "SELECT id, kind, created_at FROM ticket_events WHERE ticket_id IN (SELECT id FROM tickets WHERE state = 'open' AND workspace_id IN (SELECT id FROM workspaces WHERE slug = 'team-00456'))",
+  "tables": [
+   {
+    "name": "ticket_events",
+    "generated": {},
+    "estimatedRows": 397521,
+    "columns": {
+     "id": "bigint",
+     "ticket_id": "bigint",
+     "actor_id": "bigint",
+     "kind": "varchar",
+     "created_at": "datetime",
+     "payload": "json"
+    },
+    "indexes": [
+     {
+      "table": "ticket_events",
+      "name": "idx_events_actor",
+      "unique": false,
+      "columns": [
+       "actor_id"
+      ]
+     },
+     {
+      "table": "ticket_events",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "tickets",
+    "generated": {},
+    "estimatedRows": 199017,
+    "columns": {
+     "id": "bigint",
+     "workspace_id": "bigint",
+     "requester_id": "bigint",
+     "assignee_id": "bigint",
+     "parent_id": "bigint",
+     "subject": "varchar",
+     "state": "varchar",
+     "priority": "tinyint",
+     "opened_at": "datetime",
+     "closed_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "tickets",
+      "name": "idx_tickets_opened",
+      "unique": false,
+      "columns": [
+       "opened_at"
+      ]
+     },
+     {
+      "table": "tickets",
+      "name": "idx_tickets_workspace_state",
+      "unique": false,
+      "columns": [
+       "workspace_id",
+       "state"
+      ]
+     },
+     {
+      "table": "tickets",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "workspaces",
+    "generated": {},
+    "estimatedRows": 2000,
+    "columns": {
+     "id": "bigint",
+     "slug": "varchar",
+     "plan": "varchar",
+     "created_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "workspaces",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "workspaces",
+      "name": "uq_workspaces_slug",
+      "unique": true,
+      "columns": [
+       "slug"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "workspaces",
+    "accessType": "const",
+    "possibleKeys": "PRIMARY,uq_workspaces_slug",
+    "key": "uq_workspaces_slug",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": "Using index"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "ticket_events",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397521,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 773.57,
+   "min_ms": 663.19,
+   "max_ms": 777.71,
+   "reads": 800001,
+   "examined": 800000,
+   "rows": 41,
+   "result": [
+    41,
+    "6c25630b103d63c1",
+    "1b22fa801f9b9fe5"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "workspaces",
+     "accessType": "const",
+     "possibleKeys": "PRIMARY,uq_workspaces_slug",
+     "key": "uq_workspaces_slug",
+     "rows": 1,
+     "filtered": 100.0,
+     "extra": "Using index"
+    },
+    {
+     "selectType": "SIMPLE",
+     "table": "ticket_events",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 397521,
+     "filtered": 100.0,
+     "extra": null
+    },
+    {
+     "selectType": "SIMPLE",
+     "table": "tickets",
+     "accessType": "eq_ref",
+     "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+     "key": "PRIMARY",
+     "rows": 1,
+     "filtered": 5.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON ticket_events (ticket_id)",
+    "sql": null,
+    "after": {
+     "ms": 0.39,
+     "min_ms": 0.36,
+     "max_ms": 0.44,
+     "reads": 77,
+     "examined": 58,
+     "rows": 41,
+     "result": [
+      41,
+      "6c25630b103d63c1",
+      "2fd8ca970a221fa1"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "workspaces",
+       "accessType": "const",
+       "possibleKeys": "PRIMARY,uq_workspaces_slug",
+       "key": "uq_workspaces_slug",
+       "rows": 1,
+       "filtered": 100.0,
+       "extra": "Using index"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "tickets",
+       "accessType": "ref",
+       "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+       "key": "idx_tickets_workspace_state",
+       "rows": 17,
+       "filtered": 100.0,
+       "extra": "Using index"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "ticket_events",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 2,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": false
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON workspaces (plan)",
+    "sql": null,
+    "after": {
+     "ms": 738.26,
+     "min_ms": 698.07,
+     "max_ms": 757.82,
+     "reads": 800001,
+     "examined": 800000,
+     "rows": 41,
+     "result": [
+      41,
+      "6c25630b103d63c1",
+      "1b22fa801f9b9fe5"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "workspaces",
+       "accessType": "const",
+       "possibleKeys": "PRIMARY,uq_workspaces_slug",
+       "key": "uq_workspaces_slug",
+       "rows": 1,
+       "filtered": 100.0,
+       "extra": "Using index"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "ticket_events",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 397265,
+       "filtered": 100.0,
+       "extra": null
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "tickets",
+       "accessType": "eq_ref",
+       "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+       "key": "PRIMARY",
+       "rows": 1,
+       "filtered": 5.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "nested-in-2",
+  "kind": "nested-in",
+  "group": "index",
+  "domain": "clinic",
+  "query": "SELECT p.id, p.drug_code, p.dose FROM prescriptions p WHERE p.visit_id IN (SELECT v.id FROM visits v WHERE v.patient_id IN (SELECT x.id FROM patients x WHERE x.birth_on = '1990-05-05'))",
+  "tables": [
+   {
+    "name": "patients",
+    "generated": {},
+    "estimatedRows": 59959,
+    "columns": {
+     "id": "bigint",
+     "chart_no": "varchar",
+     "name": "varchar",
+     "birth_on": "date",
+     "region": "varchar",
+     "phone": "varchar"
+    },
+    "indexes": [
+     {
+      "table": "patients",
+      "name": "idx_patients_birth",
+      "unique": false,
+      "columns": [
+       "birth_on"
+      ]
+     },
+     {
+      "table": "patients",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "patients",
+      "name": "uq_patients_chart",
+      "unique": true,
+      "columns": [
+       "chart_no"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "prescriptions",
+    "generated": {},
+    "estimatedRows": 299268,
+    "columns": {
+     "id": "bigint",
+     "visit_id": "bigint",
+     "drug_code": "varchar",
+     "dose": "smallint",
+     "days": "smallint",
+     "issued_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "prescriptions",
+      "name": "idx_prescriptions_drug",
+      "unique": false,
+      "columns": [
+       "drug_code"
+      ]
+     },
+     {
+      "table": "prescriptions",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "visits",
+    "generated": {},
+    "estimatedRows": 246840,
+    "columns": {
+     "id": "bigint",
+     "patient_id": "bigint",
+     "doctor_id": "bigint",
+     "dept": "varchar",
+     "visited_at": "datetime",
+     "fee": "decimal",
+     "outcome": "varchar",
+     "referred_from": "bigint",
+     "note": "varchar"
+    },
+    "indexes": [
+     {
+      "table": "visits",
+      "name": "idx_visits_doctor",
+      "unique": false,
+      "columns": [
+       "doctor_id"
+      ]
+     },
+     {
+      "table": "visits",
+      "name": "idx_visits_patient",
+      "unique": false,
+      "columns": [
+       "patient_id"
+      ]
+     },
+     {
+      "table": "visits",
+      "name": "idx_visits_visited_doctor",
+      "unique": false,
+      "columns": [
+       "visited_at",
+       "doctor_id"
+      ]
+     },
+     {
+      "table": "visits",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "x",
+    "accessType": "ref",
+    "possibleKeys": "PRIMARY,idx_patients_birth",
+    "key": "idx_patients_birth",
+    "rows": 2,
+    "filtered": 100.0,
+    "extra": "Using index"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 299268,
+    "filtered": 100.0,
+    "extra": "Using join buffer (hash join)"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_visits_patient",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 672.39,
+   "min_ms": 664.4,
+   "max_ms": 683.13,
+   "reads": 600005,
+   "examined": 900002,
+   "rows": 16,
+   "result": [
+    16,
+    "32eb03a6279b1b20",
+    "a01426c6aaff08eb"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "x",
+     "accessType": "ref",
+     "possibleKeys": "PRIMARY,idx_patients_birth",
+     "key": "idx_patients_birth",
+     "rows": 2,
+     "filtered": 100.0,
+     "extra": "Using index"
+    },
+    {
+     "selectType": "SIMPLE",
+     "table": "p",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 299268,
+     "filtered": 100.0,
+     "extra": "Using join buffer (hash join)"
+    },
+    {
+     "selectType": "SIMPLE",
+     "table": "v",
+     "accessType": "eq_ref",
+     "possibleKeys": "PRIMARY,idx_visits_patient",
+     "key": "PRIMARY",
+     "rows": 1,
+     "filtered": 5.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON prescriptions (visit_id)",
+    "sql": null,
+    "after": {
+     "ms": 0.3,
+     "min_ms": 0.23,
+     "max_ms": 0.42,
+     "reads": 49,
+     "examined": 32,
+     "rows": 16,
+     "result": [
+      16,
+      "32eb03a6279b1b20",
+      "0a44f95fe41e8ca1"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "x",
+       "accessType": "ref",
+       "possibleKeys": "PRIMARY,idx_patients_birth",
+       "key": "idx_patients_birth",
+       "rows": 2,
+       "filtered": 100.0,
+       "extra": "Using index"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "v",
+       "accessType": "ref",
+       "possibleKeys": "PRIMARY,idx_visits_patient",
+       "key": "idx_visits_patient",
+       "rows": 4,
+       "filtered": 100.0,
+       "extra": "Using index"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "p",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 1,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": false
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON patients (region)",
+    "sql": null,
+    "after": {
+     "ms": 638.33,
+     "min_ms": 609.19,
+     "max_ms": 689.31,
+     "reads": 600005,
+     "examined": 900002,
+     "rows": 16,
+     "result": [
+      16,
+      "32eb03a6279b1b20",
+      "a01426c6aaff08eb"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "x",
+       "accessType": "ref",
+       "possibleKeys": "PRIMARY,idx_patients_birth",
+       "key": "idx_patients_birth",
+       "rows": 2,
+       "filtered": 100.0,
+       "extra": "Using index"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "p",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 299268,
+       "filtered": 100.0,
+       "extra": "Using join buffer (hash join)"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "v",
+       "accessType": "eq_ref",
+       "possibleKeys": "PRIMARY,idx_visits_patient",
+       "key": "PRIMARY",
+       "rows": 1,
+       "filtered": 5.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "not-in-list-rare-1",
+  "kind": "not-in-list-rare",
+  "group": "index",
+  "domain": "fleet",
+  "query": "SELECT id, vehicle_id, recorded_at, speed FROM pings WHERE event_type NOT IN ('move', 'stop', 'idle')",
+  "tables": [
+   {
+    "name": "pings",
+    "generated": {
+     "firmware": "json_unquote(json_extract(`meta`,_utf8mb4\\'$.fw\\'))"
+    },
+    "estimatedRows": 397632,
+    "columns": {
+     "id": "bigint",
+     "vehicle_id": "bigint",
+     "recorded_at": "datetime",
+     "speed": "smallint",
+     "fuel_pct": "tinyint",
+     "event_type": "varchar",
+     "meta": "json",
+     "firmware": "varchar"
+    },
+    "indexes": [
+     {
+      "table": "pings",
+      "name": "idx_pings_recorded",
+      "unique": false,
+      "columns": [
+       "recorded_at"
+      ]
+     },
+     {
+      "table": "pings",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397632,
+    "filtered": 70.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 69.57,
+   "min_ms": 67.2,
+   "max_ms": 80.43,
+   "reads": 400003,
+   "examined": 400000,
+   "rows": 466,
+   "result": [
+    466,
+    "37e9af1b4fb1f6e4",
+    "82413c7db08be57d"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "pings",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 397632,
+     "filtered": 70.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON pings (event_type)",
+    "sql": null,
+    "after": {
+     "ms": 1.35,
+     "min_ms": 1.25,
+     "max_ms": 1.93,
+     "reads": 471,
+     "examined": 466,
+     "rows": 466,
+     "result": [
+      466,
+      "37e9af1b4fb1f6e4",
+      "82413c7db08be57d"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "pings",
+       "accessType": "range",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 469,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON pings (speed)",
+    "sql": null,
+    "after": {
+     "ms": 77.62,
+     "min_ms": 69.75,
+     "max_ms": 84.54,
+     "reads": 400003,
+     "examined": 400000,
+     "rows": 466,
+     "result": [
+      466,
+      "37e9af1b4fb1f6e4",
+      "82413c7db08be57d"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "pings",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 397632,
+       "filtered": 70.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "not-in-list-rare-2",
+  "kind": "not-in-list-rare",
+  "group": "index",
+  "domain": "shop",
+  "query": "SELECT o.id, o.order_no, o.memo FROM orders o WHERE o.status NOT IN ('paid', 'shipped', 'cancelled')",
+  "tables": [
+   {
+    "name": "orders",
+    "generated": {},
+    "estimatedRows": 193202,
+    "columns": {
+     "id": "bigint",
+     "order_no": "varchar",
+     "customer_id": "bigint",
+     "status": "varchar",
+     "total": "decimal",
+     "coupon_code": "varchar",
+     "memo": "varchar",
+     "created_at": "datetime",
+     "shipped_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "orders",
+      "name": "idx_orders_created",
+      "unique": false,
+      "columns": [
+       "created_at"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "idx_orders_customer",
+      "unique": false,
+      "columns": [
+       "customer_id"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "uq_orders_no",
+      "unique": true,
+      "columns": [
+       "order_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "o",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 193202,
+    "filtered": 70.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 41.47,
+   "min_ms": 39.14,
+   "max_ms": 44.37,
+   "reads": 200003,
+   "examined": 200000,
+   "rows": 386,
+   "result": [
+    386,
+    "7b1aa8a8d2224c74",
+    "e04cfe85bac6d4ac"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "o",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 193202,
+     "filtered": 70.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON orders (status)",
+    "sql": null,
+    "after": {
+     "ms": 1.06,
+     "min_ms": 1.05,
+     "max_ms": 1.2,
+     "reads": 391,
+     "examined": 386,
+     "rows": 386,
+     "result": [
+      386,
+      "7b1aa8a8d2224c74",
+      "e04cfe85bac6d4ac"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "o",
+       "accessType": "range",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 389,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON orders (total)",
+    "sql": null,
+    "after": {
+     "ms": 41.1,
+     "min_ms": 38.59,
+     "max_ms": 44.01,
+     "reads": 200003,
+     "examined": 200000,
+     "rows": 386,
+     "result": [
+      386,
+      "7b1aa8a8d2224c74",
+      "e04cfe85bac6d4ac"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "o",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 198842,
+       "filtered": 70.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "product-of-columns-1",
+  "kind": "product-of-columns",
+  "group": "none",
+  "domain": "shop",
+  "query": "SELECT id, order_id, product_id, qty, unit_price FROM order_items WHERE qty * unit_price > 4480",
+  "tables": [
+   {
+    "name": "order_items",
+    "generated": {},
+    "estimatedRows": 398958,
+    "columns": {
+     "id": "bigint",
+     "order_id": "bigint",
+     "product_id": "bigint",
+     "qty": "int",
+     "unit_price": "decimal"
+    },
+    "indexes": [
+     {
+      "table": "order_items",
+      "name": "idx_items_order",
+      "unique": false,
+      "columns": [
+       "order_id"
+      ]
+     },
+     {
+      "table": "order_items",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "order_items",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 398958,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 63.63,
+   "min_ms": 56.1,
+   "max_ms": 68.65,
+   "reads": 400003,
+   "examined": 400000,
+   "rows": 463,
+   "result": [
+    463,
+    "b890ae418544ab59",
+    "ac917dcb0c8973e3"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "order_items",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 398958,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [],
+  "bad": []
+ },
+ {
+  "id": "product-of-columns-2",
+  "kind": "product-of-columns",
+  "group": "none",
+  "domain": "clinic",
+  "query": "SELECT p.id, p.visit_id, p.drug_code FROM prescriptions p WHERE p.dose * p.days >= 44000",
+  "tables": [
+   {
+    "name": "prescriptions",
+    "generated": {},
+    "estimatedRows": 299268,
+    "columns": {
+     "id": "bigint",
+     "visit_id": "bigint",
+     "drug_code": "varchar",
+     "dose": "smallint",
+     "days": "smallint",
+     "issued_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "prescriptions",
+      "name": "idx_prescriptions_drug",
+      "unique": false,
+      "columns": [
+       "drug_code"
+      ]
+     },
+     {
+      "table": "prescriptions",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 299268,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 44.58,
+   "min_ms": 41.22,
+   "max_ms": 56.83,
+   "reads": 300003,
+   "examined": 300000,
+   "rows": 111,
+   "result": [
+    111,
+    "dde28fac7a62f7e0",
+    "f7a3fd18e889f041"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "p",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 299268,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [],
+  "bad": []
+ },
+ {
+  "id": "sounds-like-1",
+  "kind": "sounds-like",
+  "group": "none",
+  "domain": "fleet",
+  "query": "SELECT id, name, license_no, team_id FROM drivers WHERE SOUNDEX(name) = SOUNDEX('Driwer 12')",
+  "tables": [
+   {
+    "name": "drivers",
+    "generated": {},
+    "estimatedRows": 7852,
+    "columns": {
+     "id": "bigint",
+     "name": "varchar",
+     "license_no": "varchar",
+     "team_id": "int",
+     "hired_on": "date"
+    },
+    "indexes": [
+     {
+      "table": "drivers",
+      "name": "idx_drivers_hired",
+      "unique": false,
+      "columns": [
+       "hired_on"
+      ]
+     },
+     {
+      "table": "drivers",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "drivers",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 7852,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 1.35,
+   "min_ms": 1.27,
+   "max_ms": 2.67,
+   "reads": 8003,
+   "examined": 8000,
+   "rows": 0,
+   "result": [
+    0,
+    "e3b0c44298fc1c14",
+    "e3b0c44298fc1c14"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "drivers",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 7852,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [],
+  "bad": []
+ },
+ {
+  "id": "sounds-like-2",
+  "kind": "sounds-like",
+  "group": "none",
+  "domain": "clinic",
+  "query": "SELECT p.id, p.chart_no, p.phone FROM patients p WHERE p.name SOUNDS LIKE 'Pashent 7'",
+  "tables": [
+   {
+    "name": "patients",
+    "generated": {},
+    "estimatedRows": 58458,
+    "columns": {
+     "id": "bigint",
+     "chart_no": "varchar",
+     "name": "varchar",
+     "birth_on": "date",
+     "region": "varchar",
+     "phone": "varchar"
+    },
+    "indexes": [
+     {
+      "table": "patients",
+      "name": "idx_patients_birth",
+      "unique": false,
+      "columns": [
+       "birth_on"
+      ]
+     },
+     {
+      "table": "patients",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "patients",
+      "name": "uq_patients_chart",
+      "unique": true,
+      "columns": [
+       "chart_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 58458,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 9.7,
+   "min_ms": 8.72,
+   "max_ms": 13.73,
+   "reads": 60003,
+   "examined": 60000,
+   "rows": 0,
+   "result": [
+    0,
+    "e3b0c44298fc1c14",
+    "e3b0c44298fc1c14"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "p",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 58458,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [],
+  "bad": []
+ },
+ {
+  "id": "suffix-match-1",
+  "kind": "suffix-match",
+  "group": "none",
+  "domain": "shop",
+  "query": "SELECT id, carrier, status, tracking_no FROM shipments WHERE RIGHT(tracking_no, 4) = '0042'",
+  "tables": [
+   {
+    "name": "shipments",
+    "generated": {},
+    "estimatedRows": 149312,
+    "columns": {
+     "id": "bigint",
+     "order_ref": "bigint",
+     "carrier": "varchar",
+     "tracking_no": "varchar",
+     "status": "varchar",
+     "promised_on": "date",
+     "delivered_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "shipments",
+      "name": "idx_shipments_promised",
+      "unique": false,
+      "columns": [
+       "promised_on"
+      ]
+     },
+     {
+      "table": "shipments",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "shipments",
+      "name": "uq_shipments_tracking",
+      "unique": true,
+      "columns": [
+       "tracking_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "shipments",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 149312,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 22.86,
+   "min_ms": 20.75,
+   "max_ms": 24.89,
+   "reads": 150003,
+   "examined": 150000,
+   "rows": 15,
+   "result": [
+    15,
+    "100db3247a7037fe",
+    "f44bd5d7ece073ed"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "shipments",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 149312,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [],
+  "bad": []
+ },
+ {
+  "id": "suffix-match-2",
+  "kind": "suffix-match",
+  "group": "none",
+  "domain": "desk",
+  "query": "SELECT m.id, m.email, m.role, m.bio FROM members m WHERE SUBSTRING_INDEX(m.email, '@', -1) = 'other.test'",
+  "tables": [
+   {
+    "name": "members",
+    "generated": {},
+    "estimatedRows": 49241,
+    "columns": {
+     "id": "bigint",
+     "workspace_id": "bigint",
+     "email": "varchar",
+     "role": "varchar",
+     "last_seen_at": "datetime",
+     "deleted_at": "datetime",
+     "bio": "varchar"
+    },
+    "indexes": [
+     {
+      "table": "members",
+      "name": "idx_members_email",
+      "unique": false,
+      "columns": [
+       "email"
+      ]
+     },
+     {
+      "table": "members",
+      "name": "idx_members_workspace",
+      "unique": false,
+      "columns": [
+       "workspace_id"
+      ]
+     },
+     {
+      "table": "members",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "m",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 49241,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 11.36,
+   "min_ms": 10.82,
+   "max_ms": 12.15,
+   "reads": 50003,
+   "examined": 50000,
+   "rows": 0,
+   "result": [
+    0,
+    "e3b0c44298fc1c14",
+    "e3b0c44298fc1c14"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "m",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 49241,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [],
+  "bad": []
+ },
+ {
+  "id": "text-length-histogram-1",
+  "kind": "text-length-histogram",
+  "group": "none",
+  "domain": "shop",
+  "query": "SELECT FLOOR(LENGTH(body) / 50) AS bucket, COUNT(*) AS n FROM reviews GROUP BY FLOOR(LENGTH(body) / 50)",
+  "tables": [
+   {
+    "name": "reviews",
+    "generated": {},
+    "estimatedRows": 118421,
+    "columns": {
+     "id": "bigint",
+     "product_id": "bigint",
+     "customer_id": "bigint",
+     "rating": "tinyint",
+     "body": "text",
+     "helpful": "int",
+     "created_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "reviews",
+      "name": "idx_reviews_product",
+      "unique": false,
+      "columns": [
+       "product_id"
+      ]
+     },
+     {
+      "table": "reviews",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "reviews",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118421,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   }
+  ],
+  "before": {
+   "ms": 52.26,
+   "min_ms": 45.56,
+   "max_ms": 55.59,
+   "reads": 240008,
+   "examined": 120000,
+   "rows": 4,
+   "result": [
+    4,
+    "4490e22c6bdc8d35",
+    "1b9c9b7222536a0e"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "reviews",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 118421,
+     "filtered": 100.0,
+     "extra": "Using temporary"
+    }
+   ]
+  },
+  "good": [],
+  "bad": []
+ },
+ {
+  "id": "text-length-histogram-2",
+  "kind": "text-length-histogram",
+  "group": "none",
+  "domain": "desk",
+  "query": "SELECT LENGTH(a.body) DIV 100 AS size, COUNT(*) AS n FROM articles a GROUP BY LENGTH(a.body) DIV 100",
+  "tables": [
+   {
+    "name": "articles",
+    "generated": {},
+    "estimatedRows": 58395,
+    "columns": {
+     "id": "bigint",
+     "workspace_id": "bigint",
+     "title": "varchar",
+     "body": "text",
+     "views": "int",
+     "lang": "char",
+     "published_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "articles",
+      "name": "idx_articles_published",
+      "unique": false,
+      "columns": [
+       "published_at"
+      ]
+     },
+     {
+      "table": "articles",
+      "name": "idx_articles_workspace",
+      "unique": false,
+      "columns": [
+       "workspace_id"
+      ]
+     },
+     {
+      "table": "articles",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "a",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 58395,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   }
+  ],
+  "before": {
+   "ms": 23.04,
+   "min_ms": 22.82,
+   "max_ms": 24.67,
+   "reads": 120008,
+   "examined": 60000,
+   "rows": 4,
+   "result": [
+    4,
+    "5a66aa73b8875b85",
+    "03a827b5bc785d39"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "a",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 58395,
+     "filtered": 100.0,
+     "extra": "Using temporary"
+    }
+   ]
+  },
+  "good": [],
+  "bad": []
+ },
+ {
+  "id": "timestamp-difference-1",
+  "kind": "timestamp-difference",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT id, order_no, total FROM orders WHERE TIMESTAMPDIFF(HOUR, created_at, '2026-12-13 08:00:00') < 48",
+  "tables": [
+   {
+    "name": "orders",
+    "generated": {},
+    "estimatedRows": 198756,
+    "columns": {
+     "id": "bigint",
+     "order_no": "varchar",
+     "customer_id": "bigint",
+     "status": "varchar",
+     "total": "decimal",
+     "coupon_code": "varchar",
+     "memo": "varchar",
+     "created_at": "datetime",
+     "shipped_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "orders",
+      "name": "idx_orders_created",
+      "unique": false,
+      "columns": [
+       "created_at"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "idx_orders_customer",
+      "unique": false,
+      "columns": [
+       "customer_id"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "uq_orders_no",
+      "unique": true,
+      "columns": [
+       "order_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198756,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 42.42,
+   "min_ms": 40.58,
+   "max_ms": 53.45,
+   "reads": 200003,
+   "examined": 200000,
+   "rows": 1664,
+   "result": [
+    1664,
+    "31dd42594cb63cf0",
+    "8a0e98b46c802ed4"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "orders",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 198756,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": null,
+    "sql": "SELECT id, order_no, total FROM orders WHERE created_at > '2026-12-13 08:00:00' - INTERVAL 48 HOUR",
+    "after": {
+     "ms": 1.69,
+     "min_ms": 1.64,
+     "max_ms": 1.95,
+     "reads": 1665,
+     "examined": 1664,
+     "rows": 1664,
+     "result": [
+      1664,
+      "31dd42594cb63cf0",
+      "8a0e98b46c802ed4"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "orders",
+       "accessType": "range",
+       "possibleKeys": "idx_orders_created",
+       "key": "idx_orders_created",
+       "rows": 1664,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON orders (total)",
+    "sql": null,
+    "after": {
+     "ms": 42.48,
+     "min_ms": 38.27,
+     "max_ms": 47.83,
+     "reads": 200003,
+     "examined": 200000,
+     "rows": 1664,
+     "result": [
+      1664,
+      "31dd42594cb63cf0",
+      "8a0e98b46c802ed4"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "orders",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 198414,
+       "filtered": 100.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "timestamp-difference-2",
+  "kind": "timestamp-difference",
+  "group": "rewrite",
+  "domain": "fleet",
+  "query": "SELECT p.id, p.speed FROM pings p WHERE TIMESTAMPDIFF(MINUTE, '2026-12-01 00:00:00', p.recorded_at) >= 10",
+  "tables": [
+   {
+    "name": "pings",
+    "generated": {
+     "firmware": "json_unquote(json_extract(`meta`,_utf8mb4\\'$.fw\\'))"
+    },
+    "estimatedRows": 397501,
+    "columns": {
+     "id": "bigint",
+     "vehicle_id": "bigint",
+     "recorded_at": "datetime",
+     "speed": "smallint",
+     "fuel_pct": "tinyint",
+     "event_type": "varchar",
+     "meta": "json",
+     "firmware": "varchar"
+    },
+    "indexes": [
+     {
+      "table": "pings",
+      "name": "idx_pings_recorded",
+      "unique": false,
+      "columns": [
+       "recorded_at"
+      ]
+     },
+     {
+      "table": "pings",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397501,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 80.09,
+   "min_ms": 71.96,
+   "max_ms": 95.41,
+   "reads": 400003,
+   "examined": 400000,
+   "rows": 4706,
+   "result": [
+    4706,
+    "cfb1c532c5bf6363",
+    "f6f2d6b164e766bf"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "p",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 397501,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": null,
+    "sql": "SELECT p.id, p.speed FROM pings p WHERE p.recorded_at >= '2026-12-01 00:00:00' + INTERVAL 10 MINUTE",
+    "after": {
+     "ms": 4.79,
+     "min_ms": 4.32,
+     "max_ms": 7.46,
+     "reads": 4707,
+     "examined": 4706,
+     "rows": 4706,
+     "result": [
+      4706,
+      "cfb1c532c5bf6363",
+      "f6f2d6b164e766bf"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "p",
+       "accessType": "range",
+       "possibleKeys": "idx_pings_recorded",
+       "key": "idx_pings_recorded",
+       "rows": 4706,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON pings (speed)",
+    "sql": null,
+    "after": {
+     "ms": 81.34,
+     "min_ms": 75.67,
+     "max_ms": 97.03,
+     "reads": 400003,
+     "examined": 400000,
+     "rows": 4706,
+     "result": [
+      4706,
+      "cfb1c532c5bf6363",
+      "f6f2d6b164e766bf"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "p",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 397632,
+       "filtered": 100.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "to-days-compare-1",
+  "kind": "to-days-compare",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT id, order_no, total FROM orders WHERE TO_DAYS(created_at) = TO_DAYS('2026-08-14')",
+  "tables": [
+   {
+    "name": "orders",
+    "generated": {},
+    "estimatedRows": 198842,
+    "columns": {
+     "id": "bigint",
+     "order_no": "varchar",
+     "customer_id": "bigint",
+     "status": "varchar",
+     "total": "decimal",
+     "coupon_code": "varchar",
+     "memo": "varchar",
+     "created_at": "datetime",
+     "shipped_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "orders",
+      "name": "idx_orders_created",
+      "unique": false,
+      "columns": [
+       "created_at"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "idx_orders_customer",
+      "unique": false,
+      "columns": [
+       "customer_id"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "orders",
+      "name": "uq_orders_no",
+      "unique": true,
+      "columns": [
+       "order_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198842,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 26.55,
+   "min_ms": 24.51,
+   "max_ms": 29.37,
+   "reads": 200003,
+   "examined": 200000,
+   "rows": 576,
+   "result": [
+    576,
+    "fe57b18e739f2f4f",
+    "8452fbd043838436"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "orders",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 198842,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": null,
+    "sql": "SELECT id, order_no, total FROM orders WHERE created_at >= '2026-08-14' AND created_at < '2026-08-15'",
+    "after": {
+     "ms": 0.72,
+     "min_ms": 0.67,
+     "max_ms": 0.86,
+     "reads": 577,
+     "examined": 576,
+     "rows": 576,
+     "result": [
+      576,
+      "fe57b18e739f2f4f",
+      "8452fbd043838436"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "orders",
+       "accessType": "range",
+       "possibleKeys": "idx_orders_created",
+       "key": "idx_orders_created",
+       "rows": 576,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON orders (total)",
+    "sql": null,
+    "after": {
+     "ms": 30.16,
+     "min_ms": 24.46,
+     "max_ms": 34.68,
+     "reads": 200003,
+     "examined": 200000,
+     "rows": 576,
+     "result": [
+      576,
+      "fe57b18e739f2f4f",
+      "8452fbd043838436"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "orders",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 198842,
+       "filtered": 100.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "to-days-compare-2",
+  "kind": "to-days-compare",
+  "group": "rewrite",
+  "domain": "desk",
+  "query": "SELECT t.id, t.subject FROM tickets t WHERE TO_DAYS(t.opened_at) >= TO_DAYS('2026-12-10')",
+  "tables": [
+   {
+    "name": "tickets",
+    "generated": {},
+    "estimatedRows": 199017,
+    "columns": {
+     "id": "bigint",
+     "workspace_id": "bigint",
+     "requester_id": "bigint",
+     "assignee_id": "bigint",
+     "parent_id": "bigint",
+     "subject": "varchar",
+     "state": "varchar",
+     "priority": "tinyint",
+     "opened_at": "datetime",
+     "closed_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "tickets",
+      "name": "idx_tickets_opened",
+      "unique": false,
+      "columns": [
+       "opened_at"
+      ]
+     },
+     {
+      "table": "tickets",
+      "name": "idx_tickets_workspace_state",
+      "unique": false,
+      "columns": [
+       "workspace_id",
+       "state"
+      ]
+     },
+     {
+      "table": "tickets",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 199017,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 28.85,
+   "min_ms": 24.87,
+   "max_ms": 32.56,
+   "reads": 200003,
+   "examined": 200000,
+   "rows": 2433,
+   "result": [
+    2433,
+    "24e198f77a4d5564",
+    "23595539f68d4540"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "t",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 199017,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": null,
+    "sql": "SELECT t.id, t.subject FROM tickets t WHERE t.opened_at >= '2026-12-10'",
+    "after": {
+     "ms": 2.25,
+     "min_ms": 2.17,
+     "max_ms": 3.39,
+     "reads": 2434,
+     "examined": 2433,
+     "rows": 2433,
+     "result": [
+      2433,
+      "24e198f77a4d5564",
+      "23595539f68d4540"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "t",
+       "accessType": "range",
+       "possibleKeys": "idx_tickets_opened",
+       "key": "idx_tickets_opened",
+       "rows": 2433,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON tickets (subject)",
+    "sql": null,
+    "after": {
+     "ms": 27.13,
+     "min_ms": 25.13,
+     "max_ms": 28.61,
+     "reads": 200003,
+     "examined": 200000,
+     "rows": 2433,
+     "result": [
+      2433,
+      "24e198f77a4d5564",
+      "23595539f68d4540"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "t",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 198884,
+       "filtered": 100.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "top-groups-by-count-1",
+  "kind": "top-groups-by-count",
+  "group": "index",
+  "domain": "shop",
+  "query": "SELECT product_id, COUNT(*) AS sold FROM order_items GROUP BY product_id ORDER BY sold DESC LIMIT 10",
+  "tables": [
+   {
+    "name": "order_items",
+    "generated": {},
+    "estimatedRows": 398958,
+    "columns": {
+     "id": "bigint",
+     "order_id": "bigint",
+     "product_id": "bigint",
+     "qty": "int",
+     "unit_price": "decimal"
+    },
+    "indexes": [
+     {
+      "table": "order_items",
+      "name": "idx_items_order",
+      "unique": false,
+      "columns": [
+       "order_id"
+      ]
+     },
+     {
+      "table": "order_items",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "order_items",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 398958,
+    "filtered": 100.0,
+    "extra": "Using temporary; Using filesort"
+   }
+  ],
+  "before": {
+   "ms": 84.83,
+   "min_ms": 83.09,
+   "max_ms": 91.0,
+   "reads": 838004,
+   "examined": 400010,
+   "rows": 10,
+   "result": [
+    10,
+    "93d75d40d60424ae",
+    "5406d24c3a1d9901"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "order_items",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 398958,
+     "filtered": 100.0,
+     "extra": "Using temporary; Using filesort"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON order_items (product_id)",
+    "sql": null,
+    "after": {
+     "ms": 29.75,
+     "min_ms": 28.68,
+     "max_ms": 35.46,
+     "reads": 400002,
+     "examined": 400010,
+     "rows": 10,
+     "result": [
+      10,
+      "3622f149f9584a95",
+      "db67196b04c55530"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "order_items",
+       "accessType": "index",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 398958,
+       "filtered": 100.0,
+       "extra": "Using index; Using temporary; Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": false
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON order_items (qty)",
+    "sql": null,
+    "after": {
+     "ms": 98.63,
+     "min_ms": 78.56,
+     "max_ms": 105.0,
+     "reads": 838004,
+     "examined": 400010,
+     "rows": 10,
+     "result": [
+      10,
+      "93d75d40d60424ae",
+      "5406d24c3a1d9901"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "order_items",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 398958,
+       "filtered": 100.0,
+       "extra": "Using temporary; Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "top-groups-by-count-2",
+  "kind": "top-groups-by-count",
+  "group": "index",
+  "domain": "clinic",
+  "query": "SELECT p.visit_id, COUNT(*) AS items FROM prescriptions p GROUP BY p.visit_id ORDER BY COUNT(*) DESC, p.visit_id LIMIT 5",
+  "tables": [
+   {
+    "name": "prescriptions",
+    "generated": {},
+    "estimatedRows": 299268,
+    "columns": {
+     "id": "bigint",
+     "visit_id": "bigint",
+     "drug_code": "varchar",
+     "dose": "smallint",
+     "days": "smallint",
+     "issued_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "prescriptions",
+      "name": "idx_prescriptions_drug",
+      "unique": false,
+      "columns": [
+       "drug_code"
+      ]
+     },
+     {
+      "table": "prescriptions",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 299268,
+    "filtered": 100.0,
+    "extra": "Using temporary; Using filesort"
+   }
+  ],
+  "before": {
+   "ms": 156.08,
+   "min_ms": 146.09,
+   "max_ms": 191.77,
+   "reads": 774732,
+   "examined": 300005,
+   "rows": 5,
+   "result": [
+    5,
+    "a9f31f367337b03c",
+    "695fa122aa6d3857"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "p",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 299268,
+     "filtered": 100.0,
+     "extra": "Using temporary; Using filesort"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON prescriptions (visit_id)",
+    "sql": null,
+    "after": {
+     "ms": 37.35,
+     "min_ms": 36.88,
+     "max_ms": 40.69,
+     "reads": 300002,
+     "examined": 300005,
+     "rows": 5,
+     "result": [
+      5,
+      "a9f31f367337b03c",
+      "695fa122aa6d3857"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "p",
+       "accessType": "index",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 299268,
+       "filtered": 100.0,
+       "extra": "Using index; Using temporary; Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON prescriptions (days)",
+    "sql": null,
+    "after": {
+     "ms": 182.78,
+     "min_ms": 166.83,
+     "max_ms": 206.68,
+     "reads": 774732,
+     "examined": 300005,
+     "rows": 5,
+     "result": [
+      5,
+      "a9f31f367337b03c",
+      "695fa122aa6d3857"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "p",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 299268,
+       "filtered": 100.0,
+       "extra": "Using temporary; Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "using-join-1",
+  "kind": "using-join",
+  "group": "index",
+  "domain": "fleet",
+  "query": "SELECT s.id, s.kind, p.recorded_at, p.speed FROM service_logs s JOIN pings p USING (vehicle_id) WHERE s.next_due_on = '2026-05-05' AND s.kind = 'wash'",
+  "tables": [
+   {
+    "name": "pings",
+    "generated": {
+     "firmware": "json_unquote(json_extract(`meta`,_utf8mb4\\'$.fw\\'))"
+    },
+    "estimatedRows": 397632,
+    "columns": {
+     "id": "bigint",
+     "vehicle_id": "bigint",
+     "recorded_at": "datetime",
+     "speed": "smallint",
+     "fuel_pct": "tinyint",
+     "event_type": "varchar",
+     "meta": "json",
+     "firmware": "varchar"
+    },
+    "indexes": [
+     {
+      "table": "pings",
+      "name": "idx_pings_recorded",
+      "unique": false,
+      "columns": [
+       "recorded_at"
+      ]
+     },
+     {
+      "table": "pings",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "service_logs",
+    "generated": {},
+    "estimatedRows": 98426,
+    "columns": {
+     "id": "bigint",
+     "vehicle_id": "bigint",
+     "kind": "varchar",
+     "cost": "decimal",
+     "serviced_on": "date",
+     "next_due_on": "date",
+     "note": "text"
+    },
+    "indexes": [
+     {
+      "table": "service_logs",
+      "name": "idx_service_due",
+      "unique": false,
+      "columns": [
+       "next_due_on"
+      ]
+     },
+     {
+      "table": "service_logs",
+      "name": "idx_service_kind",
+      "unique": false,
+      "columns": [
+       "kind"
+      ]
+     },
+     {
+      "table": "service_logs",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "s",
+    "accessType": "ref",
+    "possibleKeys": "idx_service_due,idx_service_kind",
+    "key": "idx_service_due",
+    "rows": 100,
+    "filtered": 34.99,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397632,
+    "filtered": 10.0,
+    "extra": "Using where; Using join buffer (hash join)"
+   }
+  ],
+  "before": {
+   "ms": 45.33,
+   "min_ms": 41.04,
+   "max_ms": 48.84,
+   "reads": 400104,
+   "examined": 400100,
+   "rows": 1787,
+   "result": [
+    1787,
+    "e38c06efd010a55e",
+    "ea9b2bf5465f2806"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "s",
+     "accessType": "ref",
+     "possibleKeys": "idx_service_due,idx_service_kind",
+     "key": "idx_service_due",
+     "rows": 100,
+     "filtered": 34.99,
+     "extra": "Using where"
+    },
+    {
+     "selectType": "SIMPLE",
+     "table": "p",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 397632,
+     "filtered": 10.0,
+     "extra": "Using where; Using join buffer (hash join)"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON pings (vehicle_id)",
+    "sql": null,
+    "after": {
+     "ms": 5.21,
+     "min_ms": 4.84,
+     "max_ms": 5.98,
+     "reads": 1911,
+     "examined": 1887,
+     "rows": 1787,
+     "result": [
+      1787,
+      "e38c06efd010a55e",
+      "5a90566483c4ccdc"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "s",
+       "accessType": "ref",
+       "possibleKeys": "idx_service_due,idx_service_kind",
+       "key": "idx_service_due",
+       "rows": 100,
+       "filtered": 34.99,
+       "extra": "Using where"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "p",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 78,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": false
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON pings (speed)",
+    "sql": null,
+    "after": {
+     "ms": 45.12,
+     "min_ms": 42.12,
+     "max_ms": 54.57,
+     "reads": 400104,
+     "examined": 400100,
+     "rows": 1787,
+     "result": [
+      1787,
+      "e38c06efd010a55e",
+      "ea9b2bf5465f2806"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "s",
+       "accessType": "ref",
+       "possibleKeys": "idx_service_due,idx_service_kind",
+       "key": "idx_service_due",
+       "rows": 100,
+       "filtered": 34.99,
+       "extra": "Using where"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "p",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 397632,
+       "filtered": 10.0,
+       "extra": "Using where; Using join buffer (hash join)"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "using-join-2",
+  "kind": "using-join",
+  "group": "index",
+  "domain": "shop",
+  "query": "SELECT r.id, r.rating, i.qty FROM reviews r JOIN order_items i USING (product_id) WHERE r.product_id = 777",
+  "tables": [
+   {
+    "name": "order_items",
+    "generated": {},
+    "estimatedRows": 398958,
+    "columns": {
+     "id": "bigint",
+     "order_id": "bigint",
+     "product_id": "bigint",
+     "qty": "int",
+     "unit_price": "decimal"
+    },
+    "indexes": [
+     {
+      "table": "order_items",
+      "name": "idx_items_order",
+      "unique": false,
+      "columns": [
+       "order_id"
+      ]
+     },
+     {
+      "table": "order_items",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "reviews",
+    "generated": {},
+    "estimatedRows": 118263,
+    "columns": {
+     "id": "bigint",
+     "product_id": "bigint",
+     "customer_id": "bigint",
+     "rating": "tinyint",
+     "body": "text",
+     "helpful": "int",
+     "created_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "reviews",
+      "name": "idx_reviews_product",
+      "unique": false,
+      "columns": [
+       "product_id"
+      ]
+     },
+     {
+      "table": "reviews",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "r",
+    "accessType": "ref",
+    "possibleKeys": "idx_reviews_product",
+    "key": "idx_reviews_product",
+    "rows": 2,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "i",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 398958,
+    "filtered": 10.0,
+    "extra": "Using where; Using join buffer (hash join)"
+   }
+  ],
+  "before": {
+   "ms": 30.38,
+   "min_ms": 28.76,
+   "max_ms": 31.51,
+   "reads": 400006,
+   "examined": 400002,
+   "rows": 20,
+   "result": [
+    20,
+    "f648854c312571be",
+    "62922b70344cec5e"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "r",
+     "accessType": "ref",
+     "possibleKeys": "idx_reviews_product",
+     "key": "idx_reviews_product",
+     "rows": 2,
+     "filtered": 100.0,
+     "extra": null
+    },
+    {
+     "selectType": "SIMPLE",
+     "table": "i",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 398958,
+     "filtered": 10.0,
+     "extra": "Using where; Using join buffer (hash join)"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON order_items (product_id)",
+    "sql": null,
+    "after": {
+     "ms": 0.21,
+     "min_ms": 0.19,
+     "max_ms": 0.39,
+     "reads": 25,
+     "examined": 22,
+     "rows": 20,
+     "result": [
+      20,
+      "f648854c312571be",
+      "442c49e10f9cb064"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "r",
+       "accessType": "ref",
+       "possibleKeys": "idx_reviews_product",
+       "key": "idx_reviews_product",
+       "rows": 2,
+       "filtered": 100.0,
+       "extra": null
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "i",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 10,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": false
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON reviews (rating)",
+    "sql": null,
+    "after": {
+     "ms": 32.28,
+     "min_ms": 30.41,
+     "max_ms": 36.28,
+     "reads": 400006,
+     "examined": 400002,
+     "rows": 20,
+     "result": [
+      20,
+      "f648854c312571be",
+      "62922b70344cec5e"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "r",
+       "accessType": "ref",
+       "possibleKeys": "idx_reviews_product",
+       "key": "idx_reviews_product",
+       "rows": 2,
+       "filtered": 100.0,
+       "extra": null
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "i",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 398958,
+       "filtered": 10.0,
+       "extra": "Using where; Using join buffer (hash join)"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "window-total-one-group-1",
+  "kind": "window-total-one-group",
+  "group": "index",
+  "domain": "fleet",
+  "query": "SELECT id, serviced_on, cost, SUM(cost) OVER (PARTITION BY vehicle_id) AS vehicle_total FROM service_logs WHERE vehicle_id = 1234",
+  "tables": [
+   {
+    "name": "service_logs",
+    "generated": {},
+    "estimatedRows": 98426,
+    "columns": {
+     "id": "bigint",
+     "vehicle_id": "bigint",
+     "kind": "varchar",
+     "cost": "decimal",
+     "serviced_on": "date",
+     "next_due_on": "date",
+     "note": "text"
+    },
+    "indexes": [
+     {
+      "table": "service_logs",
+      "name": "idx_service_due",
+      "unique": false,
+      "columns": [
+       "next_due_on"
+      ]
+     },
+     {
+      "table": "service_logs",
+      "name": "idx_service_kind",
+      "unique": false,
+      "columns": [
+       "kind"
+      ]
+     },
+     {
+      "table": "service_logs",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "service_logs",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98426,
+    "filtered": 10.0,
+    "extra": "Using where; Using filesort"
+   }
+  ],
+  "before": {
+   "ms": 13.17,
+   "min_ms": 12.44,
+   "max_ms": 14.11,
+   "reads": 100025,
+   "examined": 100006,
+   "rows": 6,
+   "result": [
+    6,
+    "620059a6bbee4b21",
+    "c04c03ce78a343d1"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "service_logs",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 98426,
+     "filtered": 10.0,
+     "extra": "Using where; Using filesort"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON service_logs (vehicle_id)",
+    "sql": null,
+    "after": {
+     "ms": 0.26,
+     "min_ms": 0.22,
+     "max_ms": 0.29,
+     "reads": 29,
+     "examined": 12,
+     "rows": 6,
+     "result": [
+      6,
+      "620059a6bbee4b21",
+      "c04c03ce78a343d1"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "service_logs",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 6,
+       "filtered": 100.0,
+       "extra": "Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON service_logs (serviced_on)",
+    "sql": null,
+    "after": {
+     "ms": 13.84,
+     "min_ms": 12.83,
+     "max_ms": 17.58,
+     "reads": 100025,
+     "examined": 100006,
+     "rows": 6,
+     "result": [
+      6,
+      "620059a6bbee4b21",
+      "c04c03ce78a343d1"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "service_logs",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 98341,
+       "filtered": 10.0,
+       "extra": "Using where; Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ },
+ {
+  "id": "window-total-one-group-2",
+  "kind": "window-total-one-group",
+  "group": "index",
+  "domain": "clinic",
+  "query": "SELECT l.id, l.value, AVG(l.value) OVER (PARTITION BY l.test_code) AS usual FROM lab_results l WHERE l.chart_no = 'P0003210'",
+  "tables": [
+   {
+    "name": "lab_results",
+    "generated": {},
+    "estimatedRows": 248923,
+    "columns": {
+     "id": "bigint",
+     "chart_no": "varchar",
+     "staff_no": "bigint",
+     "test_code": "varchar",
+     "value": "decimal",
+     "flagged": "tinyint",
+     "taken_at": "datetime",
+     "raw": "json"
+    },
+    "indexes": [
+     {
+      "table": "lab_results",
+      "name": "idx_labs_taken",
+      "unique": false,
+      "columns": [
+       "taken_at"
+      ]
+     },
+     {
+      "table": "lab_results",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248923,
+    "filtered": 10.0,
+    "extra": "Using where; Using filesort"
+   }
+  ],
+  "before": {
+   "ms": 32.22,
+   "min_ms": 32.01,
+   "max_ms": 34.22,
+   "reads": 250009,
+   "examined": 250003,
+   "rows": 3,
+   "result": [
+    3,
+    "a8f93b934eed7d5f",
+    "87773a7ef6295e64"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "l",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 248923,
+     "filtered": 10.0,
+     "extra": "Using where; Using filesort"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON lab_results (chart_no)",
+    "sql": null,
+    "after": {
+     "ms": 0.25,
+     "min_ms": 0.23,
+     "max_ms": 0.36,
+     "reads": 10,
+     "examined": 6,
+     "rows": 3,
+     "result": [
+      3,
+      "a8f93b934eed7d5f",
+      "87773a7ef6295e64"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "l",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 3,
+       "filtered": 100.0,
+       "extra": "Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   },
+   {
+    "ddl": "CREATE INDEX ix_ref ON lab_results (chart_no, test_code)",
+    "sql": null,
+    "after": {
+     "ms": 0.2,
+     "min_ms": 0.19,
+     "max_ms": 0.22,
+     "reads": 10,
+     "examined": 6,
+     "rows": 3,
+     "result": [
+      3,
+      "a8f93b934eed7d5f",
+      "87773a7ef6295e64"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "l",
+       "accessType": "ref",
+       "possibleKeys": "ix_ref",
+       "key": "ix_ref",
+       "rows": 3,
+       "filtered": 100.0,
+       "extra": "Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [
+   {
+    "ddl": "CREATE INDEX ix_ref ON lab_results (test_code)",
+    "sql": null,
+    "after": {
+     "ms": 38.78,
+     "min_ms": 33.32,
+     "max_ms": 45.62,
+     "reads": 250009,
+     "examined": 250003,
+     "rows": 3,
+     "result": [
+      3,
+      "a8f93b934eed7d5f",
+      "87773a7ef6295e64"
+     ],
+     "used": false,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "l",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 248589,
+       "filtered": 10.0,
+       "extra": "Using where; Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ]
+ }
+]

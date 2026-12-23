@@ -1,0 +1,81 @@
+{
+ "id": "top-groups-by-count-2",
+ "kind": "top-groups-by-count",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 171.46,
+  "min_ms": 127.11,
+  "max_ms": 202.26,
+  "reads": 774732,
+  "examined": 300005,
+  "rows": 5,
+  "result": [
+   5,
+   "a9f31f367337b03c",
+   "695fa122aa6d3857"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 299268,
+    "filtered": 100.0,
+    "extra": "Using temporary; Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at DATETIME,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"drug_code\"],[\"id\"]]\n\n## Row counts\nprescriptions=299268\n\n## Slow query\nSELECT p.visit_id, COUNT(*) AS items FROM prescriptions p GROUP BY p.visit_id ORDER BY COUNT(*) DESC, p.visit_id LIMIT 5\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 299268 | 100.0 | Using temporary; Using filesort\n\n## Diagnosis hints\n- p: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_prescriptions_visit ON prescriptions (visit_id)\", \"rationale\": \"visit_id로 그룹화하고 정렬하므로 visit_id로 인덱스를 추가하면 GROUP BY와 ORDER BY를 인덱스만으로 처리할 수 있습니다.\", \"expected_improvement\": \"파일 정렬과 임시 테이블이 사라지고 visit_id 인덱스만으로 처리됩니다.\", \"evidence\": \"type=ALL, rows=299268, Extra=Using temporary; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_prescriptions_visit_id` ON `prescriptions` (`visit_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.5,
+   "tokens": 4173,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 37.01,
+    "min_ms": 35.87,
+    "max_ms": 40.08,
+    "reads": 300002,
+    "examined": 300005,
+    "rows": 5,
+    "result": [
+     5,
+     "a9f31f367337b03c",
+     "695fa122aa6d3857"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "index",
+      "possibleKeys": "idx_prescriptions_visit_id",
+      "key": "idx_prescriptions_visit_id",
+      "rows": 299268,
+      "filtered": 100.0,
+      "extra": "Using index; Using temporary; Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

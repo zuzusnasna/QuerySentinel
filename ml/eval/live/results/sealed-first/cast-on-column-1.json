@@ -1,0 +1,80 @@
+{
+ "id": "cast-on-column-1",
+ "kind": "cast-on-column",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 31.25,
+  "min_ms": 26.91,
+  "max_ms": 33.42,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 576,
+  "result": [
+   576,
+   "a755f6bef1991e3b",
+   "64a7def0fc84eca0"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198329,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198329\n\n## Slow query\nSELECT id, order_no, status FROM orders WHERE CAST(created_at AS DATE) = '2026-07-14'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198329 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression CAST(created_at AS DATE) hides column orders.created_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, status FROM orders WHERE created_at >= '2026-07-14 00:00:00' AND created_at < '2026-07-15 00:00:00'\", \"rationale\": \"created_at에 이미 인덱스가 있지만 CAST()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 created_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=198329, Extra=NULL (커버링 아님)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, status FROM orders WHERE created_at >= '2026-07-14 00:00:00' AND created_at < '2026-07-15 00:00:00'",
+    "rejected": null
+   },
+   "seconds": 32.4,
+   "tokens": 4182,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.94,
+    "min_ms": 0.89,
+    "max_ms": 1.48,
+    "reads": 577,
+    "examined": 576,
+    "rows": 576,
+    "result": [
+     576,
+     "a755f6bef1991e3b",
+     "64a7def0fc84eca0"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_created",
+      "key": "idx_orders_created",
+      "rows": 576,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

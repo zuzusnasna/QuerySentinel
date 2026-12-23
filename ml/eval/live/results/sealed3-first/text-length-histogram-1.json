@@ -1,0 +1,47 @@
+{
+ "id": "text-length-histogram-1",
+ "kind": "text-length-histogram",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 57.47,
+  "min_ms": 51.59,
+  "max_ms": 60.99,
+  "reads": 240008,
+  "examined": 120000,
+  "rows": 4,
+  "result": [
+   4,
+   "4490e22c6bdc8d35",
+   "1b9c9b7222536a0e"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "reviews",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118421,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"product_id\"],[\"id\"]]\n\n## Row counts\nreviews=118421\n\n## Slow query\nSELECT FLOOR(LENGTH(body) / 50) AS bucket, COUNT(*) AS n FROM reviews GROUP BY FLOOR(LENGTH(body) / 50)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | reviews | ALL | NULL | NULL | 118421 | 100.0 | Using temporary\n\n## Diagnosis hints\n- The aggregate has no condition and needs the whole text column of every row, which an index cannot store; recommend caching.\n- reviews: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"리뷰의 body 컬럼의 길이를 계산하는 집계는 인덱스에 저장할 수 없고 전체 테이블을 스캔해야 합니다. 인덱스나 재작성으로 해결되지 않아 결과 캐싱을 권합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, Extra=Using temporary\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 28.0,
+   "tokens": 4179,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

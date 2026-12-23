@@ -1,0 +1,81 @@
+{
+ "id": "date-format-month-1",
+ "kind": "date-format-month",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 48.45,
+  "min_ms": 39.97,
+  "max_ms": 53.07,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 576,
+  "result": [
+   576,
+   "b1c4cf05add9535c",
+   "e9740af9c71d51ee"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198158,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198158\n\n## Slow query\nSELECT id, order_no, total FROM orders WHERE DATE_FORMAT(created_at, '%Y-%m-%d') = '2026-05-09'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198158 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression DATE_FORMAT(created_at, '%Y-%m-%d') hides column orders.created_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, total FROM orders WHERE created_at >= '2026-05-09 00:00:00' AND created_at < '2026-05-10 00:00:00'\", \"rationale\": \"created_at에 이미 인덱스가 있지만 DATE_FORMAT()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 created_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=198158 (idx_orders_created가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, total FROM orders WHERE created_at >= '2026-05-09 00:00:00' AND created_at < '2026-05-10 00:00:00'",
+    "rejected": null
+   },
+   "seconds": 35.4,
+   "tokens": 4247,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.83,
+    "min_ms": 0.78,
+    "max_ms": 1.41,
+    "reads": 577,
+    "examined": 576,
+    "rows": 576,
+    "result": [
+     576,
+     "b1c4cf05add9535c",
+     "e9740af9c71d51ee"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_created",
+      "key": "idx_orders_created",
+      "rows": 576,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

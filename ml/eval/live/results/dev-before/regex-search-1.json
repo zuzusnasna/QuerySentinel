@@ -1,0 +1,53 @@
+{
+ "id": "regex-search-1",
+ "kind": "regex-search",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"next_due_on\"],[\"kind\"],[\"id\"]]\n\n## Row counts\nservice_logs=98426\n\n## Slow query\nSELECT id, vehicle_id, note FROM service_logs WHERE note REGEXP 'parts.*brake'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | service_logs | ALL | NULL | NULL | 98426 | 100.0 | Using where\n\n## Diagnosis hints\n- service_logs: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, vehicle_id, note FROM service_logs WHERE note LIKE '%parts%brake%'\", \"rationale\": \"REGEXP는 인덱스를 사용하지 못하므로 LIKE로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 note 인덱스를 사용해 98426건에서 해당 패턴의 행 수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=98426\"}",
+   "answer": {
+    "message": null,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, vehicle_id, note FROM service_logs WHERE note LIKE '%parts%brake%'",
+    "rejected": null
+   },
+   "seconds": 25.8,
+   "tokens": 4118,
+   "outcome": "VERIFIED",
+   "after": {
+    "ms": 92.11,
+    "min_ms": 90.01,
+    "max_ms": 100.0,
+    "reads": 100003,
+    "examined": 100000,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "service_logs",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 98341,
+      "filtered": 11.11,
+      "extra": "Using where"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

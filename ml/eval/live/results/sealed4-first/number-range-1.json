@@ -1,0 +1,81 @@
+{
+ "id": "number-range-1",
+ "kind": "number-range",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 26.9,
+  "min_ms": 23.93,
+  "max_ms": 33.48,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 1074,
+  "result": [
+   1074,
+   "4d6404e6c745902a",
+   "f1505e02f5965477"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198244,
+    "filtered": 11.11,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198244\n\n## Slow query\nSELECT id, order_no, customer_id, total FROM orders WHERE total BETWEEN 900.00 AND 904.99\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198244 | 11.11 | Using where\n\n## Diagnosis hints\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_total ON orders (total)\", \"rationale\": \"total 범위 조건을 사용하므로 total 컬럼에 대한 인덱스가 필요합니다. 이미 created_at, customer_id, id, order_no 인덱스가 있으므로 추가 인덱스를 만듭니다.\", \"expected_improvement\": \"total 범위 조건에 걸리는 행 수를 줄여 전체 테이블 스캔을 피할 수 있습니다.\", \"evidence\": \"type=ALL, rows=198244\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_orders_total` ON `orders` (`total`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 26.3,
+   "tokens": 4173,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 2.3,
+    "min_ms": 2.27,
+    "max_ms": 2.53,
+    "reads": 1075,
+    "examined": 1074,
+    "rows": 1074,
+    "result": [
+     1074,
+     "4d6404e6c745902a",
+     "eb85097b34b6a336"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_total",
+      "key": "idx_orders_total",
+      "rows": 1074,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

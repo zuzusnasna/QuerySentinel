@@ -1,0 +1,99 @@
+{
+ "id": "union-then-limit-1",
+ "kind": "union-then-limit",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 50.02,
+  "min_ms": 46.11,
+  "max_ms": 52.36,
+  "reads": 520005,
+  "examined": 260020,
+  "rows": 20,
+  "result": [
+   20,
+   "9bc5a294a95740d0",
+   "3d49e4015d67db5b"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 257745,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "tickets",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_tickets_opened",
+    "rows": 199350,
+    "filtered": 100.0,
+    "extra": "Using index"
+   },
+   {
+    "selectType": "UNION",
+    "table": "articles",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_articles_published",
+    "rows": 58395,
+    "filtered": 100.0,
+    "extra": "Using index"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE articles (\n  id BIGINT,\n  workspace_id BIGINT,\n  title VARCHAR,\n  body TEXT,\n  views INT,\n  lang CHAR,\n  published_at DATETIME,\n  KEY idx_articles_published (published_at),\n  KEY idx_articles_workspace (workspace_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"articles.published_at\"],[\"articles.workspace_id\"],[\"articles.id\"],[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"]]\n\n## Row counts\narticles=58395, tickets=199350\n\n## Slow query\nSELECT x.id, x.happened FROM (SELECT id, opened_at AS happened FROM tickets UNION ALL SELECT id, published_at FROM articles) x ORDER BY x.happened DESC LIMIT 20\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | ALL | NULL | NULL | 257745 | 100.0 | Using filesort\nDERIVED | tickets | index | NULL | idx_tickets_opened | 199350 | 100.0 | Using index\nUNION | articles | index | NULL | idx_articles_published | 58395 | 100.0 | Using index\n\n## Diagnosis hints\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_combined_happened ON (SELECT opened_at AS happened FROM tickets UNION ALL SELECT published_at FROM articles) AS combined (happened)\", \"rationale\": \"UNION 결과를 정렬하려고 filesort가 발생합니다. UNION 결과를 정렬할 수 있는 복합 인덱스를 만듭니다.\", \"expected_improvement\": \"filesort가 사라지고 정렬이 인덱스만으로 가능해집니다.\", \"evidence\": \"type=ALL, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX idx_combined_happened ON (SELECT opened_at AS happened FROM tickets UNION ALL SELECT published_at FROM articles) AS combined (happened)",
+    "sql": null,
+    "rejected": "인덱스를 추가하는 문장 하나만 허용합니다."
+   },
+   "seconds": 28.9,
+   "tokens": 4294,
+   "outcome": "REJECTED",
+   "problem": "인덱스를 추가하는 문장 하나만 허용합니다."
+  },
+  {
+   "question": "That answer cannot be used: 인덱스를 추가하는 문장 하나만 허용합니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"UNION 결과를 정렬하려고 filesort가 발생합니다. 인덱스를 추가하거나 재작성할 수 없으므로 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, Extra=Using filesort\"}",
+   "answer": {
+    "message": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 20행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.",
+    "gaveUp": false
+   },
+   "seconds": 19.3,
+   "tokens": 4488,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 20행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 20행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, opened_at AS happened FROM tickets ORDER BY opened_at DESC LIMIT 20 UNION ALL SELECT id, published_at AS happened FROM articles ORDER BY published_at DESC LIMIT 20\", \"rationale\": \"UNION 결과를 정렬하려고 filesort가 발생합니다. 각 테이블에서 20행씩 정렬한 후 UNION을 사용하여 최종 결과를 얻습니다.\", \"expected_improvement\": \"각 테이블에서 20행씩 정렬하므로 전체 데이터를 읽는 행이 줄어듭니다.\", \"evidence\": \"type=ALL, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, opened_at AS happened FROM tickets ORDER BY opened_at DESC LIMIT 20 UNION ALL SELECT id, published_at AS happened FROM articles ORDER BY published_at DESC LIMIT 20",
+    "rejected": null
+   },
+   "seconds": 27.4,
+   "tokens": 4703,
+   "outcome": "ERROR",
+   "problem": "샌드박스에서 실행하지 못했습니다: ERROR 1064 (42000) at line 51: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'UNION ALL SELECT id, published_at AS happened FROM articles ORDER BY published_a' at line 1"
+  }
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "id": "full-export-join-2",
+ "kind": "full-export-join",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 566.86,
+  "min_ms": 549.34,
+  "max_ms": 583.85,
+  "reads": 370003,
+  "examined": 310000,
+  "rows": 250000,
+  "result": [
+   250000,
+   "fbd205a19ccc478b",
+   "7889007e64db70e1"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": "PRIMARY",
+    "key": null,
+    "rows": 59902,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "ref",
+    "possibleKeys": "idx_visits_patient",
+    "key": "idx_visits_patient",
+    "rows": 4,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "answer": {
+    "message": "읽은 310,000행 중 250,000행이 그대로 결과에 나갑니다. 인덱스나 재작성으로는 줄일 수 없으니, 필요한 행만 가져오도록 조건이나 LIMIT을 검토하세요."
+   },
+   "raw": "",
+   "seconds": 0,
+   "outcome": "NOT_ASKED"
+  }
+ ]
+}

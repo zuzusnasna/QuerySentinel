@@ -50,7 +50,7 @@ final class IndexDdl {
 
 	private static String uniqueName(TableInfo table, List<String> columns) {
 		String base = "idx_" + table.name() + "_"
-				+ columns.stream().map(column -> column.replace(" DESC", "")).collect(Collectors.joining("_"));
+				+ columns.stream().map(column -> column.replaceAll("\\W.*", "")).collect(Collectors.joining("_"));
 		base = base.substring(0, Math.min(base.length(), MAX_NAME_LENGTH - 3));
 		String name = base;
 		for (int i = 2; nameExists(table, name); i++) {

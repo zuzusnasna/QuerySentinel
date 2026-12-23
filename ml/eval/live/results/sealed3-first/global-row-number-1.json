@@ -1,0 +1,133 @@
+{
+ "id": "global-row-number-1",
+ "kind": "global-row-number",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 154.09,
+  "min_ms": 136.35,
+  "max_ms": 163.2,
+  "reads": 527778,
+  "examined": 200010,
+  "rows": 10,
+  "result": [
+   10,
+   "7133106d71dfbf79",
+   "fab7621677d5201a"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198500,
+    "filtered": 33.33,
+    "extra": "Using where; Using filesort"
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "o",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198500,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198500\n\n## Slow query\nSELECT x.id, x.order_no, x.created_at FROM (SELECT o.id, o.order_no, o.created_at, ROW_NUMBER() OVER (ORDER BY o.created_at DESC) AS rn FROM orders o) x WHERE x.rn <= 10 ORDER BY x.created_at DESC\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | ALL | NULL | NULL | 198500 | 33.33 | Using where; Using filesort\nDERIVED | o | ALL | NULL | NULL | 198500 | 100.0 | Using filesort\n\n## Diagnosis hints\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n- o: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_created_id ON orders (created_at, id)\", \"rationale\": \"created_at로 정렬하려고 하므로 created_at과 id를 포함한 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"198500건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198500, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_orders_created_at_id` ON `orders` (`created_at`, `id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 30.7,
+   "tokens": 4258,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": "옵티마이저가 새 인덱스를 쓰지 않았습니다. 시간 차이가 있어도 측정 오차입니다.",
+   "after": {
+    "ms": 127.51,
+    "min_ms": 125.53,
+    "max_ms": 132.18,
+    "reads": 527778,
+    "examined": 200010,
+    "rows": 10,
+    "result": [
+     10,
+     "7133106d71dfbf79",
+     "fab7621677d5201a"
+    ],
+    "used": false,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 198500,
+      "filtered": 33.33,
+      "extra": "Using where; Using filesort"
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "o",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 198500,
+      "filtered": 100.0,
+      "extra": "Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 옵티마이저가 새 인덱스를 쓰지 않았습니다. 시간 차이가 있어도 측정 오차입니다.\nRows returned: 10 -> 10. Rows read: 200010 -> 200010. Time: 154.1 ms -> 127.5 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | ALL | NULL | NULL | 198500 | 33.33 | Using where; Using filesort\nDERIVED | o | ALL | NULL | NULL | 198500 | 100.0 | Using filesort\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, created_at FROM orders WHERE created_at IN (SELECT created_at FROM orders ORDER BY created_at DESC LIMIT 10)\", \"rationale\": \"ROW_NUMBER() 대신 IN으로 최신 10건을 찾습니다. created_at을 기준으로 하므로 created_at 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"198500건에서 10건으로 줄이고, filesort를 사용하지 않습니다.\", \"evidence\": \"type=ALL, rows=198500, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, created_at FROM orders WHERE created_at IN (SELECT created_at FROM orders ORDER BY created_at DESC LIMIT 10)",
+    "rejected": null
+   },
+   "seconds": 29.7,
+   "tokens": 4621,
+   "outcome": "ERROR",
+   "problem": "샌드박스에서 실행하지 못했습니다: ERROR 1235 (42000) at line 113: This version of MySQL doesn't yet support 'LIMIT & IN/ALL/ANY/SOME subquery'"
+  },
+  {
+   "question": "That answer cannot be used: 샌드박스에서 실행하지 못했습니다: ERROR 1235 (42000) at line 113: This version of MySQL doesn't yet support 'LIMIT & IN/ALL/ANY/SOME subquery'\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, created_at FROM orders WHERE id IN (SELECT id FROM orders ORDER BY created_at DESC LIMIT 10)\", \"rationale\": \"IN 서브쿼리를 사용하여 최신 10건을 찾습니다. created_at을 기준으로 하므로 created_at 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"198500건에서 10건으로 줄이고, filesort를 사용하지 않습니다.\", \"evidence\": \"type=ALL, rows=198500, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, created_at FROM orders WHERE id IN (SELECT id FROM orders ORDER BY created_at DESC LIMIT 10)",
+    "rejected": null
+   },
+   "seconds": 27.2,
+   "tokens": 4861,
+   "outcome": "ERROR",
+   "problem": "샌드박스에서 실행하지 못했습니다: ERROR 1235 (42000) at line 115: This version of MySQL doesn't yet support 'LIMIT & IN/ALL/ANY/SOME subquery'"
+  }
+ ]
+}

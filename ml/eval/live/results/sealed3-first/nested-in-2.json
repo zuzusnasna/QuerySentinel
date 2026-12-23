@@ -1,0 +1,213 @@
+{
+ "id": "nested-in-2",
+ "kind": "nested-in",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 526.23,
+  "min_ms": 506.58,
+  "max_ms": 540.45,
+  "reads": 600005,
+  "examined": 900002,
+  "rows": 16,
+  "result": [
+   16,
+   "32eb03a6279b1b20",
+   "a01426c6aaff08eb"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "x",
+    "accessType": "ref",
+    "possibleKeys": "PRIMARY,idx_patients_birth",
+    "key": "idx_patients_birth",
+    "rows": 2,
+    "filtered": 100.0,
+    "extra": "Using index"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 299268,
+    "filtered": 100.0,
+    "extra": "Using join buffer (hash join)"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_visits_patient",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at DATETIME,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"patients.birth_on\"],[\"patients.id\"],[\"patients.chart_no\"],[\"prescriptions.drug_code\"],[\"prescriptions.id\"],[\"visits.doctor_id\"],[\"visits.patient_id\"],[\"visits.visited_at\",\"visits.doctor_id\"],[\"visits.id\"]]\n\n## Row counts\npatients=59959, prescriptions=299268, visits=246840\n\n## Slow query\nSELECT p.id, p.drug_code, p.dose FROM prescriptions p WHERE p.visit_id IN (SELECT v.id FROM visits v WHERE v.patient_id IN (SELECT x.id FROM patients x WHERE x.birth_on = '1990-05-05'))\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | x | ref | PRIMARY,idx_patients_birth | idx_patients_birth | 2 | 100.0 | Using index\nSIMPLE | p | ALL | NULL | NULL | 299268 | 100.0 | Using join buffer (hash join)\nSIMPLE | v | eq_ref | PRIMARY,idx_visits_patient | PRIMARY | 1 | 5.0 | Using where\n\n## Diagnosis hints\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT p.id, p.drug_code, p.dose FROM prescriptions p JOIN visits v ON p.visit_id = v.id JOIN patients x ON v.patient_id = x.id WHERE x.birth_on = '1990-05-05'\", \"rationale\": \"IN 서브쿼리를 JOIN으로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"p 테이블의 전체 스캔이 사라지고 JOIN으로 인덱스를 사용할 수 있습니다.\", \"evidence\": \"type=ALL, key=NULL, rows=299268\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT p.id, p.drug_code, p.dose FROM prescriptions p JOIN visits v ON p.visit_id = v.id JOIN patients x ON v.patient_id = x.id WHERE x.birth_on = '1990-05-05'",
+    "rejected": null
+   },
+   "seconds": 37.5,
+   "tokens": 4435,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 522.92,
+    "min_ms": 519.55,
+    "max_ms": 532.47,
+    "reads": 600005,
+    "examined": 900002,
+    "rows": 16,
+    "result": [
+     16,
+     "32eb03a6279b1b20",
+     "a01426c6aaff08eb"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "x",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_patients_birth",
+      "key": "idx_patients_birth",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": "Using index"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 299268,
+      "filtered": 100.0,
+      "extra": "Using join buffer (hash join)"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY,idx_visits_patient",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 5.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 16 -> 16. Rows read: 900002 -> 900002. Time: 526.2 ms -> 522.9 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | x | ref | PRIMARY,idx_patients_birth | idx_patients_birth | 2 | 100.0 | Using index\nSIMPLE | p | ALL | NULL | NULL | 299268 | 100.0 | Using join buffer (hash join)\nSIMPLE | v | eq_ref | PRIMARY,idx_visits_patient | PRIMARY | 1 | 5.0 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_visits_patient_birth ON visits (patient_id, birth_on)\", \"rationale\": \"visits 테이블에 patient_id와 birth_on을 포함한 복합 인덱스를 추가하면 JOIN과 WHERE 조건을 모두 인덱스에서 처리할 수 있습니다.\", \"expected_improvement\": \"visits 테이블의 전체 스캔이 사라지고 JOIN과 WHERE 조건이 인덱스에서 처리됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=299268\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_visits_patient_id_birth_on` ON `visits` (`patient_id`, `birth_on`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 29.9,
+   "tokens": 4806,
+   "outcome": "ERROR",
+   "problem": "샌드박스에서 실행하지 못했습니다: ERROR 1072 (42000) at line 145: Key column 'birth_on' doesn't exist in table"
+  },
+  {
+   "question": "That answer cannot be used: 샌드박스에서 실행하지 못했습니다: ERROR 1072 (42000) at line 145: Key column 'birth_on' doesn't exist in table\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT p.id, p.drug_code, p.dose FROM prescriptions p JOIN visits v ON p.visit_id = v.id JOIN patients x ON v.patient_id = x.id WHERE x.birth_on = '1990-05-05' AND v.patient_id IN (SELECT id FROM patients WHERE birth_on = '1990-05-05')\", \"rationale\": \"IN 서브쿼리를 JOIN으로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"p 테이블의 전체 스캔이 사라지고 JOIN으로 인덱스를 사용할 수 있습니다.\", \"evidence\": \"type=ALL, key=NULL, rows=299268\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT p.id, p.drug_code, p.dose FROM prescriptions p JOIN visits v ON p.visit_id = v.id JOIN patients x ON v.patient_id = x.id WHERE x.birth_on = '1990-05-05' AND v.patient_id IN (SELECT id FROM patients WHERE birth_on = '1990-05-05')",
+    "rejected": null
+   },
+   "seconds": 32.2,
+   "tokens": 5023,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 530.43,
+    "min_ms": 529.23,
+    "max_ms": 536.66,
+    "reads": 600007,
+    "examined": 900004,
+    "rows": 16,
+    "result": [
+     16,
+     "32eb03a6279b1b20",
+     "a01426c6aaff08eb"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "x",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_patients_birth",
+      "key": "idx_patients_birth",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": "Using index"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "patients",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY,idx_patients_birth",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 5.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 299268,
+      "filtered": 100.0,
+      "extra": "Using join buffer (hash join)"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY,idx_visits_patient",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 5.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

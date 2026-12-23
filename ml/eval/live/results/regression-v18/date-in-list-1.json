@@ -1,0 +1,81 @@
+{
+ "id": "date-in-list-1",
+ "kind": "date-in-list",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 33.31,
+  "min_ms": 30.24,
+  "max_ms": 37.11,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 1152,
+  "result": [
+   1152,
+   "51b0587baf04405d",
+   "1ad662340cc470f5"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198884,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=198884\n\n## Slow query\nSELECT id, subject, state FROM tickets WHERE DATE(opened_at) IN ('2026-04-01', '2026-04-15')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | tickets | ALL | NULL | NULL | 198884 | 100.0 | Using where\n\n## Diagnosis hints\n- The condition DATE(opened_at) IN ('2026-04-01', '2026-04-15') is exactly the same as (opened_at >= '2026-04-01' AND opened_at < '2026-04-02' OR opened_at >= '2026-04-15' AND opened_at < '2026-04-16'). REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression DATE(opened_at) hides column tickets.opened_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- tickets: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, subject, state FROM tickets WHERE opened_at >= '2026-04-01' AND opened_at < '2026-04-02' OR opened_at >= '2026-04-15' AND opened_at < '2026-04-16'\", \"rationale\": \"DATE() 함수로 인덱스를 사용하지 못하므로 opened_at 컬럼에 직접 범위 조건을 적용합니다.\", \"expected_improvement\": \"opened_at 인덱스를 사용해 198884에서 2건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198884\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, subject, state FROM tickets WHERE opened_at >= '2026-04-01' AND opened_at < '2026-04-02' OR opened_at >= '2026-04-15' AND opened_at < '2026-04-16'",
+    "rejected": null
+   },
+   "seconds": 38.8,
+   "tokens": 4373,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.74,
+    "min_ms": 1.47,
+    "max_ms": 2.28,
+    "reads": 1154,
+    "examined": 1152,
+    "rows": 1152,
+    "result": [
+     1152,
+     "51b0587baf04405d",
+     "1ad662340cc470f5"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "range",
+      "possibleKeys": "idx_tickets_opened",
+      "key": "idx_tickets_opened",
+      "rows": 1152,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

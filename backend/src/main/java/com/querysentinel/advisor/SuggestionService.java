@@ -21,6 +21,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -111,35 +112,47 @@ public class SuggestionService {
 		return result;
 	}
 
-	/** 로컬 LLM에 수정안 하나를 묻는다. 몇 분 걸릴 수 있어, 답을 기다리는 동안에는 트랜잭션을 열지 않는다. */
-	public LlmFix askLlm(long teamId, long queryId) {
+	/**
+	 * 로컬 LLM에 수정안 하나를 묻는다. 몇 분 걸릴 수 있어, 답을 기다리는 동안에는 트랜잭션을 열지 않는다.
+	 * @param attempts 이번 요청에서 앞서 받았지만 쓸 수 없던 답들
+	 * @param failedRules 실측에서 효과가 없던 규칙의 수정안. 이것만 있으면 LLM의 답을 쓴다
+	 */
+	public LlmFix askLlm(long teamId, long queryId, List<LlmAttempt> attempts, Set<Long> failedRules) {
 		Analysis analysis = analyze(teamId, queryId);
-		LlmAdvisor.Answer answer = llm.ask(analysis.sql(), analysis.schema(), analysis.current().getPlan());
-		return transactions.execute(status -> saveAnswer(queryId, analysis, answer));
+		LlmAdvisor.Answer answer = llm.ask(analysis.sql(), analysis.schema(), analysis.current(), attempts);
+		return transactions.execute(status -> saveAnswer(queryId, analysis, answer, failedRules, attempts.isEmpty()));
 	}
 
-	/** @param suggestion 쓸 만한 답이 없으면 null이고, 그 이유가 message에 있다 */
-	public record LlmFix(Suggestion suggestion, String message) {
+	/**
+	 * @param suggestion 쓸 만한 답이 없으면 null이고, 그 이유가 message에 있다
+	 * @param content 모델이 낸 답 그대로
+	 * @param finished 다시 물을 필요가 없으면 참
+	 */
+	public record LlmFix(Suggestion suggestion, String message, String content, boolean finished) {
 	}
 
-	private LlmFix saveAnswer(long queryId, Analysis analysis, LlmAdvisor.Answer answer) {
+	private LlmFix saveAnswer(long queryId, Analysis analysis, LlmAdvisor.Answer answer, Set<Long> failedRules, boolean first) {
 		List<Suggestion> previous = suggestions.findByQueryIdAndSupersededFalseOrderById(queryId);
-		if (previous.stream().anyMatch(each -> !each.isFromLlm() && each.getType() != Suggestion.Type.CACHE)) {
-			return new LlmFix(null, "답을 기다리는 동안 규칙이 수정안을 찾아 LLM의 답은 쓰지 않았습니다.");
+		if (previous.stream()
+			.anyMatch(each -> !each.isFromLlm() && each.getType() != Suggestion.Type.CACHE && !failedRules.contains(each.getId()))) {
+			return new LlmFix(null, "답을 기다리는 동안 규칙이 수정안을 찾아 LLM의 답은 쓰지 않았습니다.", null, true);
 		}
 		Draft draft = answer.draft();
 		Suggestion kept = draft == null ? null
 				: previous.stream().filter(each -> each.isSameFix(draft)).findFirst().orElse(null);
-		previous.stream().filter(each -> each.isFromLlm() && each != kept).forEach(Suggestion::supersede);
+		// 다시 물은 답이 쓸 수 없으면, 방금 실측한 앞의 답과 그 실패 이유를 계속 보여 준다
+		if (draft != null || first) {
+			previous.stream().filter(each -> each.isFromLlm() && each != kept).forEach(Suggestion::supersede);
+		}
 		if (draft == null) {
-			return new LlmFix(null, answer.message());
+			return new LlmFix(null, answer.message(), answer.content(), answer.gaveUp());
 		}
 		if (kept != null) {
 			kept.refresh(draft, analysis.current());
-			return new LlmFix(kept, null);
+			return new LlmFix(kept, null, answer.content(), false);
 		}
 		return new LlmFix(suggestions.save(new Suggestion(queryId, analysis.current().getVariant(), draft, analysis.current(),
-				guard.check(analysis.sql(), draft.ddl(), draft.rewrittenSql()))), null);
+				guard.check(analysis.sql(), draft.ddl(), draft.rewrittenSql()))), null, answer.content(), false);
 	}
 
 	public Suggestion get(long teamId, long id) {

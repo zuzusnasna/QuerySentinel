@@ -1,0 +1,81 @@
+{
+ "id": "lower-on-ci-column-2",
+ "kind": "lower-on-ci-column",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 0.94,
+  "min_ms": 0.88,
+  "max_ms": 1.82,
+  "reads": 5003,
+  "examined": 5000,
+  "rows": 1,
+  "result": [
+   1,
+   "3262747fd05ec730",
+   "3262747fd05ec730"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 5000,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE vehicles (\n  id BIGINT,\n  plate VARCHAR,\n  depot_id INT,\n  model VARCHAR,\n  active TINYINT,\n  commissioned_on DATE,\n  KEY idx_vehicles_depot (depot_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_vehicles_plate (plate)\n);\n\n## Existing indexes (column lists)\n[[\"depot_id\"],[\"id\"],[\"plate\"]]\n\n## Row counts\nvehicles=5000\n\n## Slow query\nSELECT v.id, v.model FROM vehicles v WHERE UPPER(v.plate) = 'PUS-00020'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | ALL | NULL | NULL | 5000 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression UPPER(v.plate) hides column v.plate from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- v: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT v.id, v.model FROM vehicles v WHERE v.plate = 'PUS-00020'\", \"rationale\": \"plate 컬럼에 대문자 함수가 있으므로 인덱스를 사용하지 못합니다. 대문자 함수를 없애고 대문자 문자열로 바꾸어 비교합니다.\", \"expected_improvement\": \"UPPER() 함수를 없애고 plate 인덱스를 사용하면 전체 스캔 대신 인덱스만으로 조회할 수 있습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT v.id, v.model FROM vehicles v WHERE v.plate = 'PUS-00020'",
+    "rejected": null
+   },
+   "seconds": 30.5,
+   "tokens": 4201,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.27,
+    "min_ms": 0.27,
+    "max_ms": 0.29,
+    "reads": 1,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "3262747fd05ec730",
+     "3262747fd05ec730"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "const",
+      "possibleKeys": "uq_vehicles_plate",
+      "key": "uq_vehicles_plate",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

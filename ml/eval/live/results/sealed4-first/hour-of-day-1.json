@@ -1,0 +1,139 @@
+{
+ "id": "hour-of-day-1",
+ "kind": "hour-of-day",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 106.7,
+  "min_ms": 105.34,
+  "max_ms": 125.99,
+  "reads": 400003,
+  "examined": 400000,
+  "rows": 16740,
+  "result": [
+   16740,
+   "49b854b70451c07e",
+   "884c3dbbc9714c3a"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397501,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397501\n\n## Slow query\nSELECT id, vehicle_id, speed, meta FROM pings WHERE HOUR(recorded_at) = 3\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | ALL | NULL | NULL | 397501 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression HOUR(recorded_at) hides column pings.recorded_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- pings: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, vehicle_id, speed, meta FROM pings WHERE recorded_at >= '2023-04-01 03:00:00' AND recorded_at < '2023-04-01 04:00:00'\", \"rationale\": \"recorded_at에 이미 인덱스가 있지만 HOUR()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 recorded_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=397501 (idx_pings_recorded가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, vehicle_id, speed, meta FROM pings WHERE recorded_at >= '2023-04-01 03:00:00' AND recorded_at < '2023-04-01 04:00:00'",
+    "rejected": null
+   },
+   "seconds": 37.2,
+   "tokens": 4207,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.14,
+    "min_ms": 0.14,
+    "max_ms": 0.19,
+    "reads": 1,
+    "examined": 0,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "range",
+      "possibleKeys": "idx_pings_recorded",
+      "key": "idx_pings_recorded",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 16740 -> 0. Rows read: 400000 -> 0. Time: 106.7 ms -> 0.1 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | range | idx_pings_recorded | idx_pings_recorded | 1 | 100.0 | Using index condition\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, vehicle_id, speed, meta FROM pings WHERE recorded_at >= '2023-04-01 03:00:00' AND recorded_at < '2023-04-01 04:00:00'\", \"rationale\": \"recorded_at에 이미 인덱스가 있지만 HOUR()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 recorded_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=range, key=idx_pings_recorded, rows=1 (idx_pings_recorded가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": "로컬 LLM이 이미 시험한 답을 다시 냈습니다.",
+    "gaveUp": false
+   },
+   "seconds": 35.5,
+   "tokens": 4583,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 이미 시험한 답을 다시 냈습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 이미 시험한 답을 다시 냈습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, vehicle_id, speed, meta FROM pings WHERE recorded_at BETWEEN '2023-04-01 03:00:00' AND '2023-04-01 03:59:59'\", \"rationale\": \"recorded_at에 이미 인덱스가 있지만 HOUR()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 recorded_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=range, key=idx_pings_recorded, rows=1 (idx_pings_recorded가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, vehicle_id, speed, meta FROM pings WHERE recorded_at BETWEEN '2023-04-01 03:00:00' AND '2023-04-01 03:59:59'",
+    "rejected": null
+   },
+   "seconds": 31.9,
+   "tokens": 4836,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.17,
+    "min_ms": 0.15,
+    "max_ms": 0.21,
+    "reads": 1,
+    "examined": 0,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "range",
+      "possibleKeys": "idx_pings_recorded",
+      "key": "idx_pings_recorded",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

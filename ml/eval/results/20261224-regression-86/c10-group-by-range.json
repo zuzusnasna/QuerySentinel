@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 30.2,
+    "by_kind": {
+      "hand": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "c10-group-by-range",
+      "kind": "hand",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 30.2,
+      "detail": "orders(created_at, user_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_created_user ON orders (created_at, user_id)\", \"rationale\": \"created_at 범위 조건을 먼저, user_id로 그룹화하므로 (created_at, user_id) 복합 인덱스가 있으면 WHERE와 GROUP BY를 인덱스에서 처리할 수 있습니다.\", \"expected_improvement\": \"WHERE와 GROUP BY를 인덱스에서 처리하므로 전체 테이블을 읽지 않고 인덱스만으로 계산할 수 있습니다.\", \"evidence\": \"type=ALL, rows=897000, Extra=Using where; Using temporary\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

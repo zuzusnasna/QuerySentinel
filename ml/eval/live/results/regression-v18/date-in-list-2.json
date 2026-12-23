@@ -1,0 +1,81 @@
+{
+ "id": "date-in-list-2",
+ "kind": "date-in-list",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 39.27,
+  "min_ms": 37.68,
+  "max_ms": 41.87,
+  "reads": 250003,
+  "examined": 250000,
+  "rows": 1080,
+  "result": [
+   1080,
+   "ebd2ed5b142f96f9",
+   "2e79fbc10b9c4404"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 246840,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=246840\n\n## Slow query\nSELECT v.id, v.fee, v.note FROM visits v WHERE DATE(v.visited_at) IN ('2025-12-24', '2025-12-25', '2025-12-31')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | ALL | NULL | NULL | 246840 | 100.0 | Using where\n\n## Diagnosis hints\n- The condition DATE(v.visited_at) IN ('2025-12-24', '2025-12-25', '2025-12-31') is exactly the same as (v.visited_at >= '2025-12-24' AND v.visited_at < '2025-12-26' OR v.visited_at >= '2025-12-31' AND v.visited_at < '2026-01-01'). REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression DATE(v.visited_at) hides column v.visited_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- v: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT v.id, v.fee, v.note FROM visits v WHERE v.visited_at >= '2025-12-24' AND v.visited_at < '2025-12-26' OR v.visited_at >= '2025-12-31' AND v.visited_at < '2026-01-01'\", \"rationale\": \"DATE() 함수로 인덱스를 사용할 수 없으므로 visited_at 범위 조건으로 바꾸어 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"visited_at 인덱스를 사용해 24만 건에서 해당 날짜의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=246840\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT v.id, v.fee, v.note FROM visits v WHERE v.visited_at >= '2025-12-24' AND v.visited_at < '2025-12-26' OR v.visited_at >= '2025-12-31' AND v.visited_at < '2026-01-01'",
+    "rejected": null
+   },
+   "seconds": 43.9,
+   "tokens": 4422,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 2.16,
+    "min_ms": 1.87,
+    "max_ms": 3.92,
+    "reads": 1082,
+    "examined": 1080,
+    "rows": 1080,
+    "result": [
+     1080,
+     "ebd2ed5b142f96f9",
+     "2e79fbc10b9c4404"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "range",
+      "possibleKeys": "idx_visits_visited_doctor",
+      "key": "idx_visits_visited_doctor",
+      "rows": 1080,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "id": "coalesce-on-column-2",
+ "kind": "coalesce-on-column",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE shipments (\n  id BIGINT,\n  order_ref BIGINT,\n  carrier VARCHAR,\n  tracking_no VARCHAR,\n  status VARCHAR,\n  promised_on DATE,\n  delivered_at DATETIME,\n  KEY idx_shipments_promised (promised_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_shipments_tracking (tracking_no)\n);\n\n## Existing indexes (column lists)\n[[\"promised_on\"],[\"id\"],[\"tracking_no\"]]\n\n## Row counts\nshipments=149562\n\n## Slow query\nSELECT s.id, s.tracking_no FROM shipments s WHERE IFNULL(s.promised_on, '2000-01-01') = '2026-08-08' AND s.status = 'moving'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | s | ALL | NULL | NULL | 149562 | 10.0 | Using where\n\n## Diagnosis hints\n- s: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_shipments_promised_status ON shipments (promised_on, status)\", \"rationale\": \"promised_on과 status를 포함한 복합 인덱스가 있으면 WHERE 조건을 만족하는 행을 빠르게 찾을 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 인덱스를 사용해 14만 건에서 해당 조건에 맞는 행 수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=149562\"}",
+   "answer": {
+    "message": null,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_shipments_promised_on_status` ON `shipments` (`promised_on`, `status`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.7,
+   "tokens": 4154,
+   "outcome": "NO_IMPROVEMENT",
+   "after": {
+    "ms": 21.48,
+    "min_ms": 20.54,
+    "max_ms": 21.82,
+    "reads": 150003,
+    "examined": 150000,
+    "rows": 114,
+    "result": [
+     114,
+     "14f5f3953dd1bbfc",
+     "e8ef9f73f5a07d91"
+    ],
+    "used": false,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "s",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 148312,
+      "filtered": 10.0,
+      "extra": "Using where"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

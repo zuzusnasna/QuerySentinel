@@ -1,0 +1,43 @@
+{
+ "id": "primary-key-range-2",
+ "kind": "primary-key-range",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 1.26,
+  "min_ms": 1.17,
+  "max_ms": 1.42,
+  "reads": 5000,
+  "examined": 5000,
+  "rows": 5000,
+  "result": [
+   5000,
+   "58f36969b58895dd",
+   "a83b0a87246f7c2e"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "customers",
+    "accessType": "range",
+    "possibleKeys": "PRIMARY",
+    "key": "PRIMARY",
+    "rows": 29939,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "answer": {
+    "message": "읽은 5,000행 중 5,000행이 그대로 결과에 나갑니다. 인덱스나 재작성으로는 줄일 수 없으니, 필요한 행만 가져오도록 조건이나 LIMIT을 검토하세요."
+   },
+   "raw": "",
+   "seconds": 0,
+   "outcome": "NOT_ASKED"
+  }
+ ]
+}

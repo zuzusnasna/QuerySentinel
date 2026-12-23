@@ -1,0 +1,111 @@
+{
+ "id": "latest-row-window-2",
+ "kind": "latest-row-window",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 265.35,
+  "min_ms": 261.06,
+  "max_ms": 289.41,
+  "reads": 209602,
+  "examined": 37421,
+  "rows": 37421,
+  "result": [
+   37421,
+   "32703db5077e9d2a",
+   "f7a29f1bc10ea643"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ref",
+    "possibleKeys": "<auto_key0>",
+    "key": "<auto_key0>",
+    "rows": 10,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "r",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118342,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"product_id\"],[\"id\"]]\n\n## Row counts\nreviews=118342\n\n## Slow query\nWITH ranked AS (SELECT r.product_id, r.id, r.body, ROW_NUMBER() OVER (PARTITION BY r.product_id ORDER BY r.id DESC) AS pos FROM reviews r) SELECT product_id, id, body FROM ranked WHERE pos = 1\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | ref | <auto_key0> | <auto_key0> | 10 | 100.0 | NULL\nDERIVED | r | ALL | NULL | NULL | 118342 | 100.0 | Using filesort\n\n## Diagnosis hints\n- ROW_NUMBER() sorts and numbers every row although only the first row of each group is kept. If the window is ordered by the unique id, REWRITE: join the table with (SELECT group_column, MAX(id) AS id ... GROUP BY group_column) on id, or MIN(id) for ascending order.\n- r: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT r.product_id, r.id, r.body FROM reviews r JOIN (SELECT product_id, MAX(id) AS id FROM reviews GROUP BY product_id) AS latest ON r.product_id = latest.product_id AND r.id = latest.id\", \"rationale\": \"ROW_NUMBER()가 전체 행을 정렬하고 번호를 매기는 대신, 각 그룹의 최신 행만 가져오도록 최신 id를 서브쿼리로 가져와서 조인합니다.\", \"expected_improvement\": \"정렬과 번호 매김이 사라지고 최신 행만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=118342, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT r.product_id, r.id, r.body FROM reviews r JOIN (SELECT product_id, MAX(id) AS id FROM reviews GROUP BY product_id) AS latest ON r.product_id = latest.product_id AND r.id = latest.id",
+    "rejected": null
+   },
+   "seconds": 34.6,
+   "tokens": 4280,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 99.85,
+    "min_ms": 96.34,
+    "max_ms": 116.2,
+    "reads": 149689,
+    "examined": 74842,
+    "rows": 37421,
+    "result": [
+     37421,
+     "32703db5077e9d2a",
+     "f7a29f1bc10ea643"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 36121,
+      "filtered": 100.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "r",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY,idx_reviews_product",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 5.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "reviews",
+      "accessType": "range",
+      "possibleKeys": "idx_reviews_product",
+      "key": "idx_reviews_product",
+      "rows": 36121,
+      "filtered": 100.0,
+      "extra": "Using index for group-by"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

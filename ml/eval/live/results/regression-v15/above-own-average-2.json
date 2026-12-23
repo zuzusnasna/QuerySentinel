@@ -1,0 +1,101 @@
+{
+ "id": "above-own-average-2",
+ "kind": "above-own-average",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 795.09,
+  "min_ms": 787.11,
+  "max_ms": 826.97,
+  "reads": 7500121,
+  "examined": 7500030,
+  "rows": 4,
+  "result": [
+   4,
+   "f4bac469869cdcd7",
+   "dad980cf4c5b64ce"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "l",
+    "accessType": "range",
+    "possibleKeys": "idx_labs_taken",
+    "key": "idx_labs_taken",
+    "rows": 30,
+    "filtered": 100.0,
+    "extra": "Using index condition; Using where"
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "o",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248337,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=248337\n\n## Slow query\nSELECT l.id, l.chart_no, l.value FROM lab_results l WHERE l.taken_at >= '2026-06-01' AND l.taken_at < '2026-06-01 02:00:00' AND l.value >= (SELECT MAX(o.value) FROM lab_results o WHERE o.chart_no = l.chart_no)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | l | range | idx_labs_taken | idx_labs_taken | 30 | 100.0 | Using index condition; Using where\nDEPENDENT SUBQUERY | o | ALL | NULL | NULL | 248337 | 10.0 | Using where\n\n## Diagnosis hints\n- Columns of o (lab_results) in this query: joined to another table: chart_no; ORDER BY: value. No existing index has them all. An index on lab_results should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- o: full table scan and no candidate index.\n- The subquery on o runs once per outer row with a full scan because its correlation column (the column joined to the outer table) has no index. Rewriting EXISTS / IN / JOIN does not remove the scan; add an index on that column of o.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_chart_value ON lab_results (chart_no, value)\", \"rationale\": \"o 테이블의 chart_no와 value를 기준으로 하는 복합 인덱스를 추가하면 서브쿼리도 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"o 테이블의 전체 스캔이 사라지고 서브쿼리도 인덱스를 사용할 수 있게 됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=248337\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_lab_results_chart_no_value` ON `lab_results` (`chart_no`, `value`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 33.7,
+   "tokens": 4345,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.35,
+    "min_ms": 0.31,
+    "max_ms": 0.43,
+    "reads": 220,
+    "examined": 189,
+    "rows": 4,
+    "result": [
+     4,
+     "f4bac469869cdcd7",
+     "dad980cf4c5b64ce"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "l",
+      "accessType": "range",
+      "possibleKeys": "idx_labs_taken",
+      "key": "idx_labs_taken",
+      "rows": 30,
+      "filtered": 100.0,
+      "extra": "Using index condition; Using where"
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "o",
+      "accessType": "ref",
+      "possibleKeys": "idx_lab_results_chart_no_value",
+      "key": "idx_lab_results_chart_no_value",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

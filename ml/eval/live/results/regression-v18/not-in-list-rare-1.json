@@ -1,0 +1,127 @@
+{
+ "id": "not-in-list-rare-1",
+ "kind": "not-in-list-rare",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 78.15,
+  "min_ms": 75.23,
+  "max_ms": 90.43,
+  "reads": 400003,
+  "examined": 400000,
+  "rows": 466,
+  "result": [
+   466,
+   "37e9af1b4fb1f6e4",
+   "82413c7db08be57d"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397632,
+    "filtered": 70.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397632\n\n## Slow query\nSELECT id, vehicle_id, recorded_at, speed FROM pings WHERE event_type NOT IN ('move', 'stop', 'idle')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | ALL | NULL | NULL | 397632 | 70.0 | Using where\n\n## Diagnosis hints\n- pings: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, vehicle_id, recorded_at, speed FROM pings WHERE event_type IS NULL OR event_type != 'move' OR event_type != 'stop' OR event_type != 'idle'\", \"rationale\": \"NOT IN 서브쿼리가 여러 조건을 포함하므로 OR로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"idx_pings_recorded를 사용해 전체 스캔 대신 70%의 행만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=397632\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, vehicle_id, recorded_at, speed FROM pings WHERE event_type IS NULL OR event_type != 'move' OR event_type != 'stop' OR event_type != 'idle'",
+    "rejected": null
+   },
+   "seconds": 30.3,
+   "tokens": 4146,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 100.95,
+    "min_ms": 98.29,
+    "max_ms": 101.86,
+    "reads": 400003,
+    "examined": 400000,
+    "rows": 400000,
+    "result": [
+     400000,
+     "788128bd2fa97bad",
+     "5a2bcd793a68d71d"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 397501,
+      "filtered": 99.9,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 466 -> 400000. Rows read: 400000 -> 400000. Time: 78.2 ms -> 101.0 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | ALL | NULL | NULL | 397501 | 99.9 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_event_type ON pings (event_type)\", \"rationale\": \"event_type에 대한 인덱스가 없어 전체 테이블을 스캔합니다. event_type에 대한 인덱스를 추가하면 WHERE 조건을 만족하는 행만 읽을 수 있습니다.\", \"expected_improvement\": \"rows가 약 39.7만에서 해당 event_type의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=397501\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_event_type` ON `pings` (`event_type`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.8,
+   "tokens": 4493,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.26,
+    "min_ms": 1.17,
+    "max_ms": 1.39,
+    "reads": 471,
+    "examined": 466,
+    "rows": 466,
+    "result": [
+     466,
+     "37e9af1b4fb1f6e4",
+     "82413c7db08be57d"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "range",
+      "possibleKeys": "idx_pings_event_type",
+      "key": "idx_pings_event_type",
+      "rows": 469,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

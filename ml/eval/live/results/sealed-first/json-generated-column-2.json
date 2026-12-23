@@ -1,0 +1,47 @@
+{
+ "id": "json-generated-column-2",
+ "kind": "json-generated-column",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 128.96,
+  "min_ms": 121.21,
+  "max_ms": 140.83,
+  "reads": 400003,
+  "examined": 400000,
+  "rows": 1595,
+  "result": [
+   1595,
+   "de557af71e19abd4",
+   "c52f03f1dbf7b3f3"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397632,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397632\n\n## Slow query\nSELECT id, vehicle_id, recorded_at FROM pings WHERE JSON_UNQUOTE(JSON_EXTRACT(meta, '$.fw')) = 'v42'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | ALL | NULL | NULL | 397632 | 100.0 | Using where\n\n## Diagnosis hints\n- The only condition is a regular expression or a value inside a JSON document. An ordinary index cannot search it, so every row must be read; recommend caching.\n- pings: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"meta JSON 컬럼의 값으로 검색하려고 하므로 일반 인덱스는 사용할 수 없습니다. 전체 테이블을 읽어야 하므로 캐싱을 권합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 22.9,
+   "tokens": 4130,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

@@ -1,0 +1,121 @@
+{
+ "id": "union-branch-2",
+ "kind": "union-branch",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 23.36,
+  "min_ms": 19.74,
+  "max_ms": 25.16,
+  "reads": 200026,
+  "examined": 200021,
+  "rows": 12,
+  "result": [
+   12,
+   "66b549f08929acd1",
+   "0877f1cfa8d0060c"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "tickets",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198751,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "UNION",
+    "table": "ticket_events",
+    "accessType": "ref",
+    "possibleKeys": "idx_events_actor",
+    "key": "idx_events_actor",
+    "rows": 9,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "UNION RESULT",
+    "table": "<union1,2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": null,
+    "filtered": null,
+    "extra": "Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"ticket_events.actor_id\"],[\"ticket_events.id\"],[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"]]\n\n## Row counts\nticket_events=397905, tickets=198751\n\n## Slow query\nSELECT id, 'asked' AS how FROM tickets WHERE requester_id = 777 UNION SELECT ticket_id, 'acted' FROM ticket_events WHERE actor_id = 777\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | tickets | ALL | NULL | NULL | 198751 | 10.0 | Using where\nUNION | ticket_events | ref | idx_events_actor | idx_events_actor | 9 | 100.0 | NULL\nUNION RESULT | <union1,2> | ALL | NULL | NULL | NULL | NULL | Using temporary\n\n## Diagnosis hints\n- tickets: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_requester ON tickets (requester_id)\", \"rationale\": \"UNION 결과를 위해 임시 테이블이 생성됩니다. requester_id로 인덱스를 추가하면 GROUP BY 없이도 효율적으로 조회할 수 있습니다.\", \"expected_improvement\": \"tickets 테이블 전체 스캔이 사라지고 requester_id 인덱스를 사용해 조회합니다.\", \"evidence\": \"type=ALL, key=NULL, Extra=Using where (tickets), type=ref, key=idx_events_actor, rows=9\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_tickets_requester_id` ON `tickets` (`requester_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 33.3,
+   "tokens": 4322,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.22,
+    "min_ms": 0.19,
+    "max_ms": 0.33,
+    "reads": 27,
+    "examined": 24,
+    "rows": 12,
+    "result": [
+     12,
+     "66b549f08929acd1",
+     "0877f1cfa8d0060c"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "tickets",
+      "accessType": "ref",
+      "possibleKeys": "idx_tickets_requester_id",
+      "key": "idx_tickets_requester_id",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": "Using index"
+     },
+     {
+      "selectType": "UNION",
+      "table": "ticket_events",
+      "accessType": "ref",
+      "possibleKeys": "idx_events_actor",
+      "key": "idx_events_actor",
+      "rows": 9,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "UNION RESULT",
+      "table": "<union1,2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Using temporary"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

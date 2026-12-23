@@ -27,7 +27,7 @@ class OllamaClient {
 	/** 예시까지 넣은 질문이 4,000토큰쯤이다. 기본값(4096)이면 답을 쓰는 도중에 앞부분이 잘린다. */
 	private static final int CONTEXT_TOKENS = 8192;
 
-	private static final int MAX_ANSWER_TOKENS = 600;
+	private static final int MAX_ANSWER_TOKENS = 1500;
 
 	private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
 

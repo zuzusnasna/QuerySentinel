@@ -1,0 +1,53 @@
+{
+ "id": "rare-value-2",
+ "kind": "rare-value",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=247747\n\n## Slow query\nSELECT id, patient_id, note FROM visits WHERE outcome = 'transfer' AND dept = 'ortho'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | visits | ALL | NULL | NULL | 247747 | 1.0 | Using where\n\n## Diagnosis hints\n- visits: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_visits_outcome_dept ON visits (outcome, dept)\", \"rationale\": \"outcome과 dept 조건을 모두 만족하는 행을 찾으므로 (outcome, dept) 복합 인덱스가 있으면 전체 테이블을 스캔하지 않습니다.\", \"expected_improvement\": \"24만 건에서 해당 조건을 만족하는 행 수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=247747\"}",
+   "answer": {
+    "message": null,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_visits_outcome_dept` ON `visits` (`outcome`, `dept`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 26.0,
+   "tokens": 4151,
+   "outcome": "VERIFIED",
+   "after": {
+    "ms": 0.5,
+    "min_ms": 0.49,
+    "max_ms": 0.55,
+    "reads": 138,
+    "examined": 137,
+    "rows": 137,
+    "result": [
+     137,
+     "c12f21672c95b382",
+     "ccbfbef4ca101117"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "visits",
+      "accessType": "ref",
+      "possibleKeys": "idx_visits_outcome_dept",
+      "key": "idx_visits_outcome_dept",
+      "rows": 137,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

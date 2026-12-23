@@ -1,0 +1,25 @@
+{
+ "id": "computed-order-2",
+ "kind": "computed-order",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"product_id\"],[\"id\"]]\n\n## Row counts\nreviews=118579\n\n## Slow query\nSELECT id, body, helpful FROM reviews ORDER BY helpful / LENGTH(body) DESC, id LIMIT 10\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | reviews | ALL | NULL | NULL | 118579 | 100.0 | Using filesort\n\n## Diagnosis hints\n- reviews: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_helpful_body ON reviews (helpful, body)\", \"rationale\": \"helpful / LENGTH(body)를 정렬하려면 helpful과 body를 포함한 복합 인덱스가 필요합니다. 기존 인덱스는 순서가 반대라 정렬이 불가능합니다.\", \"expected_improvement\": \"11만 건에서 해당 조건에 맞는 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=118579, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_helpful_body` ON `reviews` (`helpful`, `body`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.2,
+   "tokens": 4131,
+   "outcome": "ERROR",
+   "error": "ERROR 1170 (42000) at line 5: BLOB/TEXT column 'body' used in key specification without a key length"
+  }
+ ]
+}

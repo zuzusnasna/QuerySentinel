@@ -1,0 +1,101 @@
+{
+ "id": "using-join-1",
+ "kind": "using-join",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 48.87,
+  "min_ms": 44.25,
+  "max_ms": 50.79,
+  "reads": 400104,
+  "examined": 400100,
+  "rows": 1787,
+  "result": [
+   1787,
+   "e38c06efd010a55e",
+   "ea9b2bf5465f2806"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "s",
+    "accessType": "ref",
+    "possibleKeys": "idx_service_due,idx_service_kind",
+    "key": "idx_service_due",
+    "rows": 100,
+    "filtered": 34.99,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397632,
+    "filtered": 10.0,
+    "extra": "Using where; Using join buffer (hash join)"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"pings.recorded_at\"],[\"pings.id\"],[\"service_logs.next_due_on\"],[\"service_logs.kind\"],[\"service_logs.id\"]]\n\n## Row counts\npings=397632, service_logs=98426\n\n## Slow query\nSELECT s.id, s.kind, p.recorded_at, p.speed FROM service_logs s JOIN pings p USING (vehicle_id) WHERE s.next_due_on = '2026-05-05' AND s.kind = 'wash'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | s | ref | idx_service_due,idx_service_kind | idx_service_due | 100 | 34.99 | Using where\nSIMPLE | p | ALL | NULL | NULL | 397632 | 10.0 | Using where; Using join buffer (hash join)\n\n## Diagnosis hints\n- Columns of p (pings) in this query: joined to another table: vehicle_id. No existing index has them all. An index on pings should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- Index idx_service_due finds the rows, but only 35% of them pass the remaining conditions. A composite index that starts with the columns of idx_service_due and then adds the remaining filtered column reads only those rows.\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle_recorded ON pings (vehicle_id, recorded_at)\", \"rationale\": \"pings 테이블에서 vehicle_id와 recorded_at을 포함한 복합 인덱스가 있으면 조인과 필터링이 인덱스에서 가능해집니다.\", \"expected_improvement\": \"pings 테이블의 전체 스캔이 사라지고 조인과 필터링이 인덱스에서 처리됩니다.\", \"evidence\": \"type=ALL, key=NULL, Extra=Using where; Using join buffer (hash join)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_vehicle_id_recorded_at` ON `pings` (`vehicle_id`, `recorded_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 35.8,
+   "tokens": 4401,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 4.35,
+    "min_ms": 4.01,
+    "max_ms": 5.1,
+    "reads": 1911,
+    "examined": 1887,
+    "rows": 1787,
+    "result": [
+     1787,
+     "e38c06efd010a55e",
+     "5a90566483c4ccdc"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "s",
+      "accessType": "ref",
+      "possibleKeys": "idx_service_due,idx_service_kind",
+      "key": "idx_service_due",
+      "rows": 100,
+      "filtered": 34.99,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_pings_vehicle_id_recorded_at",
+      "key": "idx_pings_vehicle_id_recorded_at",
+      "rows": 78,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

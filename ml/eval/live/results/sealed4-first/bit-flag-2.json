@@ -1,0 +1,109 @@
+{
+ "id": "bit-flag-2",
+ "kind": "bit-flag",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 9.02,
+  "min_ms": 8.03,
+  "max_ms": 10.74,
+  "reads": 60003,
+  "examined": 60000,
+  "rows": 900,
+  "result": [
+   900,
+   "dd0ef2b607179e20",
+   "2a7e4c2d03f087af"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "a",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 58030,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE articles (\n  id BIGINT,\n  workspace_id BIGINT,\n  title VARCHAR,\n  body TEXT,\n  views INT,\n  lang CHAR,\n  published_at DATETIME,\n  KEY idx_articles_published (published_at),\n  KEY idx_articles_workspace (workspace_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"published_at\"],[\"workspace_id\"],[\"id\"]]\n\n## Row counts\narticles=58030\n\n## Slow query\nSELECT a.id, a.title, a.views FROM articles a WHERE (a.views >> 3) & 63 = 63\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | a | ALL | NULL | NULL | 58030 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression (a.views >> 3) & 63 hides column a.views from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- a: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT a.id, a.title, a.views FROM articles a WHERE a.views & 56 = 56\", \"rationale\": \"views 컬럼에 비트 연산을 사용하여 인덱스를 사용하지 못합니다. 비트 연산을 피하고 views 컬럼과 비교할 수 있는 조건으로 바꿉니다.\", \"expected_improvement\": \"전체 스캔 대신 views 인덱스를 사용하여 58030건에서 해당 조건에 맞는 행 수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=58030 (idx_articles_published, idx_articles_workspace, idx_articles_id가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT a.id, a.title, a.views FROM articles a WHERE a.views & 56 = 56",
+    "rejected": null
+   },
+   "seconds": 33.8,
+   "tokens": 4210,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 10.1,
+    "min_ms": 9.92,
+    "max_ms": 10.53,
+    "reads": 60003,
+    "examined": 60000,
+    "rows": 7400,
+    "result": [
+     7400,
+     "d2acfd71b4bb0fa0",
+     "6b086b2a7dd21763"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "a",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 58212,
+      "filtered": 100.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 900 -> 7400. Rows read: 60000 -> 60000. Time: 9.0 ms -> 10.1 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | a | ALL | NULL | NULL | 58212 | 100.0 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_articles_views_shift ON articles ((views >> 3))\", \"rationale\": \"비트 연산을 사용하여 인덱스를 사용하지 못합니다. views 컬럼의 비트 연산 결과를 인덱스로 만듭니다.\", \"expected_improvement\": \"비트 연산 결과를 인덱스로 사용하여 58212건에서 해당 조건에 맞는 행 수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=58212 (idx_articles_published, idx_articles_workspace, idx_articles_id, idx_articles_views_shift가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX idx_articles_views_shift ON articles ((views >> 3))",
+    "sql": null,
+    "rejected": "인덱스를 추가하는 문장 하나만 허용합니다."
+   },
+   "seconds": 32.3,
+   "tokens": 4579,
+   "outcome": "REJECTED",
+   "problem": "인덱스를 추가하는 문장 하나만 허용합니다."
+  },
+  {
+   "question": "That answer cannot be used: 인덱스를 추가하는 문장 하나만 허용합니다. The statement must be exactly CREATE INDEX name ON table (column, ...) or one SELECT.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT a.id, a.title, a.views FROM articles a WHERE a.views & 56 = 56\", \"rationale\": \"비트 연산을 사용하여 인덱스를 사용하지 못합니다. views 컬럼과 비교할 수 있는 조건으로 바꿉니다.\", \"expected_improvement\": \"전체 스캔 대신 views 인덱스를 사용하여 58030건에서 해당 조건에 맞는 행 수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=58030 (idx_articles_published, idx_articles_workspace, idx_articles_id가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": "로컬 LLM이 이미 시험한 답을 다시 냈습니다.",
+    "gaveUp": false
+   },
+   "seconds": 29.9,
+   "tokens": 4828,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 이미 시험한 답을 다시 냈습니다."
+  }
+ ]
+}

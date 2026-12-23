@@ -1,0 +1,53 @@
+{
+ "id": "in-list-range-2",
+ "kind": "in-list-range",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"next_due_on\"],[\"kind\"],[\"id\"]]\n\n## Row counts\nservice_logs=98426\n\n## Slow query\nSELECT s.id, s.vehicle_id, s.cost FROM service_logs s WHERE s.kind IN ('tire', 'brake') AND s.cost >= 905\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | s | ALL | idx_service_kind | NULL | 98426 | 24.69 | Using where\n\n## Diagnosis hints\n- s: candidate index idx_service_kind exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT s.id, s.vehicle_id, s.cost FROM service_logs s WHERE s.kind = 'tire' OR s.kind = 'brake' AND s.cost >= 905\", \"rationale\": \"IN 연산자를 OR로 바꾸면 idx_service_kind 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"idx_service_kind를 사용해 24.69%에서 100%로 필터링이 적용됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=98426\"}",
+   "answer": {
+    "message": null,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT s.id, s.vehicle_id, s.cost FROM service_logs s WHERE s.kind = 'tire' OR s.kind = 'brake' AND s.cost >= 905",
+    "rejected": null
+   },
+   "seconds": 27.6,
+   "tokens": 4150,
+   "outcome": "DIFFERENT",
+   "after": {
+    "ms": 20.95,
+    "min_ms": 19.6,
+    "max_ms": 31.87,
+    "reads": 100003,
+    "examined": 100000,
+    "rows": 20219,
+    "result": [
+     20219,
+     "4634cfa9b36e68aa",
+     "15259bd7a7a41b31"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "s",
+      "accessType": "ALL",
+      "possibleKeys": "idx_service_kind",
+      "key": null,
+      "rows": 98341,
+      "filtered": 74.14,
+      "extra": "Using where"
+     }
+    ],
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

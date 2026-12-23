@@ -1,0 +1,53 @@
+{
+ "id": "json-without-column-1",
+ "kind": "json-without-column",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"actor_id\"],[\"id\"]]\n\n## Row counts\nticket_events=397265\n\n## Slow query\nSELECT id, ticket_id, payload FROM ticket_events WHERE payload->>'$.source' = 'api' AND payload->>'$.size' = '4999'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | ticket_events | ALL | NULL | NULL | 397265 | 100.0 | Using where\n\n## Diagnosis hints\n- ticket_events: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, ticket_id, payload FROM ticket_events WHERE JSON_UNQUOTE(JSON_EXTRACT(payload, '$.source')) = 'api' AND JSON_UNQUOTE(JSON_EXTRACT(payload, '$.size')) = '4999'\", \"rationale\": \"payload 컬럼에 함수가 적용되어 인덱스를 사용할 수 없습니다. JSON 함수를 사용해 리터럴로 바꾸어 인덱스를 사용할 수 있도록 합니다.\", \"expected_improvement\": \"전체 스캔 대신 actor_id 인덱스를 사용해 39만 건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL\"}",
+   "answer": {
+    "message": null,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, ticket_id, payload FROM ticket_events WHERE JSON_UNQUOTE(JSON_EXTRACT(payload, '$.source')) = 'api' AND JSON_UNQUOTE(JSON_EXTRACT(payload, '$.size')) = '4999'",
+    "rejected": null
+   },
+   "seconds": 32.3,
+   "tokens": 4119,
+   "outcome": "VERIFIED",
+   "after": {
+    "ms": 145.88,
+    "min_ms": 135.66,
+    "max_ms": 159.04,
+    "reads": 400003,
+    "examined": 400000,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "ticket_events",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 397393,
+      "filtered": 100.0,
+      "extra": "Using where"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

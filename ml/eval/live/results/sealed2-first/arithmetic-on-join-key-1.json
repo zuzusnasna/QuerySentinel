@@ -1,0 +1,101 @@
+{
+ "id": "arithmetic-on-join-key-1",
+ "kind": "arithmetic-on-join-key",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 25.57,
+  "min_ms": 23.83,
+  "max_ms": 27.99,
+  "reads": 200004,
+  "examined": 200000,
+  "rows": 1,
+  "result": [
+   1,
+   "e6ca3347bfe8617e",
+   "e6ca3347bfe8617e"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "s",
+    "accessType": "const",
+    "possibleKeys": "uq_shipments_tracking",
+    "key": "uq_shipments_tracking",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "o",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198414,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\nCREATE TABLE shipments (\n  id BIGINT,\n  order_ref BIGINT,\n  carrier VARCHAR,\n  tracking_no VARCHAR,\n  status VARCHAR,\n  promised_on DATE,\n  delivered_at DATETIME,\n  KEY idx_shipments_promised (promised_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_shipments_tracking (tracking_no)\n);\n\n## Existing indexes (column lists)\n[[\"orders.created_at\"],[\"orders.customer_id\"],[\"orders.id\"],[\"orders.order_no\"],[\"shipments.promised_on\"],[\"shipments.id\"],[\"shipments.tracking_no\"]]\n\n## Row counts\norders=198414, shipments=149312\n\n## Slow query\nSELECT s.id, s.carrier, o.status, o.total FROM shipments s JOIN orders o ON o.id + 500000 = s.order_ref WHERE s.tracking_no = 'T000004321'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | s | const | uq_shipments_tracking | uq_shipments_tracking | 1 | 100.0 | NULL\nSIMPLE | o | ALL | NULL | NULL | 198414 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression o.id + 500000 hides column o.id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- o: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT s.id, s.carrier, o.status, o.total FROM shipments s JOIN orders o ON o.id = s.order_ref - 500000 WHERE s.tracking_no = 'T000004321'\", \"rationale\": \"o.id에 함수를 적용하여 인덱스를 사용하지 못하므로, 함수를 제거하고 정확한 범위를 사용하여 조건을 바꿉니다.\", \"expected_improvement\": \"o.id 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198414\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT s.id, s.carrier, o.status, o.total FROM shipments s JOIN orders o ON o.id = s.order_ref - 500000 WHERE s.tracking_no = 'T000004321'",
+    "rejected": null
+   },
+   "seconds": 37.3,
+   "tokens": 4391,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.18,
+    "min_ms": 0.17,
+    "max_ms": 0.2,
+    "reads": 2,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "e6ca3347bfe8617e",
+     "e6ca3347bfe8617e"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "s",
+      "accessType": "const",
+      "possibleKeys": "uq_shipments_tracking",
+      "key": "uq_shipments_tracking",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "const",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

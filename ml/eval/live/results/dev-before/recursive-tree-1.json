@@ -1,0 +1,83 @@
+{
+ "id": "recursive-tree-1",
+ "kind": "recursive-tree",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at DATETIME,\n  referrer_id BIGINT,\n  KEY idx_customers_signup (signup_at),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_customers_email (email)\n);\n\n## Existing indexes (column lists)\n[[\"signup_at\"],[\"id\"],[\"email\"]]\n\n## Row counts\ncustomers=60009\n\n## Slow query\nWITH RECURSIVE tree AS (SELECT id, name, 0 AS depth FROM customers WHERE id = 15 UNION ALL SELECT c.id, c.name, tree.depth + 1 FROM customers c JOIN tree ON c.referrer_id = tree.id WHERE tree.depth < 6) SELECT id, name, depth FROM tree\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | ALL | NULL | NULL | 6001 | 100.0 | NULL\nDERIVED | customers | const | PRIMARY | PRIMARY | 1 | 100.0 | NULL\nUNION | tree | ALL | NULL | NULL | 2 | 50.0 | Recursive; Using where\nUNION | c | ALL | NULL | NULL | 60009 | 10.0 | Using where; Using join buffer (hash join)\n\n## Diagnosis hints\n- <derived2>: full table scan and no candidate index.\n- tree: full table scan and no candidate index.\n- c: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"WITH RECURSIVE tree AS (SELECT id, name, 0 AS depth FROM customers WHERE id = 15 UNION ALL SELECT c.id, c.name, tree.depth + 1 FROM customers c JOIN tree ON c.referrer_id = tree.id WHERE tree.depth < 6) SELECT id, name, depth FROM tree WHERE depth < 6\", \"rationale\": \"재귀 쿼리에서 모든 행을 읽고 필터링하므로 인덱스를 사용하지 않습니다. depth 조건을 추가하여 불필요한 행을 미리 걸러냅니다.\", \"expected_improvement\": \"재귀 쿼리에서 읽는 행이 줄어들 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=6001, Extra=Recursive; Using where\"}",
+   "answer": {
+    "message": null,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "WITH RECURSIVE tree AS (SELECT id, name, 0 AS depth FROM customers WHERE id = 15 UNION ALL SELECT c.id, c.name, tree.depth + 1 FROM customers c JOIN tree ON c.referrer_id = tree.id WHERE tree.depth < 6) SELECT id, name, depth FROM tree WHERE depth < 6",
+    "rejected": null
+   },
+   "seconds": 38.8,
+   "tokens": 4273,
+   "outcome": "NO_IMPROVEMENT",
+   "after": {
+    "ms": 40.9,
+    "min_ms": 35.24,
+    "max_ms": 42.12,
+    "reads": 300031,
+    "examined": 7,
+    "rows": 7,
+    "result": [
+     7,
+     "216950962d9aa64c",
+     "26b88147914d53e3"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 5987,
+      "filtered": 33.33,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "customers",
+      "accessType": "const",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "UNION",
+      "table": "tree",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 2,
+      "filtered": 50.0,
+      "extra": "Recursive; Using where"
+     },
+     {
+      "selectType": "UNION",
+      "table": "c",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 59860,
+      "filtered": 10.0,
+      "extra": "Using where; Using join buffer (hash join)"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

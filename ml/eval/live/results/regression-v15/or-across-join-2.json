@@ -1,0 +1,131 @@
+{
+ "id": "or-across-join-2",
+ "kind": "or-across-join",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 264.22,
+  "min_ms": 252.17,
+  "max_ms": 343.81,
+  "reads": 210002,
+  "examined": 205000,
+  "rows": 70,
+  "result": [
+   70,
+   "4de63fa600394022",
+   "88d96daad6bb9d09"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "index",
+    "possibleKeys": "PRIMARY,uq_vehicles_plate",
+    "key": "uq_vehicles_plate",
+    "rows": 5000,
+    "filtered": 100.0,
+    "extra": "Using index"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ref",
+    "possibleKeys": "idx_trips_vehicle,idx_trips_driver_started",
+    "key": "idx_trips_vehicle",
+    "rows": 44,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE vehicles (\n  id BIGINT,\n  plate VARCHAR,\n  depot_id INT,\n  model VARCHAR,\n  active TINYINT,\n  commissioned_on DATE,\n  KEY idx_vehicles_depot (depot_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_vehicles_plate (plate)\n);\n\n## Existing indexes (column lists)\n[[\"trips.driver_id\",\"trips.started_at\"],[\"trips.route_code\"],[\"trips.vehicle_id\"],[\"trips.id\"],[\"vehicles.depot_id\"],[\"vehicles.id\"],[\"vehicles.plate\"]]\n\n## Row counts\ntrips=198103, vehicles=5000\n\n## Slow query\nSELECT t.id, t.route_code, v.plate FROM trips t JOIN vehicles v ON v.id = t.vehicle_id WHERE v.plate = 'PUS-00020' OR t.driver_id = 5150\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | index | PRIMARY,uq_vehicles_plate | uq_vehicles_plate | 5000 | 100.0 | Using index\nSIMPLE | t | ref | idx_trips_vehicle,idx_trips_driver_started | idx_trips_vehicle | 44 | 100.0 | Using where\n\n## Diagnosis hints\n- The OR combines conditions on different tables (t, v), so no index can narrow the join. REWRITE: one SELECT per side of the OR, each with the same select list but only its own condition, combined with UNION (not UNION ALL). Every SELECT keeps the whole clause FROM trips t JOIN vehicles v ON v.id = t.vehicle_id, also where a joined table looks unused, because the join drops rows without a match.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"(SELECT t.id, t.route_code, v.plate FROM trips t JOIN vehicles v ON v.id = t.vehicle_id WHERE v.plate = 'PUS-00020') UNION (SELECT t.id, t.route_code, v.plate FROM trips t JOIN vehicles v ON v.id = t.vehicle_id WHERE t.driver_id = 5150)\", \"rationale\": \"OR 조건이 두 테이블에 걸쳐 있으므로 단일 인덱스로 조인을 줄일 수 없습니다. 각 조건을 각각의 SELECT로 분리하고 UNION으로 결합합니다.\", \"expected_improvement\": \"두 SELECT 각각이 각각의 조건에 맞게 최적화되어 실행됩니다.\", \"evidence\": \"type=index, key=uq_vehicles_plate, rows=5000, Extra=Using index; type=ref, key=idx_trips_vehicle, rows=44, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "(SELECT t.id, t.route_code, v.plate FROM trips t JOIN vehicles v ON v.id = t.vehicle_id WHERE v.plate = 'PUS-00020') UNION (SELECT t.id, t.route_code, v.plate FROM trips t JOIN vehicles v ON v.id = t.vehicle_id WHERE t.driver_id = 5150)",
+    "rejected": null
+   },
+   "seconds": 47.8,
+   "tokens": 4423,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.64,
+    "min_ms": 0.48,
+    "max_ms": 0.81,
+    "reads": 168,
+    "examined": 164,
+    "rows": 70,
+    "result": [
+     70,
+     "4de63fa600394022",
+     "ba18f3f99763e2bd"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "v",
+      "accessType": "const",
+      "possibleKeys": "PRIMARY,uq_vehicles_plate",
+      "key": "uq_vehicles_plate",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using index"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_trips_vehicle",
+      "key": "idx_trips_vehicle",
+      "rows": 46,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "UNION",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_trips_vehicle,idx_trips_driver_started",
+      "key": "idx_trips_driver_started",
+      "rows": 24,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "UNION",
+      "table": "v",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "UNION RESULT",
+      "table": "<union1,2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Using temporary"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

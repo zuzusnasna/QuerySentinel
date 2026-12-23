@@ -1,0 +1,101 @@
+{
+ "id": "join-type-mismatch-1",
+ "kind": "join-type-mismatch",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 27.1,
+  "min_ms": 25.05,
+  "max_ms": 28.99,
+  "reads": 200457,
+  "examined": 200453,
+  "rows": 453,
+  "result": [
+   453,
+   "e87993bc8667376c",
+   "710a486e2f5342fe"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "s",
+    "accessType": "ref",
+    "possibleKeys": "idx_shipments_promised",
+    "key": "idx_shipments_promised",
+    "rows": 453,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "o",
+    "accessType": "ALL",
+    "possibleKeys": "uq_orders_no",
+    "key": null,
+    "rows": 198244,
+    "filtered": 10.0,
+    "extra": "Using where; Using join buffer (hash join)"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\nCREATE TABLE shipments (\n  id BIGINT,\n  order_ref BIGINT,\n  carrier VARCHAR,\n  tracking_no VARCHAR,\n  status VARCHAR,\n  promised_on DATE,\n  delivered_at DATETIME,\n  KEY idx_shipments_promised (promised_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_shipments_tracking (tracking_no)\n);\n\n## Existing indexes (column lists)\n[[\"orders.created_at\"],[\"orders.customer_id\"],[\"orders.id\"],[\"orders.order_no\"],[\"shipments.promised_on\"],[\"shipments.id\"],[\"shipments.tracking_no\"]]\n\n## Row counts\norders=198244, shipments=149531\n\n## Slow query\nSELECT s.id, s.tracking_no, o.total FROM shipments s JOIN orders o ON o.order_no = s.order_ref WHERE s.promised_on = '2026-05-05'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | s | ref | idx_shipments_promised | idx_shipments_promised | 453 | 100.0 | NULL\nSIMPLE | o | ALL | uq_orders_no | NULL | 198244 | 10.0 | Using where; Using join buffer (hash join)\n\n## Diagnosis hints\n- o.order_no is a string column but is compared with the number s.order_ref, so MySQL converts every order_no and its index cannot be used. REWRITE: keep the same tables and columns and write the condition as o.order_no = CAST(s.order_ref AS CHAR). The CAST goes on the number, never on order_no.\n- o: candidate index uq_orders_no exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT s.id, s.tracking_no, o.total FROM shipments s JOIN orders o ON o.order_no = CAST(s.order_ref AS CHAR) WHERE s.promised_on = '2026-05-05'\", \"rationale\": \"order_no는 문자열이지만 order_ref는 숫자이므로 암묵적 형변환이 일어나 인덱스를 사용하지 못합니다. order_no를 숫자로 형변환하여 비교합니다.\", \"expected_improvement\": \"uq_orders_no 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=uq_orders_no, rows=198244\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT s.id, s.tracking_no, o.total FROM shipments s JOIN orders o ON o.order_no = CAST(s.order_ref AS CHAR) WHERE s.promised_on = '2026-05-05'",
+    "rejected": null
+   },
+   "seconds": 40.0,
+   "tokens": 4412,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 3.74,
+    "min_ms": 3.47,
+    "max_ms": 4.73,
+    "reads": 907,
+    "examined": 906,
+    "rows": 453,
+    "result": [
+     453,
+     "e87993bc8667376c",
+     "6f65cc77fb77cdca"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "s",
+      "accessType": "ref",
+      "possibleKeys": "idx_shipments_promised",
+      "key": "idx_shipments_promised",
+      "rows": 453,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "eq_ref",
+      "possibleKeys": "uq_orders_no",
+      "key": "uq_orders_no",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

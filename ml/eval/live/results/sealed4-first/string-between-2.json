@@ -1,0 +1,127 @@
+{
+ "id": "string-between-2",
+ "kind": "string-between",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 38.04,
+  "min_ms": 32.34,
+  "max_ms": 41.82,
+  "reads": 250003,
+  "examined": 250000,
+  "rows": 447,
+  "result": [
+   447,
+   "f401c2b7baea22a5",
+   "6b48bc8592a185bc"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248337,
+    "filtered": 11.11,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=248337\n\n## Slow query\nSELECT l.id, l.test_code, l.value FROM lab_results l WHERE l.chart_no >= 'P0059900' AND l.chart_no < 'P0060000'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | l | ALL | NULL | NULL | 248337 | 11.11 | Using where\n\n## Diagnosis hints\n- l: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT l.id, l.test_code, l.value FROM lab_results l WHERE l.chart_no BETWEEN 'P0059900' AND 'P0059999'\", \"rationale\": \"범위 조건이 문자열이므로 인덱스를 사용할 수 없습니다. BETWEEN을 사용해 범위를 명확히 하면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 chart_no 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=248337\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT l.id, l.test_code, l.value FROM lab_results l WHERE l.chart_no BETWEEN 'P0059900' AND 'P0059999'",
+    "rejected": null
+   },
+   "seconds": 28.2,
+   "tokens": 4159,
+   "outcome": "DIFFERENT",
+   "problem": "지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 36.77,
+    "min_ms": 33.6,
+    "max_ms": 45.73,
+    "reads": 250003,
+    "examined": 250000,
+    "rows": 447,
+    "result": [
+     447,
+     "f401c2b7baea22a5",
+     "6b48bc8592a185bc"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "l",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 248337,
+      "filtered": 11.11,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.\nRows returned: 447 -> 447. Rows read: 250000 -> 250000. Time: 38.0 ms -> 36.8 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | l | ALL | NULL | NULL | 248337 | 11.11 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_chart_no ON lab_results (chart_no)\", \"rationale\": \"chart_no로 범위 조건이 있으므로 chart_no 컬럼에 인덱스를 추가합니다.\", \"expected_improvement\": \"chart_no 인덱스를 사용해 범위 조건을 효율적으로 처리할 수 있습니다.\", \"evidence\": \"type=ALL, rows=248337\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_lab_results_chart_no` ON `lab_results` (`chart_no`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 22.4,
+   "tokens": 4517,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.99,
+    "min_ms": 0.9,
+    "max_ms": 1.0,
+    "reads": 448,
+    "examined": 447,
+    "rows": 447,
+    "result": [
+     447,
+     "f401c2b7baea22a5",
+     "ec560bfedaa34828"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "l",
+      "accessType": "range",
+      "possibleKeys": "idx_lab_results_chart_no",
+      "key": "idx_lab_results_chart_no",
+      "rows": 447,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

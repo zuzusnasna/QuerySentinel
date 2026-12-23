@@ -1,0 +1,81 @@
+{
+ "id": "distinct-list-2",
+ "kind": "distinct-list",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 61.72,
+  "min_ms": 58.42,
+  "max_ms": 76.83,
+  "reads": 405004,
+  "examined": 400000,
+  "rows": 5000,
+  "result": [
+   5000,
+   "49c102cdf3d58bf7",
+   "10df7541029f2dda"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397632,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397632\n\n## Slow query\nSELECT DISTINCT p.vehicle_id FROM pings AS p\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 397632 | 100.0 | Using temporary\n\n## Diagnosis hints\n- p: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle_id ON pings (vehicle_id)\", \"rationale\": \"DISTINCT을 사용하므로 vehicle_id로 인덱스를 추가하면 중복 제거 과정에서 임시 테이블을 사용하지 않습니다.\", \"expected_improvement\": \"DISTINCT을 처리하는 데 필요한 임시 테이블이 사라지므로 전체 스캔이 줄어듭니다.\", \"evidence\": \"type=ALL, key=NULL, Extra=Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_vehicle_id` ON `pings` (`vehicle_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 24.3,
+   "tokens": 4142,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 4.67,
+    "min_ms": 4.5,
+    "max_ms": 5.04,
+    "reads": 5004,
+    "examined": 0,
+    "rows": 5000,
+    "result": [
+     5000,
+     "49c102cdf3d58bf7",
+     "1c6a15fbb576c5ae"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": "idx_pings_vehicle_id",
+      "key": "idx_pings_vehicle_id",
+      "rows": 4930,
+      "filtered": 100.0,
+      "extra": "Using index for group-by"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

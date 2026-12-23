@@ -1,0 +1,63 @@
+{
+ "id": "anti-join-1",
+ "kind": "anti-join",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE order_items (\n  id BIGINT,\n  order_id BIGINT,\n  product_id BIGINT,\n  qty INT,\n  unit_price DECIMAL,\n  KEY idx_items_order (order_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price DECIMAL,\n  stock INT,\n  attrs JSON,\n  brand VARCHAR,\n  discontinued_at DATETIME,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\n\n## Existing indexes (column lists)\n[[\"order_items.order_id\"],[\"order_items.id\"],[\"products.category_id\"],[\"products.id\"],[\"products.sku\"]]\n\n## Row counts\norder_items=398958, products=39800\n\n## Slow query\nSELECT p.id, p.sku FROM products p LEFT JOIN order_items i ON i.product_id = p.id WHERE i.id IS NULL AND p.category_id = 9\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ref | idx_products_category | idx_products_category | 1030 | 100.0 | NULL\nSIMPLE | i | ALL | NULL | NULL | 398958 | 10.0 | Using where; Not exists; Using join buffer (hash join)\n\n## Diagnosis hints\n- i: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT p.id, p.sku FROM products p LEFT JOIN order_items i ON i.product_id = p.id WHERE i.id IS NULL AND p.category_id = 9 AND i.order_id IS NULL\", \"rationale\": \"order_items 테이블에 인덱스가 없어 전체 스캔이 일어나고 있습니다. order_id를 추가로 조건으로 사용하면 order_items 테이블도 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"order_items 테이블도 인덱스를 사용해 전체 스캔 대신 인덱스 스캔으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=398958\"}",
+   "answer": {
+    "message": null,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT p.id, p.sku FROM products p LEFT JOIN order_items i ON i.product_id = p.id WHERE i.id IS NULL AND p.category_id = 9 AND i.order_id IS NULL",
+    "rejected": null
+   },
+   "seconds": 111.9,
+   "tokens": 4252,
+   "outcome": "NO_IMPROVEMENT",
+   "after": {
+    "ms": 69.81,
+    "min_ms": 68.49,
+    "max_ms": 82.91,
+    "reads": 401034,
+    "examined": 401030,
+    "rows": 60,
+    "result": [
+     60,
+     "ab432df9d4ccb57c",
+     "f7f53376fb3aa239"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_products_category",
+      "key": "idx_products_category",
+      "rows": 1030,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "i",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 398958,
+      "filtered": 1.0,
+      "extra": "Using where; Not exists; Using join buffer (hash join)"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

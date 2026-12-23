@@ -1,0 +1,80 @@
+{
+ "id": "lower-on-ci-column-1",
+ "kind": "lower-on-ci-column",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 10.81,
+  "min_ms": 8.8,
+  "max_ms": 13.38,
+  "reads": 50003,
+  "examined": 50000,
+  "rows": 1,
+  "result": [
+   1,
+   "afd8acb11208434b",
+   "afd8acb11208434b"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "members",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 49520,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE members (\n  id BIGINT,\n  workspace_id BIGINT,\n  email VARCHAR,\n  role VARCHAR,\n  last_seen_at DATETIME,\n  deleted_at DATETIME,\n  bio VARCHAR,\n  KEY idx_members_email (email),\n  KEY idx_members_workspace (workspace_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"email\"],[\"workspace_id\"],[\"id\"]]\n\n## Row counts\nmembers=49520\n\n## Slow query\nSELECT id, workspace_id, role FROM members WHERE LOWER(email) = 'member321@corp.test'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | members | ALL | NULL | NULL | 49520 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression LOWER(email) hides column members.email from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- members: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, workspace_id, role FROM members WHERE email = 'member321@corp.test'\", \"rationale\": \"email에 이미 인덱스가 있지만 LOWER()로 감싸서 사용하지 못하므로 대소문자 구분 없이 비교하려고 하는 문자열로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 email 인덱스를 사용하게 됩니다.\", \"evidence\": \"possible_keys=NULL, type=ALL, rows=49520 (idx_members_email가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, workspace_id, role FROM members WHERE email = 'member321@corp.test'",
+    "rejected": null
+   },
+   "seconds": 26.9,
+   "tokens": 4144,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.14,
+    "min_ms": 0.13,
+    "max_ms": 0.21,
+    "reads": 2,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "afd8acb11208434b",
+     "afd8acb11208434b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "members",
+      "accessType": "ref",
+      "possibleKeys": "idx_members_email",
+      "key": "idx_members_email",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

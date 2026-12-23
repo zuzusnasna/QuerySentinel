@@ -1,0 +1,47 @@
+{
+ "id": "max-of-primary-key-2",
+ "kind": "max-of-primary-key",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 0.11,
+  "min_ms": 0.11,
+  "max_ms": 0.13,
+  "reads": 4,
+  "examined": 1,
+  "rows": 1,
+  "result": [
+   1,
+   "8dd536ddd0debf6e",
+   "8dd536ddd0debf6e"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": null,
+    "accessType": null,
+    "possibleKeys": null,
+    "key": null,
+    "rows": null,
+    "filtered": null,
+    "extra": "Select tables optimized away"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=246386\n\n## Slow query\nSELECT MIN(v.id) AS first_id, MAX(v.id) AS last_id FROM visits v\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | NULL | NULL | NULL | NULL | NULL | NULL | Select tables optimized away\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"최소/최대 id를 구하는 쿼리는 인덱스를 사용하지 않고 최적화됩니다. 결과를 캐싱하면 재사용할 수 있습니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"select_type=SIMPLE, table=NULL, type=NULL\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 21.5,
+   "tokens": 4149,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

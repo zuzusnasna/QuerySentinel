@@ -1,0 +1,81 @@
+{
+ "id": "conditional-aggregate-1",
+ "kind": "conditional-aggregate",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 25.23,
+  "min_ms": 23.89,
+  "max_ms": 27.33,
+  "reads": 35718,
+  "examined": 17856,
+  "rows": 4,
+  "result": [
+   4,
+   "2d06ba6989a6c3d4",
+   "732f4add4b37768a"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "range",
+    "possibleKeys": "idx_orders_created",
+    "key": "idx_orders_created",
+    "rows": 34480,
+    "filtered": 100.0,
+    "extra": "Using index condition; Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=197816\n\n## Slow query\nSELECT status, COUNT(*) AS orders, SUM(total) AS amount, SUM(CASE WHEN coupon_code IS NOT NULL THEN 1 ELSE 0 END) AS with_coupon FROM orders WHERE created_at >= '2026-03-01' AND created_at < '2026-04-01' GROUP BY status\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | range | idx_orders_created | idx_orders_created | 34480 | 100.0 | Using index condition; Using temporary\n\n## Diagnosis hints\n- An index already starts with the filtered column of orders, so only avoiding the table rows helps: the query uses just created_at, status, total, coupon_code. One index with all of these columns in this order, the filtered column first, answers the query from the index alone.\n- Temporary table: grouping is cheap once few rows are left. WHERE has only a range condition, so the index must start with that range column; an index starting with the grouping column still reads the whole table.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_created_status_total_coupon ON orders (created_at, status, total, coupon_code)\", \"rationale\": \"created_at로 거른 뒤 status, total, coupon_code로 그룹화하므로 (created_at, status, total, coupon_code) 복합 인덱스가 있으면 인덱스만으로 계산됩니다.\", \"expected_improvement\": \"3만 4480건에서 해당 날짜의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=range, rows=34480, Extra=Using index condition; Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_orders_created_at_status_total_coupon_code` ON `orders` (`created_at`, `status`, `total`, `coupon_code`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 33.6,
+   "tokens": 4311,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 9.04,
+    "min_ms": 8.89,
+    "max_ms": 10.54,
+    "reads": 35718,
+    "examined": 17856,
+    "rows": 4,
+    "result": [
+     4,
+     "2d06ba6989a6c3d4",
+     "732f4add4b37768a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_created,idx_orders_created_at_status_total_coupon_code",
+      "key": "idx_orders_created_at_status_total_coupon_code",
+      "rows": 33660,
+      "filtered": 100.0,
+      "extra": "Using where; Using index; Using temporary"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

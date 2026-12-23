@@ -1,0 +1,81 @@
+{
+ "id": "quarter-of-year-2",
+ "kind": "quarter-of-year",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 346.36,
+  "min_ms": 333.58,
+  "max_ms": 351.61,
+  "reads": 250002,
+  "examined": 250000,
+  "rows": 480,
+  "result": [
+   480,
+   "37481ef1d317068f",
+   "c6955e6a5529294b"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "index",
+    "possibleKeys": "idx_visits_visited_doctor,idx_visits_doctor",
+    "key": "idx_visits_doctor",
+    "rows": 246386,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=246386\n\n## Slow query\nSELECT v.doctor_id, COUNT(*) AS n FROM visits v WHERE QUARTER(v.visited_at) = 4 AND YEAR(v.visited_at) = 2025 GROUP BY v.doctor_id\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | index | idx_visits_visited_doctor,idx_visits_doctor | idx_visits_doctor | 246386 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression QUARTER(v.visited_at) and YEAR(v.visited_at) hides column v.visited_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. Replace them together with one range on visited_at that meets all of them.\n- Full scan of index idx_visits_doctor with a WHERE filter: the filtered column is not the leading column of that index. The filtered column needs its own index starting with it.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT v.doctor_id, COUNT(*) AS n FROM visits v WHERE v.visited_at >= '2025-10-01' AND v.visited_at < '2026-01-01' GROUP BY v.doctor_id\", \"rationale\": \"QUARTER()와 YEAR()로 인덱스를 사용할 수 없으므로 visited_at의 범위 조건으로 바꾸어줍니다.\", \"expected_improvement\": \"idx_visits_doctor를 사용해 24만 건에서 해당 연도 4분기의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=index, key=idx_visits_doctor, rows=246386\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT v.doctor_id, COUNT(*) AS n FROM visits v WHERE v.visited_at >= '2025-10-01' AND v.visited_at < '2026-01-01' GROUP BY v.doctor_id",
+    "rejected": null
+   },
+   "seconds": 37.5,
+   "tokens": 4328,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 8.83,
+    "min_ms": 8.09,
+    "max_ms": 10.15,
+    "reads": 66722,
+    "examined": 33120,
+    "rows": 480,
+    "result": [
+     480,
+     "37481ef1d317068f",
+     "87c5007231a5ea8f"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "range",
+      "possibleKeys": "idx_visits_visited_doctor,idx_visits_doctor",
+      "key": "idx_visits_visited_doctor",
+      "rows": 65146,
+      "filtered": 100.0,
+      "extra": "Using where; Using index; Using temporary"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

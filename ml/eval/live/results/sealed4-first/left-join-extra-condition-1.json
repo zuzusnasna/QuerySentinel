@@ -1,0 +1,101 @@
+{
+ "id": "left-join-extra-condition-1",
+ "kind": "left-join-extra-condition",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 47.24,
+  "min_ms": 44.18,
+  "max_ms": 48.11,
+  "reads": 400096,
+  "examined": 400092,
+  "rows": 92,
+  "result": [
+   92,
+   "ea77303bf231e231",
+   "374267e05f655117"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ref",
+    "possibleKeys": "idx_tickets_workspace_state",
+    "key": "idx_tickets_workspace_state",
+    "rows": 92,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "e",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397521,
+    "filtered": 100.0,
+    "extra": "Using where; Using join buffer (hash join)"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"ticket_events.actor_id\"],[\"ticket_events.id\"],[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"]]\n\n## Row counts\nticket_events=397521, tickets=199084\n\n## Slow query\nSELECT t.id, t.subject, e.created_at AS escalated_at FROM tickets t LEFT JOIN ticket_events e ON e.ticket_id = t.id AND e.kind = 'escalate' WHERE t.workspace_id = 431\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ref | idx_tickets_workspace_state | idx_tickets_workspace_state | 92 | 100.0 | NULL\nSIMPLE | e | ALL | NULL | NULL | 397521 | 100.0 | Using where; Using join buffer (hash join)\n\n## Diagnosis hints\n- Columns of e (ticket_events) in this query: compared with = or IN: kind; joined to another table: ticket_id. No existing index has them all. An index on ticket_events should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- e: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_ticket_kind ON ticket_events (ticket_id, kind)\", \"rationale\": \"ticket_events 테이블에서 kind로 거르고 ticket_id로 조인하므로 (ticket_id, kind) 복합 인덱스가 있으면 조인과 함께 인덱스만으로 조회할 수 있습니다.\", \"expected_improvement\": \"ticket_events 테이블 전체 스캔이 사라지고 조인과 함께 인덱스만으로 조회할 수 있습니다.\", \"evidence\": \"type=ALL, key=NULL, rows=397521, Extra=Using where; Using join buffer (hash join)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_ticket_events_ticket_id_kind` ON `ticket_events` (`ticket_id`, `kind`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 35.4,
+   "tokens": 4365,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.8,
+    "min_ms": 0.71,
+    "max_ms": 0.89,
+    "reads": 186,
+    "examined": 93,
+    "rows": 92,
+    "result": [
+     92,
+     "ea77303bf231e231",
+     "374267e05f655117"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_tickets_workspace_state",
+      "key": "idx_tickets_workspace_state",
+      "rows": 92,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "e",
+      "accessType": "ref",
+      "possibleKeys": "idx_ticket_events_ticket_id_kind",
+      "key": "idx_ticket_events_ticket_id_kind",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

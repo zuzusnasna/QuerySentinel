@@ -1,0 +1,173 @@
+{
+ "id": "suffix-match-2",
+ "kind": "suffix-match",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 11.42,
+  "min_ms": 10.16,
+  "max_ms": 16.17,
+  "reads": 50003,
+  "examined": 50000,
+  "rows": 0,
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "m",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 49241,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE members (\n  id BIGINT,\n  workspace_id BIGINT,\n  email VARCHAR,\n  role VARCHAR,\n  last_seen_at DATETIME,\n  deleted_at DATETIME,\n  bio VARCHAR,\n  KEY idx_members_email (email),\n  KEY idx_members_workspace (workspace_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"email\"],[\"workspace_id\"],[\"id\"]]\n\n## Row counts\nmembers=49241\n\n## Slow query\nSELECT m.id, m.email, m.role, m.bio FROM members m WHERE SUBSTRING_INDEX(m.email, '@', -1) = 'other.test'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | m | ALL | NULL | NULL | 49241 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression SUBSTRING_INDEX(m.email, '@', -1) hides column m.email from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- m: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT m.id, m.email, m.role, m.bio FROM members m WHERE m.email LIKE '%@other.test'\", \"rationale\": \"email에 이미 인덱스가 있지만 SUBSTRING_INDEX()로 감싸서 사용하지 못하므로 접두 검색으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 email 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=49241 (idx_members_email이 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT m.id, m.email, m.role, m.bio FROM members m WHERE m.email LIKE '%@other.test'",
+    "rejected": null
+   },
+   "seconds": 28.5,
+   "tokens": 4214,
+   "outcome": "DIFFERENT",
+   "problem": "지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 13.73,
+    "min_ms": 12.07,
+    "max_ms": 18.42,
+    "reads": 50003,
+    "examined": 50000,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "m",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 50139,
+      "filtered": 11.11,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.\nRows returned: 0 -> 0. Rows read: 50000 -> 50000. Time: 11.4 ms -> 13.7 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | m | ALL | NULL | NULL | 50139 | 11.11 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT m.id, m.email, m.role, m.bio FROM members m WHERE m.email LIKE '%@other.test' AND m.email IS NOT NULL\", \"rationale\": \"NULL 값을 고려하여 email이 NULL이 아닌 경우에만 조회하도록 수정합니다.\", \"expected_improvement\": \"NULL 값을 고려하면 원래 쿼리와 동일한 결과를 얻을 수 있습니다.\", \"evidence\": \"type=ALL, rows=50139, filtered=11.11\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT m.id, m.email, m.role, m.bio FROM members m WHERE m.email LIKE '%@other.test' AND m.email IS NOT NULL",
+    "rejected": null
+   },
+   "seconds": 26.4,
+   "tokens": 4535,
+   "outcome": "DIFFERENT",
+   "problem": "지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 16.01,
+    "min_ms": 14.25,
+    "max_ms": 17.31,
+    "reads": 50003,
+    "examined": 50000,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "m",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 50139,
+      "filtered": 11.11,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.\nRows returned: 0 -> 0. Rows read: 50000 -> 50000. Time: 11.4 ms -> 16.0 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | m | ALL | NULL | NULL | 50139 | 11.11 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT m.id, m.email, m.role, m.bio FROM members m WHERE m.email LIKE '%@other.test' AND m.email != ''\", \"rationale\": \"빈 문자열을 고려하여 email이 빈 문자열이 아닌 경우에만 조회하도록 수정합니다.\", \"expected_improvement\": \"빈 문자열을 고려하면 원래 쿼리와 동일한 결과를 얻을 수 있습니다.\", \"evidence\": \"type=ALL, rows=50139, filtered=11.11\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT m.id, m.email, m.role, m.bio FROM members m WHERE m.email LIKE '%@other.test' AND m.email != ''",
+    "rejected": null
+   },
+   "seconds": 28.6,
+   "tokens": 4848,
+   "outcome": "DIFFERENT",
+   "problem": "지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 17.06,
+    "min_ms": 14.32,
+    "max_ms": 19.95,
+    "reads": 50003,
+    "examined": 50000,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "m",
+      "accessType": "ALL",
+      "possibleKeys": "idx_members_email",
+      "key": null,
+      "rows": 50139,
+      "filtered": 50.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

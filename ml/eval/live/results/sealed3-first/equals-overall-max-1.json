@@ -1,0 +1,183 @@
+{
+ "id": "equals-overall-max-1",
+ "kind": "equals-overall-max",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 43.84,
+  "min_ms": 37.55,
+  "max_ms": 46.58,
+  "reads": 200006,
+  "examined": 200000,
+  "rows": 2,
+  "result": [
+   2,
+   "491d9f3b530290c5",
+   "843975be29532451"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "service_logs",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98341,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "service_logs",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98341,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"next_due_on\"],[\"kind\"],[\"id\"]]\n\n## Row counts\nservice_logs=98341\n\n## Slow query\nSELECT id, vehicle_id, cost, note FROM service_logs WHERE cost = (SELECT MAX(cost) FROM service_logs)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | service_logs | ALL | NULL | NULL | 98341 | 10.0 | Using where\nSUBQUERY | service_logs | ALL | NULL | NULL | 98341 | 100.0 | NULL\n\n## Diagnosis hints\n- service_logs: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, vehicle_id, cost, note FROM service_logs WHERE cost = (SELECT MAX(cost) FROM service_logs WITH INDEX (idx_service_kind))\", \"rationale\": \"cost 컬럼에 인덱스가 있지만, 서브쿼리에서 전체 테이블을 스캔하므로 인덱스를 사용하지 않습니다. WITH INDEX를 사용해 서브쿼리에서 인덱스를 강제합니다.\", \"expected_improvement\": \"서브쿼리에서 인덱스를 사용해 전체 테이블 스캔을 줄일 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=98341\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, vehicle_id, cost, note FROM service_logs WHERE cost = (SELECT MAX(cost) FROM service_logs WITH INDEX (idx_service_kind))",
+    "rejected": "SQL을 해석할 수 없습니다. 문법을 확인하세요."
+   },
+   "seconds": 30.9,
+   "tokens": 4169,
+   "outcome": "REJECTED",
+   "problem": "SQL을 해석할 수 없습니다. 문법을 확인하세요."
+  },
+  {
+   "question": "That answer cannot be used: SQL을 해석할 수 없습니다. 문법을 확인하세요.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, vehicle_id, cost, note FROM service_logs WHERE cost = (SELECT MAX(cost) FROM service_logs WHERE kind = 'maintenance')\", \"rationale\": \"서브쿼리에서 kind 조건을 추가하여 cost 컬럼에 인덱스를 사용할 수 있도록 합니다.\", \"expected_improvement\": \"서브쿼리에서 인덱스를 사용해 전체 테이블 스캔을 줄일 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=98341\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, vehicle_id, cost, note FROM service_logs WHERE cost = (SELECT MAX(cost) FROM service_logs WHERE kind = 'maintenance')",
+    "rejected": null
+   },
+   "seconds": 24.8,
+   "tokens": 4384,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 33.31,
+    "min_ms": 29.13,
+    "max_ms": 35.06,
+    "reads": 100004,
+    "examined": 100000,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "service_logs",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 98426,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "service_logs",
+      "accessType": "ref",
+      "possibleKeys": "idx_service_kind",
+      "key": "idx_service_kind",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 2 -> 0. Rows read: 200000 -> 100000. Time: 43.8 ms -> 33.3 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | service_logs | ALL | NULL | NULL | 98426 | 10.0 | Using where\nSUBQUERY | service_logs | ref | idx_service_kind | idx_service_kind | 1 | 100.0 | NULL\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, vehicle_id, cost, note FROM service_logs WHERE cost = (SELECT MAX(cost) FROM service_logs WHERE kind = 'maintenance' AND serviced_on = (SELECT MAX(serviced_on) FROM service_logs WHERE kind = 'maintenance'))\", \"rationale\": \"서브쿼리에서 serviced_on 조건을 추가하여 cost 컬럼에 인덱스를 사용할 수 있도록 합니다.\", \"expected_improvement\": \"서브쿼리에서 인덱스를 사용해 전체 테이블 스캔을 줄일 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=98426\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, vehicle_id, cost, note FROM service_logs WHERE cost = (SELECT MAX(cost) FROM service_logs WHERE kind = 'maintenance' AND serviced_on = (SELECT MAX(serviced_on) FROM service_logs WHERE kind = 'maintenance'))",
+    "rejected": null
+   },
+   "seconds": 31.3,
+   "tokens": 4722,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 33.98,
+    "min_ms": 30.06,
+    "max_ms": 38.15,
+    "reads": 100004,
+    "examined": 100000,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "service_logs",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 98426,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "service_logs",
+      "accessType": "ref",
+      "possibleKeys": "idx_service_kind",
+      "key": "idx_service_kind",
+      "rows": 1,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "service_logs",
+      "accessType": "ref",
+      "possibleKeys": "idx_service_kind",
+      "key": "idx_service_kind",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

@@ -1,0 +1,101 @@
+{
+ "id": "deferred-join-page-2",
+ "kind": "deferred-join-page",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 72.63,
+  "min_ms": 69.42,
+  "max_ms": 76.3,
+  "reads": 200003,
+  "examined": 350010,
+  "rows": 10,
+  "result": [
+   10,
+   "1d2b6de4b0a0aa4c",
+   "e6327df63b0521fd"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198585,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198585\n\n## Slow query\nSELECT id, order_no, memo FROM orders ORDER BY created_at DESC, id DESC LIMIT 10 OFFSET 150000\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198585 | 100.0 | Using filesort\n\n## Diagnosis hints\n- The large OFFSET reads whole rows only to discard them, although an index already has the sort order. REWRITE as a deferred join that picks the keys first: SELECT the same columns, each with its table name, FROM orders JOIN (SELECT orders.id FROM orders ORDER BY created_at DESC, id DESC LIMIT 10 OFFSET 150000) page ON page.id = orders.id, then repeat the original ORDER BY with table names. Do not repeat LIMIT or OFFSET outside, and do not add a WHERE condition or a new index.\n- Columns of orders (orders) in this query: ORDER BY: created_at DESC, id DESC. No existing index has them all. An index on orders should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- orders: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT o.id, o.order_no, o.memo FROM orders o JOIN (SELECT id FROM orders ORDER BY created_at DESC, id DESC LIMIT 10 OFFSET 150000) p ON p.id = o.id ORDER BY o.created_at DESC, o.id DESC LIMIT 10\", \"rationale\": \"OFFSET이 크면 전체 행을 읽고 버리는 것이므로, 페이지를 미리 조회한 후 해당 페이지의 데이터만 가져옵니다. 이렇게 하면 filesort를 피할 수 있습니다.\", \"expected_improvement\": \"OFFSET이 큰 경우 filesort를 피하고 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198585, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT o.id, o.order_no, o.memo FROM orders o JOIN (SELECT id FROM orders ORDER BY created_at DESC, id DESC LIMIT 10 OFFSET 150000) p ON p.id = o.id ORDER BY o.created_at DESC, o.id DESC LIMIT 10",
+    "rejected": null
+   },
+   "seconds": 40.1,
+   "tokens": 4360,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 19.13,
+    "min_ms": 16.8,
+    "max_ms": 23.31,
+    "reads": 150032,
+    "examined": 30,
+    "rows": 10,
+    "result": [
+     10,
+     "1d2b6de4b0a0aa4c",
+     "e6327df63b0521fd"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 150010,
+      "filtered": 100.0,
+      "extra": "Using temporary; Using filesort"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "o",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "orders",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_orders_created",
+      "rows": 150010,
+      "filtered": 100.0,
+      "extra": "Backward index scan; Using index"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

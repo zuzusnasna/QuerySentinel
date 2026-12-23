@@ -1,0 +1,81 @@
+{
+ "id": "coalesce-on-column-1",
+ "kind": "coalesce-on-column",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 16.85,
+  "min_ms": 15.77,
+  "max_ms": 18.34,
+  "reads": 100003,
+  "examined": 100000,
+  "rows": 1117,
+  "result": [
+   1117,
+   "997fe99db599dae5",
+   "264ec7d130631880"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "service_logs",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98426,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"next_due_on\"],[\"kind\"],[\"id\"]]\n\n## Row counts\nservice_logs=98426\n\n## Slow query\nSELECT id, vehicle_id, kind, next_due_on FROM service_logs WHERE COALESCE(next_due_on, '1970-01-01') >= '2027-04-20'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | service_logs | ALL | NULL | NULL | 98426 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression COALESCE(next_due_on, '1970-01-01') hides column service_logs.next_due_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. The default value does not meet the condition, so the expression is equivalent to the same comparison on the bare column next_due_on alone; that comparison is the whole condition.\n- service_logs: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, vehicle_id, kind, next_due_on FROM service_logs WHERE next_due_on >= '2027-04-20'\", \"rationale\": \"COALESCE() 함수로 인덱스를 사용할 수 없으므로 next_due_on 컬럼 자체로 범위 조건을 사용합니다.\", \"expected_improvement\": \"next_due_on 인덱스를 사용해 전체 스캔 대신 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=98426, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, vehicle_id, kind, next_due_on FROM service_logs WHERE next_due_on >= '2027-04-20'",
+    "rejected": null
+   },
+   "seconds": 30.8,
+   "tokens": 4279,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 3.16,
+    "min_ms": 2.66,
+    "max_ms": 3.76,
+    "reads": 1118,
+    "examined": 1117,
+    "rows": 1117,
+    "result": [
+     1117,
+     "997fe99db599dae5",
+     "a13a9dd872eb8e87"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "service_logs",
+      "accessType": "range",
+      "possibleKeys": "idx_service_due",
+      "key": "idx_service_due",
+      "rows": 1117,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

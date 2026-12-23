@@ -1,0 +1,93 @@
+{
+ "id": "recursive-tree-2",
+ "kind": "recursive-tree",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=198884\n\n## Slow query\nWITH RECURSIVE chain AS (SELECT id, subject, 1 AS lvl FROM tickets WHERE id = 42 UNION ALL SELECT k.id, k.subject, chain.lvl + 1 FROM tickets k INNER JOIN chain ON k.parent_id = chain.id WHERE chain.lvl < 5) SELECT COUNT(*) AS descendants FROM chain\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | ALL | NULL | NULL | 19889 | 100.0 | NULL\nDERIVED | tickets | const | PRIMARY | PRIMARY | 1 | 100.0 | NULL\nUNION | chain | ALL | NULL | NULL | 2 | 50.0 | Recursive; Using where\nUNION | k | ALL | NULL | NULL | 198884 | 10.0 | Using where; Using join buffer (hash join)\n\n## Diagnosis hints\n- <derived2>: full table scan and no candidate index.\n- chain: full table scan and no candidate index.\n- k: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"WITH RECURSIVE chain AS (SELECT id, subject, 1 AS lvl FROM tickets WHERE id = 42 UNION ALL SELECT k.id, k.subject, chain.lvl + 1 FROM tickets k INNER JOIN chain ON k.parent_id = chain.id WHERE chain.lvl < 5) SELECT COUNT(*) AS descendants FROM chain WHERE id IN (SELECT id FROM tickets WHERE workspace_id = 1 AND state = 'open')\", \"rationale\": \"재귀 쿼리가 전체 테이블을 스캔하므로 특정 조건을 추가하여 필요한 행만 선택합니다.\", \"expected_improvement\": \"필요한 행만 선택되므로 전체 테이블 스캔이 줄어듭니다.\", \"evidence\": \"type=ALL, rows=19889, Extra=Using where (기존), type=ALL, rows=2, Extra=Recursive; Using where (chain), type=ALL, rows=198884, Extra=Using where; Using join buffer (hash join) (k)\"}",
+   "answer": {
+    "message": null,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "WITH RECURSIVE chain AS (SELECT id, subject, 1 AS lvl FROM tickets WHERE id = 42 UNION ALL SELECT k.id, k.subject, chain.lvl + 1 FROM tickets k INNER JOIN chain ON k.parent_id = chain.id WHERE chain.lvl < 5) SELECT COUNT(*) AS descendants FROM chain WHERE id IN (SELECT id FROM tickets WHERE workspace_id = 1 AND state = 'open')",
+    "rejected": null
+   },
+   "seconds": 48.3,
+   "tokens": 4299,
+   "outcome": "DIFFERENT",
+   "after": {
+    "ms": 24.74,
+    "min_ms": 23.26,
+    "max_ms": 27.48,
+    "reads": 200034,
+    "examined": 14,
+    "rows": 1,
+    "result": [
+     1,
+     "5122a1d1bc9d8766",
+     "5122a1d1bc9d8766"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "tickets",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+      "key": "idx_tickets_workspace_state",
+      "rows": 14,
+      "filtered": 100.0,
+      "extra": "Using index"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ref",
+      "possibleKeys": "<auto_key0>",
+      "key": "<auto_key0>",
+      "rows": 10,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "tickets",
+      "accessType": "const",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "UNION",
+      "table": "chain",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 2,
+      "filtered": 50.0,
+      "extra": "Recursive; Using where"
+     },
+     {
+      "selectType": "UNION",
+      "table": "k",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 199217,
+      "filtered": 10.0,
+      "extra": "Using where; Using join buffer (hash join)"
+     }
+    ],
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

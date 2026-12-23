@@ -1,0 +1,101 @@
+{
+ "id": "latest-child-scalar-1",
+ "kind": "latest-child-scalar",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 113.81,
+  "min_ms": 110.1,
+  "max_ms": 137.83,
+  "reads": 135442,
+  "examined": 135414,
+  "rows": 27,
+  "result": [
+   27,
+   "06bab8c15bb80450",
+   "f2ea8e4e4a08c410"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "v",
+    "accessType": "ref",
+    "possibleKeys": "idx_vehicles_depot",
+    "key": "idx_vehicles_depot",
+    "rows": 95,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "p",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_pings_recorded",
+    "rows": 1,
+    "filtered": 10.0,
+    "extra": "Using where; Backward index scan"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\nCREATE TABLE vehicles (\n  id BIGINT,\n  plate VARCHAR,\n  depot_id INT,\n  model VARCHAR,\n  active TINYINT,\n  commissioned_on DATE,\n  KEY idx_vehicles_depot (depot_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_vehicles_plate (plate)\n);\n\n## Existing indexes (column lists)\n[[\"pings.recorded_at\"],[\"pings.id\"],[\"vehicles.depot_id\"],[\"vehicles.id\"],[\"vehicles.plate\"]]\n\n## Row counts\npings=397632, vehicles=5000\n\n## Slow query\nSELECT v.id, v.plate, (SELECT p.speed FROM pings p WHERE p.vehicle_id = v.id ORDER BY p.recorded_at DESC LIMIT 1) AS last_speed FROM vehicles v WHERE v.depot_id = 7 AND v.model = 'van-s'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | v | ref | idx_vehicles_depot | idx_vehicles_depot | 95 | 10.0 | Using where\nDEPENDENT SUBQUERY | p | index | NULL | idx_pings_recorded | 1 | 10.0 | Using where; Backward index scan\n\n## Diagnosis hints\n- Index idx_vehicles_depot finds the rows, but only 10% of them pass the remaining conditions. A composite index that starts with the columns of idx_vehicles_depot and then adds the remaining filtered column reads only those rows.\n- The subquery on p runs once per outer row with a full scan because its correlation column (the column joined to the outer table) has no index. Rewriting EXISTS / IN / JOIN does not remove the scan; add an index on that column of p.\n- Full scan of index idx_pings_recorded with a WHERE filter: the filtered column is not the leading column of that index. The filtered column needs its own index starting with it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle_recorded ON pings (vehicle_id, recorded_at)\", \"rationale\": \"pings 테이블에서 vehicle_id와 recorded_at으로 정렬하므로 (vehicle_id, recorded_at) 복합 인덱스가 있으면 정렬 없이 상위 1건만 읽습니다.\", \"expected_improvement\": \"1건만 읽도록 줄이고, 전체 스캔이 사라집니다.\", \"evidence\": \"type=DEPENDENT SUBQUERY, rows=1, Extra=Using where; Backward index scan\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_vehicle_id_recorded_at` ON `pings` (`vehicle_id`, `recorded_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 33.8,
+   "tokens": 4427,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 4.65,
+    "min_ms": 4.44,
+    "max_ms": 4.85,
+    "reads": 2288,
+    "examined": 2287,
+    "rows": 27,
+    "result": [
+     27,
+     "06bab8c15bb80450",
+     "f2ea8e4e4a08c410"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "v",
+      "accessType": "ref",
+      "possibleKeys": "idx_vehicles_depot",
+      "key": "idx_vehicles_depot",
+      "rows": 95,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_pings_vehicle_id_recorded_at",
+      "key": "idx_pings_vehicle_id_recorded_at",
+      "rows": 80,
+      "filtered": 100.0,
+      "extra": "Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

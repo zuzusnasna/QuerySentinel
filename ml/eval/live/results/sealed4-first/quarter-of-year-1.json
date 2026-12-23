@@ -1,0 +1,81 @@
+{
+ "id": "quarter-of-year-1",
+ "kind": "quarter-of-year",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 8.73,
+  "min_ms": 8.56,
+  "max_ms": 11.09,
+  "reads": 120002,
+  "examined": 120000,
+  "rows": 1,
+  "result": [
+   1,
+   "967f70fe1c89a3ee",
+   "967f70fe1c89a3ee"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "invoices",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_invoices_issued",
+    "rows": 119028,
+    "filtered": 100.0,
+    "extra": "Using where; Using index"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE invoices (\n  id BIGINT,\n  workspace_id BIGINT,\n  invoice_no VARCHAR,\n  amount DECIMAL,\n  issued_on DATE,\n  paid_at DATETIME,\n  status VARCHAR,\n  memo VARCHAR,\n  KEY idx_invoices_issued (issued_on),\n  KEY idx_invoices_workspace_issued (workspace_id, issued_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_invoices_no (invoice_no)\n);\n\n## Existing indexes (column lists)\n[[\"issued_on\"],[\"workspace_id\",\"issued_on\"],[\"id\"],[\"invoice_no\"]]\n\n## Row counts\ninvoices=119028\n\n## Slow query\nSELECT COUNT(*) AS n FROM invoices WHERE YEAR(issued_on) = 2025 AND QUARTER(issued_on) = 1\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | invoices | index | NULL | idx_invoices_issued | 119028 | 100.0 | Using where; Using index\n\n## Diagnosis hints\n- The expression YEAR(issued_on) and QUARTER(issued_on) hides column invoices.issued_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. Replace them together with one range on issued_on that meets all of them.\n- Full scan of index idx_invoices_issued with a WHERE filter: the filtered column is not the leading column of that index. The filtered column needs its own index starting with it.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT COUNT(*) AS n FROM invoices WHERE issued_on BETWEEN '2025-01-01' AND '2025-03-31'\", \"rationale\": \"issued_on에 이미 인덱스가 있지만 YEAR()와 QUARTER()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다. issued_on의 범위를 지정하면 인덱스만으로 계산됩니다.\", \"expected_improvement\": \"idx_invoices_issued를 사용해 11만 건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=index, rows=119028, Extra=Using where; Using index\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT COUNT(*) AS n FROM invoices WHERE issued_on BETWEEN '2025-01-01' AND '2025-03-31'",
+    "rejected": null
+   },
+   "seconds": 36.1,
+   "tokens": 4300,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 3.02,
+    "min_ms": 2.92,
+    "max_ms": 3.42,
+    "reads": 15400,
+    "examined": 15399,
+    "rows": 1,
+    "result": [
+     1,
+     "967f70fe1c89a3ee",
+     "967f70fe1c89a3ee"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "invoices",
+      "accessType": "range",
+      "possibleKeys": "idx_invoices_workspace_issued,idx_invoices_issued",
+      "key": "idx_invoices_issued",
+      "rows": 26866,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

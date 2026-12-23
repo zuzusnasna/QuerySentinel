@@ -1,0 +1,81 @@
+{
+ "id": "soft-delete-page-1",
+ "kind": "soft-delete-page",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 8.35,
+  "min_ms": 7.36,
+  "max_ms": 9.14,
+  "reads": 8115,
+  "examined": 8139,
+  "rows": 25,
+  "result": [
+   25,
+   "b385417b4ca10142",
+   "4fa46a5542149d17"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "members",
+    "accessType": "ref",
+    "possibleKeys": "idx_members_workspace",
+    "key": "idx_members_workspace",
+    "rows": 14718,
+    "filtered": 10.0,
+    "extra": "Using where; Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE members (\n  id BIGINT,\n  workspace_id BIGINT,\n  email VARCHAR,\n  role VARCHAR,\n  last_seen_at DATETIME,\n  deleted_at DATETIME,\n  bio VARCHAR,\n  KEY idx_members_email (email),\n  KEY idx_members_workspace (workspace_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"email\"],[\"workspace_id\"],[\"id\"]]\n\n## Row counts\nmembers=49520\n\n## Slow query\nSELECT id, email, last_seen_at FROM members WHERE workspace_id = 12 AND deleted_at IS NULL ORDER BY last_seen_at DESC LIMIT 25\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | members | ref | idx_members_workspace | idx_members_workspace | 14718 | 10.0 | Using where; Using filesort\n\n## Diagnosis hints\n- Columns of members (members) in this query: compared with = or IN: workspace_id, deleted_at; ORDER BY: last_seen_at DESC. No existing index has them all. An index on members should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_members_workspace_deleted_last_seen ON members (workspace_id, deleted_at, last_seen_at)\", \"rationale\": \"workspace_id와 deleted_at로 거른 뒤 last_seen_at로 정렬하므로 (workspace_id, deleted_at, last_seen_at) 복합 인덱스가 있으면 정렬 없이 상위 25건만 읽습니다.\", \"expected_improvement\": \"14718건 정렬이 사라지고 25건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, rows=14718, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_members_workspace_id_deleted_at_last_seen_at` ON `members` (`workspace_id`, `deleted_at`, `last_seen_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 32.6,
+   "tokens": 4228,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.7,
+    "min_ms": 0.66,
+    "max_ms": 0.75,
+    "reads": 25,
+    "examined": 25,
+    "rows": 25,
+    "result": [
+     25,
+     "b385417b4ca10142",
+     "4fa46a5542149d17"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "members",
+      "accessType": "ref",
+      "possibleKeys": "idx_members_workspace,idx_members_workspace_id_deleted_at_last_seen_at",
+      "key": "idx_members_workspace_id_deleted_at_last_seen_at",
+      "rows": 11810,
+      "filtered": 100.0,
+      "extra": "Using where; Backward index scan"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

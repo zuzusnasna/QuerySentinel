@@ -1,0 +1,81 @@
+{
+ "id": "timestamp-difference-2",
+ "kind": "timestamp-difference",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 81.14,
+  "min_ms": 74.83,
+  "max_ms": 88.49,
+  "reads": 400003,
+  "examined": 400000,
+  "rows": 4706,
+  "result": [
+   4706,
+   "cfb1c532c5bf6363",
+   "f6f2d6b164e766bf"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397501,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397501\n\n## Slow query\nSELECT p.id, p.speed FROM pings p WHERE TIMESTAMPDIFF(MINUTE, '2026-12-01 00:00:00', p.recorded_at) >= 10\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 397501 | 100.0 | Using where\n\n## Diagnosis hints\n- The condition TIMESTAMPDIFF(MINUTE, '2026-12-01 00:00:00', p.recorded_at) >= 10 is exactly the same as p.recorded_at >= '2026-12-01 00:00:00' + INTERVAL 10 MINUTE. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression TIMESTAMPDIFF(MINUTE, '2026-12-01 00:00:00', p.recorded_at) hides column p.recorded_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT p.id, p.speed FROM pings p WHERE p.recorded_at >= '2026-12-01 00:00:00' + INTERVAL 10 MINUTE\", \"rationale\": \"TIMESTAMPDIFF() 함수로 인덱스를 사용하지 못하므로, 기존 인덱스를 활용할 수 있는 형태로 바꾸어줍니다.\", \"expected_improvement\": \"idx_pings_recorded 인덱스를 사용해 397501에서 100000 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=397501\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT p.id, p.speed FROM pings p WHERE p.recorded_at >= '2026-12-01 00:00:00' + INTERVAL 10 MINUTE",
+    "rejected": null
+   },
+   "seconds": 40.6,
+   "tokens": 4359,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 8.46,
+    "min_ms": 8.01,
+    "max_ms": 10.21,
+    "reads": 4707,
+    "examined": 4706,
+    "rows": 4706,
+    "result": [
+     4706,
+     "cfb1c532c5bf6363",
+     "f6f2d6b164e766bf"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": "idx_pings_recorded",
+      "key": "idx_pings_recorded",
+      "rows": 4706,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

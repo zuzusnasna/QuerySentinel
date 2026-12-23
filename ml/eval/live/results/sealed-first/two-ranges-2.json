@@ -1,0 +1,80 @@
+{
+ "id": "two-ranges-2",
+ "kind": "two-ranges",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 5.27,
+  "min_ms": 5.08,
+  "max_ms": 6.26,
+  "reads": 40003,
+  "examined": 40000,
+  "rows": 121,
+  "result": [
+   121,
+   "6557c8160bce3a49",
+   "2b73704c4fda193b"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 39818,
+    "filtered": 11.11,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price DECIMAL,\n  stock INT,\n  attrs JSON,\n  brand VARCHAR,\n  discontinued_at DATETIME,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\n\n## Existing indexes (column lists)\n[[\"category_id\"],[\"id\"],[\"sku\"]]\n\n## Row counts\nproducts=39818\n\n## Slow query\nSELECT p.id, p.name, p.price, p.stock FROM products p WHERE p.price < 5 AND p.stock > 100\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 39818 | 11.11 | Using where\n\n## Diagnosis hints\n- Columns of p (products) in this query: range: price, stock. No existing index has them all. An index on products should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_products_price_stock ON products (price, stock)\", \"rationale\": \"price와 stock으로 범위 조건이 있으므로 (price, stock) 복합 인덱스가 있으면 범위 스캔을 사용할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 price, stock 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=39818, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_products_price_stock` ON `products` (`price`, `stock`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.1,
+   "tokens": 4154,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.48,
+    "min_ms": 0.46,
+    "max_ms": 0.5,
+    "reads": 123,
+    "examined": 121,
+    "rows": 121,
+    "result": [
+     121,
+     "6557c8160bce3a49",
+     "a0c0349d1740f702"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": "idx_products_price_stock",
+      "key": "idx_products_price_stock",
+      "rows": 160,
+      "filtered": 33.33,
+      "extra": "Using index condition"
+     }
+    ],
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

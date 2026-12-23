@@ -1,0 +1,173 @@
+{
+ "id": "suffix-match-1",
+ "kind": "suffix-match",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 23.76,
+  "min_ms": 20.78,
+  "max_ms": 27.94,
+  "reads": 150003,
+  "examined": 150000,
+  "rows": 15,
+  "result": [
+   15,
+   "100db3247a7037fe",
+   "f44bd5d7ece073ed"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "shipments",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 149312,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE shipments (\n  id BIGINT,\n  order_ref BIGINT,\n  carrier VARCHAR,\n  tracking_no VARCHAR,\n  status VARCHAR,\n  promised_on DATE,\n  delivered_at DATETIME,\n  KEY idx_shipments_promised (promised_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_shipments_tracking (tracking_no)\n);\n\n## Existing indexes (column lists)\n[[\"promised_on\"],[\"id\"],[\"tracking_no\"]]\n\n## Row counts\nshipments=149312\n\n## Slow query\nSELECT id, carrier, status, tracking_no FROM shipments WHERE RIGHT(tracking_no, 4) = '0042'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | shipments | ALL | NULL | NULL | 149312 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression RIGHT(tracking_no, 4) hides column shipments.tracking_no from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- shipments: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, carrier, status, tracking_no FROM shipments WHERE tracking_no LIKE '%0042'\", \"rationale\": \"tracking_no에 이미 인덱스가 있지만 RIGHT()로 감싸서 사용하지 못하므로 접두 검색으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 tracking_no 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=149312 (idx_shipments_tracking_no가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, carrier, status, tracking_no FROM shipments WHERE tracking_no LIKE '%0042'",
+    "rejected": null
+   },
+   "seconds": 30.4,
+   "tokens": 4219,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 37.84,
+    "min_ms": 33.94,
+    "max_ms": 42.28,
+    "reads": 150003,
+    "examined": 150000,
+    "rows": 15,
+    "result": [
+     15,
+     "100db3247a7037fe",
+     "f44bd5d7ece073ed"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "shipments",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 149625,
+      "filtered": 11.11,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 15 -> 15. Rows read: 150000 -> 150000. Time: 23.8 ms -> 37.8 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | shipments | ALL | NULL | NULL | 149625 | 11.11 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, carrier, status, tracking_no FROM shipments WHERE tracking_no >= '12340042' AND tracking_no < '12350042'\", \"rationale\": \"tracking_no에 이미 인덱스가 있지만 RIGHT()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 tracking_no 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=149625, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, carrier, status, tracking_no FROM shipments WHERE tracking_no >= '12340042' AND tracking_no < '12350042'",
+    "rejected": null
+   },
+   "seconds": 29.5,
+   "tokens": 4515,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.2,
+    "min_ms": 0.13,
+    "max_ms": 0.33,
+    "reads": 1,
+    "examined": 0,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "shipments",
+      "accessType": "range",
+      "possibleKeys": "uq_shipments_tracking",
+      "key": "uq_shipments_tracking",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 15 -> 0. Rows read: 150000 -> 0. Time: 23.8 ms -> 0.2 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | shipments | range | uq_shipments_tracking | uq_shipments_tracking | 1 | 100.0 | Using index condition\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, carrier, status, tracking_no FROM shipments WHERE tracking_no LIKE '12340042%'\", \"rationale\": \"tracking_no에 이미 인덱스가 있지만 RIGHT()로 감싸서 사용하지 못하므로 접두 검색으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 tracking_no 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=range, rows=1, Extra=Using index condition\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, carrier, status, tracking_no FROM shipments WHERE tracking_no LIKE '12340042%'",
+    "rejected": null
+   },
+   "seconds": 27.1,
+   "tokens": 4838,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.15,
+    "min_ms": 0.14,
+    "max_ms": 0.29,
+    "reads": 1,
+    "examined": 0,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "shipments",
+      "accessType": "range",
+      "possibleKeys": "uq_shipments_tracking",
+      "key": "uq_shipments_tracking",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

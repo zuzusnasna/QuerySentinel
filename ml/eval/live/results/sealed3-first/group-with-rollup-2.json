@@ -1,0 +1,81 @@
+{
+ "id": "group-with-rollup-2",
+ "kind": "group-with-rollup",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 45.95,
+  "min_ms": 43.18,
+  "max_ms": 48.88,
+  "reads": 120003,
+  "examined": 240000,
+  "rows": 4,
+  "result": [
+   4,
+   "375913a18c7d2bcb",
+   "1bb3bc9d06d19b28"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "i",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 119028,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE invoices (\n  id BIGINT,\n  workspace_id BIGINT,\n  invoice_no VARCHAR,\n  amount DECIMAL,\n  issued_on DATE,\n  paid_at DATETIME,\n  status VARCHAR,\n  memo VARCHAR,\n  KEY idx_invoices_issued (issued_on),\n  KEY idx_invoices_workspace_issued (workspace_id, issued_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_invoices_no (invoice_no)\n);\n\n## Existing indexes (column lists)\n[[\"issued_on\"],[\"workspace_id\",\"issued_on\"],[\"id\"],[\"invoice_no\"]]\n\n## Row counts\ninvoices=119028\n\n## Slow query\nSELECT i.status, SUM(i.amount) AS billed FROM invoices i GROUP BY i.status WITH ROLLUP\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | i | ALL | NULL | NULL | 119028 | 100.0 | Using filesort\n\n## Diagnosis hints\n- i: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_invoices_status_amount ON invoices (status, amount)\", \"rationale\": \"status과 amount를 포함한 복합 인덱스가 있으면 GROUP BY와 SUM을 인덱스만으로 처리할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 status와 amount 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=119028, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_invoices_status_amount` ON `invoices` (`status`, `amount`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.3,
+   "tokens": 4192,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 20.0,
+    "min_ms": 18.31,
+    "max_ms": 21.32,
+    "reads": 120002,
+    "examined": 120000,
+    "rows": 4,
+    "result": [
+     4,
+     "375913a18c7d2bcb",
+     "1bb3bc9d06d19b28"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "i",
+      "accessType": "index",
+      "possibleKeys": "idx_invoices_status_amount",
+      "key": "idx_invoices_status_amount",
+      "rows": 119028,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

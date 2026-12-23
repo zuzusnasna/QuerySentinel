@@ -1,0 +1,233 @@
+{
+ "id": "join-order-limit-1",
+ "kind": "join-order-limit",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 36.51,
+  "min_ms": 33.96,
+  "max_ms": 39.17,
+  "reads": 120013,
+  "examined": 120020,
+  "rows": 10,
+  "result": [
+   10,
+   "b8b2eb718e75255c",
+   "c287915b2fde8a51"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "r",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 115814,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "c",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at DATETIME,\n  referrer_id BIGINT,\n  KEY idx_customers_signup (signup_at),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_customers_email (email)\n);\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"customers.signup_at\"],[\"customers.id\"],[\"customers.email\"],[\"reviews.product_id\"],[\"reviews.id\"]]\n\n## Row counts\ncustomers=59731, reviews=115814\n\n## Slow query\nSELECT r.id, r.helpful, c.name FROM reviews r JOIN customers c ON c.id = r.customer_id ORDER BY r.helpful DESC, r.id DESC LIMIT 10\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | r | ALL | NULL | NULL | 115814 | 100.0 | Using filesort\nSIMPLE | c | eq_ref | PRIMARY | PRIMARY | 1 | 100.0 | NULL\n\n## Diagnosis hints\n- Columns of r (reviews) in this query: joined to another table: customer_id; ORDER BY: helpful DESC, id DESC. No existing index has them all. An index on reviews should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- r: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_customer_helpful ON reviews (customer_id, helpful, id)\", \"rationale\": \"customer_id로 조인하고, helpful과 id로 정렬하므로 (customer_id, helpful, id) 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"11만 건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=115814, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_customer_id_helpful_id` ON `reviews` (`customer_id`, `helpful`, `id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 33.2,
+   "tokens": 4342,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 41.17,
+    "min_ms": 40.03,
+    "max_ms": 42.61,
+    "reads": 120012,
+    "examined": 120020,
+    "rows": 10,
+    "result": [
+     10,
+     "b8b2eb718e75255c",
+     "c287915b2fde8a51"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "r",
+      "accessType": "index",
+      "possibleKeys": "idx_reviews_customer_id_helpful_id",
+      "key": "idx_reviews_customer_id_helpful_id",
+      "rows": 118263,
+      "filtered": 100.0,
+      "extra": "Using index; Using filesort"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 10 -> 10. Rows read: 120020 -> 120020. Time: 36.5 ms -> 41.2 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | r | index | idx_reviews_customer_id_helpful_id | idx_reviews_customer_id_helpful_id | 118263 | 100.0 | Using index; Using filesort\nSIMPLE | c | eq_ref | PRIMARY | PRIMARY | 1 | 100.0 | NULL\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT r.id, r.helpful, c.name FROM reviews r JOIN customers c ON c.id = r.customer_id WHERE r.helpful >= (SELECT MIN(helpful) FROM reviews) ORDER BY r.helpful DESC, r.id DESC LIMIT 10\", \"rationale\": \"기존 정렬에 따라 최소 helpful 값부터 시작하도록 하여 filesort를 피합니다.\", \"expected_improvement\": \"filesort가 사라져 정렬 시간이 줄 것으로 예상됩니다.\", \"evidence\": \"type=index, key=idx_reviews_customer_id_helpful_id, rows=118263, Extra=Using index; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT r.id, r.helpful, c.name FROM reviews r JOIN customers c ON c.id = r.customer_id WHERE r.helpful >= (SELECT MIN(helpful) FROM reviews) ORDER BY r.helpful DESC, r.id DESC LIMIT 10",
+    "rejected": null
+   },
+   "seconds": 32.2,
+   "tokens": 4685,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 51.52,
+    "min_ms": 49.47,
+    "max_ms": 59.47,
+    "reads": 240016,
+    "examined": 240020,
+    "rows": 10,
+    "result": [
+     10,
+     "b8b2eb718e75255c",
+     "c287915b2fde8a51"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "r",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 118263,
+      "filtered": 33.33,
+      "extra": "Using where; Using filesort"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "c",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "reviews",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 118263,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 10 -> 10. Rows read: 120020 -> 240020. Time: 36.5 ms -> 51.5 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | r | ALL | NULL | NULL | 118263 | 33.33 | Using where; Using filesort\nPRIMARY | c | eq_ref | PRIMARY | PRIMARY | 1 | 100.0 | NULL\nSUBQUERY | reviews | ALL | NULL | NULL | 118263 | 100.0 | NULL\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT r.id, r.helpful, c.name FROM reviews r JOIN customers c ON c.id = r.customer_id WHERE r.helpful >= (SELECT MIN(helpful) FROM reviews WHERE helpful IS NOT NULL) ORDER BY r.helpful DESC, r.id DESC LIMIT 10\", \"rationale\": \"NULL 값이 있는 경우를 고려하여 MIN 함수에 NULL을 제외한 값만 사용합니다.\", \"expected_improvement\": \"NULL 값이 있는 경우도 고려하여 정확한 최소 값으로 MIN 함수를 사용하여 filesort를 피합니다.\", \"evidence\": \"type=index, key=idx_reviews_customer_id_helpful_id, rows=118263, Extra=Using index; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT r.id, r.helpful, c.name FROM reviews r JOIN customers c ON c.id = r.customer_id WHERE r.helpful >= (SELECT MIN(helpful) FROM reviews WHERE helpful IS NOT NULL) ORDER BY r.helpful DESC, r.id DESC LIMIT 10",
+    "rejected": null
+   },
+   "seconds": 35.7,
+   "tokens": 5056,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 50.45,
+    "min_ms": 46.19,
+    "max_ms": 56.4,
+    "reads": 240016,
+    "examined": 240020,
+    "rows": 10,
+    "result": [
+     10,
+     "b8b2eb718e75255c",
+     "c287915b2fde8a51"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "r",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 118263,
+      "filtered": 33.33,
+      "extra": "Using where; Using filesort"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "c",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "reviews",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 118263,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

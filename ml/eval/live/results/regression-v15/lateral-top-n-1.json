@@ -1,0 +1,121 @@
+{
+ "id": "lateral-top-n-1",
+ "kind": "lateral-top-n",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 1518.77,
+  "min_ms": 1460.65,
+  "max_ms": 1518.77,
+  "reads": 10600849,
+  "examined": 424,
+  "rows": 318,
+  "result": [
+   318,
+   "c3c19f691f10171f",
+   "d36468acde191e12"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "v",
+    "accessType": "ref",
+    "possibleKeys": "idx_vehicles_depot",
+    "key": "idx_vehicles_depot",
+    "rows": 106,
+    "filtered": 100.0,
+    "extra": "Rematerialize (<derived2>)"
+   },
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 3,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "DEPENDENT DERIVED",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98171,
+    "filtered": 10.0,
+    "extra": "Using where; Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\nCREATE TABLE vehicles (\n  id BIGINT,\n  plate VARCHAR,\n  depot_id INT,\n  model VARCHAR,\n  active TINYINT,\n  commissioned_on DATE,\n  KEY idx_vehicles_depot (depot_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_vehicles_plate (plate)\n);\n\n## Existing indexes (column lists)\n[[\"service_logs.next_due_on\"],[\"service_logs.kind\"],[\"service_logs.id\"],[\"vehicles.depot_id\"],[\"vehicles.id\"],[\"vehicles.plate\"]]\n\n## Row counts\nservice_logs=98171, vehicles=5000\n\n## Slow query\nSELECT v.id, v.plate, s.kind, s.cost FROM vehicles v JOIN LATERAL (SELECT l.kind, l.cost FROM service_logs l WHERE l.vehicle_id = v.id ORDER BY l.serviced_on DESC, l.id DESC LIMIT 3) s ON TRUE WHERE v.depot_id = 3\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | v | ref | idx_vehicles_depot | idx_vehicles_depot | 106 | 100.0 | Rematerialize (<derived2>)\nPRIMARY | <derived2> | ALL | NULL | NULL | 3 | 100.0 | NULL\nDEPENDENT DERIVED | l | ALL | NULL | NULL | 98171 | 10.0 | Using where; Using filesort\n\n## Diagnosis hints\n- Columns of l (service_logs) in this query: joined to another table: vehicle_id; ORDER BY: serviced_on DESC, id DESC. No existing index has them all. An index on service_logs should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- l: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_service_logs_vehicle_due ON service_logs (vehicle_id, next_due_on, serviced_on, id)\", \"rationale\": \"vehicle_id로 거른 뒤 next_due_on, serviced_on, id로 정렬하므로 (vehicle_id, next_due_on, serviced_on, id) 복합 인덱스가 있으면 정렬 없이 상위 3건만 읽습니다.\", \"expected_improvement\": \"98171건 정렬이 사라지고 3건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=98171, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_service_logs_vehicle_id_next_due_on_serviced_on_id` ON `service_logs` (`vehicle_id`, `next_due_on`, `serviced_on`, `id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 41.8,
+   "tokens": 4422,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 5.87,
+    "min_ms": 5.39,
+    "max_ms": 6.57,
+    "reads": 2793,
+    "examined": 424,
+    "rows": 318,
+    "result": [
+     318,
+     "c3c19f691f10171f",
+     "d36468acde191e12"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "v",
+      "accessType": "ref",
+      "possibleKeys": "idx_vehicles_depot",
+      "key": "idx_vehicles_depot",
+      "rows": 106,
+      "filtered": 100.0,
+      "extra": "Rematerialize (<derived2>)"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DEPENDENT DERIVED",
+      "table": "l",
+      "accessType": "ref",
+      "possibleKeys": "idx_service_logs_vehicle_id_next_due_on_serviced_on_id",
+      "key": "idx_service_logs_vehicle_id_next_due_on_serviced_on_id",
+      "rows": 19,
+      "filtered": 100.0,
+      "extra": "Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

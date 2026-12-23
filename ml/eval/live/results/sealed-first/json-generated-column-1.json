@@ -1,0 +1,47 @@
+{
+ "id": "json-generated-column-1",
+ "kind": "json-generated-column",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 12.98,
+  "min_ms": 12.64,
+  "max_ms": 15.74,
+  "reads": 40003,
+  "examined": 40000,
+  "rows": 103,
+  "result": [
+   103,
+   "68f644bc9bbe5995",
+   "8eda805389d88213"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "products",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 39783,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price DECIMAL,\n  stock INT,\n  attrs JSON,\n  brand VARCHAR,\n  discontinued_at DATETIME,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\n\n## Existing indexes (column lists)\n[[\"category_id\"],[\"id\"],[\"sku\"]]\n\n## Row counts\nproducts=39783\n\n## Slow query\nSELECT id, sku, price FROM products WHERE attrs->>'$.brand' = 'b17'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | products | ALL | NULL | NULL | 39783 | 100.0 | Using where\n\n## Diagnosis hints\n- The only condition is a regular expression or a value inside a JSON document. An ordinary index cannot search it, so every row must be read; recommend caching.\n- products: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"attrs JSON 컬럼의 값으로 검색하려고 하므로 일반 인덱스는 사용할 수 없습니다. 전체 테이블을 읽어야 하므로 캐싱을 권합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 22.8,
+   "tokens": 4128,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

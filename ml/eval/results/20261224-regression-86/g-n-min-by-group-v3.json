@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 27.9,
+    "by_kind": {
+      "n-min-by-group": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-n-min-by-group-v3",
+      "kind": "n-min-by-group",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 27.9,
+      "detail": "shipments(route_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_shipments_route ON shipments (route_id)\", \"rationale\": \"route_id로 그룹화하므로 route_id 컬럼에 인덱스를 추가하면 GROUP BY와 MIN()을 인덱스만으로 처리할 수 있습니다.\", \"expected_improvement\": \"전체 테이블 스캔 대신 route_id 인덱스를 사용해 GROUP BY와 MIN()을 처리합니다.\", \"evidence\": \"type=ALL, rows=1197000, Extra=Using temporary\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

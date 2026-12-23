@@ -1,0 +1,131 @@
+{
+ "id": "exists-and-not-exists-1",
+ "kind": "exists-and-not-exists",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 44.15,
+  "min_ms": 39.34,
+  "max_ms": 50.07,
+  "reads": 122956,
+  "examined": 122754,
+  "rows": 51,
+  "result": [
+   51,
+   "147acc30d34acab5",
+   "e2b85e5688fd032b"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "c",
+    "accessType": "range",
+    "possibleKeys": "PRIMARY,idx_customers_signup",
+    "key": "idx_customers_signup",
+    "rows": 1033,
+    "filtered": 100.0,
+    "extra": "Using index condition"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "<subquery2>",
+    "accessType": "eq_ref",
+    "possibleKeys": "<auto_distinct_key>",
+    "key": "<auto_distinct_key>",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "o",
+    "accessType": "ref",
+    "possibleKeys": "idx_orders_customer",
+    "key": "idx_orders_customer",
+    "rows": 3,
+    "filtered": 100.0,
+    "extra": "Using where; Not exists; Using index"
+   },
+   {
+    "selectType": "MATERIALIZED",
+    "table": "r",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118342,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at DATETIME,\n  referrer_id BIGINT,\n  KEY idx_customers_signup (signup_at),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_customers_email (email)\n);\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"customers.signup_at\"],[\"customers.id\"],[\"customers.email\"],[\"orders.created_at\"],[\"orders.customer_id\"],[\"orders.id\"],[\"orders.order_no\"],[\"reviews.product_id\"],[\"reviews.id\"]]\n\n## Row counts\ncustomers=59916, orders=193458, reviews=118342\n\n## Slow query\nSELECT c.id, c.email FROM customers c WHERE c.signup_at >= '2026-11-20' AND EXISTS (SELECT 1 FROM reviews r WHERE r.customer_id = c.id) AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | c | range | PRIMARY,idx_customers_signup | idx_customers_signup | 1033 | 100.0 | Using index condition\nSIMPLE | <subquery2> | eq_ref | <auto_distinct_key> | <auto_distinct_key> | 1 | 100.0 | NULL\nSIMPLE | o | ref | idx_orders_customer | idx_orders_customer | 3 | 100.0 | Using where; Not exists; Using index\nMATERIALIZED | r | ALL | NULL | NULL | 118342 | 100.0 | NULL\n\n## Diagnosis hints\n- Columns of r (reviews) in this query: joined to another table: customer_id. No existing index has them all. An index on reviews should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- r: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_customer ON reviews (customer_id)\", \"rationale\": \"customer_id로 조인하므로 reviews 테이블에 customer_id로 시작하는 인덱스가 필요합니다. 현재 인덱스가 없으므로 새로 만듭니다.\", \"expected_improvement\": \"r 테이블의 전체 스캔이 사라지고 reviews 인덱스를 사용해 상위 1033건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=118342\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_customer_id` ON `reviews` (`customer_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 37.4,
+   "tokens": 4527,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 5.93,
+    "min_ms": 5.24,
+    "max_ms": 6.4,
+    "reads": 2953,
+    "examined": 2754,
+    "rows": 51,
+    "result": [
+     51,
+     "147acc30d34acab5",
+     "e2b85e5688fd032b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY,idx_customers_signup",
+      "key": "idx_customers_signup",
+      "rows": 1033,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "r",
+      "accessType": "ref",
+      "possibleKeys": "idx_reviews_customer_id",
+      "key": "idx_reviews_customer_id",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": "Using index; FirstMatch(c)"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "ref",
+      "possibleKeys": "idx_orders_customer",
+      "key": "idx_orders_customer",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": "Using where; Not exists; Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "id": "conditional-aggregate-2",
+ "kind": "conditional-aggregate",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 22.95,
+  "min_ms": 20.33,
+  "max_ms": 26.02,
+  "reads": 32409,
+  "examined": 16201,
+  "rows": 5,
+  "result": [
+   5,
+   "379ccb0664d2474f",
+   "210b70b79eac3631"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "range",
+    "possibleKeys": "idx_visits_visited_doctor",
+    "key": "idx_visits_visited_doctor",
+    "rows": 30050,
+    "filtered": 100.0,
+    "extra": "Using index condition; Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=246688\n\n## Slow query\nSELECT v.dept, SUM(IF(v.outcome = 'admit', v.fee, 0)) AS admitted_fee, COUNT(*) AS visits FROM visits v WHERE v.visited_at BETWEEN '2025-05-01' AND '2025-06-15' GROUP BY v.dept\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | range | idx_visits_visited_doctor | idx_visits_visited_doctor | 30050 | 100.0 | Using index condition; Using temporary\n\n## Diagnosis hints\n- An index already starts with the filtered column of v, so only avoiding the table rows helps: the query uses just visited_at, dept, outcome, fee. One index with all of these columns in this order, the filtered column first, answers the query from the index alone.\n- Temporary table: grouping is cheap once few rows are left. WHERE has only a range condition, so the index must start with that range column; an index starting with the grouping column still reads the whole table.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_visits_visited_dept_outcome_fee ON visits (visited_at, dept, outcome, fee)\", \"rationale\": \"visited_at로 거른 뒤 dept, outcome, fee로 그룹핑하므로 (visited_at, dept, outcome, fee) 복합 인덱스가 있으면 인덱스만으로 계산됩니다.\", \"expected_improvement\": \"3만 건에서 적당한 수준으로 줄 것으로 예상됩니다. GROUP BY와 WHERE 조건이 모두 인덱스에 포함되어 있으므로.\", \"evidence\": \"type=range, key=idx_visits_visited_doctor, rows=30050, Extra=Using index condition; Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_visits_visited_at_dept_outcome_fee` ON `visits` (`visited_at`, `dept`, `outcome`, `fee`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 36.9,
+   "tokens": 4325,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 8.3,
+    "min_ms": 8.09,
+    "max_ms": 9.41,
+    "reads": 32409,
+    "examined": 16201,
+    "rows": 5,
+    "result": [
+     5,
+     "379ccb0664d2474f",
+     "210b70b79eac3631"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "range",
+      "possibleKeys": "idx_visits_visited_doctor,idx_visits_visited_at_dept_outcome_fee",
+      "key": "idx_visits_visited_at_dept_outcome_fee",
+      "rows": 30762,
+      "filtered": 100.0,
+      "extra": "Using where; Using index; Using temporary"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

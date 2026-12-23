@@ -1,0 +1,121 @@
+{
+ "id": "except-set-2",
+ "kind": "except-set",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 45.47,
+  "min_ms": 42.73,
+  "max_ms": 48.93,
+  "reads": 400179,
+  "examined": 400174,
+  "rows": 1,
+  "result": [
+   1,
+   "4b94cef9f941580f",
+   "4b94cef9f941580f"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "tickets",
+    "accessType": "ref",
+    "possibleKeys": "idx_tickets_workspace_state",
+    "key": "idx_tickets_workspace_state",
+    "rows": 87,
+    "filtered": 100.0,
+    "extra": "Using index"
+   },
+   {
+    "selectType": "INTERSECT",
+    "table": "ticket_events",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397521,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "INTERSECT RESULT",
+    "table": "<intersect1,2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": null,
+    "filtered": null,
+    "extra": "Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"ticket_events.actor_id\"],[\"ticket_events.id\"],[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"]]\n\n## Row counts\nticket_events=397521, tickets=198685\n\n## Slow query\nSELECT id FROM tickets WHERE workspace_id = 55 INTERSECT SELECT ticket_id FROM ticket_events WHERE kind = 'escalate'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | tickets | ref | idx_tickets_workspace_state | idx_tickets_workspace_state | 87 | 100.0 | Using index\nINTERSECT | ticket_events | ALL | NULL | NULL | 397521 | 10.0 | Using where\nINTERSECT RESULT | <intersect1,2> | ALL | NULL | NULL | NULL | NULL | Using temporary\n\n## Diagnosis hints\n- ticket_events: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_kind ON ticket_events (kind)\", \"rationale\": \"INTERSECT의 결과를 위해 임시 테이블이 생성됩니다. kind로 인덱스를 추가하면 INTERSECT에서 임시 테이블을 사용하지 않도록 합니다.\", \"expected_improvement\": \"임시 테이블 생성이 사라지고, kind 인덱스를 사용해 더 적은 행을 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, Extra=Using where (ticket_events)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_ticket_events_kind` ON `ticket_events` (`kind`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 32.8,
+   "tokens": 4317,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 2.71,
+    "min_ms": 2.54,
+    "max_ms": 3.23,
+    "reads": 1471,
+    "examined": 1468,
+    "rows": 1,
+    "result": [
+     1,
+     "4b94cef9f941580f",
+     "4b94cef9f941580f"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "tickets",
+      "accessType": "ref",
+      "possibleKeys": "idx_tickets_workspace_state",
+      "key": "idx_tickets_workspace_state",
+      "rows": 87,
+      "filtered": 100.0,
+      "extra": "Using index"
+     },
+     {
+      "selectType": "INTERSECT",
+      "table": "ticket_events",
+      "accessType": "ref",
+      "possibleKeys": "idx_ticket_events_kind",
+      "key": "idx_ticket_events_kind",
+      "rows": 1294,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "INTERSECT RESULT",
+      "table": "<intersect1,2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Using temporary"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

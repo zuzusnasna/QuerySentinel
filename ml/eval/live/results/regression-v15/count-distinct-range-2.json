@@ -1,0 +1,81 @@
+{
+ "id": "count-distinct-range-2",
+ "kind": "count-distinct-range",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 27.49,
+  "min_ms": 24.57,
+  "max_ms": 28.87,
+  "reads": 23041,
+  "examined": 23040,
+  "rows": 1,
+  "result": [
+   1,
+   "330798dbae7c038a",
+   "330798dbae7c038a"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "range",
+    "possibleKeys": "idx_tickets_opened",
+    "key": "idx_tickets_opened",
+    "rows": 44950,
+    "filtered": 100.0,
+    "extra": "Using index condition"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=199150\n\n## Slow query\nSELECT COUNT(DISTINCT t.requester_id) AS askers FROM tickets t WHERE t.opened_at >= '2026-05-01' AND t.opened_at < '2026-06-10'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | range | idx_tickets_opened | idx_tickets_opened | 44950 | 100.0 | Using index condition\n\n## Diagnosis hints\n- An index already starts with the filtered column of t, so only avoiding the table rows helps: the query uses just opened_at, requester_id. One index with all of these columns in this order, the filtered column first, answers the query from the index alone.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_opened_requester ON tickets (opened_at, requester_id)\", \"rationale\": \"opened_at로 거른 뒤 requester_id로 distinct count하므로 (opened_at, requester_id) 복합 인덱스가 있으면 인덱스만으로 계산됩니다.\", \"expected_improvement\": \"opened_at 인덱스 범위 스캔이 사라지고 requester_id distinct count가 가능합니다.\", \"evidence\": \"type=range, rows=44950, Extra=Using index condition\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_tickets_opened_at_requester_id` ON `tickets` (`opened_at`, `requester_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.5,
+   "tokens": 4245,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 7.24,
+    "min_ms": 7.12,
+    "max_ms": 16.21,
+    "reads": 23041,
+    "examined": 23040,
+    "rows": 1,
+    "result": [
+     1,
+     "330798dbae7c038a",
+     "330798dbae7c038a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "range",
+      "possibleKeys": "idx_tickets_opened,idx_tickets_opened_at_requester_id",
+      "key": "idx_tickets_opened_at_requester_id",
+      "rows": 43466,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

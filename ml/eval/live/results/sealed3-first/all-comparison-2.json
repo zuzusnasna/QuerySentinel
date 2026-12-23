@@ -1,0 +1,101 @@
+{
+ "id": "all-comparison-2",
+ "kind": "all-comparison",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 30.29,
+  "min_ms": 27.07,
+  "max_ms": 33.66,
+  "reads": 240006,
+  "examined": 240000,
+  "rows": 0,
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "reviews",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118895,
+    "filtered": 6.67,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "reviews",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118895,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"product_id\"],[\"id\"]]\n\n## Row counts\nreviews=118895\n\n## Slow query\nSELECT id, rating, helpful FROM reviews WHERE customer_id = 5120 AND helpful >= ANY (SELECT helpful FROM reviews WHERE customer_id = 5121)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | reviews | ALL | NULL | NULL | 118895 | 6.67 | Using where\nSUBQUERY | reviews | ALL | NULL | NULL | 118895 | 10.0 | Using where\n\n## Diagnosis hints\n- Columns of reviews (reviews) in this query: compared with = or IN: customer_id; range: helpful. No existing index has them all. An index on reviews should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- reviews: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_customer_helpful ON reviews (customer_id, helpful)\", \"rationale\": \"customer_id와 helpful를 모두 사용하므로 (customer_id, helpful) 복합 인덱스가 있으면 조건에 맞는 행만 읽을 수 있습니다.\", \"expected_improvement\": \"118895건에서 해당 customer_id와 helpful 조건에 맞는 행 수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=118895 (idx_reviews_product가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_customer_id_helpful` ON `reviews` (`customer_id`, `helpful`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 29.0,
+   "tokens": 4226,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.21,
+    "min_ms": 0.19,
+    "max_ms": 0.25,
+    "reads": 3,
+    "examined": 2,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "reviews",
+      "accessType": "ref",
+      "possibleKeys": "idx_reviews_customer_id_helpful",
+      "key": "idx_reviews_customer_id_helpful",
+      "rows": 1,
+      "filtered": 66.67,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": null,
+      "accessType": null,
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Select tables optimized away"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

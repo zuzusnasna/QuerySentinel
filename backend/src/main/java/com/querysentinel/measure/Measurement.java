@@ -114,9 +114,9 @@ public class Measurement {
 				: (double) rowsExamined / Math.max(baseline.rowsExamined, 1);
 	}
 
-	/** MySQL 8.4는 파생 테이블(FROM 절 서브쿼리, CTE)을 만들며 읽은 행을 ROWS_EXAMINED에 넣지 않는다. */
+	/** MySQL 8.4는 파생 테이블(FROM 절 서브쿼리, LATERAL, CTE)을 만들며 읽은 행을 ROWS_EXAMINED에 넣지 않는다. */
 	public boolean isRowsPartial() {
-		return plan.stream().anyMatch(row -> "DERIVED".equals(row.selectType()));
+		return plan.stream().anyMatch(row -> row.selectType() != null && row.selectType().endsWith("DERIVED"));
 	}
 
 }

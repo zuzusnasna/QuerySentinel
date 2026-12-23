@@ -1,0 +1,20 @@
+{
+ "id": "regex-search-2",
+ "kind": "regex-search",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"product_id\"],[\"id\"]]\n\n## Row counts\nreviews=118816\n\n## Slow query\nSELECT id, product_id, body FROM reviews WHERE body LIKE '%broken%' OR body LIKE '%refund%'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | reviews | ALL | NULL | NULL | 118816 | 20.99 | Using where\n\n## Diagnosis hints\n- LIKE with a leading % cannot use a B-tree index, and any prefix rewrite changes the result. No index or rewrite fixes it; recommend caching.\n- reviews: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"body 컬럼에 앞쪽 와일드카드(%)가 있으므로 B-tree 인덱스를 사용할 수 없습니다. LIKE 조건을 바꾸면 결과 의미가 달라집니다. 인덱스나 재작성으로 해결되지 않아 결과 캐싱을 권합니다.\", \"expected_improvement\": \"DB 조회를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, rows=118816\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+   },
+   "seconds": 28.3,
+   "tokens": 4139,
+   "outcome": "NO_FIX"
+  }
+ ]
+}

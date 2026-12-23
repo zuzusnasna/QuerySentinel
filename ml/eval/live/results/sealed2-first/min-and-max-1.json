@@ -1,0 +1,81 @@
+{
+ "id": "min-and-max-1",
+ "kind": "min-and-max",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 10.33,
+  "min_ms": 9.77,
+  "max_ms": 11.44,
+  "reads": 9613,
+  "examined": 9612,
+  "rows": 1,
+  "result": [
+   1,
+   "d8544f6aa4073f0d",
+   "d8544f6aa4073f0d"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "reviews",
+    "accessType": "ref",
+    "possibleKeys": "idx_reviews_product",
+    "key": "idx_reviews_product",
+    "rows": 17636,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"product_id\"],[\"id\"]]\n\n## Row counts\nreviews=118184\n\n## Slow query\nSELECT MIN(created_at) AS first_at, MAX(created_at) AS last_at FROM reviews WHERE product_id = 501\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | reviews | ref | idx_reviews_product | idx_reviews_product | 17636 | 100.0 | NULL\n\n## Diagnosis hints\n- An index already starts with the filtered column of reviews, so only avoiding the table rows helps: the query uses just product_id, created_at. One index with all of these columns in this order, the filtered column first, answers the query from the index alone.\n- Index idx_reviews_product is used but every matching row is still fetched from the table (Extra lacks 'Using index'). A composite index that also includes the aggregated column makes it index-only.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_product_created ON reviews (product_id, created_at)\", \"rationale\": \"product_id로 거른 뒤 created_at으로 최소/최대를 구하므로 (product_id, created_at) 복합 인덱스가 있으면 인덱스만으로 계산됩니다.\", \"expected_improvement\": \"17636건에서 최소 2건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, rows=17636, Extra=NULL (커버링 아님)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_product_id_created_at` ON `reviews` (`product_id`, `created_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.3,
+   "tokens": 4217,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.12,
+    "min_ms": 0.11,
+    "max_ms": 0.15,
+    "reads": 2,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "d8544f6aa4073f0d",
+     "d8544f6aa4073f0d"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": null,
+      "accessType": null,
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Select tables optimized away"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

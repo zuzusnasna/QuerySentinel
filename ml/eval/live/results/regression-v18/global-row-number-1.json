@@ -1,0 +1,91 @@
+{
+ "id": "global-row-number-1",
+ "kind": "global-row-number",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 147.48,
+  "min_ms": 133.85,
+  "max_ms": 166.94,
+  "reads": 527778,
+  "examined": 200010,
+  "rows": 10,
+  "result": [
+   10,
+   "7133106d71dfbf79",
+   "fab7621677d5201a"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198500,
+    "filtered": 33.33,
+    "extra": "Using where; Using filesort"
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "o",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198500,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198500\n\n## Slow query\nSELECT x.id, x.order_no, x.created_at FROM (SELECT o.id, o.order_no, o.created_at, ROW_NUMBER() OVER (ORDER BY o.created_at DESC) AS rn FROM orders o) x WHERE x.rn <= 10 ORDER BY x.created_at DESC\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | ALL | NULL | NULL | 198500 | 33.33 | Using where; Using filesort\nDERIVED | o | ALL | NULL | NULL | 198500 | 100.0 | Using filesort\n\n## Diagnosis hints\n- The window numbers and sorts every row only to keep the first 10. REWRITE without the derived table and without ROW_NUMBER(): SELECT the same output columns, then exactly FROM orders o ORDER BY o.created_at DESC LIMIT 10\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n- o: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, created_at FROM orders ORDER BY created_at DESC LIMIT 10\", \"rationale\": \"ROW_NUMBER()와 ORDER BY를 사용하지 않고, 가장 최신 10건만 선택하는 쿼리를 재작성합니다.\", \"expected_improvement\": \"전체 테이블 스캔 대신 created_at 인덱스를 사용해 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198500, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, created_at FROM orders ORDER BY created_at DESC LIMIT 10",
+    "rejected": null
+   },
+   "seconds": 32.8,
+   "tokens": 4308,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.17,
+    "min_ms": 0.15,
+    "max_ms": 0.26,
+    "reads": 11,
+    "examined": 10,
+    "rows": 10,
+    "result": [
+     10,
+     "7133106d71dfbf79",
+     "fab7621677d5201a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_orders_created",
+      "rows": 10,
+      "filtered": 100.0,
+      "extra": "Backward index scan"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 26.5,
+    "by_kind": {
+      "hand": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "c06-join-missing-index",
+      "kind": "hand",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 26.5,
+      "detail": "order_items(order_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_order_items_order ON order_items (order_id)\", \"rationale\": \"order_items 테이블에서 order_id로 조인하므로 order_id로 시작하는 인덱스가 필요합니다.\", \"expected_improvement\": \"order_id로 인덱스를 사용해 join buffer를 사용하지 않고 join이 빨라집니다.\", \"evidence\": \"type=ALL, key=NULL, Extra=Using where; Using join buffer (hash join)\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

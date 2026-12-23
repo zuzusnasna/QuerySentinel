@@ -1,0 +1,131 @@
+{
+ "id": "exists-two-columns-1",
+ "kind": "exists-two-columns",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 74.82,
+  "min_ms": 72.31,
+  "max_ms": 81.01,
+  "reads": 319095,
+  "examined": 318104,
+  "rows": 268,
+  "result": [
+   268,
+   "b62451a4bd16e4c3",
+   "a7d4ea4baa7adf63"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "range",
+    "possibleKeys": "PRIMARY,idx_patients_birth",
+    "key": "idx_patients_birth",
+    "rows": 1255,
+    "filtered": 100.0,
+    "extra": "Using index condition"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "<subquery2>",
+    "accessType": "eq_ref",
+    "possibleKeys": "<auto_distinct_key>",
+    "key": "<auto_distinct_key>",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "MATERIALIZED",
+    "table": "x",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 299268,
+    "filtered": 33.33,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "MATERIALIZED",
+    "table": "v",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_visits_patient",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at DATETIME,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"patients.birth_on\"],[\"patients.id\"],[\"patients.chart_no\"],[\"prescriptions.drug_code\"],[\"prescriptions.id\"],[\"visits.doctor_id\"],[\"visits.patient_id\"],[\"visits.visited_at\",\"visits.doctor_id\"],[\"visits.id\"]]\n\n## Row counts\npatients=59945, prescriptions=299268, visits=247747\n\n## Slow query\nSELECT p.id, p.name FROM patients p WHERE p.birth_on >= '2020-06-01' AND EXISTS (SELECT 1 FROM prescriptions x JOIN visits v ON v.id = x.visit_id WHERE v.patient_id = p.id AND x.days > 85)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | range | PRIMARY,idx_patients_birth | idx_patients_birth | 1255 | 100.0 | Using index condition\nSIMPLE | <subquery2> | eq_ref | <auto_distinct_key> | <auto_distinct_key> | 1 | 100.0 | NULL\nMATERIALIZED | x | ALL | NULL | NULL | 299268 | 33.33 | Using where\nMATERIALIZED | v | eq_ref | PRIMARY,idx_visits_patient | PRIMARY | 1 | 100.0 | NULL\n\n## Diagnosis hints\n- Columns of x (prescriptions) in this query: joined to another table: visit_id; range: days. No existing index has them all. An index on prescriptions should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- x: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_prescriptions_visit_days ON prescriptions (visit_id, days)\", \"rationale\": \"visit_id로 조인하고 days로 범위 조건이 있으므로 (visit_id, days) 복합 인덱스가 있으면 조인과 범위 조건을 인덱스에서 처리할 수 있습니다.\", \"expected_improvement\": \"prescriptions 테이블의 전체 스캔이 사라지고 인덱스만으로 조인과 범위 조건을 처리할 수 있습니다.\", \"evidence\": \"type=ALL, rows=299268\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_prescriptions_visit_id_days` ON `prescriptions` (`visit_id`, `days`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 38.5,
+   "tokens": 4537,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 14.02,
+    "min_ms": 13.02,
+    "max_ms": 16.21,
+    "reads": 16763,
+    "examined": 11433,
+    "rows": 268,
+    "result": [
+     268,
+     "b62451a4bd16e4c3",
+     "a7d4ea4baa7adf63"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY,idx_patients_birth",
+      "key": "idx_patients_birth",
+      "rows": 1255,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_visits_patient",
+      "key": "idx_visits_patient",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": "Using index"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "x",
+      "accessType": "ref",
+      "possibleKeys": "idx_prescriptions_visit_id_days",
+      "key": "idx_prescriptions_visit_id_days",
+      "rows": 1,
+      "filtered": 33.33,
+      "extra": "Using where; Using index; FirstMatch(p)"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

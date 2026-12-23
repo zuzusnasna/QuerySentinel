@@ -1,0 +1,81 @@
+{
+ "id": "to-days-compare-2",
+ "kind": "to-days-compare",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 32.55,
+  "min_ms": 29.92,
+  "max_ms": 38.63,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 2433,
+  "result": [
+   2433,
+   "24e198f77a4d5564",
+   "23595539f68d4540"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 199017,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=199017\n\n## Slow query\nSELECT t.id, t.subject FROM tickets t WHERE TO_DAYS(t.opened_at) >= TO_DAYS('2026-12-10')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ALL | NULL | NULL | 199017 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression TO_DAYS(t.opened_at) hides column t.opened_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- t: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT t.id, t.subject FROM tickets t WHERE t.opened_at >= '2026-12-10'\", \"rationale\": \"opened_at에 이미 인덱스가 있지만 TO_DAYS()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 opened_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=199017 (idx_tickets_opened가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT t.id, t.subject FROM tickets t WHERE t.opened_at >= '2026-12-10'",
+    "rejected": null
+   },
+   "seconds": 33.3,
+   "tokens": 4242,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 4.03,
+    "min_ms": 3.03,
+    "max_ms": 4.76,
+    "reads": 2434,
+    "examined": 2433,
+    "rows": 2433,
+    "result": [
+     2433,
+     "24e198f77a4d5564",
+     "23595539f68d4540"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "range",
+      "possibleKeys": "idx_tickets_opened",
+      "key": "idx_tickets_opened",
+      "rows": 2433,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

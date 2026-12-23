@@ -26,14 +26,20 @@ public class SchemaReader {
 		// 테이블마다 나눠 물으면 왕복이 테이블 수의 세 배가 되므로 한 번에 읽는다
 		Map<String, Long> rows = new HashMap<>();
 		Map<String, Map<String, String>> columns = new HashMap<>();
+		Map<String, Map<String, String>> generated = new HashMap<>();
 		Map<String, Map<String, IndexInfo>> indexes = new HashMap<>();
 		each(connection, "SELECT TABLE_NAME, TABLE_ROWS FROM information_schema.TABLES "
 				+ "WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME IN ", schema, tables, "",
 				rs -> rows.put(rs.getString(1), rs.getLong(2)));
-		each(connection, "SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE FROM information_schema.COLUMNS "
+		each(connection, "SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, GENERATION_EXPRESSION FROM information_schema.COLUMNS "
 				+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME IN ", schema, tables, " ORDER BY TABLE_NAME, ORDINAL_POSITION",
-				rs -> columns.computeIfAbsent(rs.getString(1), table -> new LinkedHashMap<>())
-					.put(rs.getString(2).toLowerCase(Locale.ROOT), rs.getString(3).toLowerCase(Locale.ROOT)));
+				rs -> {
+					String column = rs.getString(2).toLowerCase(Locale.ROOT);
+					columns.computeIfAbsent(rs.getString(1), table -> new LinkedHashMap<>()).put(column, rs.getString(3).toLowerCase(Locale.ROOT));
+					if (rs.getString(4) != null && !rs.getString(4).isEmpty()) {
+						generated.computeIfAbsent(rs.getString(1), table -> new HashMap<>()).put(column, rs.getString(4));
+					}
+				});
 		each(connection, "SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SUB_PART, COLLATION "
 				+ "FROM information_schema.STATISTICS WHERE INDEX_TYPE = 'BTREE' AND IS_VISIBLE = 'YES' "
 				+ "AND TABLE_SCHEMA = ? AND TABLE_NAME IN ", schema, tables, " ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX",
@@ -57,7 +63,8 @@ public class SchemaReader {
 							.values()
 							.stream()
 							.map(index -> new IndexInfo(asked, index.name(), index.unique(), index.columns()))
-							.toList()));
+							.toList(),
+						generated.getOrDefault(table, Map.of())));
 			}
 		}
 		return result;

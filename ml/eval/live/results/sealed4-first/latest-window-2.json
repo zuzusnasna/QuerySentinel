@@ -1,0 +1,157 @@
+{
+ "id": "latest-window-2",
+ "kind": "latest-window",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 24.98,
+  "min_ms": 23.41,
+  "max_ms": 32.03,
+  "reads": 240006,
+  "examined": 240000,
+  "rows": 348,
+  "result": [
+   348,
+   "e8ecef7ea33024a7",
+   "63eede5dea4d9721"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "r",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118342,
+    "filtered": 33.33,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "x",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118342,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"product_id\"],[\"id\"]]\n\n## Row counts\nreviews=118342\n\n## Slow query\nSELECT r.id, r.product_id, r.rating FROM reviews r WHERE r.created_at > (SELECT MAX(x.created_at) FROM reviews x) - INTERVAL 1 DAY\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | r | ALL | NULL | NULL | 118342 | 33.33 | Using where\nSUBQUERY | x | ALL | NULL | NULL | 118342 | 100.0 | NULL\n\n## Diagnosis hints\n- r: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT r.id, r.product_id, r.rating FROM reviews r WHERE r.created_at > (SELECT MAX(created_at) FROM reviews) - INTERVAL 1 DAY\", \"rationale\": \"서브쿼리에서 별칭 사용으로 인해 인덱스를 사용하지 못합니다. 서브쿼리를 단순화하여 별칭을 제거합니다.\", \"expected_improvement\": \"전체 테이블 스캔이 줄어들고 인덱스를 사용할 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=118342\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT r.id, r.product_id, r.rating FROM reviews r WHERE r.created_at > (SELECT MAX(created_at) FROM reviews) - INTERVAL 1 DAY",
+    "rejected": null
+   },
+   "seconds": 29.0,
+   "tokens": 4169,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 27.98,
+    "min_ms": 24.72,
+    "max_ms": 32.32,
+    "reads": 240006,
+    "examined": 240000,
+    "rows": 348,
+    "result": [
+     348,
+     "e8ecef7ea33024a7",
+     "63eede5dea4d9721"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "r",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 118658,
+      "filtered": 33.33,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "reviews",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 118658,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 348 -> 348. Rows read: 240000 -> 240000. Time: 25.0 ms -> 28.0 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | r | ALL | NULL | NULL | 118658 | 33.33 | Using where\nSUBQUERY | reviews | ALL | NULL | NULL | 118658 | 100.0 | NULL\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_created_at ON reviews (created_at)\", \"rationale\": \"created_at 컬럼을 기준으로 정렬하고 필터링하므로 created_at 컬럼에 인덱스를 추가하면 정렬과 필터링이 인덱스에서 이루어질 수 있습니다.\", \"expected_improvement\": \"rows가 약 11.8만에서 1000 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=118658\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_created_at` ON `reviews` (`created_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 26.3,
+   "tokens": 4520,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.82,
+    "min_ms": 0.77,
+    "max_ms": 1.05,
+    "reads": 351,
+    "examined": 349,
+    "rows": 348,
+    "result": [
+     348,
+     "e8ecef7ea33024a7",
+     "8a498ea3378ceee7"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "r",
+      "accessType": "range",
+      "possibleKeys": "idx_reviews_created_at",
+      "key": "idx_reviews_created_at",
+      "rows": 348,
+      "filtered": 100.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": null,
+      "accessType": null,
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Select tables optimized away"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

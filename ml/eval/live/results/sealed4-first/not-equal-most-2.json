@@ -1,0 +1,43 @@
+{
+ "id": "not-equal-most-2",
+ "kind": "not-equal-most",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 217.87,
+  "min_ms": 213.25,
+  "max_ms": 243.37,
+  "reads": 400003,
+  "examined": 400000,
+  "rows": 398706,
+  "result": [
+   398706,
+   "0d861f7e0a8b99f8",
+   "4da26c03037e8e6a"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "e",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397393,
+    "filtered": 90.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "answer": {
+    "message": "읽은 400,000행 중 398,706행이 그대로 결과에 나갑니다. 인덱스나 재작성으로는 줄일 수 없으니, 필요한 행만 가져오도록 조건이나 LIMIT을 검토하세요."
+   },
+   "raw": "",
+   "seconds": 0,
+   "outcome": "NOT_ASKED"
+  }
+ ]
+}

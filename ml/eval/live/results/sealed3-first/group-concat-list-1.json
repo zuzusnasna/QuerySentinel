@@ -1,0 +1,81 @@
+{
+ "id": "group-concat-list-1",
+ "kind": "group-concat-list",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 47.68,
+  "min_ms": 46.02,
+  "max_ms": 53.07,
+  "reads": 400003,
+  "examined": 400001,
+  "rows": 1,
+  "result": [
+   1,
+   "5012b2231872679d",
+   "5012b2231872679d"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "ticket_events",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 395983,
+    "filtered": 30.0,
+    "extra": "Using where; Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"actor_id\"],[\"id\"]]\n\n## Row counts\nticket_events=395983\n\n## Slow query\nSELECT ticket_id, GROUP_CONCAT(kind ORDER BY created_at) AS trail FROM ticket_events WHERE ticket_id IN (15, 300, 4501) GROUP BY ticket_id\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | ticket_events | ALL | NULL | NULL | 395983 | 30.0 | Using where; Using filesort\n\n## Diagnosis hints\n- ticket_events: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_ticket_actor ON ticket_events (ticket_id, actor_id, created_at)\", \"rationale\": \"ticket_id로 거른 뒤 actor_id와 created_at으로 정렬하므로 (ticket_id, actor_id, created_at) 복합 인덱스가 있으면 정렬 없이 GROUP_CONCAT을 사용할 수 있습니다.\", \"expected_improvement\": \"39만 건 정렬이 사라지고 3만 건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=395983, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_ticket_events_ticket_id_actor_id_created_at` ON `ticket_events` (`ticket_id`, `actor_id`, `created_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 29.6,
+   "tokens": 4171,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.16,
+    "min_ms": 0.15,
+    "max_ms": 0.22,
+    "reads": 4,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "5012b2231872679d",
+     "5012b2231872679d"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "ticket_events",
+      "accessType": "range",
+      "possibleKeys": "idx_ticket_events_ticket_id_actor_id_created_at",
+      "key": "idx_ticket_events_ticket_id_actor_id_created_at",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

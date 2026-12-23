@@ -1,0 +1,101 @@
+{
+ "id": "in-subquery-child-2",
+ "kind": "in-subquery-child",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 355.41,
+  "min_ms": 353.17,
+  "max_ms": 371.45,
+  "reads": 799990,
+  "examined": 800000,
+  "rows": 369,
+  "result": [
+   369,
+   "50c44da70d5f94bc",
+   "0fb1c40a403d2ae5"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "order_items",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 398958,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "products",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_products_category",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE order_items (\n  id BIGINT,\n  order_id BIGINT,\n  product_id BIGINT,\n  qty INT,\n  unit_price DECIMAL,\n  KEY idx_items_order (order_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price DECIMAL,\n  stock INT,\n  attrs JSON,\n  brand VARCHAR,\n  discontinued_at DATETIME,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\n\n## Existing indexes (column lists)\n[[\"order_items.order_id\"],[\"order_items.id\"],[\"products.category_id\"],[\"products.id\"],[\"products.sku\"]]\n\n## Row counts\norder_items=398958, products=39711\n\n## Slow query\nSELECT id, order_id, qty FROM order_items WHERE product_id IN (SELECT id FROM products WHERE category_id = 12 AND stock < 20)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | order_items | ALL | NULL | NULL | 398958 | 100.0 | NULL\nSIMPLE | products | eq_ref | PRIMARY,idx_products_category | PRIMARY | 1 | 5.0 | Using where\n\n## Diagnosis hints\n- order_items: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_items_product ON order_items (product_id)\", \"rationale\": \"order_items 테이블에서 product_id로 필터링하므로 product_id 컬럼에 인덱스를 추가하면 전체 스캔을 줄일 수 있습니다.\", \"expected_improvement\": \"order_items 테이블의 rows가 398958에서 해당 product_id의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=398958\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_order_items_product_id` ON `order_items` (`product_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 29.2,
+   "tokens": 4259,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 2.08,
+    "min_ms": 2.03,
+    "max_ms": 2.23,
+    "reads": 1365,
+    "examined": 1326,
+    "rows": 369,
+    "result": [
+     369,
+     "50c44da70d5f94bc",
+     "00244f3fc80eb69d"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "products",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_products_category",
+      "key": "idx_products_category",
+      "rows": 957,
+      "filtered": 33.33,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "order_items",
+      "accessType": "ref",
+      "possibleKeys": "idx_order_items_product_id",
+      "key": "idx_order_items_product_id",
+      "rows": 10,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

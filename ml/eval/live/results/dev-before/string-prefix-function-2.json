@@ -1,0 +1,53 @@
+{
+ "id": "string-prefix-function-2",
+ "kind": "string-prefix-function",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=198382\n\n## Slow query\nSELECT id, route_code, distance_km FROM trips WHERE SUBSTRING(route_code, 1, 9) = 'NORTH-004'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | ALL | NULL | NULL | 198382 | 100.0 | Using where\n\n## Diagnosis hints\n- trips: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, route_code, distance_km FROM trips WHERE route_code LIKE 'NORTH-004%'\", \"rationale\": \"SUBSTRING 함수로 인덱스를 사용할 수 없으므로 LIKE로 바꾸어 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"route_code 인덱스를 사용해 전체 스캔 대신 198382에서 해당 route_code의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198382\"}",
+   "answer": {
+    "message": null,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, route_code, distance_km FROM trips WHERE route_code LIKE 'NORTH-004%'",
+    "rejected": null
+   },
+   "seconds": 27.4,
+   "tokens": 4170,
+   "outcome": "VERIFIED",
+   "after": {
+    "ms": 1.46,
+    "min_ms": 1.38,
+    "max_ms": 1.82,
+    "reads": 531,
+    "examined": 530,
+    "rows": 530,
+    "result": [
+     530,
+     "e1e6cde4d63880e3",
+     "5b998cb6858f2d76"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "trips",
+      "accessType": "range",
+      "possibleKeys": "idx_trips_route",
+      "key": "idx_trips_route",
+      "rows": 530,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "id": "date-arithmetic-1",
+ "kind": "date-arithmetic",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 28.51,
+  "min_ms": 27.41,
+  "max_ms": 29.86,
+  "reads": 120003,
+  "examined": 120000,
+  "rows": 525,
+  "result": [
+   525,
+   "2d9fcc6e14a3bcb2",
+   "83ce1d6a95aa5c76"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "invoices",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 119028,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE invoices (\n  id BIGINT,\n  workspace_id BIGINT,\n  invoice_no VARCHAR,\n  amount DECIMAL,\n  issued_on DATE,\n  paid_at DATETIME,\n  status VARCHAR,\n  memo VARCHAR,\n  KEY idx_invoices_issued (issued_on),\n  KEY idx_invoices_workspace_issued (workspace_id, issued_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_invoices_no (invoice_no)\n);\n\n## Existing indexes (column lists)\n[[\"issued_on\"],[\"workspace_id\",\"issued_on\"],[\"id\"],[\"invoice_no\"]]\n\n## Row counts\ninvoices=119028\n\n## Slow query\nSELECT id, workspace_id, amount FROM invoices WHERE DATE_ADD(issued_on, INTERVAL 30 DAY) > '2026-12-28'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | invoices | ALL | NULL | NULL | 119028 | 100.0 | Using where\n\n## Diagnosis hints\n- The condition DATE_ADD(issued_on, INTERVAL 30 DAY) > '2026-12-28' is exactly the same as issued_on > '2026-12-28' - INTERVAL 30 DAY. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression DATE_ADD(issued_on, INTERVAL 30 DAY) hides column invoices.issued_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. Write the constant with the opposite INTERVAL, like '2020-01-31' - INTERVAL 7 DAY instead of a date you worked out yourself.\n- invoices: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, workspace_id, amount FROM invoices WHERE issued_on > '2026-12-28' - INTERVAL 30 DAY\", \"rationale\": \"DATE_ADD() 함수로 인덱스를 사용할 수 없으므로 issued_on에 바로 30일 이전의 날짜를 사용합니다.\", \"expected_improvement\": \"idx_invoices_issued 인덱스를 사용해 119028건에서 해당 날짜 이전의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=119028\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, workspace_id, amount FROM invoices WHERE issued_on > '2026-12-28' - INTERVAL 30 DAY",
+    "rejected": null
+   },
+   "seconds": 39.5,
+   "tokens": 4368,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.8,
+    "min_ms": 1.46,
+    "max_ms": 2.19,
+    "reads": 526,
+    "examined": 525,
+    "rows": 525,
+    "result": [
+     525,
+     "2d9fcc6e14a3bcb2",
+     "54a248d1d0947905"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "invoices",
+      "accessType": "range",
+      "possibleKeys": "idx_invoices_issued",
+      "key": "idx_invoices_issued",
+      "rows": 525,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

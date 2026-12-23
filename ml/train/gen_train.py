@@ -266,8 +266,7 @@ def generate(variants):
 
 
 def to_line(item):
-    system = E.SYSTEM_PROMPT.replace("{LANG_RULE}", E.LANG_RULES["ko"])
-    msgs = [{"role": "system", "content": system}, {"role": "user", "content": E.build_prompt(item)},
+    msgs = [{"role": "system", "content": E.SYSTEM_PROMPT}, {"role": "user", "content": E.build_prompt(item)},
             {"role": "assistant", "content": json.dumps(item["answer"], ensure_ascii=False)}]
     return json.dumps({"id": item["id"], "kind": item["kind"], "messages": msgs}, ensure_ascii=False)
 

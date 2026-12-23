@@ -1,0 +1,157 @@
+{
+ "id": "window-outer-filter-2",
+ "kind": "window-outer-filter",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 11.62,
+  "min_ms": 11.38,
+  "max_ms": 11.84,
+  "reads": 100023,
+  "examined": 19,
+  "rows": 3,
+  "result": [
+   3,
+   "f68d60a58c8e7349",
+   "693c70e08067739b"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 9579,
+    "filtered": 33.33,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "s",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 95795,
+    "filtered": 10.0,
+    "extra": "Using where; Using filesort"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"next_due_on\"],[\"kind\"],[\"id\"]]\n\n## Row counts\nservice_logs=95795\n\n## Slow query\nSELECT x.kind, x.cost FROM (SELECT s.vehicle_id, s.kind, s.cost, RANK() OVER (PARTITION BY s.vehicle_id ORDER BY s.cost DESC) AS pos FROM service_logs s) x WHERE x.vehicle_id = 88 AND x.pos <= 3\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | ALL | NULL | NULL | 9579 | 33.33 | Using where\nDERIVED | s | ALL | NULL | NULL | 95795 | 10.0 | Using where; Using filesort\n\n## Diagnosis hints\n- s: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT s.kind, s.cost FROM service_logs s WHERE s.vehicle_id = 88 ORDER BY s.cost DESC LIMIT 3\", \"rationale\": \"RANK() 함수를 사용해 정렬하고 랭킹을 구하는 대신, 정렬 후 상위 3건만 가져오는 것이 더 효율적입니다.\", \"expected_improvement\": \"전체 스캔 대신 정렬과 제한만 사용하므로 filesort가 사라지고 성능이 향상됩니다.\", \"evidence\": \"type=ALL, rows=95795, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT s.kind, s.cost FROM service_logs s WHERE s.vehicle_id = 88 ORDER BY s.cost DESC LIMIT 3",
+    "rejected": null
+   },
+   "seconds": 29.7,
+   "tokens": 4176,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 16.09,
+    "min_ms": 12.9,
+    "max_ms": 28.93,
+    "reads": 100003,
+    "examined": 100003,
+    "rows": 3,
+    "result": [
+     3,
+     "f68d60a58c8e7349",
+     "693c70e08067739b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "s",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 98426,
+      "filtered": 10.0,
+      "extra": "Using where; Using filesort"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 3 -> 3. Rows read: 19 -> 100003. Time: 11.6 ms -> 16.1 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | s | ALL | NULL | NULL | 98426 | 10.0 | Using where; Using filesort\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"기존 인덱스가 없고 전체 스캔이 발생하므로, 캐싱을 통해 결과를 재사용할 수 있습니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, rows=98426, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 3행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.",
+    "gaveUp": false
+   },
+   "seconds": 21.7,
+   "tokens": 4493,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 3행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 3행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_service_vehicle_cost ON service_logs (vehicle_id, cost DESC)\", \"rationale\": \"vehicle_id로 거른 뒤 cost로 내림차순 정렬하므로 (vehicle_id, cost DESC) 복합 인덱스가 있으면 정렬 없이 상위 3건만 읽습니다.\", \"expected_improvement\": \"5.2만 건 정렬이 사라지고 3건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=98426, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_service_logs_vehicle_id_cost` ON `service_logs` (`vehicle_id`, `cost` DESC)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.5,
+   "tokens": 4708,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.24,
+    "min_ms": 0.24,
+    "max_ms": 0.28,
+    "reads": 40,
+    "examined": 19,
+    "rows": 3,
+    "result": [
+     3,
+     "f68d60a58c8e7349",
+     "693c70e08067739b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 19,
+      "filtered": 33.33,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "s",
+      "accessType": "ref",
+      "possibleKeys": "idx_service_logs_vehicle_id_cost",
+      "key": "idx_service_logs_vehicle_id_cost",
+      "rows": 19,
+      "filtered": 100.0,
+      "extra": "Using filesort"
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

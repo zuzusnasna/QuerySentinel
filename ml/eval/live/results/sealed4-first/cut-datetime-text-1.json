@@ -1,0 +1,81 @@
+{
+ "id": "cut-datetime-text-1",
+ "kind": "cut-datetime-text",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 42.32,
+  "min_ms": 40.78,
+  "max_ms": 47.39,
+  "reads": 250003,
+  "examined": 250000,
+  "rows": 360,
+  "result": [
+   360,
+   "80fa714db5518697",
+   "41e9cc88be7f4b19"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "lab_results",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248923,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=248923\n\n## Slow query\nSELECT id, chart_no, test_code, value FROM lab_results WHERE LEFT(taken_at, 10) = '2026-02-14'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | lab_results | ALL | NULL | NULL | 248923 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression LEFT(taken_at, 10) hides column lab_results.taken_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. Comparing the first characters with 'abc' is the same as taken_at LIKE 'abc%'.\n- lab_results: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, chart_no, test_code, value FROM lab_results WHERE taken_at >= '2026-02-14 00:00:00' AND taken_at < '2026-02-15 00:00:00'\", \"rationale\": \"taken_at에 이미 인덱스가 있지만 LEFT()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 taken_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=248923 (idx_labs_taken이 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, chart_no, test_code, value FROM lab_results WHERE taken_at >= '2026-02-14 00:00:00' AND taken_at < '2026-02-15 00:00:00'",
+    "rejected": null
+   },
+   "seconds": 35.8,
+   "tokens": 4242,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.63,
+    "min_ms": 0.58,
+    "max_ms": 0.66,
+    "reads": 361,
+    "examined": 360,
+    "rows": 360,
+    "result": [
+     360,
+     "80fa714db5518697",
+     "41e9cc88be7f4b19"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "lab_results",
+      "accessType": "range",
+      "possibleKeys": "idx_labs_taken",
+      "key": "idx_labs_taken",
+      "rows": 360,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

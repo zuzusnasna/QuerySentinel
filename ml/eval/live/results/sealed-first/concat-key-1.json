@@ -1,0 +1,80 @@
+{
+ "id": "concat-key-1",
+ "kind": "concat-key",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 32.08,
+  "min_ms": 31.28,
+  "max_ms": 34.42,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 1,
+  "result": [
+   1,
+   "ef22fd5276107707",
+   "ef22fd5276107707"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 197645,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=197645\n\n## Slow query\nSELECT id, total, status FROM orders WHERE CONCAT('ORD-', order_no) = 'ORD-512345'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 197645 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression CONCAT('ORD-', order_no) hides column orders.order_no from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, total, status FROM orders WHERE order_no = '512345'\", \"rationale\": \"order_no에 이미 인덱스가 있지만 CONCAT()로 감싸서 사용하지 못하므로 문자열 리터럴로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 order_no 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"possible_keys=NULL, type=ALL, rows=197645 (idx_orders_no가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, total, status FROM orders WHERE order_no = '512345'",
+    "rejected": null
+   },
+   "seconds": 28.0,
+   "tokens": 4181,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.11,
+    "min_ms": 0.1,
+    "max_ms": 0.18,
+    "reads": 1,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "ef22fd5276107707",
+     "ef22fd5276107707"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "const",
+      "possibleKeys": "uq_orders_no",
+      "key": "uq_orders_no",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

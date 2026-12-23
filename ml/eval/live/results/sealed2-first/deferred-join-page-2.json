@@ -1,0 +1,203 @@
+{
+ "id": "deferred-join-page-2",
+ "kind": "deferred-join-page",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 76.45,
+  "min_ms": 68.97,
+  "max_ms": 87.7,
+  "reads": 200003,
+  "examined": 350010,
+  "rows": 10,
+  "result": [
+   10,
+   "1d2b6de4b0a0aa4c",
+   "e6327df63b0521fd"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198585,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198585\n\n## Slow query\nSELECT id, order_no, memo FROM orders ORDER BY created_at DESC, id DESC LIMIT 10 OFFSET 150000\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198585 | 100.0 | Using filesort\n\n## Diagnosis hints\n- A large OFFSET reads and discards all skipped rows even with an index. Use keyset pagination (WHERE id < last_seen_id) instead of a new index.\n- Columns of orders (orders) in this query: ORDER BY: created_at DESC, id DESC. No existing index has them all. An index on orders should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- orders: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, memo FROM orders WHERE id < 148585 ORDER BY created_at DESC, id DESC LIMIT 10\", \"rationale\": \"기본키 인덱스가 이미 있어 새 인덱스는 필요 없습니다. OFFSET이 크면 건너뛸 15만 행을 모두 읽으므로 직전 페이지의 마지막 id를 기준으로 하는 방식으로 바꿉니다.\", \"expected_improvement\": \"읽는 행이 15만 건에서 10건 수준으로 줄 것으로 예상됩니다. (148585은 직전 페이지 마지막 id 예시값)\", \"evidence\": \"type=ALL, rows=198585, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, memo FROM orders WHERE id < 148585 ORDER BY created_at DESC, id DESC LIMIT 10",
+    "rejected": null
+   },
+   "seconds": 36.9,
+   "tokens": 4282,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 48.32,
+    "min_ms": 44.79,
+    "max_ms": 63.27,
+    "reads": 51427,
+    "examined": 51426,
+    "rows": 10,
+    "result": [
+     10,
+     "2691fd4ecc455be9",
+     "5598123d2d3d18fa"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "index",
+      "possibleKeys": "PRIMARY",
+      "key": "idx_orders_created",
+      "rows": 20,
+      "filtered": 50.0,
+      "extra": "Using where; Backward index scan"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 10 -> 10. Rows read: 350010 -> 51426. Time: 76.5 ms -> 48.3 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | index | PRIMARY | idx_orders_created | 20 | 50.0 | Using where; Backward index scan\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, memo FROM orders WHERE created_at < (SELECT created_at FROM orders ORDER BY created_at DESC LIMIT 1 OFFSET 150000) ORDER BY created_at DESC, id DESC LIMIT 10\", \"rationale\": \"OFFSET이 크면 건너뛸 15만 행을 모두 읽으므로 직전 페이지의 마지막 created_at을 기준으로 하는 방식으로 바꿉니다.\", \"expected_improvement\": \"읽는 행이 15만 건에서 10건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198585, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, memo FROM orders WHERE created_at < (SELECT created_at FROM orders ORDER BY created_at DESC LIMIT 1 OFFSET 150000) ORDER BY created_at DESC, id DESC LIMIT 10",
+    "rejected": null
+   },
+   "seconds": 32.3,
+   "tokens": 4644,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 23.87,
+    "min_ms": 17.48,
+    "max_ms": 27.95,
+    "reads": 150012,
+    "examined": 150011,
+    "rows": 10,
+    "result": [
+     10,
+     "ce63044593a1fed6",
+     "f8bfe8ccf37043cd"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_created",
+      "key": "idx_orders_created",
+      "rows": 96601,
+      "filtered": 100.0,
+      "extra": "Using where; Backward index scan"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "orders",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_orders_created",
+      "rows": 150001,
+      "filtered": 100.0,
+      "extra": "Backward index scan; Using index"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 10 -> 10. Rows read: 350010 -> 150011. Time: 76.5 ms -> 23.9 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | orders | range | idx_orders_created | idx_orders_created | 96601 | 100.0 | Using where; Backward index scan\nSUBQUERY | orders | index | NULL | idx_orders_created | 150001 | 100.0 | Backward index scan; Using index\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, memo FROM orders WHERE created_at < (SELECT created_at FROM orders ORDER BY created_at DESC LIMIT 1 OFFSET 150000) AND id < (SELECT id FROM orders ORDER BY created_at DESC, id DESC LIMIT 1 OFFSET 150000) ORDER BY created_at DESC, id DESC LIMIT 10\", \"rationale\": \"OFFSET이 크면 건너뛸 15만 행을 모두 읽으므로 직전 페이지의 마지막 created_at과 id를 기준으로 하는 방식으로 바꿉니다.\", \"expected_improvement\": \"읽는 행이 15만 건에서 10건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=range, rows=96601, Extra=Using where; Backward index scan\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, memo FROM orders WHERE created_at < (SELECT created_at FROM orders ORDER BY created_at DESC LIMIT 1 OFFSET 150000) AND id < (SELECT id FROM orders ORDER BY created_at DESC, id DESC LIMIT 1 OFFSET 150000) ORDER BY created_at DESC, id DESC LIMIT 10",
+    "rejected": null
+   },
+   "seconds": 39.2,
+   "tokens": 5032,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 35.22,
+    "min_ms": 32.06,
+    "max_ms": 53.1,
+    "reads": 300014,
+    "examined": 300012,
+    "rows": 10,
+    "result": [
+     10,
+     "ce63044593a1fed6",
+     "f8bfe8ccf37043cd"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY,idx_orders_created",
+      "key": "idx_orders_created",
+      "rows": 96601,
+      "filtered": 50.0,
+      "extra": "Using where; Backward index scan"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "orders",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_orders_created",
+      "rows": 150001,
+      "filtered": 100.0,
+      "extra": "Backward index scan; Using index"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "orders",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_orders_created",
+      "rows": 150001,
+      "filtered": 100.0,
+      "extra": "Backward index scan; Using index"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

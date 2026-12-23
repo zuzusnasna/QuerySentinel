@@ -1,0 +1,47 @@
+{
+ "id": "max-of-primary-key-1",
+ "kind": "max-of-primary-key",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 0.1,
+  "min_ms": 0.1,
+  "max_ms": 0.14,
+  "reads": 2,
+  "examined": 1,
+  "rows": 1,
+  "result": [
+   1,
+   "9c9919377cde536b",
+   "9c9919377cde536b"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": null,
+    "accessType": null,
+    "possibleKeys": null,
+    "key": null,
+    "rows": null,
+    "filtered": null,
+    "extra": "Select tables optimized away"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397632\n\n## Slow query\nSELECT MAX(id) FROM pings\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | NULL | NULL | NULL | NULL | NULL | NULL | Select tables optimized away\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"MAX(id)는 항상 마지막 행의 id이므로, 이 값을 캐싱하면 항상 최신 값을 가져올 수 있습니다. DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"MAX(id)는 항상 마지막 행의 id이므로, 이 값을 캐싱하면 항상 최신 값을 가져올 수 있습니다.\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 25.5,
+   "tokens": 4102,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

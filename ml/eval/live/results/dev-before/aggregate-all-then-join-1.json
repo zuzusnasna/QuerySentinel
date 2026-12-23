@@ -1,0 +1,73 @@
+{
+ "id": "aggregate-all-then-join-1",
+ "kind": "aggregate-all-then-join",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at DATETIME,\n  referrer_id BIGINT,\n  KEY idx_customers_signup (signup_at),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_customers_email (email)\n);\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"customers.signup_at\"],[\"customers.id\"],[\"customers.email\"],[\"orders.created_at\"],[\"orders.customer_id\"],[\"orders.id\"],[\"orders.order_no\"]]\n\n## Row counts\ncustomers=59823, orders=198329\n\n## Slow query\nWITH spend AS (SELECT customer_id, SUM(total) AS amount, COUNT(*) AS cnt FROM orders GROUP BY customer_id) SELECT c.id, c.name, s.amount, s.cnt FROM customers c JOIN spend s ON s.customer_id = c.id WHERE c.email IN ('user10@mail.test', 'user11@mail.test', 'user12@mail.test')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | c | range | PRIMARY,uq_customers_email | uq_customers_email | 3 | 100.0 | Using index condition\nPRIMARY | <derived2> | ref | <auto_key0> | <auto_key0> | 10 | 100.0 | NULL\nDERIVED | orders | index | idx_orders_customer | idx_orders_customer | 198329 | 100.0 | NULL\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT c.id, c.name, s.amount, s.cnt FROM customers c JOIN (SELECT customer_id, SUM(total) AS amount, COUNT(*) AS cnt FROM orders GROUP BY customer_id) s ON s.customer_id = c.id WHERE c.email IN ('user10@mail.test', 'user11@mail.test', 'user12@mail.test')\", \"rationale\": \"WITH 절의 서브쿼리를 인라인으로 바꾸면 인덱스를 더 잘 활용할 수 있습니다. 기존 인덱스가 잘 활용되므로 추가 인덱스는 필요하지 않습니다.\", \"expected_improvement\": \"기존 인덱스를 더 잘 활용하여 전체 스캔을 줄일 것으로 예상됩니다.\", \"evidence\": \"type=range, key=uq_customers_email, rows=3, type=ref, key=<auto_key0>, rows=10\"}",
+   "answer": {
+    "message": null,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT c.id, c.name, s.amount, s.cnt FROM customers c JOIN (SELECT customer_id, SUM(total) AS amount, COUNT(*) AS cnt FROM orders GROUP BY customer_id) s ON s.customer_id = c.id WHERE c.email IN ('user10@mail.test', 'user11@mail.test', 'user12@mail.test')",
+    "rejected": null
+   },
+   "seconds": 42.9,
+   "tokens": 4344,
+   "outcome": "VERIFIED",
+   "after": {
+    "ms": 281.77,
+    "min_ms": 273.32,
+    "max_ms": 294.09,
+    "reads": 200011,
+    "examined": 6,
+    "rows": 3,
+    "result": [
+     3,
+     "bdb76f86600ef345",
+     "3e187cad5b74b789"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "c",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY,uq_customers_email",
+      "key": "uq_customers_email",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ref",
+      "possibleKeys": "<auto_key0>",
+      "key": "<auto_key0>",
+      "rows": 10,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "orders",
+      "accessType": "index",
+      "possibleKeys": "idx_orders_customer",
+      "key": "idx_orders_customer",
+      "rows": 198500,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

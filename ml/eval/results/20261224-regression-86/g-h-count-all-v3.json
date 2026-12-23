@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 25.2,
+    "by_kind": {
+      "h-count-all": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-h-count-all-v3",
+      "kind": "h-count-all",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 25.2,
+      "detail": "CACHE",
+      "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"전체 행 수를 계산하는 쿼리이므로 인덱스를 추가하거나 재구성할 필요가 없습니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=index, key=PRIMARY, rows=4792000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

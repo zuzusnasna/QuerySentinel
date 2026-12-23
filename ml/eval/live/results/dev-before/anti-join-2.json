@@ -1,0 +1,63 @@
+{
+ "id": "anti-join-2",
+ "kind": "anti-join",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at DATETIME,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"prescriptions.drug_code\"],[\"prescriptions.id\"],[\"visits.doctor_id\"],[\"visits.patient_id\"],[\"visits.visited_at\",\"visits.doctor_id\"],[\"visits.id\"]]\n\n## Row counts\nprescriptions=299268, visits=248201\n\n## Slow query\nSELECT v.id, v.visited_at, v.fee FROM visits v LEFT JOIN prescriptions rx ON rx.visit_id = v.id WHERE v.doctor_id = 33 AND rx.id IS NULL\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | ref | idx_visits_doctor | idx_visits_doctor | 543 | 100.0 | NULL\nSIMPLE | rx | ALL | NULL | NULL | 299268 | 10.0 | Using where; Not exists; Using join buffer (hash join)\n\n## Diagnosis hints\n- rx: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_prescriptions_visit_id ON prescriptions (visit_id)\", \"rationale\": \"visit_id로 거르는 데 사용할 인덱스가 없어 전체 테이블을 스캔합니다.\", \"expected_improvement\": \"rows가 약 29만에서 해당 visit_id의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=299268\"}",
+   "answer": {
+    "message": null,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_prescriptions_visit_id` ON `prescriptions` (`visit_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.3,
+   "tokens": 4301,
+   "outcome": "VERIFIED",
+   "after": {
+    "ms": 2.19,
+    "min_ms": 2.12,
+    "max_ms": 2.21,
+    "reads": 1087,
+    "examined": 921,
+    "rows": 165,
+    "result": [
+     165,
+     "99c53836dc4f5cce",
+     "7850f73246f57185"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "ref",
+      "possibleKeys": "idx_visits_doctor",
+      "key": "idx_visits_doctor",
+      "rows": 543,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "rx",
+      "accessType": "ref",
+      "possibleKeys": "idx_prescriptions_visit_id",
+      "key": "idx_prescriptions_visit_id",
+      "rows": 1,
+      "filtered": 10.0,
+      "extra": "Using where; Not exists; Using index"
+     }
+    ],
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

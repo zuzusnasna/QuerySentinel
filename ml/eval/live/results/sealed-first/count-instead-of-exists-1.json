@@ -1,0 +1,124 @@
+{
+ "id": "count-instead-of-exists-1",
+ "kind": "count-instead-of-exists",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 27.28,
+  "min_ms": 24.3,
+  "max_ms": 29.31,
+  "reads": 216003,
+  "examined": 208000,
+  "rows": 5531,
+  "result": [
+   5531,
+   "2536996ec281e533",
+   "d875b52025cf83bd"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "d",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 8004,
+    "filtered": 33.33,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "t",
+    "accessType": "ref",
+    "possibleKeys": "idx_trips_driver_started",
+    "key": "idx_trips_driver_started",
+    "rows": 25,
+    "filtered": 100.0,
+    "extra": "Using index"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE drivers (\n  id BIGINT,\n  name VARCHAR,\n  license_no VARCHAR,\n  team_id INT,\n  hired_on DATE,\n  KEY idx_drivers_hired (hired_on),\n  PRIMARY KEY (id)\n);\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"drivers.hired_on\"],[\"drivers.id\"],[\"trips.driver_id\",\"trips.started_at\"],[\"trips.route_code\"],[\"trips.vehicle_id\"],[\"trips.id\"]]\n\n## Row counts\ndrivers=8004, trips=198196\n\n## Slow query\nSELECT d.id, d.name FROM drivers d WHERE (SELECT COUNT(*) FROM trips t WHERE t.driver_id = d.id) > 0 AND d.team_id < 150\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | d | ALL | NULL | NULL | 8004 | 33.33 | Using where\nDEPENDENT SUBQUERY | t | ref | idx_trips_driver_started | idx_trips_driver_started | 25 | 100.0 | Using index\n\n## Diagnosis hints\n- d: full table scan and no candidate index.\n- The subquery on t runs once per outer row with a full scan because its correlation column (the column joined to the outer table) has no index. Rewriting EXISTS / IN / JOIN does not remove the scan; add an index on that column of t.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_trips_driver ON trips (driver_id)\", \"rationale\": \"trips 테이블의 driver_id에 인덱스가 없어 서브쿼리가 행마다 전체 스캔합니다. driver_id에 인덱스를 추가하면 서브쿼리도 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"서브쿼리의 전체 스캔이 사라지고 driver_id 인덱스를 사용해 더 빠르게 조회할 것으로 예상됩니다.\", \"evidence\": \"type=DEPENDENT SUBQUERY, rows=25\"}",
+   "answer": {
+    "message": "로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다.",
+    "gaveUp": false
+   },
+   "seconds": 31.1,
+   "tokens": 4302,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"서브쿼리가 행마다 전체 스캔하는 의존 서브쿼리로 실행됩니다. 이는 인덱스를 사용하지 못하고 전체 테이블을 읽어들이므로 캐싱을 통해 결과를 미리 저장해두는 것이 가장 효율적입니다.\", \"expected_improvement\": \"서브쿼리의 전체 스캔이 사라지고 캐싱된 결과를 사용해 더 빠르게 조회할 것으로 예상됩니다.\", \"evidence\": \"type=DEPENDENT SUBQUERY, rows=25\"}",
+   "answer": {
+    "message": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 5,531행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.",
+    "gaveUp": false
+   },
+   "seconds": 23.9,
+   "tokens": 4515,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 5,531행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 5,531행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT d.id, d.name FROM drivers d JOIN trips t ON d.id = t.driver_id WHERE t.driver_id IS NOT NULL AND d.team_id < 150\", \"rationale\": \"서브쿼리를 JOIN으로 바꾸면 서브쿼리가 행마다 전체 스캔하는 의존 서브쿼리로 실행되는 것을 방지할 수 있습니다. JOIN을 사용하면 서브쿼리의 전체 스캔이 사라지고 더 빠르게 조회할 수 있습니다.\", \"expected_improvement\": \"서브쿼리의 전체 스캔이 사라지고 JOIN을 사용해 더 빠르게 조회할 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=5531\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT d.id, d.name FROM drivers d JOIN trips t ON d.id = t.driver_id WHERE t.driver_id IS NOT NULL AND d.team_id < 150",
+    "rejected": null
+   },
+   "seconds": 31.0,
+   "tokens": 4768,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 23.18,
+    "min_ms": 22.56,
+    "max_ms": 26.16,
+    "reads": 161386,
+    "examined": 155461,
+    "rows": 147461,
+    "result": [
+     147461,
+     "e97969438e147915",
+     "79827b117aaed624"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "d",
+      "accessType": "ALL",
+      "possibleKeys": "PRIMARY",
+      "key": null,
+      "rows": 7852,
+      "filtered": 33.33,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_trips_driver_started",
+      "key": "idx_trips_driver_started",
+      "rows": 26,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

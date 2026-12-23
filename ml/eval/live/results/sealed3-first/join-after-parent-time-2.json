@@ -1,0 +1,101 @@
+{
+ "id": "join-after-parent-time-2",
+ "kind": "join-after-parent-time",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 540.05,
+  "min_ms": 530.77,
+  "max_ms": 547.92,
+  "reads": 800000,
+  "examined": 800000,
+  "rows": 73,
+  "result": [
+   73,
+   "fa8db01c29a4c41d",
+   "1492ddc69cca4155"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "e",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397393,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"ticket_events.actor_id\"],[\"ticket_events.id\"],[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"]]\n\n## Row counts\nticket_events=397393, tickets=199017\n\n## Slow query\nSELECT t.id, e.kind, e.created_at FROM tickets t JOIN ticket_events e ON e.ticket_id = t.id AND e.created_at > t.closed_at WHERE t.workspace_id = 640\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | e | ALL | NULL | NULL | 397393 | 100.0 | NULL\nSIMPLE | t | eq_ref | PRIMARY,idx_tickets_workspace_state | PRIMARY | 1 | 5.0 | Using where\n\n## Diagnosis hints\n- Columns of e (ticket_events) in this query: joined to another table: ticket_id. No existing index has them all. An index on ticket_events should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- e: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_ticket_created ON ticket_events (ticket_id, created_at)\", \"rationale\": \"ticket_events 테이블에서 ticket_id와 created_at을 기준으로 조회하므로 (ticket_id, created_at) 복합 인덱스가 있으면 조인과 범위 조건을 인덱스에서 처리할 수 있습니다.\", \"expected_improvement\": \"ticket_events 테이블 전체 스캔이 사라지고 조인과 범위 조건이 인덱스에서 처리됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=397393\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_ticket_events_ticket_id_created_at` ON `ticket_events` (`ticket_id`, `created_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 34.0,
+   "tokens": 4342,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.75,
+    "min_ms": 0.67,
+    "max_ms": 0.8,
+    "reads": 248,
+    "examined": 160,
+    "rows": 73,
+    "result": [
+     73,
+     "fa8db01c29a4c41d",
+     "00659caa5e0ce951"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+      "key": "idx_tickets_workspace_state",
+      "rows": 87,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "e",
+      "accessType": "ref",
+      "possibleKeys": "idx_ticket_events_ticket_id_created_at",
+      "key": "idx_ticket_events_ticket_id_created_at",
+      "rows": 2,
+      "filtered": 33.33,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

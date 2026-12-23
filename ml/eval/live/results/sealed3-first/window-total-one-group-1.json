@@ -1,0 +1,81 @@
+{
+ "id": "window-total-one-group-1",
+ "kind": "window-total-one-group",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 13.64,
+  "min_ms": 12.83,
+  "max_ms": 15.23,
+  "reads": 100025,
+  "examined": 100006,
+  "rows": 6,
+  "result": [
+   6,
+   "620059a6bbee4b21",
+   "c04c03ce78a343d1"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "service_logs",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98426,
+    "filtered": 10.0,
+    "extra": "Using where; Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"next_due_on\"],[\"kind\"],[\"id\"]]\n\n## Row counts\nservice_logs=98426\n\n## Slow query\nSELECT id, serviced_on, cost, SUM(cost) OVER (PARTITION BY vehicle_id) AS vehicle_total FROM service_logs WHERE vehicle_id = 1234\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | service_logs | ALL | NULL | NULL | 98426 | 10.0 | Using where; Using filesort\n\n## Diagnosis hints\n- service_logs: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_service_vehicle_cost ON service_logs (vehicle_id, cost)\", \"rationale\": \"vehicle_id로 거른 뒤 cost로 정렬하므로 (vehicle_id, cost) 복합 인덱스가 있으면 정렬 없이 계산됩니다.\", \"expected_improvement\": \"98426건 정렬이 사라지고 계산이 인덱스에서 이루어지도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=98426, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_service_logs_vehicle_id_cost` ON `service_logs` (`vehicle_id`, `cost`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.3,
+   "tokens": 4178,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.22,
+    "min_ms": 0.2,
+    "max_ms": 0.29,
+    "reads": 29,
+    "examined": 12,
+    "rows": 6,
+    "result": [
+     6,
+     "620059a6bbee4b21",
+     "ffefff1b3b05404a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "service_logs",
+      "accessType": "ref",
+      "possibleKeys": "idx_service_logs_vehicle_id_cost",
+      "key": "idx_service_logs_vehicle_id_cost",
+      "rows": 6,
+      "filtered": 100.0,
+      "extra": "Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

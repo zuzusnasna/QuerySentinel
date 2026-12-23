@@ -1,0 +1,20 @@
+{
+ "id": "primary-key-range-1",
+ "kind": "primary-key-range",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at DATETIME,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"drug_code\"],[\"id\"]]\n\n## Row counts\nprescriptions=299268\n\n## Slow query\nSELECT id, visit_id, drug_code, dose FROM prescriptions WHERE id BETWEEN 100000 AND 130000\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | prescriptions | range | PRIMARY | PRIMARY | 63186 | 100.0 | Using where\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"id 범위 조건으로 인덱스를 사용하지만, 전체의 약 20%만 읽어들입니다. 인덱스를 추가하거나 재작성으로 성능 향상이 불가능합니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=range, key=PRIMARY, rows=63186 (전체 299268의 약 20%)\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+   },
+   "seconds": 29.7,
+   "tokens": 4099,
+   "outcome": "NO_FIX"
+  }
+ ]
+}

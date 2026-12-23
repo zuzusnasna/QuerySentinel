@@ -1,0 +1,81 @@
+{
+ "id": "null-safe-equals-2",
+ "kind": "null-safe-equals",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 27.56,
+  "min_ms": 25.44,
+  "max_ms": 35.7,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 4,
+  "result": [
+   4,
+   "d7d9337bbaec836e",
+   "eb54934775257ccd"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198818,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=198818\n\n## Slow query\nSELECT t.id, t.subject, t.state FROM tickets t WHERE t.assignee_id <=> 4242\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ALL | NULL | NULL | 198818 | 10.0 | Using where\n\n## Diagnosis hints\n- t: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_assignee ON tickets (assignee_id)\", \"rationale\": \"assignee_id로 조회하는데 사용할 인덱스가 없어 전체 테이블을 스캔합니다.\", \"expected_improvement\": \"rows가 198818에서 해당 assignee의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=198818\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_tickets_assignee_id` ON `tickets` (`assignee_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 22.6,
+   "tokens": 4167,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.12,
+    "min_ms": 0.12,
+    "max_ms": 0.13,
+    "reads": 5,
+    "examined": 4,
+    "rows": 4,
+    "result": [
+     4,
+     "d7d9337bbaec836e",
+     "eb54934775257ccd"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_tickets_assignee_id",
+      "key": "idx_tickets_assignee_id",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

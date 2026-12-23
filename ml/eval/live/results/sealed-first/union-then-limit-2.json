@@ -1,0 +1,164 @@
+{
+ "id": "union-then-limit-2",
+ "kind": "union-then-limit",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 166.88,
+  "min_ms": 163.35,
+  "max_ms": 196.6,
+  "reads": 1204511,
+  "examined": 1000010,
+  "rows": 10,
+  "result": [
+   10,
+   "64b9789cb3a6d095",
+   "d41d5971dcdcadac"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "visits",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_visits_visited_doctor",
+    "rows": 247747,
+    "filtered": 100.0,
+    "extra": "Using index"
+   },
+   {
+    "selectType": "UNION",
+    "table": "lab_results",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_labs_taken",
+    "rows": 248254,
+    "filtered": 100.0,
+    "extra": "Using index"
+   },
+   {
+    "selectType": "UNION RESULT",
+    "table": "<union1,2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": null,
+    "filtered": null,
+    "extra": "Using temporary; Using filesort"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"lab_results.taken_at\"],[\"lab_results.id\"],[\"visits.doctor_id\"],[\"visits.patient_id\"],[\"visits.visited_at\",\"visits.doctor_id\"],[\"visits.id\"]]\n\n## Row counts\nlab_results=248254, visits=247747\n\n## Slow query\nSELECT 'visit' AS src, visited_at AS ts FROM visits UNION ALL SELECT 'lab', taken_at FROM lab_results ORDER BY ts DESC LIMIT 10\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | visits | index | NULL | idx_visits_visited_doctor | 247747 | 100.0 | Using index\nUNION | lab_results | index | NULL | idx_labs_taken | 248254 | 100.0 | Using index\nUNION RESULT | <union1,2> | ALL | NULL | NULL | NULL | NULL | Using temporary; Using filesort\n\n## Diagnosis hints\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_visits_ts ON visits (visited_at)\", \"rationale\": \"UNION 결과를 정렬하려고 filesort가 발생합니다. visited_at으로 정렬하므로 visited_at 컬럼을 포함한 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"247747 + 248254 건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=index, rows=247747, Extra=Using index; type=index, rows=248254, Extra=Using index; type=UNION RESULT, Extra=Using temporary; Using filesort\"}",
+   "answer": {
+    "message": "로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다.",
+    "gaveUp": false
+   },
+   "seconds": 37.8,
+   "tokens": 4317,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"UNION 결과를 정렬하려고 filesort가 발생합니다. 이미 idx_visits_visited_doctor와 idx_labs_taken 인덱스가 있지만, 정렬에 필요한 visited_at 컬럼이 포함되어 있지 않습니다. 따라서 인덱스를 추가하거나 쿼리를 재작성해야 합니다. 여기서는 인덱스 추가가 불가능하므로 캐싱을 권장합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=index, rows=247747, Extra=Using index; type=index, rows=248254, Extra=Using index; type=UNION RESULT, Extra=Using temporary; Using filesort\"}",
+   "answer": {
+    "message": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 10행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.",
+    "gaveUp": false
+   },
+   "seconds": 31.8,
+   "tokens": 4573,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 10행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 10행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. A rewrite must keep every join and condition of the original query. If nothing else can help, answer CACHE.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT 'visit' AS src, visited_at AS ts FROM visits WHERE visited_at >= (SELECT MAX(visited_at) - INTERVAL 10 DAY FROM visits) UNION ALL SELECT 'lab', taken_at FROM lab_results WHERE taken_at >= (SELECT MAX(taken_at) - INTERVAL 10 DAY FROM lab_results) ORDER BY ts DESC LIMIT 10\", \"rationale\": \"UNION 결과를 정렬하려고 filesort가 발생합니다. 최근 10일의 데이터만 조회하도록 하면 전체 데이터를 읽는 행이 줄어들 수 있습니다.\", \"expected_improvement\": \"10일 이내의 데이터만 조회하므로 전체 데이터를 읽는 행이 줄어들 것으로 예상됩니다.\", \"evidence\": \"type=index, rows=247747, Extra=Using index; type=index, rows=248254, Extra=Using index; type=UNION RESULT, Extra=Using temporary; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT 'visit' AS src, visited_at AS ts FROM visits WHERE visited_at >= (SELECT MAX(visited_at) - INTERVAL 10 DAY FROM visits) UNION ALL SELECT 'lab', taken_at FROM lab_results WHERE taken_at >= (SELECT MAX(taken_at) - INTERVAL 10 DAY FROM lab_results) ORDER BY ts DESC LIMIT 10",
+    "rejected": null
+   },
+   "seconds": 38.9,
+   "tokens": 4873,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 3.26,
+    "min_ms": 2.68,
+    "max_ms": 4.8,
+    "reads": 14411,
+    "examined": 14416,
+    "rows": 10,
+    "result": [
+     10,
+     "64b9789cb3a6d095",
+     "0a56c8b381a5bc90"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "visits",
+      "accessType": "range",
+      "possibleKeys": "idx_visits_visited_doctor",
+      "key": "idx_visits_visited_doctor",
+      "rows": 3601,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": null,
+      "accessType": null,
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Select tables optimized away"
+     },
+     {
+      "selectType": "UNION",
+      "table": "lab_results",
+      "accessType": "range",
+      "possibleKeys": "idx_labs_taken",
+      "key": "idx_labs_taken",
+      "rows": 3601,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": null,
+      "accessType": null,
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Select tables optimized away"
+     },
+     {
+      "selectType": "UNION RESULT",
+      "table": "<union1,3>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Using temporary; Using filesort"
+     }
+    ],
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

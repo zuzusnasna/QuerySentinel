@@ -1,0 +1,81 @@
+{
+ "id": "coalesce-on-column-2",
+ "kind": "coalesce-on-column",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 21.88,
+  "min_ms": 20.91,
+  "max_ms": 25.73,
+  "reads": 150003,
+  "examined": 150000,
+  "rows": 114,
+  "result": [
+   114,
+   "14f5f3953dd1bbfc",
+   "e8ef9f73f5a07d91"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "s",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 149562,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE shipments (\n  id BIGINT,\n  order_ref BIGINT,\n  carrier VARCHAR,\n  tracking_no VARCHAR,\n  status VARCHAR,\n  promised_on DATE,\n  delivered_at DATETIME,\n  KEY idx_shipments_promised (promised_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_shipments_tracking (tracking_no)\n);\n\n## Existing indexes (column lists)\n[[\"promised_on\"],[\"id\"],[\"tracking_no\"]]\n\n## Row counts\nshipments=149562\n\n## Slow query\nSELECT s.id, s.tracking_no FROM shipments s WHERE IFNULL(s.promised_on, '2000-01-01') = '2026-08-08' AND s.status = 'moving'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | s | ALL | NULL | NULL | 149562 | 10.0 | Using where\n\n## Diagnosis hints\n- The expression IFNULL(s.promised_on, '2000-01-01') hides column s.promised_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. The default value does not meet the condition, so the expression is equivalent to the same comparison on the bare column promised_on alone; that comparison is the whole condition.\n- s: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT s.id, s.tracking_no FROM shipments s WHERE s.promised_on = '2026-08-08' AND s.status = 'moving'\", \"rationale\": \"IFNULL() 함수로 인덱스를 사용하지 못하므로 promised_on 컬럼만으로 비교합니다.\", \"expected_improvement\": \"promised_on 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=149562, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT s.id, s.tracking_no FROM shipments s WHERE s.promised_on = '2026-08-08' AND s.status = 'moving'",
+    "rejected": null
+   },
+   "seconds": 30.8,
+   "tokens": 4286,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.96,
+    "min_ms": 0.95,
+    "max_ms": 1.03,
+    "reads": 452,
+    "examined": 451,
+    "rows": 114,
+    "result": [
+     114,
+     "14f5f3953dd1bbfc",
+     "e8ef9f73f5a07d91"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "s",
+      "accessType": "ref",
+      "possibleKeys": "idx_shipments_promised",
+      "key": "idx_shipments_promised",
+      "rows": 451,
+      "filtered": 10.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,121 @@
+{
+ "id": "union-then-limit-1",
+ "kind": "union-then-limit",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 55.75,
+  "min_ms": 54.12,
+  "max_ms": 56.87,
+  "reads": 520005,
+  "examined": 260020,
+  "rows": 20,
+  "result": [
+   20,
+   "9bc5a294a95740d0",
+   "3d49e4015d67db5b"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 257745,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "tickets",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_tickets_opened",
+    "rows": 199350,
+    "filtered": 100.0,
+    "extra": "Using index"
+   },
+   {
+    "selectType": "UNION",
+    "table": "articles",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_articles_published",
+    "rows": 58395,
+    "filtered": 100.0,
+    "extra": "Using index"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE articles (\n  id BIGINT,\n  workspace_id BIGINT,\n  title VARCHAR,\n  body TEXT,\n  views INT,\n  lang CHAR,\n  published_at DATETIME,\n  KEY idx_articles_published (published_at),\n  KEY idx_articles_workspace (workspace_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"articles.published_at\"],[\"articles.workspace_id\"],[\"articles.id\"],[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"]]\n\n## Row counts\narticles=58395, tickets=199350\n\n## Slow query\nSELECT x.id, x.happened FROM (SELECT id, opened_at AS happened FROM tickets UNION ALL SELECT id, published_at FROM articles) x ORDER BY x.happened DESC LIMIT 20\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | ALL | NULL | NULL | 257745 | 100.0 | Using filesort\nDERIVED | tickets | index | NULL | idx_tickets_opened | 199350 | 100.0 | Using index\nUNION | articles | index | NULL | idx_articles_published | 58395 | 100.0 | Using index\n\n## Diagnosis hints\n- Every branch of the UNION ALL is read completely before the outer ORDER BY ... LIMIT keeps a few rows. REWRITE: wrap each branch in its own parentheses and end it with its own ORDER BY (the column of that table) and LIMIT 20, and keep the outer ORDER BY and LIMIT: (SELECT ... ORDER BY ... LIMIT 20) UNION ALL (SELECT ... ORDER BY ... LIMIT 20) ORDER BY ... LIMIT ... Do not add any WHERE condition.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"(SELECT id, opened_at AS happened FROM tickets ORDER BY opened_at DESC LIMIT 20) UNION ALL (SELECT id, published_at AS happened FROM articles ORDER BY published_at DESC LIMIT 20) ORDER BY happened DESC LIMIT 20\", \"rationale\": \"UNION ALL의 각 브랜치는 완전히 읽어지고, 외부 ORDER BY와 LIMIT은 각 브랜치별로 20건씩 정렬한 후 최종적으로 20건을 정렬합니다.\", \"expected_improvement\": \"각 브랜치별로 20건씩 정렬하고 최종적으로 20건을 정렬하므로 전체 데이터를 읽는 행이 줄어듭니다.\", \"evidence\": \"type=ALL, rows=257745, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "(SELECT id, opened_at AS happened FROM tickets ORDER BY opened_at DESC LIMIT 20) UNION ALL (SELECT id, published_at AS happened FROM articles ORDER BY published_at DESC LIMIT 20) ORDER BY happened DESC LIMIT 20",
+    "rejected": null
+   },
+   "seconds": 45.7,
+   "tokens": 4424,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.31,
+    "min_ms": 0.2,
+    "max_ms": 0.38,
+    "reads": 83,
+    "examined": 100,
+    "rows": 20,
+    "result": [
+     20,
+     "9bc5a294a95740d0",
+     "3d49e4015d67db5b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "tickets",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_tickets_opened",
+      "rows": 20,
+      "filtered": 100.0,
+      "extra": "Backward index scan; Using index"
+     },
+     {
+      "selectType": "UNION",
+      "table": "articles",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_articles_published",
+      "rows": 20,
+      "filtered": 100.0,
+      "extra": "Backward index scan; Using index"
+     },
+     {
+      "selectType": "UNION RESULT",
+      "table": "<union1,2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Using temporary; Using filesort"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "id": "number-range-2",
+ "kind": "number-range",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 24.47,
+  "min_ms": 23.88,
+  "max_ms": 25.57,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 962,
+  "result": [
+   962,
+   "50f89fd730c346cb",
+   "7907b5e5051a2c41"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198568,
+    "filtered": 33.33,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=198568\n\n## Slow query\nSELECT t.id, t.vehicle_id, t.distance_km FROM trips t WHERE t.distance_km > 995\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ALL | NULL | NULL | 198568 | 33.33 | Using where\n\n## Diagnosis hints\n- t: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_trips_distance ON trips (distance_km)\", \"rationale\": \"distance_km 컬럼을 기준으로 조회하므로 distance_km 컬럼을 포함하는 인덱스가 필요합니다.\", \"expected_improvement\": \"distance_km 인덱스를 사용해 전체 스캔 대신 33% 정도의 행만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198568, filtered=33.33\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_trips_distance_km` ON `trips` (`distance_km`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.1,
+   "tokens": 4184,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 2.13,
+    "min_ms": 1.96,
+    "max_ms": 2.2,
+    "reads": 963,
+    "examined": 962,
+    "rows": 962,
+    "result": [
+     962,
+     "50f89fd730c346cb",
+     "fd5c6b46a70ec556"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "range",
+      "possibleKeys": "idx_trips_distance_km",
+      "key": "idx_trips_distance_km",
+      "rows": 962,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

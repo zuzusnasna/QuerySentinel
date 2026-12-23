@@ -1,0 +1,43 @@
+{
+ "id": "latest-by-primary-2",
+ "kind": "latest-by-primary",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 0.19,
+  "min_ms": 0.17,
+  "max_ms": 0.23,
+  "reads": 51,
+  "examined": 50,
+  "rows": 50,
+  "result": [
+   50,
+   "4e08883471f01851",
+   "d119409e82354b33"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "visits",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "PRIMARY",
+    "rows": 50,
+    "filtered": 100.0,
+    "extra": "Backward index scan"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "answer": {
+    "message": "읽은 50행 중 50행이 그대로 결과에 나갑니다. 인덱스나 재작성으로는 줄일 수 없으니, 필요한 행만 가져오도록 조건이나 LIMIT을 검토하세요."
+   },
+   "raw": "",
+   "seconds": 0,
+   "outcome": "NOT_ASKED"
+  }
+ ]
+}

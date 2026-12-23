@@ -1,0 +1,81 @@
+{
+ "id": "cut-datetime-text-2",
+ "kind": "cut-datetime-text",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 50.81,
+  "min_ms": 46.16,
+  "max_ms": 52.52,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 24,
+  "result": [
+   24,
+   "15a767e812c5298d",
+   "7c24fe07c98e5795"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198685,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=198685\n\n## Slow query\nSELECT t.id, t.subject, t.state FROM tickets t WHERE SUBSTRING(t.opened_at, 1, 13) = '2026-08-09 17'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ALL | NULL | NULL | 198685 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression SUBSTRING(t.opened_at, 1, 13) hides column t.opened_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. Comparing the first characters with 'abc' is the same as opened_at LIKE 'abc%'.\n- t: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT t.id, t.subject, t.state FROM tickets t WHERE opened_at >= '2026-08-09 17:00:00' AND opened_at < '2026-08-09 18:00:00'\", \"rationale\": \"opened_at에 이미 인덱스가 있지만 SUBSTRING()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 opened_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=198685 (idx_tickets_opened가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT t.id, t.subject, t.state FROM tickets t WHERE opened_at >= '2026-08-09 17:00:00' AND opened_at < '2026-08-09 18:00:00'",
+    "rejected": null
+   },
+   "seconds": 38.6,
+   "tokens": 4280,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.19,
+    "min_ms": 0.18,
+    "max_ms": 0.24,
+    "reads": 25,
+    "examined": 24,
+    "rows": 24,
+    "result": [
+     24,
+     "15a767e812c5298d",
+     "7c24fe07c98e5795"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "range",
+      "possibleKeys": "idx_tickets_opened",
+      "key": "idx_tickets_opened",
+      "rows": 24,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

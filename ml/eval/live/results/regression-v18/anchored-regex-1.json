@@ -1,0 +1,81 @@
+{
+ "id": "anchored-regex-1",
+ "kind": "anchored-regex",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 9.84,
+  "min_ms": 8.92,
+  "max_ms": 11.69,
+  "reads": 40003,
+  "examined": 40000,
+  "rows": 13,
+  "result": [
+   13,
+   "e54201bf76824b4e",
+   "d38b345af07f2dc6"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "products",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 39765,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price DECIMAL,\n  stock INT,\n  attrs JSON,\n  brand VARCHAR,\n  discontinued_at DATETIME,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\n\n## Existing indexes (column lists)\n[[\"category_id\"],[\"id\"],[\"sku\"]]\n\n## Row counts\nproducts=39765\n\n## Slow query\nSELECT id, sku, name, price FROM products WHERE sku REGEXP '^KIT-0012'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | products | ALL | NULL | NULL | 39765 | 100.0 | Using where\n\n## Diagnosis hints\n- The condition sku REGEXP '^KIT-0012' is exactly the same as sku LIKE 'KIT-0012%'. REWRITE it to that, copied as it is, and keep everything else; do not work out the pattern yourself.\n- products: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, sku, name, price FROM products WHERE sku LIKE 'KIT-0012%'\", \"rationale\": \"REGEXP는 인덱스를 사용하지 못하지만 LIKE는 사용할 수 있습니다. LIKE로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 sku 인덱스를 사용해 39765건에서 해당 sku의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=39765\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, sku, name, price FROM products WHERE sku LIKE 'KIT-0012%'",
+    "rejected": null
+   },
+   "seconds": 30.1,
+   "tokens": 4203,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.45,
+    "min_ms": 0.24,
+    "max_ms": 0.63,
+    "reads": 14,
+    "examined": 13,
+    "rows": 13,
+    "result": [
+     13,
+     "e54201bf76824b4e",
+     "d38b345af07f2dc6"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "products",
+      "accessType": "range",
+      "possibleKeys": "uq_products_sku",
+      "key": "uq_products_sku",
+      "rows": 13,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "id": "mostly-null-present-1",
+ "kind": "mostly-null-present",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 27.89,
+  "min_ms": 26.81,
+  "max_ms": 29.72,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 72,
+  "result": [
+   72,
+   "8bacf1c1c81ed577",
+   "aa86c26f3ce2ea12"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198329,
+    "filtered": 30.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198329\n\n## Slow query\nSELECT id, order_no, coupon_code, memo FROM orders WHERE coupon_code IS NOT NULL AND total > 890\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198329 | 30.0 | Using where\n\n## Diagnosis hints\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_coupon_total ON orders (coupon_code, total)\", \"rationale\": \"coupon_code와 total 조건을 모두 만족하는 행을 찾으므로 coupon_code와 total을 포함한 복합 인덱스가 필요합니다.\", \"expected_improvement\": \"전체 스캔 대신 coupon_code와 total을 포함한 인덱스를 사용해 30%에서 수십 건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198329, filtered=30.0\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_orders_coupon_code_total` ON `orders` (`coupon_code`, `total`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.5,
+   "tokens": 4167,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.72,
+    "min_ms": 0.7,
+    "max_ms": 0.75,
+    "reads": 73,
+    "examined": 72,
+    "rows": 72,
+    "result": [
+     72,
+     "8bacf1c1c81ed577",
+     "ba07d580a174d3f2"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_coupon_code_total",
+      "key": "idx_orders_coupon_code_total",
+      "rows": 4928,
+      "filtered": 33.33,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

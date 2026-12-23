@@ -1,0 +1,81 @@
+{
+ "id": "condition-inside-if-2",
+ "kind": "condition-inside-if",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 38.75,
+  "min_ms": 34.56,
+  "max_ms": 41.99,
+  "reads": 250003,
+  "examined": 250000,
+  "rows": 8,
+  "result": [
+   8,
+   "d1eee80a5b6c0eea",
+   "1068fc1cc0eaa2f1"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 246991,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=246991\n\n## Slow query\nSELECT v.id, v.fee, v.outcome FROM visits v WHERE CASE WHEN v.patient_id = 9090 THEN 'mine' ELSE 'other' END = 'mine'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | ALL | NULL | NULL | 246991 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression CASE WHEN v.patient_id = 9090 THEN 'mine' ELSE 'other' END hides column v.patient_id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- v: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, fee, outcome FROM visits WHERE patient_id = 9090\", \"rationale\": \"CASE WHEN 조건이 있기 때문에 patient_id 컬럼이 인덱스를 사용하지 못합니다. CASE WHEN을 없애고 직접 patient_id로 필터링합니다.\", \"expected_improvement\": \"전체 스캔 대신 patient_id 인덱스를 사용해 9090번 환자의 방문 정보만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=246991, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, fee, outcome FROM visits WHERE patient_id = 9090",
+    "rejected": null
+   },
+   "seconds": 31.2,
+   "tokens": 4270,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.22,
+    "min_ms": 0.15,
+    "max_ms": 0.26,
+    "reads": 9,
+    "examined": 8,
+    "rows": 8,
+    "result": [
+     8,
+     "d1eee80a5b6c0eea",
+     "1068fc1cc0eaa2f1"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "visits",
+      "accessType": "ref",
+      "possibleKeys": "idx_visits_patient",
+      "key": "idx_visits_patient",
+      "rows": 8,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

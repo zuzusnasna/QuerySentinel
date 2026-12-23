@@ -1,0 +1,81 @@
+{
+ "id": "absolute-distance-1",
+ "kind": "absolute-distance",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 25.23,
+  "min_ms": 24.16,
+  "max_ms": 32.93,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 41,
+  "result": [
+   41,
+   "e951beef64fa52d5",
+   "204e48481f807cff"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "trips",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198289,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=198289\n\n## Slow query\nSELECT id, vehicle_id, status FROM trips WHERE ABS(id - 150000) <= 20\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | ALL | NULL | NULL | 198289 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression ABS(id - 150000) hides column trips.id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- trips: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, vehicle_id, status FROM trips WHERE id BETWEEN 149980 AND 150020\", \"rationale\": \"id에 함수를 적용하여 인덱스를 사용하지 못하므로 범위 조건으로 바꾸어 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"전체 스캔 대신 id 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=198289 (idx_trips_driver_started, idx_trips_route, idx_trips_vehicle, idx_trips_id가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, vehicle_id, status FROM trips WHERE id BETWEEN 149980 AND 150020",
+    "rejected": null
+   },
+   "seconds": 33.1,
+   "tokens": 4254,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.17,
+    "min_ms": 0.13,
+    "max_ms": 0.24,
+    "reads": 42,
+    "examined": 41,
+    "rows": 41,
+    "result": [
+     41,
+     "e951beef64fa52d5",
+     "204e48481f807cff"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "trips",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 41,
+      "filtered": 100.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

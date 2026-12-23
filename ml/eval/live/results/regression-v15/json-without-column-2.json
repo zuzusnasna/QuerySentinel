@@ -1,0 +1,47 @@
+{
+ "id": "json-without-column-2",
+ "kind": "json-without-column",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 80.94,
+  "min_ms": 76.57,
+  "max_ms": 87.76,
+  "reads": 250003,
+  "examined": 250000,
+  "rows": 277,
+  "result": [
+   277,
+   "7557fe0a3e90ba67",
+   "23a61f3d55988c9b"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "lab_results",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248254,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=248254\n\n## Slow query\nSELECT id, chart_no, raw FROM lab_results WHERE JSON_EXTRACT(raw, '$.lot') = 77\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | lab_results | ALL | NULL | NULL | 248254 | 100.0 | Using where\n\n## Diagnosis hints\n- The only condition is a regular expression or a value inside a JSON document. An ordinary index cannot search it, so every row must be read; recommend caching.\n- lab_results: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"JSON 컬럼에서 특정 값 검색은 인덱스를 사용할 수 없고, 전체 행을 읽어야 합니다. 따라서 캐싱을 권장합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 23.9,
+   "tokens": 4175,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

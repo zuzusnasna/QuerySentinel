@@ -17,13 +17,16 @@
     ]
    },
    "rationale": {
-    "type": "string"
+    "type": "string",
+    "maxLength": 200
    },
    "expected_improvement": {
-    "type": "string"
+    "type": "string",
+    "maxLength": 200
    },
    "evidence": {
-    "type": "string"
+    "type": "string",
+    "maxLength": 200
    }
   },
   "required": [
@@ -37,11 +40,11 @@
  "messages": [
   {
    "role": "system",
-   "content": "You are a MySQL 8.4 performance tuning assistant.\nGiven a table schema, existing indexes, row counts, a slow query and its EXPLAIN output, propose ONE fix.\nRules:\n- type is INDEX (add an index), REWRITE (rewrite the query) or CACHE (only when no index or rewrite can help, e.g. an aggregate over low-selectivity rows).\n- For INDEX, statement must be a single CREATE INDEX or ALTER TABLE ... ADD INDEX statement. Never duplicate an existing index.\n- For REWRITE, statement must be a single equivalent SELECT.\n- If an existing index covers the filtered column but is not used because a function wraps the column or the types mismatch (implicit cast), the fix is REWRITE, not a new index.\n- If the filtered column already has an index and the query still reads a large share of the table, do NOT add another index; use CACHE.\n- Diagnosis hints, when present, are rule-derived possible causes. Verify them against the EXPLAIN output before using them.\n- For CACHE, statement must be null.\n- evidence must quote the specific EXPLAIN fields (type, key, rows, Extra) that justify the fix.\n- Write rationale and expected_improvement in Korean.\n- Keep rationale, expected_improvement and evidence each to ONE short sentence (under 150 characters). Never output DROP, DELETE, UPDATE, INSERT, TRUNCATE or GRANT."
+   "content": "You are a MySQL 8.4 performance tuning assistant.\nGiven a table schema, existing indexes, row counts, a slow query and its EXPLAIN output, propose ONE fix.\nRules:\n- type is INDEX (add an index), REWRITE (rewrite the query) or CACHE (only when no index or rewrite can help, e.g. an aggregate over low-selectivity rows).\n- For INDEX, statement must be a single CREATE INDEX or ALTER TABLE ... ADD INDEX statement. Never duplicate an existing index.\n- For REWRITE, statement must be a single SELECT that returns exactly the same rows and columns for any data. Keep every other condition, join and ORDER BY as they are; never add a condition the query does not imply.\n- If an existing index covers the filtered column but is not used because a function wraps the column or the types mismatch (implicit cast), the fix is REWRITE, not a new index.\n- If the filtered column already has an index and the query still reads a large share of the table, do NOT add another index; use CACHE.\n- Diagnosis hints, when present, are rule-derived possible causes. Verify them against the EXPLAIN output before using them.\n- For CACHE, statement must be null.\n- evidence must quote the specific EXPLAIN fields (type, key, rows, Extra) that justify the fix.\n- Write rationale and expected_improvement in Korean.\n- Keep rationale, expected_improvement and evidence each to ONE short sentence (under 150 characters). Never output DROP, DELETE, UPDATE, INSERT, TRUNCATE or GRANT."
   },
   {
    "role": "user",
-   "content": "## Schema\nCREATE TABLE sessions (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  member_id BIGINT NOT NULL,\n  started_at DATETIME NOT NULL\n);\n\n## Existing indexes (column lists)\n[[\"id\"]]\n\n## Row counts\nsessions=400000\n\n## Slow query\nSELECT id, started_at FROM sessions WHERE member_id = 9\n\n## EXPLAIN\nid | select_type | table    | type | possible_keys | key  | rows   | filtered | Extra\n1  | SIMPLE      | sessions | ALL  | NULL          | NULL | 398000 | 10.00    | Using where\n\n## Diagnosis hints\n- sessions: full table scan and no candidate index.\n"
+   "content": "## Schema\nCREATE TABLE sessions (\n  id BIGINT,\n  member_id BIGINT,\n  started_at DATETIME,\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"id\"]]\n\n## Row counts\nsessions=400000\n\n## Slow query\nSELECT id, started_at FROM sessions WHERE member_id = 9\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | sessions | ALL | NULL | NULL | 398000 | 10.0 | Using where\n\n## Diagnosis hints\n- sessions: full table scan and no candidate index.\n"
   },
   {
    "role": "assistant",
@@ -49,7 +52,7 @@
   },
   {
    "role": "user",
-   "content": "## Schema\nCREATE TABLE bookings (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  guest_id BIGINT NOT NULL,\n  price INT NOT NULL,\n  checkin_at DATETIME NOT NULL,\n  KEY idx_bookings_checkin_guest (checkin_at, guest_id)\n);\n\n## Existing indexes (column lists)\n[[\"id\"], [\"checkin_at\", \"guest_id\"]]\n\n## Row counts\nbookings=600000\n\n## Slow query\nSELECT id, price FROM bookings WHERE guest_id = 31 AND checkin_at >= '2026-02-01'\n\n## EXPLAIN\nid | select_type | table    | type  | possible_keys             | key                       | rows   | filtered | Extra\n1  | SIMPLE      | bookings | range | idx_bookings_checkin_guest | idx_bookings_checkin_guest | 450000 | 10.00    | Using index condition\n\n## Diagnosis hints\n- Index idx_bookings_checkin_guest reads about 75% of bookings because its leading column is a range condition while an equality-condition column comes after it. Put the equality columns before the range column in a new composite index.\n"
+   "content": "## Schema\nCREATE TABLE bookings (\n  id BIGINT,\n  guest_id BIGINT,\n  price INT,\n  checkin_at DATETIME,\n  PRIMARY KEY (id),\n  KEY idx_bookings_checkin_guest (checkin_at, guest_id)\n);\n\n## Existing indexes (column lists)\n[[\"id\"],[\"checkin_at\",\"guest_id\"]]\n\n## Row counts\nbookings=600000\n\n## Slow query\nSELECT id, price FROM bookings WHERE guest_id = 31 AND checkin_at >= '2026-02-01'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | bookings | range | idx_bookings_checkin_guest | idx_bookings_checkin_guest | 450000 | 10.0 | Using index condition\n\n## Diagnosis hints\n- Index idx_bookings_checkin_guest reads about 75% of bookings because its leading column is a range condition while an equality-condition column comes after it. Put the equality columns before the range column in a new composite index.\n"
   },
   {
    "role": "assistant",
@@ -57,7 +60,7 @@
   },
   {
    "role": "user",
-   "content": "## Schema\nCREATE TABLE reservations (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  hotel_id BIGINT NOT NULL,\n  nights INT NOT NULL,\n  note VARCHAR(500) NULL,\n  KEY idx_res_hotel (hotel_id)\n);\n\n## Existing indexes (column lists)\n[[\"id\"], [\"hotel_id\"]]\n\n## Row counts\nreservations=1500000\n\n## Slow query\nSELECT SUM(nights) FROM reservations WHERE hotel_id = 3\n\n## EXPLAIN\nid | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | reservations | ref | idx_res_hotel | idx_res_hotel | 80000 | 100.00 | NULL\n\n## Diagnosis hints\n- Index idx_res_hotel is used but every matching row is still fetched from the table (Extra lacks 'Using index'). A composite index that also includes the aggregated column makes it index-only.\n"
+   "content": "## Schema\nCREATE TABLE reservations (\n  id BIGINT,\n  hotel_id BIGINT,\n  nights INT,\n  note VARCHAR,\n  PRIMARY KEY (id),\n  KEY idx_res_hotel (hotel_id)\n);\n\n## Existing indexes (column lists)\n[[\"id\"],[\"hotel_id\"]]\n\n## Row counts\nreservations=1500000\n\n## Slow query\nSELECT SUM(nights) FROM reservations WHERE hotel_id = 3\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | reservations | ref | idx_res_hotel | idx_res_hotel | 80000 | 100.0 | NULL\n\n## Diagnosis hints\n- An index already starts with the filtered column of reservations, so only avoiding the table rows helps: the query uses just hotel_id, nights. One index with all of these columns in this order, the filtered column first, answers the query from the index alone.\n- Index idx_res_hotel is used but every matching row is still fetched from the table (Extra lacks 'Using index'). A composite index that also includes the aggregated column makes it index-only.\n"
   },
   {
    "role": "assistant",
@@ -65,7 +68,7 @@
   },
   {
    "role": "user",
-   "content": "## Schema\nCREATE TABLE payments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  member_id BIGINT NOT NULL,\n  amount INT NOT NULL,\n  paid_at DATETIME NOT NULL,\n  KEY idx_payments_paid_at (paid_at)\n);\n\n## Existing indexes (column lists)\n[[\"id\"], [\"paid_at\"]]\n\n## Row counts\npayments=900000\n\n## Slow query\nSELECT id, amount FROM payments WHERE YEAR(paid_at) = 2026\n\n## EXPLAIN\nid | select_type | table    | type | possible_keys | key  | rows   | filtered | Extra\n1  | SIMPLE      | payments | ALL  | NULL          | NULL | 895000 | 100.00   | Using where\n\n## Diagnosis hints\n- A function wraps a column in WHERE, so an index on that column cannot be used. Rewrite the condition as a range on the bare column.\n- payments: full table scan and no candidate index.\n"
+   "content": "## Schema\nCREATE TABLE payments (\n  id BIGINT,\n  member_id BIGINT,\n  amount INT,\n  paid_at DATETIME,\n  PRIMARY KEY (id),\n  KEY idx_payments_paid_at (paid_at)\n);\n\n## Existing indexes (column lists)\n[[\"id\"],[\"paid_at\"]]\n\n## Row counts\npayments=900000\n\n## Slow query\nSELECT id, amount FROM payments WHERE YEAR(paid_at) = 2026\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | payments | ALL | NULL | NULL | 895000 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression YEAR(paid_at) hides column payments.paid_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- payments: full table scan and no candidate index.\n"
   },
   {
    "role": "assistant",
@@ -73,7 +76,7 @@
   },
   {
    "role": "user",
-   "content": "## Schema\nCREATE TABLE posts (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  forum_id BIGINT NOT NULL,\n  title VARCHAR(100) NOT NULL,\n  likes INT NOT NULL,\n  KEY idx_posts_forum (forum_id)\n);\n\n## Existing indexes (column lists)\n[[\"id\"], [\"forum_id\"]]\n\n## Row counts\nposts=800000\n\n## Slow query\nSELECT id, title FROM posts WHERE forum_id = 4 ORDER BY likes DESC LIMIT 10\n\n## EXPLAIN\nid | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | posts | ref | idx_posts_forum | idx_posts_forum | 52000 | 100.00 | Using filesort\n\n## Diagnosis hints\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n"
+   "content": "## Schema\nCREATE TABLE posts (\n  id BIGINT,\n  forum_id BIGINT,\n  title VARCHAR,\n  likes INT,\n  PRIMARY KEY (id),\n  KEY idx_posts_forum (forum_id)\n);\n\n## Existing indexes (column lists)\n[[\"id\"],[\"forum_id\"]]\n\n## Row counts\nposts=800000\n\n## Slow query\nSELECT id, title FROM posts WHERE forum_id = 4 ORDER BY likes DESC LIMIT 10\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | posts | ref | idx_posts_forum | idx_posts_forum | 52000 | 100.0 | Using filesort\n\n## Diagnosis hints\n- Columns of posts (posts) in this query: compared with = or IN: forum_id; ORDER BY: likes DESC. No existing index has them all. An index on posts should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n"
   },
   {
    "role": "assistant",
@@ -81,7 +84,7 @@
   },
   {
    "role": "user",
-   "content": "## Schema\nCREATE TABLE contacts (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  full_name VARCHAR(60) NOT NULL,\n  phone VARCHAR(20) NOT NULL,\n  KEY idx_contacts_name (full_name)\n);\n\n## Existing indexes (column lists)\n[[\"id\"], [\"full_name\"]]\n\n## Row counts\ncontacts=1200000\n\n## Slow query\nSELECT id, phone FROM contacts WHERE full_name LIKE '%park'\n\n## EXPLAIN\nid | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | contacts | index | NULL | idx_contacts_name | 1190000 | 11.11 | Using where; Using index\n\n## Diagnosis hints\n- LIKE with a leading % cannot use a B-tree index, and any prefix rewrite changes the result. No index or rewrite fixes it; recommend caching.\n"
+   "content": "## Schema\nCREATE TABLE contacts (\n  id BIGINT,\n  full_name VARCHAR,\n  phone VARCHAR,\n  PRIMARY KEY (id),\n  KEY idx_contacts_name (full_name)\n);\n\n## Existing indexes (column lists)\n[[\"id\"],[\"full_name\"]]\n\n## Row counts\ncontacts=1200000\n\n## Slow query\nSELECT id, phone FROM contacts WHERE full_name LIKE '%park'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | contacts | index | NULL | idx_contacts_name | 1190000 | 11.11 | Using where; Using index\n\n## Diagnosis hints\n- LIKE with a leading % cannot use a B-tree index, and any prefix rewrite changes the result. No index or rewrite fixes it; recommend caching.\n"
   },
   {
    "role": "assistant",
@@ -89,7 +92,7 @@
   },
   {
    "role": "user",
-   "content": "## Schema\nCREATE TABLE members (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  card_no VARCHAR(20) NOT NULL,\n  name VARCHAR(50) NOT NULL,\n  KEY idx_members_card (card_no)\n);\n\n## Existing indexes (column lists)\n[[\"id\"], [\"card_no\"]]\n\n## Row counts\nmembers=700000\n\n## Slow query\nSELECT id, name FROM members WHERE card_no = 4111222233334444\n\n## EXPLAIN\nid | select_type | table   | type | possible_keys   | key  | rows   | filtered | Extra\n1  | SIMPLE      | members | ALL  | idx_members_card | NULL | 700000 | 10.00    | Using where\n\n## Diagnosis hints\n- Column card_no is a string type but is compared with the number 4111222233334444 (implicit cast). Quote the literal; do not add an index.\n- members: candidate index idx_members_card exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n"
+   "content": "## Schema\nCREATE TABLE members (\n  id BIGINT,\n  card_no VARCHAR,\n  name VARCHAR,\n  PRIMARY KEY (id),\n  KEY idx_members_card (card_no)\n);\n\n## Existing indexes (column lists)\n[[\"id\"],[\"card_no\"]]\n\n## Row counts\nmembers=700000\n\n## Slow query\nSELECT id, name FROM members WHERE card_no = 4111222233334444\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | members | ALL | idx_members_card | NULL | 700000 | 10.0 | Using where\n\n## Diagnosis hints\n- Column card_no is a string type but is compared with the number 4111222233334444 (implicit cast). Quote the literal; do not add an index.\n- members: candidate index idx_members_card exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n"
   },
   {
    "role": "assistant",
@@ -97,7 +100,7 @@
   },
   {
    "role": "user",
-   "content": "## Schema\nCREATE TABLE coupons (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  code VARCHAR(20) NOT NULL\n);\nCREATE TABLE redemptions (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  coupon_id BIGINT NOT NULL,\n  used_at DATETIME NOT NULL\n);\n\n## Existing indexes (column lists)\n[[\"coupons.id\"], [\"redemptions.id\"]]\n\n## Row counts\ncoupons=200000, redemptions=900000\n\n## Slow query\nSELECT id, code FROM coupons WHERE id NOT IN (SELECT coupon_id FROM redemptions)\n\n## EXPLAIN\nid | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | PRIMARY | coupons | ALL | NULL | NULL | 199000 | 100.00 | Using where\n2 | DEPENDENT SUBQUERY | redemptions | ALL | NULL | NULL | 895000 | 10.00 | Using where\n\n## Diagnosis hints\n- coupons: full table scan and no candidate index.\n- redemptions: full table scan and no candidate index.\n- The subquery on redemptions runs once per outer row with a full scan. Add an index on its correlation column (the column joined to the outer table); a NOT IN subquery can alternatively be rewritten as NOT EXISTS / LEFT JOIN.\n"
+   "content": "## Schema\nCREATE TABLE coupons (\n  id BIGINT,\n  code VARCHAR,\n  PRIMARY KEY (id)\n);\nCREATE TABLE redemptions (\n  id BIGINT,\n  coupon_id BIGINT,\n  used_at DATETIME,\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"coupons.id\"],[\"redemptions.id\"]]\n\n## Row counts\ncoupons=200000, redemptions=900000\n\n## Slow query\nSELECT id, code FROM coupons WHERE id NOT IN (SELECT coupon_id FROM redemptions)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | coupons | ALL | NULL | NULL | 199000 | 100.0 | Using where\nDEPENDENT SUBQUERY | redemptions | ALL | NULL | NULL | 895000 | 10.0 | Using where\n\n## Diagnosis hints\n- coupons: full table scan and no candidate index.\n- redemptions: full table scan and no candidate index.\n- The subquery on redemptions runs once per outer row with a full scan. Add an index on its correlation column (the column joined to the outer table); a NOT IN subquery can alternatively be rewritten as NOT EXISTS / LEFT JOIN.\n"
   },
   {
    "role": "assistant",
@@ -105,7 +108,7 @@
   },
   {
    "role": "user",
-   "content": "## Schema\nCREATE TABLE comments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  body VARCHAR(500) NOT NULL,\n  created_at DATETIME NOT NULL\n);\n\n## Existing indexes (column lists)\n[[\"id\"]]\n\n## Row counts\ncomments=3000000\n\n## Slow query\nSELECT id, body FROM comments ORDER BY id DESC LIMIT 20 OFFSET 500000\n\n## EXPLAIN\nid | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | comments | index | NULL | PRIMARY | 500020 | 100.00 | Backward index scan\n\n## Diagnosis hints\n- A large OFFSET reads and discards all skipped rows even with an index. Use keyset pagination (WHERE id < last_seen_id) instead of a new index.\n"
+   "content": "## Schema\nCREATE TABLE comments (\n  id BIGINT,\n  body VARCHAR,\n  created_at DATETIME,\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"id\"]]\n\n## Row counts\ncomments=3000000\n\n## Slow query\nSELECT id, body FROM comments ORDER BY id DESC LIMIT 20 OFFSET 500000\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | comments | index | NULL | PRIMARY | 500020 | 100.0 | Backward index scan\n\n## Diagnosis hints\n- A large OFFSET reads and discards all skipped rows even with an index. Use keyset pagination (WHERE id < last_seen_id) instead of a new index.\n"
   },
   {
    "role": "assistant",
@@ -113,7 +116,7 @@
   },
   {
    "role": "user",
-   "content": "## Schema\nCREATE TABLE logs (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  level VARCHAR(10) NOT NULL,\n  created_at DATETIME NOT NULL,\n  KEY idx_logs_level (level)\n);\n\n## Existing indexes (column lists)\n[[\"id\"], [\"level\"]]\n\n## Row counts\nlogs=5000000\n\n## Slow query\nSELECT COUNT(*) FROM logs WHERE level = 'INFO'\n\n## EXPLAIN\nid | select_type | table | type | possible_keys | key           | rows    | filtered | Extra\n1  | SIMPLE      | logs  | ref  | idx_logs_level | idx_logs_level | 3000000 | 100.00   | Using index\n\n## Diagnosis hints\n- Index idx_logs_level already reads about 60% of logs. Another index cannot reduce that much; recommend caching.\n"
+   "content": "## Schema\nCREATE TABLE logs (\n  id BIGINT,\n  level VARCHAR,\n  created_at DATETIME,\n  PRIMARY KEY (id),\n  KEY idx_logs_level (level)\n);\n\n## Existing indexes (column lists)\n[[\"id\"],[\"level\"]]\n\n## Row counts\nlogs=5000000\n\n## Slow query\nSELECT COUNT(*) FROM logs WHERE level = 'INFO'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | logs | ref | idx_logs_level | idx_logs_level | 3000000 | 100.0 | Using index\n\n## Diagnosis hints\n- Index idx_logs_level already reads about 60% of logs. Another index cannot reduce that much; recommend caching.\n"
   },
   {
    "role": "assistant",

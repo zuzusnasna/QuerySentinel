@@ -1,0 +1,81 @@
+{
+ "id": "absolute-distance-1",
+ "kind": "absolute-distance",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 25.29,
+  "min_ms": 23.91,
+  "max_ms": 29.44,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 41,
+  "result": [
+   41,
+   "e951beef64fa52d5",
+   "204e48481f807cff"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "trips",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198289,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=198289\n\n## Slow query\nSELECT id, vehicle_id, status FROM trips WHERE ABS(id - 150000) <= 20\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | ALL | NULL | NULL | 198289 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression ABS(id - 150000) hides column trips.id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. ABS is a range on both sides: ABS(col - c) <= n means col BETWEEN c - n AND c + n; ABS(DATEDIFF(col, D)) <= n means col >= D - INTERVAL n DAY AND col < D + INTERVAL 1 DAY + INTERVAL n DAY. Write D as the quoted date with INTERVAL and let MySQL calculate.\n- trips: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, vehicle_id, status FROM trips WHERE id BETWEEN 149980 AND 150020\", \"rationale\": \"id에 함수를 적용하여 인덱스를 사용하지 못하므로, id의 범위를 직접 지정하여 인덱스를 사용할 수 있도록 바꿉니다.\", \"expected_improvement\": \"id 범위를 지정하면 idx_trips_id 인덱스를 사용할 수 있어 전체 스캔 대신 인덱스만으로 조회할 수 있습니다.\", \"evidence\": \"type=ALL, rows=198289 (전체 198289)\" }",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, vehicle_id, status FROM trips WHERE id BETWEEN 149980 AND 150020",
+    "rejected": null
+   },
+   "seconds": 36.6,
+   "tokens": 4325,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.18,
+    "min_ms": 0.16,
+    "max_ms": 0.25,
+    "reads": 42,
+    "examined": 41,
+    "rows": 41,
+    "result": [
+     41,
+     "e951beef64fa52d5",
+     "204e48481f807cff"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "trips",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 41,
+      "filtered": 100.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

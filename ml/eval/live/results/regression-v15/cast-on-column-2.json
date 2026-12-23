@@ -1,0 +1,81 @@
+{
+ "id": "cast-on-column-2",
+ "kind": "cast-on-column",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 32.54,
+  "min_ms": 30.7,
+  "max_ms": 34.86,
+  "reads": 250003,
+  "examined": 250000,
+  "rows": 2,
+  "result": [
+   2,
+   "02abf77bb2202460",
+   "02abf77bb2202460"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "lab_results",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248254,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=248254\n\n## Slow query\nSELECT id, chart_no, value FROM lab_results WHERE CONVERT(taken_at, DATE) = '2025-09-09' AND flagged = 1\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | lab_results | ALL | NULL | NULL | 248254 | 10.0 | Using where\n\n## Diagnosis hints\n- lab_results: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, chart_no, value FROM lab_results WHERE taken_at >= '2025-09-09 00:00:00' AND taken_at < '2025-09-10 00:00:00' AND flagged = 1\", \"rationale\": \"taken_at에 이미 인덱스가 있지만 DATE()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 taken_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=248254 (idx_labs_taken이 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, chart_no, value FROM lab_results WHERE taken_at >= '2025-09-09 00:00:00' AND taken_at < '2025-09-10 00:00:00' AND flagged = 1",
+    "rejected": null
+   },
+   "seconds": 32.3,
+   "tokens": 4153,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.07,
+    "min_ms": 0.68,
+    "max_ms": 1.17,
+    "reads": 361,
+    "examined": 360,
+    "rows": 2,
+    "result": [
+     2,
+     "02abf77bb2202460",
+     "02abf77bb2202460"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "lab_results",
+      "accessType": "range",
+      "possibleKeys": "idx_labs_taken",
+      "key": "idx_labs_taken",
+      "rows": 360,
+      "filtered": 10.0,
+      "extra": "Using index condition; Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

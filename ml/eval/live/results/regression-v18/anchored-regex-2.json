@@ -1,0 +1,81 @@
+{
+ "id": "anchored-regex-2",
+ "kind": "anchored-regex",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 77.51,
+  "min_ms": 69.38,
+  "max_ms": 83.1,
+  "reads": 300003,
+  "examined": 300000,
+  "rows": 5041,
+  "result": [
+   5041,
+   "2fe968493b1b9fcd",
+   "5113973ee85ded26"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 299268,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at DATETIME,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"drug_code\"],[\"id\"]]\n\n## Row counts\nprescriptions=299268\n\n## Slow query\nSELECT p.id, p.visit_id, p.dose FROM prescriptions p WHERE p.drug_code RLIKE '^D001'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 299268 | 100.0 | Using where\n\n## Diagnosis hints\n- The condition p.drug_code RLIKE '^D001' is exactly the same as p.drug_code LIKE 'D001%'. REWRITE it to that, copied as it is, and keep everything else; do not work out the pattern yourself.\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT p.id, p.visit_id, p.dose FROM prescriptions p WHERE p.drug_code LIKE 'D001%'\", \"rationale\": \"RLIKE는 인덱스를 사용하지 못하므로 LIKE로 바꾸어 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"idx_prescriptions_drug 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=299268\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT p.id, p.visit_id, p.dose FROM prescriptions p WHERE p.drug_code LIKE 'D001%'",
+    "rejected": null
+   },
+   "seconds": 27.6,
+   "tokens": 4188,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 10.52,
+    "min_ms": 9.27,
+    "max_ms": 11.23,
+    "reads": 5042,
+    "examined": 5041,
+    "rows": 5041,
+    "result": [
+     5041,
+     "2fe968493b1b9fcd",
+     "806b6877a62c6fba"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": "idx_prescriptions_drug",
+      "key": "idx_prescriptions_drug",
+      "rows": 9072,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

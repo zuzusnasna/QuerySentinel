@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** EXPLAIN과 쿼리에서 읽을 수 있는 가능한 원인. 모델을 평가한 ml/eval/hints.py와 같은 문장을 만들어야 한다. */
+/** EXPLAIN과 쿼리에서 읽을 수 있는 가능한 원인. ml/eval의 평가도 이 클래스가 만든 문장을 쓴다. */
 final class LlmHints {
 
 	/** 기존 인덱스로 테이블의 이 비율 이상을 읽으면 인덱스를 더 만들어도 소용없다고 본다. */
@@ -23,11 +23,6 @@ final class LlmHints {
 	private static final double LOW_FILTERED = 50;
 
 	private static final int BIG_OFFSET = 10_000;
-
-	private static final Pattern FUNCTION = pattern(
-			"\\b(?:DATE|YEAR|MONTH|DAY|LOWER|UPPER)\\s*\\(\\s*[\\w.`]+\\s*\\)\\s*(?:=|<|>|BETWEEN)");
-
-	private static final Pattern ARITHMETIC = pattern("\\b\\w+\\s*[+\\-*/]\\s*\\d+\\s*(?:=|<|>)");
 
 	private static final Pattern NUMBER_EQUALS = pattern("\\b(\\w+)`?\\s*=\\s*(\\d+)\\b(?!['\"])");
 
@@ -51,26 +46,35 @@ final class LlmHints {
 	private LlmHints() {
 	}
 
+	/** @param sortsUnion UNION의 결과를 정렬하는 쿼리. 임시 테이블과 filesort는 인덱스로 없앨 수 없다 */
+	private record Shape(boolean filteredGroup, boolean onlyRange, boolean sortsUnion) {
+	}
+
 	static Set<String> diagnose(String sql, Map<String, TableInfo> schema, List<PlanRow> plan) {
 		Set<String> hints = new LinkedHashSet<>();
 		boolean wildcard = LEADING_WILDCARD.matcher(sql).find();
 		fromQuery(sql, schema, wildcard, hints);
+		List<TableUsage> usages = QueryShapeAnalyzer.analyze(SelectParser.parse(sql).select(), schema);
 		Map<String, TableInfo> aliases = new HashMap<>(schema);
-		QueryShapeAnalyzer.analyze(SelectParser.parse(sql).select(), schema)
-			.forEach(usage -> aliases.put(usage.alias, schema.get(usage.table)));
+		usages.forEach(usage -> aliases.put(usage.alias, schema.get(usage.table)));
+		LlmShapeHints.add(sql, schema, hints);
+		boolean sortsUnion = hints.stream().anyMatch(hint -> hint.contains("UNION ALL"));
+		LlmUsageHints.add(sql, schema, usages, plan, hints);
+		boolean filteredGroup = usages.stream().anyMatch(usage -> !usage.group.isEmpty() && !(usage.equality.isEmpty() && usage.listed.isEmpty()));
+		boolean onlyRange = usages.stream().allMatch(usage -> usage.equality.isEmpty() && usage.listed.isEmpty())
+				&& usages.stream().anyMatch(usage -> !usage.range.isEmpty());
 		for (PlanRow row : plan) {
-			fromPlan(sql, row, aliases.get(row.table()), wildcard, hints);
+			fromPlan(sql, row, aliases.get(row.table()), wildcard, new Shape(filteredGroup, onlyRange, sortsUnion), hints);
 		}
 		return hints;
 	}
 
+	/** 인덱스나 재작성으로 고칠 수 없다고 이미 알려 줬는지. 그러면 고칠 수 없다는 답을 의심하지 않는다. */
+	static boolean saysUnfixable(Set<String> hints) {
+		return hints.stream().anyMatch(hint -> hint.endsWith("recommend caching."));
+	}
+
 	private static void fromQuery(String sql, Map<String, TableInfo> schema, boolean wildcard, Set<String> hints) {
-		if (FUNCTION.matcher(sql).find()) {
-			hints.add("A function wraps a column in WHERE, so an index on that column cannot be used. Rewrite the condition as a range on the bare column.");
-		}
-		if (ARITHMETIC.matcher(sql).find()) {
-			hints.add("Arithmetic on a column in WHERE prevents index use. Move the arithmetic to the constant side.");
-		}
 		NUMBER_EQUALS.matcher(sql).results().filter(match -> isString(schema, match.group(1))).forEach(match -> hints.add(
 				"Column %s is a string type but is compared with the number %s (implicit cast). Quote the literal; do not add an index."
 					.formatted(match.group(1), match.group(2))));
@@ -78,7 +82,10 @@ final class LlmHints {
 			hints.add("LIKE with a leading % cannot use a B-tree index, and any prefix rewrite changes the result. No index or rewrite fixes it; recommend caching.");
 		}
 		var offset = OFFSET.matcher(sql);
-		if (offset.find() && Double.parseDouble(offset.group(1)) >= BIG_OFFSET) {
+		if (LlmShapeHints.deferredJoin(sql, schema) instanceof String rewrite) {
+			hints.add(rewrite);
+		}
+		else if (offset.find() && Double.parseDouble(offset.group(1)) >= BIG_OFFSET) {
 			hints.add("A large OFFSET reads and discards all skipped rows even with an index. Use keyset pagination (WHERE id < last_seen_id) instead of a new index.");
 		}
 		var having = HAVING.matcher(sql);
@@ -88,13 +95,16 @@ final class LlmHints {
 		}
 	}
 
-	private static void fromPlan(String sql, PlanRow row, TableInfo table, boolean wildcard, Set<String> hints) {
+	private static void fromPlan(String sql, PlanRow row, TableInfo table, boolean wildcard, Shape shape,
+			Set<String> hints) {
 		boolean candidate = isPresent(row.possibleKeys());
 		boolean used = isPresent(row.key());
 		String name = row.table();
-		if ("ALL".equals(row.accessType()) && !candidate && !used) {
+		if ("ALL".equals(row.accessType()) && !candidate && !used && table != null) {
 			hints.add(name + ": full table scan and no candidate index.");
-			PREFIX_LIKE.matcher(sql).results().filter(match -> !wildcard).forEach(match -> hints.add(
+			PREFIX_LIKE.matcher(sql).results()
+				.filter(match -> !wildcard && table.columns().containsKey(match.group(1).toLowerCase(Locale.ROOT)))
+				.forEach(match -> hints.add(
 					"LIKE 'abc%%' without a leading %% is a range on %s, so a B-tree index on that column works. Keep the condition as it is and add the index."
 						.formatted(match.group(1))));
 		}
@@ -102,19 +112,22 @@ final class LlmHints {
 			hints.add("%s: candidate index %s exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column."
 				.formatted(name, row.possibleKeys()));
 		}
-		if (row.selectType() != null && row.selectType().contains("DEPENDENT SUBQUERY")) {
+		if (row.selectType() != null && row.selectType().contains("DEPENDENT SUBQUERY")
+				&& (!used || "index".equals(row.accessType()))) {
 			hints.add(NOT_IN.matcher(sql).find()
 					? "The subquery on %s runs once per outer row with a full scan. Add an index on its correlation column (the column joined to the outer table); a NOT IN subquery can alternatively be rewritten as NOT EXISTS / LEFT JOIN."
 						.formatted(name)
 					: "The subquery on %s runs once per outer row with a full scan because its correlation column (the column joined to the outer table) has no index. Rewriting EXISTS / IN / JOIN does not remove the scan; add an index on that column of %s."
 						.formatted(name, name));
 		}
-		if (row.extraContains("filesort")) {
+		if (row.extraContains("filesort") && !shape.sortsUnion() && !LlmUsageHints.sortsByCalculation(sql)) {
 			hints.add("filesort: a composite index (equality columns first, then the sort column) removes the sort.");
 		}
-		if (row.extraContains("temporary")) {
+		if (row.extraContains("temporary") && !shape.sortsUnion()) {
 			// 등치 조건이 없으면 그룹 컬럼으로 시작하는 인덱스는 범위를 좁히지 못한다
-			hints.add(RANGE.matcher(sql).find() && !EQUALITY.matcher(sql).find()
+			hints.add(shape.filteredGroup()
+					? "Temporary table: put the column compared with = or IN first in the index and the grouping column after it. An index starting with the grouping column still reads the whole table."
+					: shape.onlyRange()
 					? "Temporary table: grouping is cheap once few rows are left. WHERE has only a range condition, so the index must start with that range column; an index starting with the grouping column still reads the whole table."
 					: "Temporary table: an index on the grouping column avoids it.");
 		}

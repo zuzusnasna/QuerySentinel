@@ -132,8 +132,8 @@ function Plans({ data }) {
   )
 }
 
-/** 로컬 LLM에 물은 상태. 답이 오면 수정안 목록을 다시 읽는다. */
-function useLlm(id) {
+/** 로컬 LLM에 물은 상태. 답이 오면 수정안 목록을 다시 읽는다. 규칙의 수정안이 검증에서 떨어지면 서버가 LLM에 묻기 시작한다. */
+function useLlm(id, verifying) {
   const queryClient = useQueryClient()
   const [refetchInterval] = useState(() => pollWhile(isInProgress))
   const llm = useQuery({ queryKey: ['llm', id], queryFn: () => api.llm(id), refetchInterval })
@@ -142,13 +142,17 @@ function useLlm(id) {
     if (!asking) return undefined
     return () => queryClient.invalidateQueries({ queryKey: ['suggestions', id] })
   }, [queryClient, id, asking])
+  useEffect(() => {
+    if (!verifying) return undefined
+    return () => queryClient.invalidateQueries({ queryKey: ['llm', id] })
+  }, [queryClient, id, verifying])
   return llm
 }
 
 function Suggestions({ id, suggestions }) {
   const canEdit = useCanEdit()
   const generate = useAction(() => api.generateSuggestions(id))
-  const llm = useLlm(id)
+  const llm = useLlm(id, suggestions.data?.some((each) => isInProgress(each.verification)) ?? false)
   const asking = isInProgress(llm.data)
   return (
     <section id="fixes">
@@ -160,7 +164,7 @@ function Suggestions({ id, suggestions }) {
       </div>
       <ErrorMessage error={generate.error ?? suggestions.error ?? llm.error} />
       <div role="status">
-        {asking && <p className="muted">규칙으로 고칠 방법을 찾지 못해 로컬 LLM에 묻고 있습니다. 몇 분 걸릴 수 있고, 답이 오면 샌드박스에서 바로 검증합니다.</p>}
+        {asking && <p className="muted">규칙으로 고치지 못해 로컬 LLM에 묻고 있습니다. 답은 샌드박스에서 바로 재고, 효과가 없으면 그 결과를 알려 주고 다시 묻습니다(최대 3번). 몇 분 걸릴 수 있습니다.</p>}
         {llm.data?.status === 'NO_FIX' && <p className="muted">{llm.data.message}</p>}
         {llm.data?.status === 'FAILED' && <p className="notice fail">로컬 LLM에서 수정안을 받지 못했습니다: {llm.data.message}</p>}
       </div>

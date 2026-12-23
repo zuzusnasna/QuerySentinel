@@ -1,0 +1,81 @@
+{
+ "id": "duplicate-finder-2",
+ "kind": "duplicate-finder",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 706.86,
+  "min_ms": 673.11,
+  "max_ms": 716.66,
+  "reads": 1009434,
+  "examined": 300000,
+  "rows": 292,
+  "result": [
+   292,
+   "80287f647e0b75ea",
+   "cacc7b686730680b"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 299268,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at DATETIME,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"drug_code\"],[\"id\"]]\n\n## Row counts\nprescriptions=299268\n\n## Slow query\nSELECT p.visit_id, p.drug_code, COUNT(*) AS n FROM prescriptions p GROUP BY p.visit_id, p.drug_code HAVING n > 1\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 299268 | 100.0 | Using temporary\n\n## Diagnosis hints\n- p: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_prescriptions_visit_drug ON prescriptions (visit_id, drug_code)\", \"rationale\": \"GROUP BY visit_id, drug_code를 위해 visit_id, drug_code 순으로 인덱스를 만듭니다. GROUP BY와 HAVING을 사용할 때는 인덱스를 사용하면 임시 테이블을 생성하지 않습니다.\", \"expected_improvement\": \"전체 스캔 대신 인덱스를 사용해 임시 테이블 생성을 피할 수 있습니다.\", \"evidence\": \"type=ALL, rows=299268, Extra=Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_prescriptions_visit_id_drug_code` ON `prescriptions` (`visit_id`, `drug_code`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 29.7,
+   "tokens": 4152,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 44.04,
+    "min_ms": 43.23,
+    "max_ms": 44.92,
+    "reads": 300002,
+    "examined": 300000,
+    "rows": 292,
+    "result": [
+     292,
+     "80287f647e0b75ea",
+     "cacc7b686730680b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "index",
+      "possibleKeys": "idx_prescriptions_visit_id_drug_code",
+      "key": "idx_prescriptions_visit_id_drug_code",
+      "rows": 299268,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "id": "mostly-null-present-2",
+ "kind": "mostly-null-present",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 4.09,
+  "min_ms": 3.87,
+  "max_ms": 4.8,
+  "reads": 40003,
+  "examined": 40000,
+  "rows": 2037,
+  "result": [
+   2037,
+   "34187581c6cd77c2",
+   "b78b27375d25a8aa"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 39783,
+    "filtered": 90.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price DECIMAL,\n  stock INT,\n  attrs JSON,\n  brand VARCHAR,\n  discontinued_at DATETIME,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\n\n## Existing indexes (column lists)\n[[\"category_id\"],[\"id\"],[\"sku\"]]\n\n## Row counts\nproducts=39783\n\n## Slow query\nSELECT p.id, p.sku, p.discontinued_at FROM products p WHERE p.discontinued_at IS NOT NULL\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 39783 | 90.0 | Using where\n\n## Diagnosis hints\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_products_discontinued ON products (discontinued_at)\", \"rationale\": \"discontinued_at이 NULL이 아닌 행만 조회하므로 discontinued_at 컬럼으로 인덱스를 만듭니다.\", \"expected_improvement\": \"전체 스캔 대신 discontinued_at 인덱스를 사용해 90%의 행을 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=39783, filtered=90.0\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_products_discontinued_at` ON `products` (`discontinued_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.4,
+   "tokens": 4150,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 3.49,
+    "min_ms": 3.41,
+    "max_ms": 4.07,
+    "reads": 2038,
+    "examined": 2037,
+    "rows": 2037,
+    "result": [
+     2037,
+     "34187581c6cd77c2",
+     "f2a98643145f43c9"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": "idx_products_discontinued_at",
+      "key": "idx_products_discontinued_at",
+      "rows": 2037,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

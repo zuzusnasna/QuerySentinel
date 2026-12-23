@@ -1,0 +1,81 @@
+{
+ "id": "group-with-rollup-1",
+ "kind": "group-with-rollup",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 120.21,
+  "min_ms": 108.34,
+  "max_ms": 132.81,
+  "reads": 400003,
+  "examined": 800000,
+  "rows": 5,
+  "result": [
+   5,
+   "79b8b80e31a74b59",
+   "d34a65bd7e21de6b"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397632,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397632\n\n## Slow query\nSELECT event_type, COUNT(*) AS n FROM pings GROUP BY event_type WITH ROLLUP\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | ALL | NULL | NULL | 397632 | 100.0 | Using filesort\n\n## Diagnosis hints\n- pings: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_event_type ON pings (event_type)\", \"rationale\": \"event_type을 기준으로 GROUP BY와 ROLLUP을 하므로 event_type 컬럼에 인덱스를 추가하면 정렬 없이 집계할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 event_type 인덱스를 사용해 정렬 없이 집계를 할 수 있습니다.\", \"evidence\": \"type=ALL, rows=397632, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_event_type` ON `pings` (`event_type`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 26.1,
+   "tokens": 4162,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 38.59,
+    "min_ms": 37.43,
+    "max_ms": 40.74,
+    "reads": 400002,
+    "examined": 400000,
+    "rows": 5,
+    "result": [
+     5,
+     "79b8b80e31a74b59",
+     "d34a65bd7e21de6b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "index",
+      "possibleKeys": "idx_pings_event_type",
+      "key": "idx_pings_event_type",
+      "rows": 397632,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

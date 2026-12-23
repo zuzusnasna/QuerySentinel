@@ -1,0 +1,81 @@
+{
+ "id": "rare-value-2",
+ "kind": "rare-value",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 45.68,
+  "min_ms": 39.48,
+  "max_ms": 52.74,
+  "reads": 250003,
+  "examined": 250000,
+  "rows": 137,
+  "result": [
+   137,
+   "c12f21672c95b382",
+   "ccbfbef4ca101117"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "visits",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 247747,
+    "filtered": 1.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=247747\n\n## Slow query\nSELECT id, patient_id, note FROM visits WHERE outcome = 'transfer' AND dept = 'ortho'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | visits | ALL | NULL | NULL | 247747 | 1.0 | Using where\n\n## Diagnosis hints\n- Columns of visits (visits) in this query: compared with = or IN: outcome, dept. No existing index has them all. An index on visits should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- visits: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_visits_outcome_dept ON visits (outcome, dept)\", \"rationale\": \"outcome과 dept로 조회하므로 (outcome, dept) 복합 인덱스가 있으면 전체 테이블을 스캔하지 않고 바로 조회할 수 있습니다.\", \"expected_improvement\": \"전체 테이블 스캔 대신 인덱스를 사용해 247747에서 해당 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=247747, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_visits_outcome_dept` ON `visits` (`outcome`, `dept`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 29.9,
+   "tokens": 4227,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.57,
+    "min_ms": 0.5,
+    "max_ms": 0.6,
+    "reads": 138,
+    "examined": 137,
+    "rows": 137,
+    "result": [
+     137,
+     "c12f21672c95b382",
+     "ccbfbef4ca101117"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "visits",
+      "accessType": "ref",
+      "possibleKeys": "idx_visits_outcome_dept",
+      "key": "idx_visits_outcome_dept",
+      "rows": 137,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}
