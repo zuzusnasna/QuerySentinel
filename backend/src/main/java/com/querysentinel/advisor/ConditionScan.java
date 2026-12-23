@@ -10,6 +10,7 @@ import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.ExpressionVisitorAdapter;
 import net.sf.jsqlparser.expression.Function;
 import net.sf.jsqlparser.expression.LongValue;
+import net.sf.jsqlparser.expression.NotExpression;
 import net.sf.jsqlparser.expression.StringValue;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
@@ -29,6 +30,9 @@ import net.sf.jsqlparser.statement.select.SetOperationList;
 
 /** 쿼리와 그 안의 서브쿼리에서 인덱스를 막거나 행을 많이 읽게 하는 표현을 모은다. */
 final class ConditionScan {
+
+	/** 서브쿼리와 CTE까지, 조건을 볼 수 있는 모든 SELECT */
+	final List<PlainSelect> selects = new ArrayList<>();
 
 	/** 컬럼을 함수나 연산으로 감싼 비교 */
 	final Set<String> wrapped = new LinkedHashSet<>();
@@ -80,6 +84,7 @@ final class ConditionScan {
 	}
 
 	private void visitPlain(PlainSelect select) {
+		selects.add(select);
 		source(select.getFromItem());
 		if (select.getJoins() != null) {
 			for (Join join : select.getJoins()) {
@@ -153,6 +158,7 @@ final class ConditionScan {
 				subquery(in.getRightExpression());
 			}
 			case ExistsExpression exists -> subquery(exists.getRightExpression());
+			case NotExpression not -> condition(not.getExpression());
 			default -> {
 			}
 		}

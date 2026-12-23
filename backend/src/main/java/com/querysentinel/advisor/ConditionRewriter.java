@@ -22,8 +22,10 @@ import net.sf.jsqlparser.expression.operators.relational.ComparisonOperator;
 import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
 import net.sf.jsqlparser.expression.operators.relational.GreaterThan;
 import net.sf.jsqlparser.expression.operators.relational.GreaterThanEquals;
+import net.sf.jsqlparser.expression.operators.relational.InExpression;
 import net.sf.jsqlparser.expression.operators.relational.MinorThan;
 import net.sf.jsqlparser.expression.operators.relational.MinorThanEquals;
+import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.schema.Column;
 import net.sf.jsqlparser.statement.select.PlainSelect;
@@ -32,6 +34,8 @@ import net.sf.jsqlparser.statement.select.PlainSelect;
 class ConditionRewriter {
 
 	private static final Set<String> STRING_TYPES = Set.of("char", "varchar");
+
+	private static final String NUMBER_TO_STRING = "문자열 컬럼과 숫자의 비교(암묵적 형변환)";
 
 	private static final Set<String> INTEGER_TYPES = Set.of("tinyint", "smallint", "mediumint", "int", "bigint");
 
@@ -70,12 +74,23 @@ class ConditionRewriter {
 		if (expression instanceof ComparisonOperator comparison) {
 			return rewriteComparison(comparison);
 		}
+		if (expression instanceof InExpression in && !in.isNot() && in.getLeftExpression() instanceof Column column
+				&& STRING_TYPES.contains(typeOf(column)) && in.getRightExpression() instanceof ParenthesedExpressionList<?> values
+				&& values.stream().allMatch(LongValue.class::isInstance)) {
+			List<Expression> texts = values.stream().<Expression>map(value -> new StringValue(((LongValue) value).getStringValue())).toList();
+			return changed(expression, NUMBER_TO_STRING, new InExpression(column, new ParenthesedExpressionList<>(texts)));
+		}
 		return expression;
 	}
 
 	private Expression rewriteComparison(ComparisonOperator comparison) {
 		Expression left = comparison.getLeftExpression();
 		Expression right = comparison.getRightExpression();
+		if (comparison instanceof EqualsTo && !QueryShapeAnalyzer.containsColumn(left) && QueryShapeAnalyzer.containsColumn(right)) {
+			int before = changes.size();
+			Expression flipped = rewriteComparison(new EqualsTo(right, left));
+			return changes.size() == before ? comparison : flipped;
+		}
 
 		Column dated = dateColumn(left);
 		LocalDate day = date(right);
@@ -97,7 +112,7 @@ class ConditionRewriter {
 		}
 		if (comparison instanceof EqualsTo && left instanceof Column column && right instanceof LongValue number
 				&& STRING_TYPES.contains(typeOf(column))) {
-			return changed(comparison, "문자열 컬럼과 숫자의 비교(암묵적 형변환)",
+			return changed(comparison, NUMBER_TO_STRING,
 					new EqualsTo(column, new StringValue(number.getStringValue())));
 		}
 		if (comparison instanceof EqualsTo && right instanceof LongValue number) {

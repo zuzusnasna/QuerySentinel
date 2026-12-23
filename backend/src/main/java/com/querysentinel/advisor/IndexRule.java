@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import net.sf.jsqlparser.statement.select.Select;
 
 /** 인덱스 추가 규칙: 기준 시점에 있다가 사라진 인덱스 복구, 조건에 맞는 새 복합 인덱스. */
 final class IndexRule {
@@ -20,6 +21,15 @@ final class IndexRule {
 			"tinyblob", "mediumblob", "longblob", "json", "geometry");
 
 	private static final int MAX_COVERING_COLUMNS = 3;
+
+	/** 인덱스로 찾은 행을 본문에서 하나씩 읽는 것은 차례로 읽는 것보다 비싸, 이보다 많이 읽으면 전체를 읽는 편이 빠르다(샘플 DB 실측). */
+	private static final double MAX_LOOKUP_SHARE = 0.15;
+
+	/** 한 행을 읽는 비용이 지금과 비슷하면, 읽는 행이 이만큼은 줄어야 한다. */
+	private static final double MIN_REMAINING_SHARE = 0.8;
+
+	/** 전체를 읽지 않으면서 이보다 적게 읽는 쿼리는 더 줄일 것이 없다. */
+	private static final long FEW_ROWS = 100;
 
 	private IndexRule() {
 	}
@@ -53,20 +63,68 @@ final class IndexRule {
 		List<Draft> drafts = new ArrayList<>();
 		for (TableUsage usage : usages) {
 			PlanRow row = planRow(input.current().getPlan(), usage.alias).orElse(null);
-			if (row == null || !needsIndex(row)) {
+			if (row == null || !needsIndex(row) || alreadyReadsFew(input, row)) {
 				continue;
 			}
-			boolean driving = isDriving(input.current().getPlan(), row);
-			candidate(input.schema().get(usage.table), usage, driving).ifPresent(columns -> {
-				String ddl = IndexDdl.create(input.schema().get(usage.table), columns);
+			TableInfo table = input.schema().get(usage.table);
+			// 키로 한 행씩 찾는 테이블은, 조건의 인덱스로 이 테이블부터 읽게 할 때만 이득이다
+			if ("eq_ref".equals(row.accessType()) && (usage.nullable || usage.isIndexed(table))) {
+				continue;
+			}
+			Select select = SelectParser.parse(input.sql()).select();
+			if (stopsEarlierBySort(input, select, usage, row)) {
+				usage.range.clear();
+			}
+			boolean driving = "eq_ref".equals(row.accessType()) || isDriving(input.current().getPlan(), row, usage)
+					&& !couldBeLookedUp(usage, usages);
+			candidate(table, usage, driving).ifPresent(columns -> {
+				String ddl = IndexDdl.create(table, columns);
 				boolean sorted = usage.range.isEmpty() && !usage.sort.isEmpty();
-				Long predicted = RowPrediction.rows(input, SelectParser.parse(input.sql()).select(), sorted);
+				Long predicted = usage.extreme && sorted ? input.matchingRows() == null ? null : Long.valueOf(1)
+						: RowPrediction.rows(input, select, sorted);
+				if (readsTooMuch(input, row, predicted, covers(table, usage, columns))) {
+					return;
+				}
 				drafts.add(new Draft("ADD_INDEX", Type.INDEX, ddl, null, null,
 						reason(usage, row, columns, driving) + " 인덱스가 늘면 이 테이블의 쓰기 비용과 디스크 사용량도 늘어납니다.",
 						RowPrediction.describe(input, predicted), predicted));
 			});
 		}
 		return drafts;
+	}
+
+	/** 조건에 맞는 행이 너무 많으면, 정렬 순서로 읽다가 LIMIT에서 멈추는 편이 빠르다. */
+	private static boolean stopsEarlierBySort(AdvisorInput input, Select select, TableUsage usage, PlanRow row) {
+		return !usage.range.isEmpty() && !usage.sort.isEmpty() && !usage.extreme && input.matchingRows() != null
+				&& RowPrediction.rows(input, select, true) < input.matchingRows()
+				&& readsTooMuch(input, row, input.matchingRows(), false);
+	}
+
+	/** 조건 없이 먼저 읽는 테이블도, 조인 컬럼에 인덱스가 있으면 조건이 있는 테이블부터 읽고 짝만 찾을 수 있다. */
+	private static boolean couldBeLookedUp(TableUsage usage, List<TableUsage> usages) {
+		return !usage.hasFilter() && usage.ors.isEmpty() && !usage.join.isEmpty()
+				&& usages.stream().anyMatch(other -> other != usage && (other.hasFilter() || !other.ors.isEmpty()));
+	}
+
+	/** 인덱스를 만들어도 읽는 비용이 줄지 않는지. 예상 행 수를 모르면 판단하지 않는다. */
+	static boolean readsTooMuch(AdvisorInput input, PlanRow row, Long predicted, boolean covering) {
+		double share = covering || !readsWholeTable(row) ? MIN_REMAINING_SHARE : MAX_LOOKUP_SHARE;
+		return predicted != null && !input.current().isRowsPartial() && predicted > share * input.current().getRowsExamined();
+	}
+
+	static boolean alreadyReadsFew(AdvisorInput input, PlanRow row) {
+		return !row.isFullTableScan() && !input.current().isRowsPartial() && input.current().getRowsExamined() < FEW_ROWS;
+	}
+
+	static boolean readsWholeTable(PlanRow row) {
+		return row.isFullTableScan() || "index".equals(row.accessType());
+	}
+
+	/** 본문을 읽지 않고 인덱스만으로 답할 수 있는지. 보조 인덱스 끝에는 기본 키가 붙어 있다. */
+	private static boolean covers(TableInfo table, TableUsage usage, List<String> columns) {
+		List<String> stored = new ArrayList<>(columns.stream().map(column -> column.replace(" DESC", "")).toList());
+		table.indexes().stream().filter(index -> index.name().equals("PRIMARY")).forEach(index -> stored.addAll(index.columns()));
+		return usage.referenced != null && stored.containsAll(usage.referenced);
 	}
 
 	/** 등치(조인 포함) → 정렬 또는 범위 순으로 컬럼을 놓는다. 이미 같은 앞부분을 가진 인덱스가 있으면 비운다. */
@@ -76,7 +134,9 @@ final class IndexRule {
 			usage.join.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
 		}
 		int matched = columns.size();
-		List<String> group = usage.group.stream().filter(column -> !columns.contains(column)).toList();
+		// 유니크 컬럼으로 묶으면 한 행이 한 묶음이라 인덱스로 모을 것이 없다
+		boolean eachRow = table.indexes().stream().anyMatch(index -> index.unique() && usage.group.containsAll(index.columns()));
+		List<String> group = eachRow ? List.of() : usage.group.stream().filter(column -> !columns.contains(column)).toList();
 		List<SortColumn> sort = usage.sort.stream().filter(column -> !columns.contains(column.column())).toList();
 		String range = usage.range.stream().filter(column -> !columns.contains(column)).findFirst().orElse(null);
 
@@ -120,8 +180,10 @@ final class IndexRule {
 	}
 
 	/** 같은 SELECT 안에서 먼저 읽는 테이블. 조인 컬럼 인덱스가 도움이 되지 않는다. */
-	private static boolean isDriving(List<PlanRow> plan, PlanRow row) {
-		return !row.selectType().contains("SUBQUERY") && plan.stream()
+	private static boolean isDriving(List<PlanRow> plan, PlanRow row, TableUsage usage) {
+		// 결과를 모아 두는 서브쿼리는 좁힐 범위가 없으면 바깥 행마다 찾는 편이 낫다
+		boolean lookedUp = row.selectType().contains("SUBQUERY") || row.selectType().equals("MATERIALIZED") && usage.range.isEmpty();
+		return !lookedUp && plan.stream()
 			.filter(each -> Objects.equals(each.selectType(), row.selectType()) && !each.isDerived())
 			.findFirst()
 			.filter(first -> first == row)

@@ -32,6 +32,10 @@ class RuleAdvisorTests {
 			SELECT status, SUM(user_id) FROM orders GROUP BY status                            | (`status`, `user_id`)
 			SELECT * FROM orders WHERE order_no LIKE 'A%'                                      | (`order_no`)
 			SELECT * FROM orders WHERE status IS NULL AND user_id = 1                          | (`status`, `user_id`)
+			SELECT * FROM orders WHERE user_id = 1 OR user_id = 2                              | (`user_id`)
+			SELECT DISTINCT status FROM orders                                                 | (`status`)
+			SELECT MAX(user_id) FROM orders WHERE status = 'PAID'                              | (`status`, `user_id`)
+			SELECT id FROM orders WHERE id = (SELECT id2 FROM orders WHERE status = 'PAID')    | (`status`)
 			WITH paid AS (SELECT id FROM orders WHERE status = 'PAID') SELECT id FROM paid     | (`status`)
 			""")
 	void suggestsCompositeIndex(String sql, String columns) {
@@ -44,7 +48,6 @@ class RuleAdvisorTests {
 	@ParameterizedTest
 	@CsvSource(delimiter = '|', textBlock = """
 			SELECT * FROM orders WHERE user_id = 1 OR memo = 'x'
-			SELECT * FROM orders WHERE user_id = 1 OR user_id = 2
 			SELECT * FROM orders WHERE order_no LIKE '%A'
 			SELECT * FROM orders WHERE memo = 'x'
 			SELECT * FROM orders WHERE id = 1
@@ -85,6 +88,8 @@ class RuleAdvisorTests {
 			DATE(created_at) BETWEEN '2026-01-01' AND '2026-01-31'   | created_at >= '2026-01-01 00:00:00' AND created_at < '2026-02-01 00:00:00'
 			YEAR(created_at) = 2026                                  | created_at >= '2026-01-01 00:00:00' AND created_at < '2027-01-01 00:00:00'
 			order_no = 123                                           | order_no = '123'
+			order_no IN (123, 456)                                   | order_no IN ('123', '456')
+			user_id = 1 AND '2026-12-31' = DATE(created_at)          | user_id = 1 AND created_at >= '2026-12-31 00:00:00' AND created_at < '2027-01-01 00:00:00'
 			user_id + 1 = 100                                        | user_id = 99
 			""")
 	void unwrapsConditionAndAddsIndex(String before, String after) {
@@ -158,7 +163,7 @@ class RuleAdvisorTests {
 	void joinsAggregatedSubquery() {
 		var drafts = advise(
 				"SELECT o.id, (SELECT COUNT(*) FROM items i WHERE i.order_id = o.id AND i.id > 3) AS cnt FROM orders o WHERE o.user_id = 1",
-				List.of(fullScan("o"), dependent("i")), null);
+				List.of(fullScan("o"), dependent("i", 2)), null);
 		assertThat(drafts).filteredOn(draft -> draft.ruleCode().equals("JOIN_SUBQUERY"))
 			.singleElement()
 			.extracting(Draft::rewrittenSql)
@@ -175,8 +180,91 @@ class RuleAdvisorTests {
 			SELECT o.id, (SELECT COUNT(o.user_id) FROM items i WHERE i.order_id = o.id) c FROM orders o
 			""")
 	void keepsSubqueryThatCannotBeJoinedSafely(String sql) {
-		assertThat(advise(sql, List.of(fullScan("o"), dependent("i")), null))
+		assertThat(advise(sql, List.of(fullScan("o"), dependent("i", 2)), null))
 			.noneMatch(draft -> draft.ruleCode().equals("JOIN_SUBQUERY"));
+	}
+
+	@Test
+	void keepsSubqueryRepeatedOnlyForFewRows() {
+		String sql = "SELECT o.id, (SELECT COUNT(*) FROM items i WHERE i.order_id = o.id) c FROM orders o WHERE o.id < 100";
+		PlanRow outer = new PlanRow("PRIMARY", "o", "range", "PRIMARY", "PRIMARY", 99L, 100.0, "Using where");
+		assertThat(advise(sql, List.of(outer, dependent("i", 10)), null)).noneMatch(draft -> draft.ruleCode().equals("JOIN_SUBQUERY"));
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			SELECT o.id FROM orders o JOIN items i ON i.order_id = o.id WHERE o.user_id = 1 OR o.order_no = 'A'
+			SELECT o.id FROM items i LEFT JOIN orders o ON i.order_id = o.id WHERE o.user_id = 1 OR o.order_no = 'A'
+			SELECT i.id FROM items i WHERE i.order_id IN (SELECT o.id FROM orders o WHERE o.user_id = 1 OR o.order_no = 'A')
+			SELECT o.id FROM orders o WHERE o.user_id = 1 OR o.order_no = 'A' UNION ALL SELECT i.id FROM items i WHERE i.id = 1
+			""")
+	void indexesOrBranchesInJoinsAndSubqueries(String sql) {
+		PlanRow keyed = new PlanRow("SIMPLE", "i", "eq_ref", "PRIMARY", "PRIMARY", 1L, 100.0, null);
+		assertThat(advise(sql, List.of(fullScan("o"), keyed), null)).filteredOn(draft -> draft.ruleCode().equals("OR_INDEXES"))
+			.singleElement()
+			.extracting(Draft::ddl)
+			.isEqualTo("ALTER TABLE `orders` ADD INDEX `idx_orders_user_id` (`user_id`), ADD INDEX `idx_orders_order_no` (`order_no`)");
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			SELECT o.id FROM orders o JOIN items i ON i.order_id = o.id WHERE o.user_id = 1 OR i.id = 2
+			SELECT o.id FROM items i LEFT JOIN orders o ON i.order_id = o.id WHERE o.user_id = 1 OR o.order_no IS NULL
+			""")
+	void indexesNothingWhenOrBranchLeavesTableUnfiltered(String sql) {
+		assertThat(advise(sql, List.of(fullScan("o"), fullScan("i")), null)).noneMatch(draft -> draft.ruleCode().equals("OR_INDEXES"));
+	}
+
+	@Test
+	void indexesJoinColumnSoFilteredTableCanBeReadFirst() {
+		PlanRow keyed = new PlanRow("SIMPLE", "o", "eq_ref", "PRIMARY", "PRIMARY", 1L, 10.0, "Using where");
+		var drafts = advise("SELECT i.id FROM items i JOIN orders o ON o.id = i.order_id WHERE o.id2 = 5", List.of(fullScan("i"), keyed), null);
+		assertThat(drafts).extracting(Draft::ddl).containsExactly("CREATE INDEX `idx_items_order_id` ON `items` (`order_id`)");
+	}
+
+	@Test
+	void outerJoinConditionsThatDoNotFilterAreIgnored() {
+		assertThat(advise("SELECT i.id FROM items i LEFT JOIN orders o ON o.id = i.order_id AND i.order_id = 3 WHERE o.status IS NULL",
+				List.of(fullScan("i"), fullScan("o")), null)).allMatch(draft -> draft.ddl() == null);
+	}
+
+	/** 샘플 DB에서 잰 결과: 조건에 맞는 행이 15%를 넘으면 인덱스로 하나씩 찾는 편이 더 느리다. */
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			SELECT * FROM orders WHERE status = 'PAID'                               | 100 | true
+			SELECT * FROM orders WHERE status = 'PAID'                               | 200 | false
+			SELECT id FROM orders WHERE status = 'PAID'                              | 200 | true
+			SELECT id FROM orders WHERE status = 'PAID'                              | 900 | false
+			SELECT * FROM orders WHERE status = 'PAID' ORDER BY user_id LIMIT 1      | 900 | true
+			SELECT * FROM orders WHERE user_id = 1 OR order_no = 'A'                 | 100 | true
+			SELECT * FROM orders WHERE user_id = 1 OR order_no = 'A'                 | 200 | false
+			""")
+	void indexesOnlyWhenFewEnoughRowsMatch(String sql, long matching, boolean expected) {
+		var drafts = advisor.advise(new AdvisorInput(sql, schema(), null, measurement(List.of(fullScan("orders")), List.of()), matching));
+		assertThat(drafts.stream().anyMatch(draft -> draft.ddl() != null)).isEqualTo(expected);
+	}
+
+	@Test
+	void readsInSortOrderWhenRangeMatchesTooManyRows() {
+		String sql = "SELECT * FROM orders WHERE created_at > '2026-01-01' ORDER BY user_id LIMIT 1";
+		var drafts = advisor.advise(new AdvisorInput(sql, schema(), null, measurement(List.of(fullScan("orders")), List.of()), 500L));
+		assertThat(drafts).extracting(Draft::ddl).containsExactly("CREATE INDEX `idx_orders_user_id` ON `orders` (`user_id`)");
+	}
+
+	@Test
+	void leavesQueriesThatAlreadyReadFewRows() {
+		PlanRow scan = new PlanRow("SIMPLE", "orders", "index", null, "idx_id2", 20L, 10.0, "Using where");
+		Measurement fast = new Measurement(1L, Kind.CURRENT, new MeasuredValues(0.3, 24, 20, List.of(scan), null, List.of(), 5));
+		assertThat(advisor.advise(new AdvisorInput("SELECT * FROM orders WHERE status = 'PAID' ORDER BY id2 LIMIT 20", schema(), null, fast,
+				900L))).isEmpty();
+	}
+
+	@Test
+	void unwrapsConditionInsideCte() {
+		assertThat(advise("WITH d AS (SELECT id FROM orders WHERE YEAR(created_at) = 2026) SELECT id FROM d", List.of(fullScan("orders")), null))
+			.first()
+			.extracting(Draft::rewrittenSql)
+			.isEqualTo("WITH d AS (SELECT id FROM orders WHERE created_at >= '2026-01-01 00:00:00' AND created_at < '2027-01-01 00:00:00') SELECT id FROM d");
 	}
 
 	@ParameterizedTest
@@ -205,8 +293,8 @@ class RuleAdvisorTests {
 		return SelectParser.parse(sql).select();
 	}
 
-	private static PlanRow dependent(String alias) {
-		return new PlanRow("DEPENDENT SUBQUERY", alias, "ref", "k", "k", 1L, 100.0, null);
+	private static PlanRow dependent(String alias, long rows) {
+		return new PlanRow("DEPENDENT SUBQUERY", alias, "ref", "k", "k", rows, 100.0, null);
 	}
 
 	@Test

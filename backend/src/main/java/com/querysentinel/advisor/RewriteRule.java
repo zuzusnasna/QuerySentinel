@@ -6,6 +6,7 @@ import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.SelectParser;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -17,6 +18,7 @@ import net.sf.jsqlparser.schema.Table;
 import net.sf.jsqlparser.statement.select.FromItem;
 import net.sf.jsqlparser.statement.select.Join;
 import net.sf.jsqlparser.statement.select.PlainSelect;
+import net.sf.jsqlparser.statement.select.Select;
 import net.sf.jsqlparser.statement.select.SelectItem;
 
 /** 쿼리 재작성 규칙: 인덱스를 막는 조건 풀기, 깊은 OFFSET을 지연 조인으로 바꾸기. */
@@ -29,17 +31,8 @@ final class RewriteRule {
 
 	/** 조건을 풀고, 푼 뒤에도 맞는 인덱스가 없으면 필요한 인덱스를 함께 낸다. */
 	static Optional<Draft> unwrapConditions(AdvisorInput input) {
-		if (!(SelectParser.parse(input.sql()).select() instanceof PlainSelect select)) {
-			return Optional.empty();
-		}
-		List<TableInfo> tables = Stream
-			.concat(Stream.of(select.getFromItem()),
-					select.getJoins() == null ? Stream.empty() : select.getJoins().stream().map(Join::getFromItem))
-			.filter(Table.class::isInstance)
-			.map(item -> input.schema().get(QueryShapeAnalyzer.clean(((Table) item).getName())))
-			.filter(Objects::nonNull)
-			.toList();
-		List<String> changes = new ConditionRewriter(tables).rewrite(select);
+		Select select = SelectParser.parse(input.sql()).select();
+		List<String> changes = unwrap(select, input.schema());
 		if (changes.isEmpty()) {
 			return Optional.empty();
 		}
@@ -52,13 +45,23 @@ final class RewriteRule {
 				RowPrediction.describe(input, predicted), predicted));
 	}
 
+	/** select와 그 안의 서브쿼리에서 인덱스를 막는 조건을 직접 풀고, 바꾼 내용을 돌려준다. */
+	static List<String> unwrap(Select select, Map<String, TableInfo> schema) {
+		return ConditionScan.of(select).selects.stream().flatMap(each -> {
+			List<TableInfo> tables = Stream
+				.concat(Stream.of(each.getFromItem()),
+						each.getJoins() == null ? Stream.empty() : each.getJoins().stream().map(Join::getFromItem))
+				.filter(Table.class::isInstance)
+				.map(item -> schema.get(QueryShapeAnalyzer.clean(((Table) item).getName())))
+				.filter(Objects::nonNull)
+				.toList();
+			return new ConditionRewriter(tables).rewrite(each).stream();
+		}).toList();
+	}
+
 	/** 바꾼 쿼리의 조건 컬럼으로 시작하는 인덱스가 하나도 없을 때만 새 인덱스를 낸다. */
 	private static Optional<String> supportingIndex(TableInfo table, TableUsage usage) {
-		boolean usable = table.indexes()
-			.stream()
-			.map(index -> index.columns().getFirst())
-			.anyMatch(first -> usage.equality.contains(first) || usage.range.contains(first));
-		return usable ? Optional.empty()
+		return usage.isIndexed(table) ? Optional.empty()
 				: IndexRule.candidate(table, usage, true).map(columns -> IndexDdl.create(table, columns));
 	}
 

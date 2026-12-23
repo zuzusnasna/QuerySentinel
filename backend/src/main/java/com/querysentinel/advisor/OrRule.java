@@ -6,7 +6,6 @@ import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.SelectParser;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import net.sf.jsqlparser.expression.Expression;
@@ -15,8 +14,8 @@ import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.schema.Column;
-import net.sf.jsqlparser.schema.Table;
 import net.sf.jsqlparser.statement.select.PlainSelect;
+import net.sf.jsqlparser.statement.select.Select;
 
 /**
  * 서로 다른 컬럼을 OR로 묶어 테이블 전체를 읽는 쿼리. 갈래마다 인덱스가 있으면 MySQL이 합쳐 읽을 수 있으므로
@@ -28,34 +27,34 @@ final class OrRule {
 	}
 
 	static Optional<Draft> advise(AdvisorInput input) {
-		if (!(SelectParser.parse(input.sql()).select() instanceof PlainSelect select) || select.getJoins() != null
-				|| !(select.getFromItem() instanceof Table from)) {
-			return Optional.empty();
-		}
-		TableInfo table = input.schema().get(QueryShapeAnalyzer.clean(from.getName()));
-		List<Expression> conditions = split(select.getWhere(), false);
-		List<Expression> ors = conditions.stream().filter(each -> unwrap(each) instanceof OrExpression).toList();
-		boolean scansAll = input.current().getPlan().size() == 1
-				&& input.current().getPlan().stream().allMatch(PlanRow::isFullTableScan);
-		if (table == null || ors.size() != 1 || !scansAll) {
-			return Optional.empty();
-		}
+		Select select = SelectParser.parse(input.sql()).select();
+		return QueryShapeAnalyzer.analyze(select, input.schema())
+			.stream()
+			.filter(usage -> usage.ors.size() == 1)
+			.flatMap(usage -> advise(input, select, usage).stream())
+			.findFirst();
+	}
 
-		List<Expression> branches = split(unwrap(ors.getFirst()), true);
-		List<TableUsage> usages = branches.stream().map(branch -> usage(from, branch, input.schema())).toList();
-		if (usages.stream().anyMatch(usage -> usage.equality.isEmpty() && usage.range.isEmpty())
-				|| usages.stream().map(OrRule::leading).distinct().count() < 2) {
+	private static Optional<Draft> advise(AdvisorInput input, Select select, TableUsage usage) {
+		PlanRow row = IndexRule.planRow(input.current().getPlan(), usage.alias).orElse(null);
+		if (row == null || !IndexRule.readsWholeTable(row) || IndexRule.alreadyReadsFew(input, row)) {
 			return Optional.empty();
 		}
+		TableInfo table = input.schema().get(usage.table);
+		List<TableUsage> usages = usage.ors.getFirst();
 		// candidate는 이미 맞는 인덱스가 있으면 비어 있다. 만들 수 없는 컬럼(TEXT 등)이면 아래에서 걸러진다
 		List<List<String>> missing = usages.stream()
-			.filter(usage -> !hasIndex(table, usage))
-			.map(usage -> IndexRule.candidate(table, usage, true).orElse(null))
+			.filter(branch -> !branch.isIndexed(table))
+			.map(branch -> IndexRule.candidate(table, branch, true).orElse(null))
 			.toList();
 		if (missing.contains(null)) {
 			return Optional.empty();
 		}
-		return missing.isEmpty() ? splitBranches(input, select, conditions, ors.getFirst(), branches)
+		if (missing.isEmpty()) {
+			return row.isFullTableScan() && select instanceof PlainSelect plain && plain.getJoins() == null
+					&& input.current().getPlan().size() == 1 ? splitBranches(input, plain) : Optional.empty();
+		}
+		return IndexRule.readsTooMuch(input, row, input.matchingRows(), false) ? Optional.empty()
 				: Optional.of(addIndexes(input, table, missing.stream().distinct().toList(), usages));
 	}
 
@@ -63,14 +62,19 @@ final class OrRule {
 			List<TableUsage> usages) {
 		String rationale = String.format(
 				"OR로 묶인 조건(%s)은 한쪽이라도 인덱스가 없으면 %s 테이블 전체를 읽습니다. 갈래마다 인덱스를 갖추면 각각 찾아 합칠 수 있습니다(index_merge).",
-				usages.stream().map(OrRule::leading).collect(Collectors.joining(", ")), table.name());
+				usages.stream().map(TableUsage::leading).collect(Collectors.joining(", ")), table.name());
 		return new Draft("OR_INDEXES", Type.INDEX, IndexDdl.addAll(table, missing), null, null, rationale,
 				RowPrediction.describe(input, input.matchingRows()), input.matchingRows());
 	}
 
 	/** 앞 갈래에 걸린 행을 뒤 갈래에서 빼므로 행이 겹치거나 빠지지 않는다. */
-	private static Optional<Draft> splitBranches(AdvisorInput input, PlainSelect select, List<Expression> conditions,
-			Expression or, List<Expression> branches) {
+	private static Optional<Draft> splitBranches(AdvisorInput input, PlainSelect select) {
+		List<Expression> conditions = split(select.getWhere(), false);
+		Expression or = conditions.stream().filter(each -> unwrap(each) instanceof OrExpression).findFirst().orElse(null);
+		if (or == null) {
+			return Optional.empty();
+		}
+		List<Expression> branches = split(unwrap(or), true);
 		boolean simple = select.getOrderByElements() == null && select.getLimit() == null && select.getOffset() == null
 				&& select.getGroupBy() == null && select.getHaving() == null && select.getDistinct() == null
 				&& select.getSelectItems().stream().noneMatch(item -> item.getExpression() instanceof Function);
@@ -95,22 +99,6 @@ final class OrRule {
 		return Optional.of(new Draft("SPLIT_OR", Type.REWRITE, null, rewritten, null,
 				"OR의 갈래마다 인덱스가 있는데도 테이블 전체를 읽습니다. 갈래별 조회로 나누면 각각 자기 인덱스를 씁니다. 앞에서 나온 행은 뒤에서 빼므로 중복은 생기지 않습니다.",
 				RowPrediction.describe(input, input.matchingRows()), input.matchingRows()));
-	}
-
-	static TableUsage usage(Table from, Expression branch, Map<String, TableInfo> schema) {
-		String sql = "SELECT 1 FROM " + from + " WHERE " + branch;
-		return QueryShapeAnalyzer.analyze(SelectParser.parse(sql).select(), schema).getFirst();
-	}
-
-	static boolean hasIndex(TableInfo table, TableUsage usage) {
-		return table.indexes().stream().anyMatch(index -> {
-			String first = index.columns().getFirst();
-			return usage.equality.contains(first) || usage.range.contains(first);
-		});
-	}
-
-	static String leading(TableUsage usage) {
-		return usage.equality.isEmpty() ? usage.range.iterator().next() : usage.equality.iterator().next();
 	}
 
 	/** AND 또는 OR로 이어진 조건을 낱개로 나눈다. */

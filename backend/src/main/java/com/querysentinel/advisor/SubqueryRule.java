@@ -1,6 +1,7 @@
 package com.querysentinel.advisor;
 
 import com.querysentinel.advisor.Suggestion.Type;
+import com.querysentinel.measure.PlanRow;
 import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.SelectParser;
 import java.util.ArrayList;
@@ -26,6 +27,9 @@ final class SubqueryRule {
 
 	private static final Set<String> AGGREGATES = Set.of("count", "sum", "avg", "min", "max");
 
+	/** 한 번에 집계하는 비용이 테이블을 한 번 읽는 것보다 커서, 반복해 읽는 행이 이만큼은 많아야 이득이다(샘플 DB 실측). */
+	private static final int MIN_REPEATED_READS = 2;
+
 	private SubqueryRule() {
 	}
 
@@ -45,7 +49,7 @@ final class SubqueryRule {
 			}
 			Correlated correlated = item.getExpression() instanceof ParenthesedSelect subquery
 					&& subquery.getSelect() instanceof PlainSelect inner ? Correlated.of(inner, input) : null;
-			if (correlated == null) {
+			if (correlated == null || !readsRepeatedly(input, correlated.table())) {
 				items.add(item.toString());
 				continue;
 			}
@@ -70,6 +74,19 @@ final class SubqueryRule {
 				joins.size());
 		return Optional.of(new Draft("JOIN_SUBQUERY", Type.REWRITE, null, rewritten, null, rationale,
 				RowPrediction.describe(input, null), null));
+	}
+
+	/** 바깥 행마다 읽는 행을 모두 더하면 테이블을 여러 번 읽는 셈인지. 몇 행만 보는 바깥 쿼리면 지금 방식이 빠르다. */
+	private static boolean readsRepeatedly(AdvisorInput input, Table table) {
+		List<PlanRow> plan = input.current().getPlan();
+		String alias = QueryShapeAnalyzer.clean(table.getAlias() == null ? table.getName() : table.getAlias().getName());
+		long outer = plan.stream().filter(row -> !row.selectType().contains("SUBQUERY") && row.rows() != null).mapToLong(PlanRow::rows).max().orElse(1);
+		long each = plan.stream()
+			.filter(row -> "DEPENDENT SUBQUERY".equals(row.selectType()) && alias.equalsIgnoreCase(row.table()) && row.rows() != null)
+			.mapToLong(PlanRow::rows)
+			.max()
+			.orElse(0);
+		return outer * each >= MIN_REPEATED_READS * input.schema().get(QueryShapeAnalyzer.clean(table.getName())).estimatedRows();
 	}
 
 	/** {@code SELECT 집계(..) FROM 테이블 WHERE 테이블.키 = 바깥.컬럼 AND 테이블만 쓰는 조건} 꼴의 서브쿼리 */

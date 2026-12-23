@@ -40,6 +40,10 @@ class StaticReviewTests {
 			"SELECT id FROM orders ORDER BY id LIMIT ? OFFSET ?|VARIABLE_OFFSET",
 			"SELECT * FROM orders WHERE id = ?|SELECT_LARGE_COLUMNS",
 			"SELECT id FROM orders WHERE user_id = ? OR status = ?|OR_WITHOUT_INDEX",
+			"SELECT o.id FROM orders o JOIN items i ON i.order_id = o.id WHERE o.user_id = ? OR o.status = ?|OR_WITHOUT_INDEX",
+			"SELECT id FROM items WHERE order_id IN (SELECT id FROM orders WHERE user_id = ? OR status = ?)|OR_WITHOUT_INDEX",
+			"SELECT o.id FROM orders o JOIN items i ON i.id = o.user_id WHERE o.status = ?|MISSING_INDEX",
+			"SELECT o.id FROM orders o WHERE NOT EXISTS (SELECT 1 FROM items i WHERE i.order_id = o.id) AND o.id < ?|JOIN_WITHOUT_INDEX",
 			"SELECT o.id, (SELECT COUNT(*) FROM items i WHERE i.order_id = o.id) FROM orders o WHERE o.id = ?|REPEATED_SUBQUERY" })
 	void eachProblemIsNamed(String sql, String code) {
 		assertThat(codes(sql)).contains(code);
@@ -49,7 +53,11 @@ class StaticReviewTests {
 	@ValueSource(strings = { "SELECT id FROM orders WHERE id = ?", "SELECT id FROM orders WHERE user_id = ? LIMIT 20",
 			"SELECT id FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 20", "SELECT COUNT(*) FROM orders",
 			"SELECT status FROM orders WHERE user_id IN (?)", "SELECT id FROM orders ORDER BY id DESC LIMIT 20",
-			"SELECT id FROM orders WHERE id = ? AND status = ?" })
+			"SELECT id FROM orders WHERE id = ? AND status = ?", "SELECT DISTINCT status FROM orders",
+			"SELECT id FROM orders WHERE user_id = ? AND (status = ? OR created_at > ?)",
+			"SELECT o.id FROM orders o JOIN items i ON i.id = o.user_id WHERE i.id = ? AND (o.status = ? OR o.created_at > ?)",
+			"SELECT o.id FROM orders o JOIN items i ON i.id = o.user_id WHERE o.status = ? OR i.id = ?",
+			"SELECT t.id FROM (SELECT id FROM orders WHERE user_id = ?) t" })
 	void goodQueriesAreLeftAlone(String sql) {
 		assertThat(codes(sql)).isEmpty();
 	}
@@ -77,6 +85,25 @@ class StaticReviewTests {
 	void computedStatesAreNotWrappedColumns() {
 		assertThat(codes("SELECT id FROM orders WHERE user_id = ? AND ? = (CASE WHEN status = 'PAID' THEN 1 ELSE 0 END)"))
 			.doesNotContain("FUNCTION_ON_COLUMN");
+	}
+
+	@Test
+	void conditionsAppliedAfterAnotherIndexAreNotUrgent() {
+		assertThat(StaticReview.review("SELECT id FROM orders WHERE user_id = ? AND phone LIKE '%1'", SCHEMA)).singleElement()
+			.extracting(StaticIssue::severity)
+			.isEqualTo(Severity.LOW);
+		assertThat(StaticReview.review("SELECT id FROM orders WHERE phone = 1", SCHEMA)).first()
+			.extracting(StaticIssue::code, StaticIssue::severity)
+			.containsExactly("IMPLICIT_CONVERSION", Severity.HIGH);
+	}
+
+	@Test
+	void indexForRepeatedSubqueryStartsFromTheOuterRow() {
+		assertThat(StaticReview.review("SELECT o.id, (SELECT COUNT(*) FROM items i WHERE i.order_id = o.id AND i.name > ?) FROM orders o WHERE o.id = ?", SCHEMA))
+			.filteredOn(issue -> issue.code().equals("MISSING_INDEX"))
+			.singleElement()
+			.extracting(StaticIssue::indexColumns)
+			.isEqualTo(List.of("order_id", "name"));
 	}
 
 	@Test
