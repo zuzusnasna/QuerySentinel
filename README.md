@@ -259,6 +259,16 @@ GitHub에 푸시하면 백엔드 테스트와 프론트 검사·테스트·빌�
 
 ## 7. 전체 실행 순서
 
+한 번에 켜려면 프로젝트 루트의 `start.cmd`를 더블클릭하거나 IntelliJ 터미널에서 실행합니다.
+
+```powershell
+.\start.cmd
+```
+
+Docker Desktop, DB, 백엔드, 프론트를 차례로 켜고 브라우저를 엽니다. 이미 켜진 것은 건너뛰므로, 백엔드를 IntelliJ에서 디버그로 먼저 켜 두고 실행해도 됩니다. `Ctrl+C`로 끄면 백엔드와 프론트가 꺼지고 DB 컨테이너는 남습니다. Windows가 아니면 `node start.mjs`로 실행합니다.
+
+하나씩 켤 때의 순서:
+
 ```text
 1. Git clone
       ↓

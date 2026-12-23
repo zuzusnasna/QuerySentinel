@@ -1,3 +1,5 @@
 # 컨테이너 안에서 실행되는 스크립트는 Windows에서도 LF를 유지해야 한다
 *.sh text eol=lf
 sample-app/*.sql text eol=lf
+# cmd.exe가 실행하는 파일은 CRLF여야 한다
+*.cmd text eol=crlf
