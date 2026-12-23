@@ -5,7 +5,7 @@
 기존 도구는 "쿼리가 느려졌다"까지만 알려줍니다. QuerySentinel은 아래까지 알려주는 것을 목표로 합니다.
 
 - **왜** 느려졌는지 (실행 계획 전후 비교)
-- **무엇으로** 고칠지 (실행 가능한 DDL/쿼리 수정안. 지금은 `EXPLAIN` 기반 규칙이 만들고, 로컬 LLM은 아직 연결하지 않음)
+- **무엇으로** 고칠지 (실행 가능한 DDL/쿼리 수정안. `EXPLAIN` 기반 규칙이 만들고, 켜 두면 규칙이 못 고친 쿼리는 로컬 LLM에 물음)
 - 고치면 **실제로 얼마나** 빨라지는지 (샌드박스 DB에 적용해 재측정한 실측값)
 
 > 의도와 범위의 상세 내용은 [docs/intent/query-regression-platform.md](docs/intent/query-regression-platform.md)를 봅니다.
@@ -75,6 +75,26 @@
 
 로그는 운영 DB 관리자가 `SET GLOBAL slow_query_log = 1`로 켜고 `SHOW VARIABLES LIKE 'slow_query_log_file'`의 파일에서 받습니다. 얼마나 느린 쿼리부터 남길지는 `long_query_time`(초)으로 정합니다.
 
+## 로컬 LLM에 묻기 (선택)
+
+규칙이 수정안을 찾지 못했거나 캐싱만 권할 때, 로컬 Ollama에 한 번 더 묻습니다. 기본은 꺼져 있습니다. 모델을 받고 `.env`에 `QS_LLM_ENABLED=true`를 넣은 뒤 백엔드를 다시 켜면 됩니다.
+
+```powershell
+ollama pull qwen2.5-coder:7b
+```
+
+- **수정안 만들기**를 누르면 규칙의 결과를 먼저 보여주고, LLM의 답은 뒤에서 기다립니다. CPU에서는 몇 분 걸릴 수 있고 한 번에 하나씩 묻습니다.
+- 답은 규칙의 수정안과 똑같이 `SuggestionGuard`를 거치고, 통과하면 바로 샌드박스에서 전후를 잽니다. 개선을 확인하지 못한 답은 권하지 않습니다.
+- 쿼리(파라미터 값 포함), 테이블·컬럼·인덱스 이름, 행 수, 실행 계획을 보냅니다. 조회한 데이터는 보내지 않습니다. 주소가 이 PC나 사설망이 아니거나 Ollama 클라우드 모델이면 보내기 전에 멈춥니다.
+- 추론하는 동안 CPU를 많이 씁니다. 감시 대상 DB와 같은 PC에서 돌리면 그동안 잰 시간이 길게 나올 수 있습니다.
+
+| 환경변수 | 기본값 | |
+|---|---|---|
+| `QS_LLM_ENABLED` | `false` | 켜기 |
+| `QS_LLM_URL` | `http://localhost:11434` | Ollama 주소. `--profile app`에서는 `http://ollama:11434` |
+| `QS_LLM_MODEL` | `qwen2.5-coder:7b` | 모델 |
+| `QS_LLM_TIMEOUT_SECONDS` | `600` | 답을 기다리는 시간 |
+
 ## 수정안을 적용한 뒤
 
 도구는 수정안을 대상 DB에 적용하지 않습니다. 직접 적용한 뒤 적용했다고 표시하면 대상 DB에서 다시 재서, 수정안을 만들 때의 값과 비교한 실제 효과를 남깁니다. 인덱스가 대상 DB에 없으면 기록하지 않습니다. 쿼리 재작성은 바꾼 SQL을 재며, 감시 중인 쿼리는 그대로이므로 바꾼 SQL을 새로 등록합니다.
@@ -98,7 +118,7 @@
 - Frontend: React 19, Vite
 - Database: MySQL 8.4 (도구 DB와 샌드박스 DB를 분리)
 - ORM: Spring Data JPA / Hibernate, 스키마 관리: Flyway
-- Local LLM: Ollama (백엔드에는 아직 연결하지 않음. 평가와 학습 데이터는 `ml/`)
+- Local LLM: Ollama (선택, 기본은 꺼짐. 평가와 학습 데이터는 `ml/`)
 - Container: Docker Compose
 
 ## Project Structure
@@ -201,10 +221,14 @@ docker compose -f docker/docker-compose.yml up -d
 
 > 샌드박스 볼륨은 처음 만들 때만 초기화됩니다. `sandbox-init`이나 `sample-app/schema.sql`이 바뀌기 전에 만든 볼륨에는 새 계정·데이터·인덱스가 없습니다. 위의 `down -v`로 볼륨을 지우고 다시 만드세요.
 
-로컬 LLM(Ollama)까지 함께 띄울 때는 `--profile llm`을 붙입니다.
+로컬 LLM(Ollama)까지 함께 띄울 때는 `--profile llm`을 붙이고 모델을 받습니다. PC에 Ollama를 이미 설치했다면 필요 없습니다.
 
 ```powershell
 docker compose -f docker/docker-compose.yml --profile llm up -d
+```
+
+```powershell
+docker exec querysentinel-ollama ollama pull qwen2.5-coder:7b
 ```
 
 상태 확인:
@@ -450,4 +474,4 @@ docker exec -it querysentinel-sandbox-mysql mysql -uqs_target -p sample
 
 ## 아직 정하지 않은 것
 
-- 로컬 LLM 모델 선택과 실행 방식 (Ollama는 임시 선택), 규칙 엔진과 LLM을 함께 쓰는 방식
+- 로컬 LLM 모델 선택 (`qwen2.5-coder:7b`는 임시 선택)

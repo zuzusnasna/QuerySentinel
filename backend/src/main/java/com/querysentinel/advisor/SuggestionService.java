@@ -24,6 +24,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class SuggestionService {
@@ -42,11 +43,15 @@ public class SuggestionService {
 
 	private final TeamDatabases databases;
 
+	private final LlmAdvisor llm;
+
+	private final TransactionTemplate transactions;
+
 	private final int timeoutSeconds;
 
 	SuggestionService(QueryService queries, MeasurementRepository measurements, SuggestionRepository suggestions,
 			SchemaReader schemaReader, RuleAdvisor advisor, SuggestionGuard guard, TeamDatabases databases,
-			QsProperties properties) {
+			LlmAdvisor llm, TransactionTemplate transactions, QsProperties properties) {
 		this.queries = queries;
 		this.measurements = measurements;
 		this.suggestions = suggestions;
@@ -54,32 +59,43 @@ public class SuggestionService {
 		this.advisor = advisor;
 		this.guard = guard;
 		this.databases = databases;
+		this.llm = llm;
+		this.transactions = transactions;
 		this.timeoutSeconds = properties.measure().timeoutSeconds();
 	}
 
-	/** 지금 상태로 다시 분석한다. 이미 있던 같은 수정안은 검증 결과와 함께 남기고, 더는 나오지 않는 것은 내린다. */
-	@Transactional
-	public List<Suggestion> generate(long teamId, long queryId) {
+	private record Analysis(String sql, Measurement baseline, Measurement current, Map<String, TableInfo> schema) {
+	}
+
+	private Analysis analyze(long teamId, long queryId) {
 		MonitoredQuery query = queries.get(teamId, queryId);
 		List<Measurement> baselines = measurements.findLatest(Kind.BASELINE, List.of(queryId));
 		Measurement current = Stream
 			.concat(measurements.findLatest(Kind.CURRENT, List.of(queryId)).stream(), slowest(baselines).stream())
 			.max(Comparator.comparing(Measurement::getMeasuredAt))
+			.orElseThrow(() -> ApiException.conflict("측정 결과가 없습니다. 먼저 기준을 측정하세요."));
+		String sql = query.sql(current.getVariant());
+		Measurement baseline = baselines.stream()
+			.filter(each -> each.getVariant() == current.getVariant())
+			.findFirst()
 			.orElse(null);
-		if (current == null) {
-			throw ApiException.conflict("측정 결과가 없습니다. 먼저 기준을 측정하세요.");
-		}
+		return new Analysis(sql, baseline, current, readSchema(databases.of(teamId), sql));
+	}
 
-		int variant = current.getVariant();
-		String sql = query.sql(variant);
-		Measurement baseline = baselines.stream().filter(each -> each.getVariant() == variant).findFirst().orElse(null);
-
-		TeamDatabase database = databases.of(teamId);
-		List<Draft> drafts = advisor.advise(new AdvisorInput(sql, readSchema(database, sql), baseline, current,
-				matchingRows(database, sql)));
+	/** 지금 상태로 다시 분석한다. 이미 있던 같은 수정안은 검증 결과와 함께 남기고, 더는 나오지 않는 것은 내린다. */
+	@Transactional
+	public List<Suggestion> generate(long teamId, long queryId) {
+		Analysis analysis = analyze(teamId, queryId);
+		String sql = analysis.sql();
+		Measurement current = analysis.current();
+		List<Draft> drafts = advisor.advise(new AdvisorInput(sql, analysis.schema(), analysis.baseline(), current,
+				matchingRows(databases.of(teamId), sql)));
+		// LLM에 다시 물을 때는 새 답이 올 때까지 이전 답을 남긴다
+		boolean asksLlm = llm.isEnabled() && drafts.stream().allMatch(draft -> draft.type() == Suggestion.Type.CACHE);
 		List<Suggestion> previous = suggestions.findByQueryIdAndSupersededFalseOrderById(queryId);
 		previous.stream()
 			.filter(suggestion -> drafts.stream().noneMatch(suggestion::isSameFix))
+			.filter(suggestion -> !(asksLlm && suggestion.isFromLlm()))
 			.forEach(Suggestion::supersede);
 
 		List<Suggestion> result = new ArrayList<>();
@@ -89,10 +105,41 @@ public class SuggestionService {
 				kept.refresh(draft, current);
 			}
 			result.add(suggestions.save(kept != null ? kept
-					: new Suggestion(queryId, variant, draft, current,
+					: new Suggestion(queryId, current.getVariant(), draft, current,
 							guard.check(sql, draft.ddl(), draft.rewrittenSql()))));
 		}
 		return result;
+	}
+
+	/** 로컬 LLM에 수정안 하나를 묻는다. 몇 분 걸릴 수 있어, 답을 기다리는 동안에는 트랜잭션을 열지 않는다. */
+	public LlmFix askLlm(long teamId, long queryId) {
+		Analysis analysis = analyze(teamId, queryId);
+		LlmAdvisor.Answer answer = llm.ask(analysis.sql(), analysis.schema(), analysis.current().getPlan());
+		return transactions.execute(status -> saveAnswer(queryId, analysis, answer));
+	}
+
+	/** @param suggestion 쓸 만한 답이 없으면 null이고, 그 이유가 message에 있다 */
+	public record LlmFix(Suggestion suggestion, String message) {
+	}
+
+	private LlmFix saveAnswer(long queryId, Analysis analysis, LlmAdvisor.Answer answer) {
+		List<Suggestion> previous = suggestions.findByQueryIdAndSupersededFalseOrderById(queryId);
+		if (previous.stream().anyMatch(each -> !each.isFromLlm() && each.getType() != Suggestion.Type.CACHE)) {
+			return new LlmFix(null, "답을 기다리는 동안 규칙이 수정안을 찾아 LLM의 답은 쓰지 않았습니다.");
+		}
+		Draft draft = answer.draft();
+		Suggestion kept = draft == null ? null
+				: previous.stream().filter(each -> each.isSameFix(draft)).findFirst().orElse(null);
+		previous.stream().filter(each -> each.isFromLlm() && each != kept).forEach(Suggestion::supersede);
+		if (draft == null) {
+			return new LlmFix(null, answer.message());
+		}
+		if (kept != null) {
+			kept.refresh(draft, analysis.current());
+			return new LlmFix(kept, null);
+		}
+		return new LlmFix(suggestions.save(new Suggestion(queryId, analysis.current().getVariant(), draft, analysis.current(),
+				guard.check(analysis.sql(), draft.ddl(), draft.rewrittenSql()))), null);
 	}
 
 	public Suggestion get(long teamId, long id) {

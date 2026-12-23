@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
@@ -132,9 +132,24 @@ function Plans({ data }) {
   )
 }
 
+/** 로컬 LLM에 물은 상태. 답이 오면 수정안 목록을 다시 읽는다. */
+function useLlm(id) {
+  const queryClient = useQueryClient()
+  const [refetchInterval] = useState(() => pollWhile(isInProgress))
+  const llm = useQuery({ queryKey: ['llm', id], queryFn: () => api.llm(id), refetchInterval })
+  const asking = isInProgress(llm.data)
+  useEffect(() => {
+    if (!asking) return undefined
+    return () => queryClient.invalidateQueries({ queryKey: ['suggestions', id] })
+  }, [queryClient, id, asking])
+  return llm
+}
+
 function Suggestions({ id, suggestions }) {
   const canEdit = useCanEdit()
   const generate = useAction(() => api.generateSuggestions(id))
+  const llm = useLlm(id)
+  const asking = isInProgress(llm.data)
   return (
     <section id="fixes">
       <div className="row">
@@ -143,9 +158,15 @@ function Suggestions({ id, suggestions }) {
           {generate.isPending ? '분석 중' : suggestions.data?.length ? '다시 분석' : '수정안 만들기'}
         </button>}
       </div>
-      <ErrorMessage error={generate.error ?? suggestions.error} />
+      <ErrorMessage error={generate.error ?? suggestions.error ?? llm.error} />
+      <div role="status">
+        {asking && <p className="muted">규칙으로 고칠 방법을 찾지 못해 로컬 LLM에 묻고 있습니다. 몇 분 걸릴 수 있고, 답이 오면 샌드박스에서 바로 검증합니다.</p>}
+        {llm.data?.status === 'NO_FIX' && <p className="muted">{llm.data.message}</p>}
+        {llm.data?.status === 'FAILED' && <p className="notice fail">로컬 LLM에서 수정안을 받지 못했습니다: {llm.data.message}</p>}
+      </div>
+      {asking && <div className="progress" />}
       {suggestions.isPending && <Loading />}
-      {suggestions.data?.length === 0 && (
+      {suggestions.data?.length === 0 && !asking && (
         <p className="empty">
           {generate.isSuccess
             ? '지금 실행 계획에서는 규칙으로 고칠 수 있는 문제를 찾지 못했습니다.'

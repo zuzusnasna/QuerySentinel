@@ -40,7 +40,7 @@ class CheckServiceTests {
 	private final CheckResultRepository checks = mock();
 
 	private final QsProperties properties = new QsProperties(null, null, null,
-			null, new QsProperties.Judge(1.5, 3.0, 5, 100), null, null, null);
+			null, new QsProperties.Judge(1.5, 3.0, 5, 100), null, null, null, null);
 
 	private final TeamTurns turns = mock();
 

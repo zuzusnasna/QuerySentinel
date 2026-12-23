@@ -4,7 +4,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("querysentinel")
 public record QsProperties(String password, Target target, Sandbox sandbox, Measure measure, Judge judge, Growth growth,
-		Schedule schedule, Sso sso) {
+		Schedule schedule, Sso sso, Llm llm) {
+
+	/** 규칙이 고치지 못한 쿼리를 물어볼 Ollama. enabled가 거짓이면 연결하지 않는다. */
+	public record Llm(boolean enabled, String url, String model, int timeoutSeconds) {
+	}
 
 	/**
 	 * OpenID Connect 로그인. issuer가 비어 있으면 쓰지 않는다.

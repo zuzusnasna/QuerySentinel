@@ -23,6 +23,10 @@ services:
       QS_SSO_CLIENT_SECRET: ${QS_SSO_CLIENT_SECRET:-}
       QS_SSO_NAME: ${QS_SSO_NAME:-회사 계정}
       QS_SSO_DEFAULT_ROLE: ${QS_SSO_DEFAULT_ROLE:-}
+      QS_LLM_ENABLED: ${QS_LLM_ENABLED:-false}
+      QS_LLM_URL: ${QS_LLM_URL:-http://ollama:11434}
+      QS_LLM_MODEL: ${QS_LLM_MODEL:-qwen2.5-coder:7b}
+      QS_LLM_TIMEOUT_SECONDS: ${QS_LLM_TIMEOUT_SECONDS:-600}
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/querysentinel?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
       QS_TARGET_URL: ${QS_TARGET_URL:-jdbc:mysql://sandbox-mysql:3306/sample?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
@@ -91,7 +95,7 @@ services:
       start_period: 30s
 
   # 로컬 LLM 실행 서버(Ollama). 기업의 쿼리·스키마를 외부로 보내지 않기 위해 로컬에서 돌린다.
-  # 기본으로는 뜨지 않고 `--profile llm`을 붙였을 때만 실행된다. 모델 선택은 아직 미정.
+  # 기본으로는 뜨지 않고 `--profile llm`을 붙였을 때만 실행된다. 모델은 따로 받아야 한다.
   ollama:
     image: ollama/ollama:latest
     container_name: querysentinel-ollama

@@ -15,7 +15,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 class RegressionJudgeTests {
 
 	private final RegressionJudge judge = new RegressionJudge(
-			new QsProperties(null, null, null, null, new QsProperties.Judge(1.5, 3.0, 5, 100), null, null, null));
+			new QsProperties(null, null, null, null, new QsProperties.Judge(1.5, 3.0, 5, 100), null, null, null, null));
 
 	@ParameterizedTest
 	@CsvSource({ "10, 14.9, OK", "10, 15, WARN", "10, 29.9, WARN", "10, 30, FAIL", "10, 1, OK", "4.9, 100, OK",

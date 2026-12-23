@@ -133,6 +133,33 @@ describe('쿼리 상세', () => {
     expect(screen.queryByRole('button', { name: '샌드박스에서 검증' })).toBeNull()
   })
 
+  it('로컬 LLM의 답이 오면 수정안을 보여주고, 실측 전에는 권하지 않는다', async () => {
+    let answered = false
+    const fromLlm = suggestion({ ruleCode: 'LLM', type: 'REWRITE', ddl: null, rewrittenSql: 'SELECT 1 FROM orders', rationale: 'LLM의 설명' })
+    renderApp('/queries/2', {
+      ...detail,
+      'GET /queries/2/suggestions': () => (answered ? [fromLlm] : []),
+      'GET /queries/2/llm': () => {
+        if (answered) return { status: 'DONE', message: null }
+        answered = true
+        return { status: 'RUNNING', message: null }
+      },
+    })
+    expect(await screen.findByText(/로컬 LLM에 묻고 있습니다/)).toBeTruthy()
+    expect(await screen.findByText('LLM의 설명', {}, { timeout: 3000 })).toBeTruthy()
+    expect(screen.getAllByText('LLM의 설명')).toHaveLength(1)
+    expect(screen.getByText(/개선을 확인하지 못했으니 적용하지 마세요/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '적용했음, 효과 재기' })).toBeNull()
+  })
+
+  it('로컬 LLM이 답하지 못한 이유를 보여준다', async () => {
+    renderApp('/queries/2', {
+      ...detail, 'GET /queries/2/suggestions': [],
+      'GET /queries/2/llm': { status: 'FAILED', message: 'Ollama에 연결하지 못했습니다.' },
+    })
+    expect(await screen.findByText(/수정안을 받지 못했습니다: Ollama에 연결하지 못했습니다/)).toBeTruthy()
+  })
+
   it('추이에서 실행하지 못한 점검은 선에서 빼고 표에 남긴다', async () => {
     renderApp('/queries/2', { ...detail, 'GET /queries/2/suggestions': [] })
     expect(await screen.findByRole('img', { name: '최근 2회 점검의 실행 시간' })).toBeTruthy()

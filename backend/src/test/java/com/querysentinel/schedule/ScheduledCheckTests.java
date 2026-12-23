@@ -64,7 +64,7 @@ class ScheduledCheckTests {
 
 	private final ScheduledCheck scheduled = new ScheduledCheck(teams, databases, queries, checkService,
 			state, alertState, alerts, mutes,
-			new QsProperties(null, null, null, new QsProperties.Measure(1, 1, 2), null, null, null, null));
+			new QsProperties(null, null, null, new QsProperties.Measure(1, 1, 2), null, null, null, null, null));
 
 	@BeforeEach
 	void oneQuery() {
@@ -267,7 +267,7 @@ class ScheduledCheckTests {
 		TeamService teams = mock();
 		when(teams.alertWebhook(1)).thenReturn(url);
 		return new AlertSender(teams, new QsProperties(null, null, null, null, null, null,
-				new QsProperties.Schedule("-", null, "https://qs.example.com", 90, 365), null));
+				new QsProperties.Schedule("-", null, "https://qs.example.com", 90, 365), null, null));
 	}
 
 	private void results(Status before, Status after) {

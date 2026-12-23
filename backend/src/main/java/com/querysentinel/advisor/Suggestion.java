@@ -128,6 +128,10 @@ public class Suggestion {
 				&& Objects.equals(cacheGuide, draft.cacheGuide());
 	}
 
+	boolean isFromLlm() {
+		return LlmAdvisor.RULE_CODE.equals(ruleCode);
+	}
+
 	void supersede() {
 		this.superseded = true;
 	}

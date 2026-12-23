@@ -53,6 +53,7 @@ final class MySqlContainers {
 		String sandboxUrl = "jdbc:mysql://" + SANDBOX.getHost() + ":" + SANDBOX.getMappedPort(3306);
 		registry.add("querysentinel.password", () -> PASSWORD);
 		registry.add("querysentinel.secret-key", () -> "test-secret-key-of-at-least-32-characters");
+		registry.add("querysentinel.llm.enabled", () -> false);
 		registry.add("spring.datasource.url", TOOL::getJdbcUrl);
 		registry.add("spring.datasource.username", TOOL::getUsername);
 		registry.add("spring.datasource.password", TOOL::getPassword);

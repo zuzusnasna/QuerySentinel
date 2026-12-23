@@ -83,6 +83,7 @@ export const api = {
   history: (id) => request('GET', `/queries/${id}/history`),
   suggestions: (id) => request('GET', `/queries/${id}/suggestions`),
   generateSuggestions: (id) => request('POST', `/queries/${id}/suggestions`),
+  llm: (id) => request('GET', `/queries/${id}/llm`),
   diagnoses: () => request('GET', '/diagnoses'),
   diagnosis: (id) => request('GET', `/diagnoses/${id}`),
   diagnoseDatabase: () => request('POST', '/diagnoses/database'),

@@ -1,0 +1,123 @@
+{
+ "format": {
+  "type": "object",
+  "properties": {
+   "type": {
+    "type": "string",
+    "enum": [
+     "INDEX",
+     "REWRITE",
+     "CACHE"
+    ]
+   },
+   "statement": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "rationale": {
+    "type": "string"
+   },
+   "expected_improvement": {
+    "type": "string"
+   },
+   "evidence": {
+    "type": "string"
+   }
+  },
+  "required": [
+   "type",
+   "statement",
+   "rationale",
+   "expected_improvement",
+   "evidence"
+  ]
+ },
+ "messages": [
+  {
+   "role": "system",
+   "content": "You are a MySQL 8.4 performance tuning assistant.\nGiven a table schema, existing indexes, row counts, a slow query and its EXPLAIN output, propose ONE fix.\nRules:\n- type is INDEX (add an index), REWRITE (rewrite the query) or CACHE (only when no index or rewrite can help, e.g. an aggregate over low-selectivity rows).\n- For INDEX, statement must be a single CREATE INDEX or ALTER TABLE ... ADD INDEX statement. Never duplicate an existing index.\n- For REWRITE, statement must be a single equivalent SELECT.\n- If an existing index covers the filtered column but is not used because a function wraps the column or the types mismatch (implicit cast), the fix is REWRITE, not a new index.\n- If the filtered column already has an index and the query still reads a large share of the table, do NOT add another index; use CACHE.\n- Diagnosis hints, when present, are rule-derived possible causes. Verify them against the EXPLAIN output before using them.\n- For CACHE, statement must be null.\n- evidence must quote the specific EXPLAIN fields (type, key, rows, Extra) that justify the fix.\n- Write rationale and expected_improvement in Korean.\n- Keep rationale, expected_improvement and evidence each to ONE short sentence (under 150 characters). Never output DROP, DELETE, UPDATE, INSERT, TRUNCATE or GRANT."
+  },
+  {
+   "role": "user",
+   "content": "## Schema\nCREATE TABLE sessions (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  member_id BIGINT NOT NULL,\n  started_at DATETIME NOT NULL\n);\n\n## Existing indexes (column lists)\n[[\"id\"]]\n\n## Row counts\nsessions=400000\n\n## Slow query\nSELECT id, started_at FROM sessions WHERE member_id = 9\n\n## EXPLAIN\nid | select_type | table    | type | possible_keys | key  | rows   | filtered | Extra\n1  | SIMPLE      | sessions | ALL  | NULL          | NULL | 398000 | 10.00    | Using where\n\n## Diagnosis hints\n- sessions: full table scan and no candidate index.\n"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_sessions_member ON sessions (member_id)\", \"rationale\": \"member_id로 조회하는데 사용할 인덱스가 없어 전체 테이블을 스캔합니다.\", \"expected_improvement\": \"rows가 약 39.8만에서 수십 건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=398000\"}"
+  },
+  {
+   "role": "user",
+   "content": "## Schema\nCREATE TABLE bookings (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  guest_id BIGINT NOT NULL,\n  price INT NOT NULL,\n  checkin_at DATETIME NOT NULL,\n  KEY idx_bookings_checkin_guest (checkin_at, guest_id)\n);\n\n## Existing indexes (column lists)\n[[\"id\"], [\"checkin_at\", \"guest_id\"]]\n\n## Row counts\nbookings=600000\n\n## Slow query\nSELECT id, price FROM bookings WHERE guest_id = 31 AND checkin_at >= '2026-02-01'\n\n## EXPLAIN\nid | select_type | table    | type  | possible_keys             | key                       | rows   | filtered | Extra\n1  | SIMPLE      | bookings | range | idx_bookings_checkin_guest | idx_bookings_checkin_guest | 450000 | 10.00    | Using index condition\n\n## Diagnosis hints\n- Index idx_bookings_checkin_guest reads about 75% of bookings because its leading column is a range condition while an equality-condition column comes after it. Put the equality columns before the range column in a new composite index.\n"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_bookings_guest_checkin ON bookings (guest_id, checkin_at)\", \"rationale\": \"등치 조건인 guest_id를 앞에, 범위 조건인 checkin_at을 뒤에 둔 인덱스가 필요합니다. 기존 인덱스는 순서가 반대라 범위 스캔 범위가 큽니다.\", \"expected_improvement\": \"조회 행이 45만 건에서 해당 guest의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=range, key=idx_bookings_checkin_guest, rows=450000\"}"
+  },
+  {
+   "role": "user",
+   "content": "## Schema\nCREATE TABLE reservations (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  hotel_id BIGINT NOT NULL,\n  nights INT NOT NULL,\n  note VARCHAR(500) NULL,\n  KEY idx_res_hotel (hotel_id)\n);\n\n## Existing indexes (column lists)\n[[\"id\"], [\"hotel_id\"]]\n\n## Row counts\nreservations=1500000\n\n## Slow query\nSELECT SUM(nights) FROM reservations WHERE hotel_id = 3\n\n## EXPLAIN\nid | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | reservations | ref | idx_res_hotel | idx_res_hotel | 80000 | 100.00 | NULL\n\n## Diagnosis hints\n- Index idx_res_hotel is used but every matching row is still fetched from the table (Extra lacks 'Using index'). A composite index that also includes the aggregated column makes it index-only.\n"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_res_hotel_nights ON reservations (hotel_id, nights)\", \"rationale\": \"인덱스는 쓰지만 합계를 구하려고 8만 건의 행을 테이블에서 다시 읽습니다. nights까지 포함한 복합 인덱스면 인덱스만으로 계산됩니다.\", \"expected_improvement\": \"테이블 접근이 사라져 Extra가 Using index로 바뀔 것으로 예상됩니다.\", \"evidence\": \"type=ref, key=idx_res_hotel, rows=80000, Extra=NULL (커버링 아님)\"}"
+  },
+  {
+   "role": "user",
+   "content": "## Schema\nCREATE TABLE payments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  member_id BIGINT NOT NULL,\n  amount INT NOT NULL,\n  paid_at DATETIME NOT NULL,\n  KEY idx_payments_paid_at (paid_at)\n);\n\n## Existing indexes (column lists)\n[[\"id\"], [\"paid_at\"]]\n\n## Row counts\npayments=900000\n\n## Slow query\nSELECT id, amount FROM payments WHERE YEAR(paid_at) = 2026\n\n## EXPLAIN\nid | select_type | table    | type | possible_keys | key  | rows   | filtered | Extra\n1  | SIMPLE      | payments | ALL  | NULL          | NULL | 895000 | 100.00   | Using where\n\n## Diagnosis hints\n- A function wraps a column in WHERE, so an index on that column cannot be used. Rewrite the condition as a range on the bare column.\n- payments: full table scan and no candidate index.\n"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, amount FROM payments WHERE paid_at >= '2026-01-01' AND paid_at < '2027-01-01'\", \"rationale\": \"paid_at에 이미 인덱스가 있지만 YEAR()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 paid_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"possible_keys=NULL, type=ALL, rows=895000 (idx_payments_paid_at가 있는데도 사용되지 않음)\"}"
+  },
+  {
+   "role": "user",
+   "content": "## Schema\nCREATE TABLE posts (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  forum_id BIGINT NOT NULL,\n  title VARCHAR(100) NOT NULL,\n  likes INT NOT NULL,\n  KEY idx_posts_forum (forum_id)\n);\n\n## Existing indexes (column lists)\n[[\"id\"], [\"forum_id\"]]\n\n## Row counts\nposts=800000\n\n## Slow query\nSELECT id, title FROM posts WHERE forum_id = 4 ORDER BY likes DESC LIMIT 10\n\n## EXPLAIN\nid | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | posts | ref | idx_posts_forum | idx_posts_forum | 52000 | 100.00 | Using filesort\n\n## Diagnosis hints\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_posts_forum_likes ON posts (forum_id, likes)\", \"rationale\": \"forum_id로 거른 뒤 likes로 정렬하므로 (forum_id, likes) 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"5.2만 건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, rows=52000, Extra=Using filesort\"}"
+  },
+  {
+   "role": "user",
+   "content": "## Schema\nCREATE TABLE contacts (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  full_name VARCHAR(60) NOT NULL,\n  phone VARCHAR(20) NOT NULL,\n  KEY idx_contacts_name (full_name)\n);\n\n## Existing indexes (column lists)\n[[\"id\"], [\"full_name\"]]\n\n## Row counts\ncontacts=1200000\n\n## Slow query\nSELECT id, phone FROM contacts WHERE full_name LIKE '%park'\n\n## EXPLAIN\nid | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | contacts | index | NULL | idx_contacts_name | 1190000 | 11.11 | Using where; Using index\n\n## Diagnosis hints\n- LIKE with a leading % cannot use a B-tree index, and any prefix rewrite changes the result. No index or rewrite fixes it; recommend caching.\n"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"앞쪽 와일드카드(%park)는 B-tree 인덱스로 찾을 수 없고, 접두 검색으로 바꾸면 결과 의미가 달라집니다. 인덱스나 재작성으로 해결되지 않아 결과 캐싱을 권합니다.\", \"expected_improvement\": \"DB 조회를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=index, possible_keys=NULL, rows=1190000\"}"
+  },
+  {
+   "role": "user",
+   "content": "## Schema\nCREATE TABLE members (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  card_no VARCHAR(20) NOT NULL,\n  name VARCHAR(50) NOT NULL,\n  KEY idx_members_card (card_no)\n);\n\n## Existing indexes (column lists)\n[[\"id\"], [\"card_no\"]]\n\n## Row counts\nmembers=700000\n\n## Slow query\nSELECT id, name FROM members WHERE card_no = 4111222233334444\n\n## EXPLAIN\nid | select_type | table   | type | possible_keys   | key  | rows   | filtered | Extra\n1  | SIMPLE      | members | ALL  | idx_members_card | NULL | 700000 | 10.00    | Using where\n\n## Diagnosis hints\n- Column card_no is a string type but is compared with the number 4111222233334444 (implicit cast). Quote the literal; do not add an index.\n- members: candidate index idx_members_card exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name FROM members WHERE card_no = '4111222233334444'\", \"rationale\": \"VARCHAR 컬럼을 숫자와 비교해 암묵적 형변환이 일어나 인덱스를 쓰지 못합니다. 이미 인덱스가 있으므로 새로 만들지 않고 문자열 리터럴로 바꿉니다.\", \"expected_improvement\": \"idx_members_card를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"possible_keys=idx_members_card 이지만 key=NULL, type=ALL, rows=700000\"}"
+  },
+  {
+   "role": "user",
+   "content": "## Schema\nCREATE TABLE coupons (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  code VARCHAR(20) NOT NULL\n);\nCREATE TABLE redemptions (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  coupon_id BIGINT NOT NULL,\n  used_at DATETIME NOT NULL\n);\n\n## Existing indexes (column lists)\n[[\"coupons.id\"], [\"redemptions.id\"]]\n\n## Row counts\ncoupons=200000, redemptions=900000\n\n## Slow query\nSELECT id, code FROM coupons WHERE id NOT IN (SELECT coupon_id FROM redemptions)\n\n## EXPLAIN\nid | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | PRIMARY | coupons | ALL | NULL | NULL | 199000 | 100.00 | Using where\n2 | DEPENDENT SUBQUERY | redemptions | ALL | NULL | NULL | 895000 | 10.00 | Using where\n\n## Diagnosis hints\n- coupons: full table scan and no candidate index.\n- redemptions: full table scan and no candidate index.\n- The subquery on redemptions runs once per outer row with a full scan. Add an index on its correlation column (the column joined to the outer table); a NOT IN subquery can alternatively be rewritten as NOT EXISTS / LEFT JOIN.\n"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"type\": \"REWRITE\", \"statement\": \"SELECT c.id, c.code FROM coupons c WHERE NOT EXISTS (SELECT 1 FROM redemptions r WHERE r.coupon_id = c.id)\", \"rationale\": \"NOT IN 서브쿼리가 행마다 전체 스캔하는 의존 서브쿼리로 실행됩니다. NOT EXISTS로 바꾸면 옵티마이저가 안티 조인으로 처리할 수 있습니다.\", \"expected_improvement\": \"중첩 전체 스캔이 줄어듭니다. redemptions(coupon_id) 인덱스가 있으면 더 좋아집니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ALL, rows=895000\"}"
+  },
+  {
+   "role": "user",
+   "content": "## Schema\nCREATE TABLE comments (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  body VARCHAR(500) NOT NULL,\n  created_at DATETIME NOT NULL\n);\n\n## Existing indexes (column lists)\n[[\"id\"]]\n\n## Row counts\ncomments=3000000\n\n## Slow query\nSELECT id, body FROM comments ORDER BY id DESC LIMIT 20 OFFSET 500000\n\n## EXPLAIN\nid | select_type | table | type | possible_keys | key | rows | filtered | Extra\n1 | SIMPLE | comments | index | NULL | PRIMARY | 500020 | 100.00 | Backward index scan\n\n## Diagnosis hints\n- A large OFFSET reads and discards all skipped rows even with an index. Use keyset pagination (WHERE id < last_seen_id) instead of a new index.\n"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, body FROM comments WHERE id < 2500000 ORDER BY id DESC LIMIT 20\", \"rationale\": \"기본키 인덱스가 이미 있어 새 인덱스는 필요 없습니다. OFFSET이 크면 건너뛸 50만 행을 모두 읽으므로 직전 페이지의 마지막 id를 기준으로 하는 방식으로 바꿉니다.\", \"expected_improvement\": \"읽는 행이 50만 건에서 20건 수준으로 줄 것으로 예상됩니다. (2500000은 직전 페이지 마지막 id 예시값)\", \"evidence\": \"key=PRIMARY, rows=500020, OFFSET 500000\"}"
+  },
+  {
+   "role": "user",
+   "content": "## Schema\nCREATE TABLE logs (\n  id BIGINT PRIMARY KEY AUTO_INCREMENT,\n  level VARCHAR(10) NOT NULL,\n  created_at DATETIME NOT NULL,\n  KEY idx_logs_level (level)\n);\n\n## Existing indexes (column lists)\n[[\"id\"], [\"level\"]]\n\n## Row counts\nlogs=5000000\n\n## Slow query\nSELECT COUNT(*) FROM logs WHERE level = 'INFO'\n\n## EXPLAIN\nid | select_type | table | type | possible_keys | key           | rows    | filtered | Extra\n1  | SIMPLE      | logs  | ref  | idx_logs_level | idx_logs_level | 3000000 | 100.00   | Using index\n\n## Diagnosis hints\n- Index idx_logs_level already reads about 60% of logs. Another index cannot reduce that much; recommend caching.\n"
+  },
+  {
+   "role": "assistant",
+   "content": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"level 인덱스를 이미 쓰고 있고 전체의 절반 이상이 해당 값이라 인덱스를 더 만들어도 줄일 수 있는 행이 거의 없습니다. 집계 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ref, key=idx_logs_level, rows=3000000 (전체 5000000의 60%)\"}"
+  }
+ ]
+}

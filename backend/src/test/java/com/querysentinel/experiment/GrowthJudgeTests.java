@@ -17,7 +17,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 class GrowthJudgeTests {
 
 	private final GrowthJudge judge = new GrowthJudge(
-			new QsProperties(null, null, null, null, null, new QsProperties.Growth(5_000_000, 100, 1000), null, null));
+			new QsProperties(null, null, null, null, null, new QsProperties.Growth(5_000_000, 100, 1000), null, null, null));
 
 	@ParameterizedTest
 	@CsvSource({ "1, 50, OK", "50, 500, WARN", "200, 2000, FAIL", "900, 1100, OK" })

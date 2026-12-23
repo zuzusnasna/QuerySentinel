@@ -8,7 +8,7 @@ import { describeCabinets } from '../cabinet/describe.js'
 import { drawersOf, drawersOfPlan, homeTable, indexOfDdl, toCabinets, withSlot } from '../cabinet/model.js'
 import { useIndexes } from '../cabinet/useCabinets.js'
 import { formatCount, formatMs, formatRatio } from '../format.js'
-import { suggestionTitle } from '../suggestions.js'
+import { isUnproven, suggestionTitle } from '../suggestions.js'
 import CodeBlock from './CodeBlock.jsx'
 import { ErrorMessage } from './Feedback.jsx'
 import StateBadge from './StateBadge.jsx'
@@ -16,7 +16,7 @@ import StateBadge from './StateBadge.jsx'
 /** 왼쪽에 쿼리가 읽는 캐비닛을, 오른쪽에 결론과 먼저 해 볼 수정안을 놓는다. children은 점검 버튼 */
 export default function QueryHero({ name, state, data, suggestions, children }) {
   const { baseline, current, check, missingIndexes } = data
-  const fix = suggestions.find(({ type, guardStatus, superseded }) => type !== 'CACHE' && guardStatus !== 'REJECTED' && !superseded)
+  const fix = suggestions.find((each) => each.type !== 'CACHE' && each.guardStatus !== 'REJECTED' && !each.superseded && !isUnproven(each))
   const { verification } = fix ?? {}
   return (
     <div className="det">

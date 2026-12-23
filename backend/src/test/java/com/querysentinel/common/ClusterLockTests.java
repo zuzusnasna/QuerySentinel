@@ -70,7 +70,7 @@ class ClusterLockTests {
 
 	private static ClusterLock lock() {
 		return new ClusterLock(ToolDatabase.properties(), new QsProperties(null, null, null,
-				new QsProperties.Measure(1, 1, 2), null, null, null, null));
+				new QsProperties.Measure(1, 1, 2), null, null, null, null, null));
 	}
 
 }

@@ -34,8 +34,12 @@ class SuggestionController {
 
 	private final AppliedFixes appliedFixes;
 
+	private final LlmFixService llmFixes;
+
 	SuggestionController(SuggestionService suggestions, VerificationService verificationService,
-			VerificationRepository verifications, MeasurementRepository measurements, AppliedFixes appliedFixes) {
+			VerificationRepository verifications, MeasurementRepository measurements, AppliedFixes appliedFixes,
+			LlmFixService llmFixes) {
+		this.llmFixes = llmFixes;
 		this.appliedFixes = appliedFixes;
 		this.suggestions = suggestions;
 		this.verificationService = verificationService;
@@ -45,7 +49,15 @@ class SuggestionController {
 
 	@PostMapping("/queries/{id}/suggestions")
 	List<SuggestionResponse> generate(@TeamId long teamId, @PathVariable long id) {
-		return suggestions.generate(teamId, id).stream().map(this::toResponse).toList();
+		List<Suggestion> fromRules = suggestions.generate(teamId, id);
+		llmFixes.askIfNeeded(teamId, id, fromRules);
+		return fromRules.stream().map(this::toResponse).toList();
+	}
+
+	/** 규칙이 고치지 못한 쿼리를 로컬 LLM에 물은 상태 */
+	@GetMapping("/queries/{id}/llm")
+	LlmFixService.State llm(@TeamId long teamId, @PathVariable long id) {
+		return llmFixes.state(teamId, id);
 	}
 
 	@GetMapping("/queries/{id}/suggestions")

@@ -12,7 +12,7 @@ import PlanTable from './PlanTable.jsx'
 import ResultTable from './ResultTable.jsx'
 import { Badge } from './StateBadge.jsx'
 import StorageCost from './StorageCost.jsx'
-import { RESULTS, suggestionTitle } from '../suggestions.js'
+import { RESULTS, isUnproven, suggestionTitle } from '../suggestions.js'
 
 export default function SuggestionCard({ suggestion }) {
   const { type, ddl, rewrittenSql, cacheGuide, verification } = suggestion
@@ -29,6 +29,11 @@ export default function SuggestionCard({ suggestion }) {
         {verification && !running && <Badge {...RESULTS[verification.status]} />}
       </header>
       {suggestion.superseded && <p className="muted">적용 기록이 있어 남겨 둔 이전 수정안입니다. 그 뒤 다시 분석했습니다.</p>}
+      {suggestion.ruleCode === 'LLM' && !rejected && (
+        <p className="muted">
+          로컬 LLM이 제안했습니다. {running || !isUnproven(suggestion) ? '설명은 추측이니 실측 결과로 판단하세요.' : '샌드박스에서 개선을 확인하지 못했으니 적용하지 마세요.'}
+        </p>
+      )}
       <p className="prose">{suggestion.rationale}</p>
       {ddl && <CodeBlock label="실행할 DDL" code={`${ddl};`} />}
       {rewrittenSql && <CodeBlock label="바꿀 쿼리" code={`${rewrittenSql};`} />}
@@ -53,7 +58,7 @@ export default function SuggestionCard({ suggestion }) {
       {running && <div className="progress" />}
       <ErrorMessage error={verify.error} />
       {verification && !running && <Verification verification={verification} />}
-      {usable && !running && <AppliedEffect suggestion={suggestion} />}
+      {usable && !running && !isUnproven(suggestion) && <AppliedEffect suggestion={suggestion} />}
     </article>
   )
 }
