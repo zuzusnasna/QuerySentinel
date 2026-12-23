@@ -20,12 +20,12 @@ export default function AppliedEffect({ suggestion }) {
         <>
           <p className="prose muted">
             {rewrite
-              ? '바꿀 쿼리를 대상 DB에서 재서 기록합니다. 인덱스도 있다면 먼저 직접 만드세요.'
-              : '대상 DB에 직접 적용한 뒤 누르세요. 이 도구는 DDL을 실행하지 않고, 적용된 상태를 다시 재서 기록만 합니다.'}
+              ? '바꾼 쿼리를 대상 DB에서 측정해 기록합니다. 함께 제안한 인덱스가 있으면 먼저 만들어 두세요.'
+              : 'DDL을 대상 DB에 직접 적용한 뒤 누르세요. 쿼리를 다시 측정해 적용 전과 비교합니다.'}
           </p>
           <div className="row start">
             <button type="button" onClick={() => measure.mutate()} disabled={measure.isPending}>
-              {measure.isPending ? '대상 DB에서 재는 중' : applied ? '효과 다시 재기' : '적용했음, 효과 재기'}
+              {measure.isPending ? '대상 DB에서 측정 중' : applied ? '효과 다시 측정' : '적용 후 효과 측정'}
             </button>
           </div>
         </>
@@ -70,7 +70,7 @@ function EffectTable({ suggestion: { applied, predictedRows, verification } }) {
           </tbody>
         </table>
       </div>
-      <p className="muted">{formatTime(applied.appliedAt)}에 {applied.appliedBy} 계정으로 쟀습니다. 조회 행의 예상은 수정안을 만들 때 계산한 값, 시간의 예상은 샌드박스에서 잰 변화입니다.{applied.beforeMs == null && ' 이 수정안은 만들 때 적용 전 값을 기록하지 않아 변화를 계산할 수 없습니다.'}</p>
+      <p className="muted">{formatTime(applied.appliedAt)}에 {applied.appliedBy} 계정으로 측정했습니다. 조회 행의 예상은 수정안을 만들 때 계산한 값, 시간의 예상은 샌드박스에서 측정한 변화입니다.{applied.beforeMs == null && ' 이 수정안은 만들 때 적용 전 값을 기록하지 않아 변화를 계산할 수 없습니다.'}</p>
     </>
   )
 }

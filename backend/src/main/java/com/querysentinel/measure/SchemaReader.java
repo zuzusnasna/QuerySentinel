@@ -1,5 +1,6 @@
 package com.querysentinel.measure;
 
+import com.querysentinel.common.Engine;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -14,7 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
-/** information_schema에서 테이블, 컬럼, 인덱스를 읽는다. 뷰나 없는 테이블은 결과에서 빠진다. */
+/** MySQL은 information_schema에서, PostgreSQL은 {@link PostgresSchema}로 테이블, 컬럼, 인덱스를 읽는다. 뷰나 없는 테이블은 결과에서 빠진다. */
 @Component
 public class SchemaReader {
 
@@ -22,6 +23,9 @@ public class SchemaReader {
 			throws SQLException {
 		if (tables.isEmpty()) {
 			return Map.of();
+		}
+		if (Engine.of(connection) == Engine.POSTGRES) {
+			return PostgresSchema.read(connection, schema, tables);
 		}
 		// 테이블마다 나눠 물으면 왕복이 테이블 수의 세 배가 되므로 한 번에 읽는다
 		Map<String, Long> rows = new HashMap<>();
@@ -64,7 +68,7 @@ public class SchemaReader {
 							.stream()
 							.map(index -> new IndexInfo(asked, index.name(), index.unique(), index.columns()))
 							.toList(),
-						generated.getOrDefault(table, Map.of())));
+						generated.getOrDefault(table, Map.of()), true));
 			}
 		}
 		return result;
@@ -104,6 +108,9 @@ public class SchemaReader {
 	}
 
 	public List<String> tableNames(Connection connection, String schema) throws SQLException {
+		if (Engine.of(connection) == Engine.POSTGRES) {
+			return PostgresSchema.tableNames(connection, schema);
+		}
 		String sql = "SELECT TABLE_NAME FROM information_schema.TABLES "
 				+ "WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME";
 		List<String> names = new ArrayList<>();
@@ -120,6 +127,9 @@ public class SchemaReader {
 
 	/** 숨겨 둔(INVISIBLE) 인덱스. 옵티마이저가 쓰지 않으므로 read의 결과에는 없다. 테이블 이름 → 인덱스 이름들 */
 	public Map<String, List<String>> hiddenIndexes(Connection connection, String schema) throws SQLException {
+		if (Engine.of(connection) == Engine.POSTGRES) {
+			return Map.of();
+		}
 		String sql = "SELECT DISTINCT TABLE_NAME, INDEX_NAME FROM information_schema.STATISTICS "
 				+ "WHERE TABLE_SCHEMA = ? AND IS_VISIBLE = 'NO' ORDER BY TABLE_NAME, INDEX_NAME";
 		Map<String, List<String>> hidden = new LinkedHashMap<>();

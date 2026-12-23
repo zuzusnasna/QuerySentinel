@@ -31,7 +31,7 @@ export default function SuggestionCard({ suggestion }) {
       {suggestion.superseded && <p className="muted">적용 기록이 있어 남겨 둔 이전 수정안입니다. 그 뒤 다시 분석했습니다.</p>}
       {suggestion.ruleCode === 'LLM' && !rejected && (
         <p className="muted">
-          로컬 LLM이 제안했습니다. {running || !isUnproven(suggestion) ? '설명은 추측이니 실측 결과로 판단하세요.' : '샌드박스에서 개선을 확인하지 못했으니 적용하지 마세요.'}
+          로컬 LLM이 제안했습니다. {running || !isUnproven(suggestion) ? '설명은 틀릴 수 있으니 측정 결과를 보고 판단하세요.' : '샌드박스에서 개선을 확인하지 못했으니 적용하지 마세요.'}
         </p>
       )}
       <p className="prose">{suggestion.rationale}</p>
@@ -51,7 +51,7 @@ export default function SuggestionCard({ suggestion }) {
             {running ? '샌드박스에서 검증 중' : verification ? '다시 검증' : '샌드박스에서 검증'}
           </button>
           <span className="muted">
-            {running ? '데이터를 복제하고 전후를 재는 중입니다.' : '대상 DB는 바꾸지 않고, 복제한 임시 스키마에서만 적용합니다.'}
+            {running ? '데이터를 복제해 적용 전후를 측정하고 있습니다.' : '대상 DB는 바꾸지 않고, 복제한 임시 스키마에서만 적용합니다.'}
           </span>
         </div>
       )}
@@ -84,8 +84,8 @@ function Verification({ verification }) {
       )}
       {report && (
         <div className="split">
-          <Points title="실측으로 확인한 점" points={report.findings} />
-          <Points title="적용하기 전에" points={report.cautions} />
+          <Points title="측정 결과" points={report.findings} />
+          <Points title="적용 전에 확인할 점" points={report.cautions} />
         </div>
       )}
       {resultEquivalent && <p className="muted">재작성한 쿼리가 원래 쿼리와 같은 행을 돌려주는 것을 확인했습니다. 행 순서는 비교하지 않습니다.</p>}

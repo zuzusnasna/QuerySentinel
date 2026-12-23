@@ -61,7 +61,7 @@ final class OrRule {
 	private static Draft addIndexes(AdvisorInput input, TableInfo table, List<List<String>> missing,
 			List<TableUsage> usages) {
 		String rationale = String.format(
-				"OR로 묶인 조건(%s)은 한쪽이라도 인덱스가 없으면 %s 테이블 전체를 읽습니다. 갈래마다 인덱스를 갖추면 각각 찾아 합칠 수 있습니다(index_merge).",
+				"OR로 묶인 조건(%s)은 한쪽이라도 인덱스가 없으면 %s 테이블 전체를 읽습니다. 조건마다 인덱스가 있으면 따로 찾아 합칠 수 있습니다(index_merge).",
 				usages.stream().map(TableUsage::leading).collect(Collectors.joining(", ")), table.name());
 		return new Draft("OR_INDEXES", Type.INDEX, IndexDdl.addAll(table, missing), null, null, rationale,
 				RowPrediction.describe(input, input.matchingRows()), input.matchingRows());
@@ -97,7 +97,7 @@ final class OrRule {
 		}
 		String rewritten = String.join(" UNION ALL ", parts);
 		return Optional.of(new Draft("SPLIT_OR", Type.REWRITE, null, rewritten, null,
-				"OR의 갈래마다 인덱스가 있는데도 테이블 전체를 읽습니다. 갈래별 조회로 나누면 각각 자기 인덱스를 씁니다. 앞에서 나온 행은 뒤에서 빼므로 중복은 생기지 않습니다.",
+				"OR의 조건마다 인덱스가 있는데도 테이블 전체를 읽습니다. 조건별로 조회를 나누면 각 조건에 맞는 인덱스를 씁니다. 앞에서 나온 행은 뒤에서 빼므로 중복은 생기지 않습니다.",
 				RowPrediction.describe(input, input.matchingRows()), input.matchingRows()));
 	}
 

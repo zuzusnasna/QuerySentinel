@@ -29,15 +29,25 @@ public class QueryService {
 		if (repository.existsByTeamIdAndNameAndActiveTrue(teamId, trimmedName)) {
 			throw ApiException.conflict("같은 이름의 쿼리가 이미 있습니다: " + trimmedName);
 		}
+		TeamDatabase database = databases.of(teamId);
+		String readable = read(database, sql.strip());
 		List<QueryVariant> variants = (paramSets.isEmpty() ? List.of(List.<Object>of()) : paramSets).stream()
-			.map(params -> new QueryVariant(params, executable(sql, params)))
+			.map(params -> new QueryVariant(params, executable(readable, params)))
 			.toList();
 		if (variants.stream().map(QueryVariant::sql).distinct().count() < variants.size()) {
 			throw ApiException.badRequest("같은 파라미터 세트가 두 번 있습니다.");
 		}
-		TeamDatabase database = databases.of(teamId);
 		variants.forEach(variant -> explain(database, variant.sql()));
-		return repository.save(new MonitoredQuery(teamId, trimmedName, sql.strip(), variants));
+		return repository.save(new MonitoredQuery(teamId, trimmedName, readable, variants));
+	}
+
+	private static String read(TeamDatabase database, String sql) {
+		try {
+			return database.engine().read(sql);
+		}
+		catch (InvalidSqlException e) {
+			throw ApiException.badRequest(e.getMessage());
+		}
 	}
 
 	private static String executable(String sql, List<Object> params) {
@@ -84,7 +94,7 @@ public class QueryService {
 		try (Connection connection = database.target().open(database.schema());
 				Statement statement = connection.createStatement()) {
 			statement.setQueryTimeout(10);
-			statement.execute("EXPLAIN " + sql);
+			statement.execute("EXPLAIN " + database.engine().write(sql));
 		}
 		catch (SQLException e) {
 			throw ApiException.badRequest("대상 DB에서 실행할 수 없는 쿼리입니다: " + e.getMessage());

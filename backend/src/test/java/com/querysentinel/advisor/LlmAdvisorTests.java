@@ -115,7 +115,7 @@ class LlmAdvisorTests {
 	void hintsNameTheCause(String sql, String expected) {
 		Map<String, TableInfo> schema = Map.of("orders",
 				new TableInfo("orders", 100_000, Map.of("id", "bigint", "user_id", "bigint", "status", "varchar", "paid_at", "datetime", "amount", "int", "kind", "varchar", "meta", "json"),
-						List.of(new IndexInfo("orders", "PRIMARY", true, List.of("id")), new IndexInfo("orders", "idx_amount", false, List.of("amount"))), Map.of("kind", "json_unquote(json_extract(`meta`,_utf8mb4\\'$.kind\\'))")),
+						List.of(new IndexInfo("orders", "PRIMARY", true, List.of("id")), new IndexInfo("orders", "idx_amount", false, List.of("amount"))), Map.of("kind", "json_unquote(json_extract(`meta`,_utf8mb4\\'$.kind\\'))"), true),
 				"users", new TableInfo("users", 100_000, Map.of("id", "bigint", "name", "varchar"), List.of()));
 		PlanRow scan = new PlanRow("SIMPLE", sql.contains(" o ") ? "o" : "orders", "ALL", null, null, 100_000L, 10.0, "Using where");
 		assertThat(String.join("\n", LlmHints.diagnose(sql, schema, List.of(scan)))).contains(expected);

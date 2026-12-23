@@ -1,6 +1,9 @@
 package com.querysentinel.team;
 
+import com.querysentinel.common.Engine;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -8,6 +11,8 @@ import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /** 데이터를 나누는 단위. 비밀번호와 웹훅 주소는 암호화한 값이다. */
 @Entity
@@ -23,6 +28,13 @@ class Team {
 	private Long id;
 
 	private String name;
+
+	/** null이면 MySQL */
+	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
+	private Engine engine;
+
+	private String databaseName;
 
 	private String host;
 
@@ -57,6 +69,8 @@ class Team {
 	}
 
 	void connect(ConnectionSettings settings, String targetPassword, String sandboxPassword) {
+		this.engine = settings.engine();
+		this.databaseName = settings.database();
 		this.host = settings.host();
 		this.port = settings.port();
 		this.schemaName = settings.schema();

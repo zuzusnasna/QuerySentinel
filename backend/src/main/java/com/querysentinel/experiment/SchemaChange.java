@@ -28,6 +28,27 @@ record SchemaChange(String table, String ddl) {
 	private static final List<Pattern> ALLOWED = List.of(CREATE_INDEX,
 			DdlSyntax.compile("DROP\\s+INDEX\\s+" + NAME + "\\s+ON\\s+(" + NAME + ")"), DdlSyntax.alterTable(ACTION));
 
+	private static final Pattern POSTGRES_DROP = DdlSyntax
+		.compile("DROP\\s+INDEX\\s+(?:CONCURRENTLY\\s+)?(?:IF\\s+EXISTS\\s+)?(" + NAME + ")\\s*;?");
+
+	private static final Pattern POSTGRES_TYPE = DdlSyntax
+		.compile("ALTER\\s+TABLE\\s+(" + NAME + ")\\s+ALTER\\s+COLUMN\\s+" + NAME + "\\s+(?:SET\\s+DATA\\s+)?TYPE\\s+[A-Za-z ]+(?:\\(\\s*\\d+\\s*(?:,\\s*\\d+\\s*)?\\))?");
+
+	/** PostgreSQL의 DROP INDEX에는 테이블이 없으므로, 문장이 지우는 인덱스의 이름을 돌려준다. 다른 문장이면 비어 있다. */
+	static Optional<String> droppedIndex(String input) {
+		Matcher drop = POSTGRES_DROP.matcher(input.strip());
+		return drop.matches() ? Optional.of(drop.group(1).replace("`", "")) : Optional.empty();
+	}
+
+	/** 도구 안의 표기로 바꾼 PostgreSQL 문장. 결과에 영향이 없는 낱말은 뺀다. */
+	static Optional<SchemaChange> parsePostgres(String input) {
+		String ddl = input.strip().replaceFirst("\\s*;$", "");
+		Matcher type = POSTGRES_TYPE.matcher(ddl);
+		return type.matches() && ddl.length() <= MAX_LENGTH ? Optional.of(new SchemaChange(DdlSyntax.tableName(type.group(1)), ddl))
+				: parse(ddl.replaceFirst("(?i)^(CREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+)(?:CONCURRENTLY\\s+)?(?:IF\\s+NOT\\s+EXISTS\\s+)?", "$1")
+					.replaceFirst("(?i)\\s+USING\\s+btree\\s*(?=\\()", " "));
+	}
+
 	static Optional<SchemaChange> parse(String input) {
 		String ddl = input.strip().replaceFirst("\\s*;$", "");
 		if (ddl.length() > MAX_LENGTH) {

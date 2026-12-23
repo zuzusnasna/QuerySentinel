@@ -29,21 +29,22 @@ export default function IndexesPage() {
             {index.usedBy.length > 0 && ` 최근 측정에서 이 인덱스를 쓴 쿼리: ${index.usedBy.join(', ')}.`}
           </p>
           <ol className="steps">
-            <li>
-              <p>먼저 숨깁니다. 옵티마이저만 쓰지 않게 되고 데이터는 남아 있어 바로 되돌릴 수 있습니다.</p>
+            {index.cleanup.hideDdl && <li>
+              <p>먼저 인덱스를 숨깁니다. 옵티마이저는 쓰지 않지만 데이터는 남아 있어 바로 되돌릴 수 있습니다.</p>
               <CodeBlock label="숨기는 DDL" code={`${index.cleanup.hideDdl};`} />
-              <Link to={`/simulate?ddl=${encodeURIComponent(index.cleanup.hideDdl)}`}>대상 DB에 쓰기 전에 샌드박스에서 시험하기</Link>
-            </li>
-            <li>
+              <Link to={`/simulate?ddl=${encodeURIComponent(index.cleanup.hideDdl)}`}>샌드박스에서 먼저 시험하기</Link>
+            </li>}
+            {index.cleanup.hideDdl && <li>
               <p>며칠 지켜보며 <Link to="/">전체 다시 점검</Link>으로 느려진 쿼리가 없는지 확인합니다. 문제가 있으면 되돌립니다.</p>
               <CodeBlock label="되돌리는 DDL" code={`${index.cleanup.showDdl};`} />
-            </li>
+            </li>}
             <li>
-              <p>문제가 없으면 지웁니다.</p>
+              <p>{index.cleanup.hideDdl ? '문제가 없으면 지웁니다.' : 'PostgreSQL에는 인덱스를 숨기는 기능이 없습니다. 샌드박스에서 먼저 시험한 뒤 지웁니다.'}</p>
               <CodeBlock label="지우는 DDL" code={`${index.cleanup.dropDdl};`} />
+              {!index.cleanup.hideDdl && <Link to={`/simulate?ddl=${encodeURIComponent(index.cleanup.dropDdl)}`}>샌드박스에서 먼저 시험하기</Link>}
             </li>
           </ol>
-          <p className="muted">이 도구는 대상 DB를 바꾸지 않습니다. FORCE INDEX처럼 이름을 직접 쓰는 쿼리는 숨긴 인덱스에서 오류가 납니다.</p>
+          <p className="muted">이 도구는 대상 DB를 바꾸지 않습니다.{index.cleanup.hideDdl && ' FORCE INDEX처럼 이름을 직접 쓰는 쿼리는 숨긴 인덱스에서 오류가 납니다.'}</p>
         </article>
       ))}
 
@@ -81,7 +82,7 @@ export default function IndexesPage() {
           </div>
         ))}
         </div>
-        <p className="muted">감시하지 않는 쿼리는 알 수 없습니다. &lsquo;없음&rsquo;이 쓰지 않는 인덱스라는 뜻은 아닙니다.</p>
+        <p className="muted">감시 중인 쿼리만 확인하므로 &lsquo;없음&rsquo;이어도 다른 쿼리가 쓰고 있을 수 있습니다.</p>
       </section>
     </>
   )

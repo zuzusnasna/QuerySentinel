@@ -38,7 +38,7 @@ describe('쿼리 상태', () => {
     expect(within(rows[0]).getByText('20,000배')).toBeTruthy()
     expect(await screen.findByText('샌드박스 DB 연결 안 됨')).toBeTruthy()
     expect(within(rows[0]).getByText('50.0 ms')).toBeTruthy()
-    expect(screen.getByText('종합 소견').nextSibling.textContent).toContain('느린 쿼리에 조치가 필요합니다. 전체 스캔으로 바뀜 나머지 1개는 정상입니다.')
+    expect(screen.getByText('요약').nextSibling.textContent).toContain('느린 쿼리에 조치가 필요합니다. 전체 스캔으로 바뀜 나머지 1개는 정상입니다.')
 
     // 맨 위 그래프에도 같은 쿼리의 링크가 있으므로 표 안에서만 본다
     const listed = (name) => within(screen.getByRole('table')).queryByRole('link', { name })
@@ -149,7 +149,7 @@ describe('쿼리 상세', () => {
     expect(await screen.findByText('LLM의 설명', {}, { timeout: 3000 })).toBeTruthy()
     expect(screen.getAllByText('LLM의 설명')).toHaveLength(1)
     expect(screen.getByText(/개선을 확인하지 못했으니 적용하지 마세요/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: '적용했음, 효과 재기' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '적용 후 효과 측정' })).toBeNull()
   })
 
   it('로컬 LLM이 답하지 못한 이유를 보여준다', async () => {
@@ -228,7 +228,7 @@ describe('인덱스 점검', () => {
     })
     expect(await screen.findByRole('heading', { name: '중복 인덱스 1개를 정리할 수 있습니다' })).toBeTruthy()
     expect(screen.getByText(/최근 측정에서 이 인덱스를 쓴 쿼리: 주문 항목/)).toBeTruthy()
-    expect(screen.getByRole('link', { name: /샌드박스에서 시험하기/ }).getAttribute('href')).toBe('/simulate?ddl=HIDE%20a')
+    expect(screen.getByRole('link', { name: /샌드박스에서 먼저 시험하기/ }).getAttribute('href')).toBe('/simulate?ddl=HIDE%20a')
     expect(screen.getByRole('button', { name: '지우는 DDL 복사' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'idx_old 되돌리기 복사' })).toBeTruthy()
   })
@@ -427,7 +427,7 @@ describe('계정과 권한', () => {
 
 describe('미리 시험하기', () => {
   const done = {
-    id: 1, kind: 'DDL', ddl: 'DROP INDEX a ON orders', factor: null, status: 'DONE', notes: ['20개만 쟀습니다.'], message: null,
+    id: 1, kind: 'DDL', ddl: 'DROP INDEX a ON orders', factor: null, status: 'DONE', notes: ['20개만 측정했습니다.'], message: null,
     indexSizeBytes: -5 * 1024 * 1024, writeBeforeMs: null, writeAfterMs: null, finishedAt: '2026-12-22T10:00:00',
     impacts: [{ queryId: 2, name: '최근 주문', status: 'FAIL', beforeMs: 1, afterMs: null, beforeRows: 10, afterRows: null, reasons: ['쿼리를 실행하지 못했습니다'] }],
   }
@@ -446,13 +446,13 @@ describe('미리 시험하기', () => {
     const row = await screen.findByRole('row', { name: /최근 주문/ }, { timeout: 3000 })
     expect(within(row).getByText('실패')).toBeTruthy()
     expect(screen.getByText('5.0 MB 줄어듦')).toBeTruthy()
-    expect(screen.getByText('20개만 쟀습니다.')).toBeTruthy()
+    expect(screen.getByText('20개만 측정했습니다.')).toBeTruthy()
     expect(calls).toContainEqual(['POST /experiments/ddl', { ddl: 'DROP INDEX a ON orders' }])
   })
 
   it('데이터 증가는 배수를 숫자로 보낸다', async () => {
     const calls = renderApp('/simulate?kind=GROWTH', { 'GET /experiments?kind=GROWTH': [], 'POST /experiments/growth': [409, { detail: '진행 중' }] })
-    await userEvent.click(await screen.findByRole('button', { name: '늘려서 재기' }))
+    await userEvent.click(await screen.findByRole('button', { name: '늘려서 측정하기' }))
     expect((await screen.findByRole('alert')).textContent).toContain('진행 중')
     expect(calls).toContainEqual(['POST /experiments/growth', { factor: 5 }])
   })

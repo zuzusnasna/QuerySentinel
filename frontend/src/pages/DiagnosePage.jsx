@@ -19,8 +19,8 @@ export default function DiagnosePage() {
   return (
     <>
       <header className="page-head">
-        <h1>프로젝트나 DB를 넣으면 느린 조회를 찾아 고칩니다</h1>
-        <p className="prose">쿼리와 인덱스를 함께 보고, 문제마다 이유와 바로 쓸 수 있는 SQL을 드립니다. 찾은 쿼리를 실행하거나 DB를 바꾸지 않습니다.</p>
+        <h1>프로젝트와 DB 진단</h1>
+        <p className="prose">쿼리와 인덱스를 분석해 느린 조회의 원인과 수정 SQL을 보여줍니다. 찾은 쿼리는 실행하지 않고 DB도 바꾸지 않습니다.</p>
       </header>
       {canEdit ? <Inputs /> : <p className="muted">보기 권한이라 지난 진단 결과만 볼 수 있습니다.</p>}
       <section>
@@ -55,7 +55,7 @@ function Inputs() {
       </section>
       <section className="card">
         <h2>연결된 DB</h2>
-        <p>팀에 연결된 MySQL의 테이블과 인덱스, 그동안 실행된 쿼리의 통계를 읽어 시간을 많이 쓴 문제부터 찾습니다.</p>
+        <p>팀에 연결된 DB의 테이블과 인덱스, 쿼리 실행 통계를 읽어 시간을 많이 쓴 문제부터 보여줍니다.</p>
         <button type="button" className="primary" disabled={busy} onClick={() => database.mutate()}>{database.isPending ? '분석 중' : 'DB 진단하기'}</button>
         {database.isPending && <div className="progress" />}
         <ErrorMessage error={database.error} />
@@ -95,13 +95,13 @@ function Recent({ diagnoses }) {
   return (
     <div className="table-scroll">
       <table className="stack">
-        <thead><tr><th scope="col">대상</th><th scope="col">찾은 문제</th><th scope="col" className="number">본 쿼리</th><th scope="col">진단한 사람</th><th scope="col">시각</th></tr></thead>
+        <thead><tr><th scope="col">대상</th><th scope="col">찾은 문제</th><th scope="col" className="number">분석한 쿼리</th><th scope="col">진단한 사람</th><th scope="col">시각</th></tr></thead>
         <tbody>
           {diagnoses.map((each) => (
             <tr key={each.id}>
               <th scope="row"><Link className="name" to={`/diagnose/${each.id}`}>{each.name}</Link></th>
               <td data-label="찾은 문제"><div>{countLabel(each) ?? '없음'}<SeverityBar high={each.high} medium={each.medium} low={each.low} most={most} /></div></td>
-              <td data-label="본 쿼리" className="number">{formatCount(each.queries)}</td>
+              <td data-label="분석한 쿼리" className="number">{formatCount(each.queries)}</td>
               <td data-label="진단한 사람">{each.createdBy}</td>
               <td data-label="시각" className="time">{formatTime(each.createdAt)}</td>
             </tr>

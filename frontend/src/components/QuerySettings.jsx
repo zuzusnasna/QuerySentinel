@@ -4,7 +4,7 @@ import { useAction } from '../api/useAction.js'
 import { useCanEdit } from '../api/useSession.js'
 import { ErrorMessage } from './Feedback.jsx'
 
-const GUIDE = '시간 기준을 정하면 기준의 몇 배인지 대신 이 값으로 판정합니다. 조회 행 수와 전체 스캔 판정은 그대로입니다.'
+const GUIDE = '시간 기준을 정하면 배율 대신 이 값으로 판정합니다. 조회 행 수와 전체 스캔 판정은 그대로입니다.'
 
 /** 쿼리마다 따로 정하는 시간 판정 기준과 담당자 */
 export default function QuerySettings({ query }) {

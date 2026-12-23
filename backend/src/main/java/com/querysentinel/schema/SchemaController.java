@@ -1,5 +1,6 @@
 package com.querysentinel.schema;
 
+import com.querysentinel.common.Engine;
 import com.querysentinel.measure.IndexInfo;
 import com.querysentinel.measure.Measurement.Kind;
 import com.querysentinel.measure.Measurement;
@@ -53,22 +54,22 @@ class SchemaController {
 			return schemaReader.read(connection, database.schema(), schemaReader.tableNames(connection, database.schema()))
 				.values()
 				.stream()
-				.map(table -> toResponse(table, readers, hidden.getOrDefault(table.name(), List.of())))
+				.map(table -> toResponse(database.engine(), table, readers, hidden.getOrDefault(table.name(), List.of())))
 				.toList();
 		}
 	}
 
-	private static TableIndexes toResponse(TableInfo table, TableReaders readers, List<String> hidden) {
+	private static TableIndexes toResponse(Engine engine, TableInfo table, TableReaders readers, List<String> hidden) {
 		Map<IndexInfo, IndexInfo> coveredBy = RedundantIndexFinder.find(table)
 			.stream()
 			.collect(Collectors.toMap(RedundantIndexFinder.Redundant::index, RedundantIndexFinder.Redundant::coveredBy));
 		List<IndexRow> rows = table.indexes().stream().map(index -> {
 			IndexInfo cover = coveredBy.get(index);
 			return new IndexRow(index.name(), index.unique(), index.columns(), readers.using(index),
-					cover == null ? null : cover.name(), cover == null ? null : cleanup(table.name(), index.name()));
+					cover == null ? null : cover.name(), cover == null ? null : cleanup(engine, table.name(), index.name()));
 		}).toList();
 		return new TableIndexes(table.name(), table.estimatedRows(), rows,
-				hidden.stream().map(name -> new HiddenIndex(name, cleanup(table.name(), name))).toList(),
+				hidden.stream().map(name -> new HiddenIndex(name, cleanup(engine, table.name(), name))).toList(),
 				readers.of(table.name()), readers.scanning(table.name()),
 				readers.missing(table)
 					.entrySet()
@@ -77,8 +78,11 @@ class SchemaController {
 					.toList());
 	}
 
-	private static Cleanup cleanup(String table, String index) {
+	private static Cleanup cleanup(Engine engine, String table, String index) {
 		String alter = "ALTER TABLE `" + table + "` ";
+		if (engine == Engine.POSTGRES) {
+			return new Cleanup(null, null, engine.showDdl(alter + "DROP INDEX `" + index + "`"));
+		}
 		return new Cleanup(alter + "ALTER INDEX `" + index + "` INVISIBLE", alter + "ALTER INDEX `" + index + "` VISIBLE",
 				alter + "DROP INDEX `" + index + "`");
 	}
@@ -127,7 +131,7 @@ class SchemaController {
 	record HiddenIndex(String name, Cleanup cleanup) {
 	}
 
-	/** 숨기기 → 확인 → 삭제 순서로 쓰는 문장. 이 도구가 실행하지는 않는다. */
+	/** 숨기기 → 확인 → 삭제 순서로 쓰는 문장. 이 도구가 실행하지는 않는다. PostgreSQL에는 숨기는 기능이 없어 지우는 문장만 있다. */
 	record Cleanup(String hideDdl, String showDdl, String dropDdl) {
 	}
 

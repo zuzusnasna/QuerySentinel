@@ -123,10 +123,10 @@ describe('쿼리 운영', () => {
       'GET /queries/2/suggestions': () => [suggestion({ applied: result })],
       'POST /suggestions/7/applied': () => (ready ? (result = applied) : [409, { detail: '인덱스가 아직 없습니다.' }]),
     })
-    await userEvent.click(await screen.findByRole('button', { name: '적용했음, 효과 재기' }))
+    await userEvent.click(await screen.findByRole('button', { name: '적용 후 효과 측정' }))
     expect((await screen.findByRole('alert')).textContent).toBe('인덱스가 아직 없습니다.')
     ready = true
-    await userEvent.click(button('적용했음, 효과 재기'))
+    await userEvent.click(button('적용 후 효과 측정'))
     const rows = within(await screen.findByRole('table', { name: '적용 전후 실측과 예상' })).getAllByRole('row')
     expect(rows[1].textContent).toBe('조회 행200,0001099.9% 감소약 12')
     expect(rows[2].textContent).toBe('시간50.0 ms5.00 ms90.0% 감소-')
@@ -134,7 +134,7 @@ describe('쿼리 운영', () => {
 
   it('지난 수정안은 다시 검증하지 않는다', async () => {
     open({ 'GET /queries/2/suggestions': [suggestion({ superseded: true, applied })] })
-    expect(await screen.findByRole('button', { name: '효과 다시 재기' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: '효과 다시 측정' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: '샌드박스에서 검증' })).toBeNull()
   })
 
@@ -142,7 +142,7 @@ describe('쿼리 운영', () => {
     open({ 'GET /session': session('VIEWER'), 'GET /queries/2/suggestions': [suggestion({ applied })] })
     expect(await screen.findByRole('table', { name: '적용 전후 실측과 예상' })).toBeTruthy()
     expect(screen.getByText('100 ms')).toBeTruthy()
-    for (const name of ['효과 다시 재기', '알림 끄기', '저장']) expect(screen.queryByRole('button', { name })).toBeNull()
+    for (const name of ['효과 다시 측정', '알림 끄기', '저장']) expect(screen.queryByRole('button', { name })).toBeNull()
   })
 
   it('시험 알림이 실패하면 이유를 보여준다', async () => {

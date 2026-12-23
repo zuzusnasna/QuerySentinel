@@ -37,7 +37,7 @@
 
 | 화면 | 볼 수 있는 것 |
 |---|---|
-| 대시보드 `/` | 점검할 때마다의 전체 상태, 지금 고칠 것 최대 3가지(느려진 쿼리와 최근 진단의 심각한 문제), 적용한 수정안의 전후 시간, 쿼리별 최근 점검 30회 |
+| 대시보드 `/` | 점검할 때마다의 전체 상태, 우선 처리할 문제 최대 3가지(느려진 쿼리와 최근 진단의 심각한 문제), 적용한 수정안의 전후 시간, 쿼리별 최근 점검 30회 |
 | 진단 `/diagnose` | 프로젝트 파일이나 연결된 DB를 분석. 목록에서 문제를 고르면 읽은 행과 돌려준 행, 쿼리에서 문제가 된 부분, 고치는 방법이 나오고, DB 진단이면 그 자리에서 샌드박스로 실측 |
 | 쿼리 상세 `/queries/{id}` | 전후 비교와 실행 계획 해설, 파라미터별 결과, 점검 추이(최근 30회), 수정안과 샌드박스 검증, Markdown 리포트 복사 |
 | 쿼리 관리 `/queries` | 쿼리 등록과 삭제. 파라미터를 최대 5세트까지 적으면 모두 재고 가장 나쁜 결과로 판정 |
@@ -59,15 +59,15 @@
 
 쿼리를 하나씩 등록하지 않고 전체를 한 번에 봅니다. 찾은 쿼리를 실행하지 않고, 대상 DB도 바꾸지 않습니다.
 
-- **연결된 DB**: 팀에 연결된 MySQL의 스키마와 감시 쿼리, `performance_schema`의 실행 통계를 읽어 시간을 많이 쓴 문제부터 보여줍니다. 통계를 읽으려면 [우리 DB에 연결하기](#우리-db에-연결하기)의 `events_statements_summary_by_digest` 권한이 필요하고, 없으면 스키마와 감시 쿼리만 봅니다.
-- **프로젝트**: 폴더를 압축한 `.zip`이나 `.sql` 파일(최대 50MB)을 올립니다. JPA 엔티티와 리포지토리, MyBatis XML, Java·Kotlin·Python·JavaScript·TypeScript·PHP·Go·Ruby·C# 코드 안의 SQL, DDL을 읽습니다. 올린 파일은 저장하지 않지만, 결과에 담긴 쿼리는 코드에 적힌 값 그대로 남습니다.
+- **연결된 DB**: 팀에 연결된 DB의 스키마와 감시 쿼리, 실행 통계(MySQL은 `performance_schema`, PostgreSQL은 `pg_stat_statements`)를 읽어 시간을 많이 쓴 문제부터 보여줍니다. 통계를 읽으려면 [우리 DB에 연결하기](#우리-db에-연결하기)의 `events_statements_summary_by_digest` 권한이 필요하고, 없으면 스키마와 감시 쿼리만 봅니다.
+- **프로젝트**: MySQL과 PostgreSQL 중 무엇을 쓰는지는 DDL과 설정을 보고 스스로 가립니다. 폴더를 압축한 `.zip`이나 `.sql` 파일(최대 50MB)을 올립니다. JPA 엔티티와 리포지토리, MyBatis XML, Java·Kotlin·Python·JavaScript·TypeScript·PHP·Go·Ruby·C# 코드 안의 SQL, DDL을 읽습니다. 올린 파일은 저장하지 않지만, 결과에 담긴 쿼리는 코드에 적힌 값 그대로 남습니다.
 - 찾는 문제: 조건·정렬에 맞는 인덱스 없음, 컬럼 가공, 형변환, 앞쪽 `%` 검색, 인덱스 없는 OR, 뒤쪽 페이지, 행마다 도는 서브쿼리, 반복문 안의 쿼리(N+1), 중복되거나 너무 많은 인덱스, 기본 키 없음.
 - 실행하지 않고 내린 추정입니다. 적용하기 전에 미리 시험하기로 재 보세요. 문자열을 이어 붙여 만드는 SQL은 해석하지 못해 건수만 보이고, MyBatis의 동적 조건은 모두 쓰인다고 봅니다.
 - 결과는 팀마다 최근 20건을 보관합니다.
 
 ## 느린 쿼리 가져오기
 
-감시할 쿼리를 하나씩 입력하는 대신 MySQL의 슬로우 쿼리 로그 파일(최대 50MB)을 올립니다. 운영 DB에는 연결하지 않습니다.
+감시할 쿼리를 하나씩 입력하는 대신 MySQL의 슬로우 쿼리 로그 파일(최대 50MB)을 올립니다. 운영 DB에는 연결하지 않습니다. PostgreSQL 로그는 아직 읽지 못하므로 진단 화면을 씁니다.
 
 - 값만 다른 쿼리를 하나로 묶어, 시간을 모두 합쳐 많이 쓴 순서로 50개까지 보여줍니다. 골라서 등록합니다.
 - 로그 파일은 저장하지 않습니다. 날짜와 날짜 형식을 뺀 문자열, 8자리 이상의 숫자는 개인정보일 수 있어 서버가 가리고 보냅니다. 가린 값은 등록할 때 직접 채우며, 고객의 실제 값 대신 스테이징 DB에 있는 시험용 값을 씁니다.
@@ -112,7 +112,7 @@ ollama pull qwen2.5-coder:7b
 
 5. 합성 데이터셋과 평가 세트로 기본 모델과 파인튜닝 모델을 비교한 결과가 문서로 남는다. (학습은 RunPod GPU 사용 가능, 외부에는 합성 데이터만 올림)
 
-1차에서 하지 않는 것: GitHub PR 연동, 운영 DB 직접 연결과 상시 감시, MySQL 외 DB, 수정안 자동 적용, 실제 기업 데이터로 하는 학습, 재학습 자동화.
+1차에서 하지 않는 것: GitHub PR 연동, 운영 DB 직접 연결과 상시 감시, MySQL과 PostgreSQL 외 DB, 수정안 자동 적용, 실제 기업 데이터로 하는 학습, 재학습 자동화.
 
 ## Tech Stack
 
@@ -361,7 +361,7 @@ docker compose -f docker/docker-compose.yml --profile app up -d --build
 | `QS_SECRET_KEY` | 없음 | 팀의 DB 비밀번호와 웹훅 주소를 암호화하는 열쇠(32자 이상). 아래 "팀 나누기" 참고 |
 | `QS_SSO_*` | 없음 | 아래 "SSO 연결" 참고 |
 | `QS_BIND`, `QS_PORT` | `127.0.0.1`, `8080` | 접속을 받을 주소와 포트 |
-| `QS_TARGET_URL`, `QS_TARGET_SCHEMA`, `QS_SANDBOX_URL` | 샘플 DB | 기본 팀이 감시할 MySQL 8.4의 JDBC 주소와 스키마. 샌드박스 주소는 **같은 인스턴스**여야 함 |
+| `QS_TARGET_URL`, `QS_TARGET_SCHEMA`, `QS_SANDBOX_URL` | 샘플 DB | 기본 팀이 감시할 MySQL 8.4나 PostgreSQL의 JDBC 주소와 스키마. 샌드박스 주소는 **같은 인스턴스**여야 함 |
 
 ### 팀 나누기
 
@@ -422,6 +422,26 @@ GRANT SELECT ON performance_schema.events_statements_history TO 'qs_target'@'%';
 GRANT SELECT ON performance_schema.events_statements_summary_by_digest TO 'qs_target'@'%'; -- 진단
 GRANT SELECT ON performance_schema.events_statements_history TO 'qs_sandbox'@'%';
 ```
+
+#### PostgreSQL에 연결하기
+
+PostgreSQL 17에서 확인했습니다. **팀** 화면에서 DB 종류를 PostgreSQL로 고르고 데이터베이스 이름과 스키마(보통 `public`)를 넣습니다. 계정은 감시할 데이터베이스에서 관리자로 만듭니다.
+
+```sql
+CREATE ROLE qs_target LOGIN PASSWORD '대상-비밀번호';
+CREATE ROLE qs_sandbox LOGIN PASSWORD '샌드박스-비밀번호';
+GRANT USAGE ON SCHEMA public TO qs_target, qs_sandbox;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO qs_target, qs_sandbox;
+GRANT CREATE ON DATABASE 내데이터베이스 TO qs_sandbox; -- sandbox_* 스키마를 만들고 지웁니다
+-- 진단(선택). shared_preload_libraries에 pg_stat_statements가 있어야 합니다
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+GRANT pg_read_all_stats TO qs_target;
+```
+
+- 읽은 행과 시간은 `EXPLAIN (ANALYZE)`의 값입니다. 대상 계정의 접속은 모두 읽기 전용으로 엽니다.
+- 샌드박스는 같은 데이터베이스에 `sandbox_*` 스키마로 만들고, 검증이 끝나면 지웁니다.
+- 재작성한 쿼리는 지금 있는 데이터로만 결과를 비교합니다. MySQL에서 하는 경계값과 NULL 비교는 하지 않습니다.
+- 할 수 없는 것: 로컬 LLM 수정안, 로그 파일 가져오기, 파티션 테이블의 검증, `$$`나 `E''` 문자열이 있는 쿼리, 대문자가 섞인 이름의 테이블. GIN 같은 btree가 아닌 인덱스는 중복이나 수정안을 따질 때 보지 않습니다.
 
 ### 백업과 복구
 

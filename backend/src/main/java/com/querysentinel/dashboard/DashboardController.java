@@ -13,6 +13,7 @@ import com.querysentinel.measure.PlanExplainer;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
 import com.querysentinel.schedule.AlertMutes;
+import com.querysentinel.team.TeamDatabases;
 import com.querysentinel.team.TeamId;
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -43,8 +44,11 @@ class DashboardController {
 
 	private final AppliedFixes fixes;
 
+	private final TeamDatabases databases;
+
 	DashboardController(QueryService queries, MeasurementRepository measurements, CheckResultRepository checks,
-			HistoryReader histories, AlertMutes mutes, AppliedFixes fixes) {
+			HistoryReader histories, AlertMutes mutes, AppliedFixes fixes, TeamDatabases databases) {
+		this.databases = databases;
 		this.fixes = fixes;
 		this.mutes = mutes;
 		this.queries = queries;
@@ -84,7 +88,7 @@ class DashboardController {
 				: measurements.findById(check.getCurrentId()).orElse(null);
 		List<IndexInfo> missing = baseline == null || current == null ? List.of()
 				: baseline.getIndexes().stream().filter(index -> !current.getIndexes().contains(index)).toList();
-		return new Comparison(queries.get(teamId, id).sql(baseline == null ? 0 : baseline.getVariant()), baseline == null ? null : MeasurementResponse.from(baseline),
+		return new Comparison(databases.engine(teamId).write(queries.get(teamId, id).sql(baseline == null ? 0 : baseline.getVariant())), baseline == null ? null : MeasurementResponse.from(baseline),
 				current == null ? null : MeasurementResponse.from(current),
 				check == null ? null : CheckResponse.from(check), missing,
 				current == null ? List.of() : PlanExplainer.explain(baseline.getPlan(), current.getPlan()),

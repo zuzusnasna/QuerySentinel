@@ -28,6 +28,7 @@ export default function SlowLogPage() {
           <h1>느린 쿼리 가져오기</h1>
           <p>MySQL 슬로우 쿼리 로그를 올리면 비슷한 쿼리끼리 묶어, 시간을 많이 쓴 순서로 보여 줍니다. 감시할 쿼리를 골라 등록하세요.</p>
           <p>로그 파일의 위치는 <code>SHOW VARIABLES LIKE &apos;slow_query_log_file&apos;</code>로 찾습니다. 올린 파일은 저장하지 않습니다.</p>
+          <p className="muted">PostgreSQL 로그는 아직 읽지 못합니다. PostgreSQL 팀은 진단 화면의 DB 진단으로 느린 쿼리를 찾으세요.</p>
         </div>
         <form className="form" onSubmit={submit}>
           <label>

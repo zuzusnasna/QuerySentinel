@@ -3,12 +3,14 @@ package com.querysentinel.experiment;
 import com.querysentinel.common.ApiException;
 import com.querysentinel.common.AppInstance;
 import com.querysentinel.common.ClusterLock;
+import com.querysentinel.common.Engine;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.experiment.Experiment.Kind;
 import com.querysentinel.experiment.Experiment.Status;
 import com.querysentinel.judge.RegressionJudge;
 import com.querysentinel.measure.SchemaReader;
 import com.querysentinel.measure.TableInfo;
+import com.querysentinel.query.InvalidSqlException;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
 import com.querysentinel.sandbox.ImpactProbe;
@@ -24,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -85,7 +88,7 @@ class ExperimentService {
 		Set<String> alive = instance.alive();
 		for (Experiment running : experiments.findByStatusIn(Status.IN_PROGRESS)) {
 			if (!alive.contains(running.getInstanceId())) {
-				running.finish(Status.FAILED, "실험 중에 서버가 꺼졌습니다. 다시 실행하세요.");
+				running.finish(Status.FAILED, "시험 중에 서버가 꺼졌습니다. 다시 실행하세요.");
 				experiments.save(running);
 			}
 		}
@@ -93,7 +96,7 @@ class ExperimentService {
 
 	Experiment get(long teamId, long id) {
 		return experiments.findByIdAndTeamId(id, teamId)
-			.orElseThrow(() -> ApiException.notFound("실험을 찾을 수 없습니다: " + id));
+			.orElseThrow(() -> ApiException.notFound("시험을 찾을 수 없습니다: " + id));
 	}
 
 	List<Experiment> recent(long teamId, Kind kind) {
@@ -101,7 +104,8 @@ class ExperimentService {
 	}
 
 	Experiment tryDdl(long teamId, String input) {
-		SchemaChange change = SchemaChange.parse(input)
+		Engine engine = databases.of(teamId).engine();
+		SchemaChange change = (engine == Engine.POSTGRES ? postgresChange(teamId, input) : SchemaChange.parse(input))
 			.orElseThrow(() -> ApiException.badRequest(
 					"인덱스 추가·삭제·이름 변경·숨김, 컬럼 추가·변경·삭제를 하는 문장 하나만 시험할 수 있습니다. 주석과 표현식은 쓸 수 없습니다."));
 		if (readTables(databases.of(teamId), List.of(change.table())).isEmpty()) {
@@ -112,9 +116,39 @@ class ExperimentService {
 			.filter(query -> ImpactProbe.tables(query).contains(change.table()))
 			.toList();
 		if (affected.isEmpty()) {
-			throw ApiException.conflict(change.table() + " 테이블을 쓰는 감시 쿼리가 없어 영향을 잴 수 없습니다.");
+			throw ApiException.conflict(change.table() + " 테이블을 쓰는 감시 쿼리가 없어 영향을 측정할 수 없습니다.");
 		}
-		return start(teamId, Experiment.ddl(change.ddl()), (database, experiment) -> runDdl(database, experiment, change, affected));
+		return start(teamId, Experiment.ddl(engine.showDdl(change.ddl())), (database, experiment) -> runDdl(database, experiment, change, affected));
+	}
+
+	private Optional<SchemaChange> postgresChange(long teamId, String input) {
+		try {
+			String ddl = Engine.POSTGRES.read(input);
+			Optional<SchemaChange> change = SchemaChange.droppedIndex(ddl)
+				.map(index -> new SchemaChange(tableOf(databases.of(teamId), index), index))
+				.map(drop -> new SchemaChange(drop.table(), "DROP INDEX `" + drop.ddl() + "` ON `" + drop.table() + "`"))
+				.or(() -> SchemaChange.parsePostgres(ddl));
+			change.ifPresent(each -> Engine.POSTGRES.ddl(each.ddl()));
+			return change;
+		}
+		catch (InvalidSqlException e) {
+			throw ApiException.badRequest(e.getMessage());
+		}
+	}
+
+	private String tableOf(TeamDatabase database, String index) {
+		try (Connection connection = database.target().open()) {
+			return schemaReader.read(connection, database.schema(), schemaReader.tableNames(connection, database.schema()))
+				.values()
+				.stream()
+				.filter(table -> table.indexes().stream().anyMatch(each -> each.name().equalsIgnoreCase(index)))
+				.map(TableInfo::name)
+				.findFirst()
+				.orElseThrow(() -> ApiException.badRequest("대상 DB에 없거나 기본 키인 인덱스입니다: " + index));
+		}
+		catch (SQLException e) {
+			throw new IllegalStateException("대상 스키마를 읽지 못했습니다.", e);
+		}
 	}
 
 	Experiment tryGrowth(long teamId, int factor) {
@@ -142,7 +176,7 @@ class ExperimentService {
 
 	private Experiment accept(long teamId, Experiment requested, Body body) {
 		if (experiments.existsByTeamIdAndStatusIn(teamId, Status.IN_PROGRESS)) {
-			throw ApiException.conflict("다른 실험이 진행 중입니다. 끝난 뒤 다시 실행하세요.");
+			throw ApiException.conflict("다른 시험이 진행 중입니다. 끝난 뒤 다시 실행하세요.");
 		}
 		requested.assignTo(teamId, instance.id());
 		Experiment saved = experiments.save(requested);
@@ -204,7 +238,7 @@ class ExperimentService {
 		if (all.size() <= MAX_QUERIES) {
 			return all;
 		}
-		notes.add("감시 쿼리 " + all.size() + "개 가운데 먼저 등록한 " + MAX_QUERIES + "개만 쟀습니다.");
+		notes.add("감시 쿼리 " + all.size() + "개 가운데 먼저 등록한 " + MAX_QUERIES + "개만 측정했습니다.");
 		return all.subList(0, MAX_QUERIES);
 	}
 

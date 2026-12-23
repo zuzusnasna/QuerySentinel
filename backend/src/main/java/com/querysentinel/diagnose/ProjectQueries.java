@@ -15,13 +15,15 @@ final class ProjectQueries {
 	private static final Pattern METHOD = Pattern
 		.compile("\\b((?:find|read|get|query|search|stream|count|exists)\\w*?By[A-Z]\\w*)\\s*\\(");
 
-	private static final Pattern JPQL_ANNOTATION = Pattern.compile("@(?:Query|NamedQuery)\\s*\\(");
+	private static final Pattern JPQL_ANNOTATION = Pattern.compile("@(?:\\w+\\.)*(?:Query|NamedQuery)\\s*\\(");
+
+	private static final Pattern ANNOTATED = Pattern.compile("@(?:\\w+\\.)*(?:Native)?Query\\b");
 
 	private static final Pattern JPQL_CALL = Pattern.compile("\\bcreateQuery\\s*\\(\\s*$");
 
 	private static final Pattern SQL_START = Pattern.compile("\\(?\\s*(SELECT|WITH)\\b.*", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
-	private static final Pattern SYSTEM = Pattern.compile("\\b(information_schema|performance_schema)\\s*\\.", Pattern.CASE_INSENSITIVE);
+	private static final Pattern SYSTEM = Pattern.compile("\\b(information_schema|performance_schema|pg_catalog)\\s*\\.|\\b(?:FROM|JOIN)\\s+pg_\\w+", Pattern.CASE_INSENSITIVE);
 
 	private static final Pattern LOCK = Pattern.compile(
 			"\\s+(?:FOR\\s+(?:UPDATE|SHARE)(?:\\s+(?:NOWAIT|SKIP\\s+LOCKED))?|LOCK\\s+IN\\s+SHARE\\s+MODE)$", Pattern.CASE_INSENSITIVE);
@@ -134,7 +136,11 @@ final class ProjectQueries {
 
 	/** 쿼리를 직접 적은 메서드는 이름으로 만들지 않는다. */
 	private static boolean isAnnotated(String before) {
-		int annotation = Math.max(before.lastIndexOf("@Query"), before.lastIndexOf("@NativeQuery"));
+		Matcher query = ANNOTATED.matcher(before);
+		int annotation = -1;
+		while (query.find()) {
+			annotation = query.start();
+		}
 		if (annotation < 0) {
 			return false;
 		}

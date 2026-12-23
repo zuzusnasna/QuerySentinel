@@ -97,7 +97,7 @@ public class AppliedFixes {
 		Suggestion suggestion = suggestions.get(teamId, suggestionId);
 		MonitoredQuery query = queries.get(teamId, suggestion.getQueryId());
 		if (suggestion.getType() == Suggestion.Type.CACHE) {
-			throw ApiException.conflict("캐시는 앱에서 동작하므로 DB에서 효과를 잴 수 없습니다.");
+			throw ApiException.conflict("캐시는 앱에서 동작하므로 DB에서 효과를 측정할 수 없습니다.");
 		}
 		if (suggestion.getGuardStatus() == Suggestion.GuardStatus.REJECTED) {
 			throw ApiException.conflict("안전 검사를 통과하지 못한 수정안입니다.");
@@ -138,7 +138,7 @@ public class AppliedFixes {
 		}
 		return COLUMNS.matcher(ddl)
 			.results()
-			.map(found -> List.of(found.group(1).replace("`", "").split(", ")))
+			.map(found -> List.of(found.group(1).replace("`", "").replaceAll(" \\w+_pattern_ops", "").split(", ")))
 			.allMatch(columns -> existing.stream()
 				.anyMatch(index -> index.table().equalsIgnoreCase(table.group(1)) && index.startsWith(columns)));
 	}

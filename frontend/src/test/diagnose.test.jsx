@@ -26,7 +26,7 @@ describe('진단', () => {
     })
     const file = new File(['zip'], 'shop.zip')
     await userEvent.upload(await screen.findByLabelText('진단할 파일'), file)
-    expect(await screen.findByRole('heading', { name: '고칠 곳 2개' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: '찾은 문제 2개' })).toBeTruthy()
     expect(calls.find(([key]) => key.startsWith('POST'))[1]).toBe(file)
   })
 
@@ -85,7 +85,7 @@ describe('진단', () => {
       'POST /experiments/ddl': [202, { id: 3, status: 'PENDING' }],
       'GET /experiments?kind=DDL': () => { polls += 1; return [polls === 1 ? { id: 3, status: 'RUNNING' } : done] },
     })
-    await userEvent.click(await screen.findByRole('button', { name: '샌드박스에서 실측하기' }))
+    await userEvent.click(await screen.findByRole('button', { name: '샌드박스에서 측정하기' }))
     const result = await screen.findByRole('region', { name: '샌드박스 실측' }, { timeout: 3000 })
     expect(within(result).getByText('0.20 ms')).toBeTruthy()
     expect(within(result).getByText('200,000')).toBeTruthy()
@@ -99,7 +99,7 @@ describe('진단', () => {
     expect(screen.queryByRole('link', { name: '감시 쿼리로 등록하기' })).toBeNull()
   })
 
-  it('대시보드에서 느려진 쿼리와 진단의 심각한 문제만 지금 고칠 것으로 모은다', async () => {
+  it('대시보드에서 느려진 쿼리와 진단의 심각한 문제만 우선 처리할 문제으로 모은다', async () => {
     renderApp('/', {
       'GET /dashboard/summary': {
         ok: 0, warn: 0, fail: 1, unchecked: 0,
@@ -109,7 +109,7 @@ describe('진단', () => {
       'GET /diagnoses': [{ id: 5, name: 'shop.zip', createdAt: '2026-12-22T10:00:00', high: 1, medium: 0, low: 1 }],
       'GET /diagnoses/5': diagnosis(),
     })
-    const todo = (await screen.findByRole('heading', { name: '지금 고칠 것' })).closest('section')
+    const todo = (await screen.findByRole('heading', { name: '우선 처리할 문제' })).closest('section')
     expect(within(todo).getByRole('link', { name: '주문 고치기' }).getAttribute('href')).toBe('/queries/1')
     expect((await within(todo).findByRole('link', { name: '조건에 맞는 인덱스가 없습니다' })).getAttribute('href')).toBe('/diagnose/5?f=0')
     expect(within(todo).queryByText('기본 키가 없습니다')).toBeNull()

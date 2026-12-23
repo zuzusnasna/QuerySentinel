@@ -33,7 +33,7 @@ async function request(method, path, body) {
   if (!response.ok) {
     if (response.status === 401 && !data?.detail) {
       useSignOutStore.getState().signOut()
-      throw new Error('로그인이 끝났습니다. 다시 로그인하세요.')
+      throw new Error('로그인이 만료됐습니다. 다시 로그인하세요.')
     }
     throw new Error(data?.detail ?? `백엔드가 응답하지 않습니다 (HTTP ${response.status}).`)
   }

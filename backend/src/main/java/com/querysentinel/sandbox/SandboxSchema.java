@@ -1,5 +1,6 @@
 package com.querysentinel.sandbox;
 
+import com.querysentinel.common.Engine;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.team.TeamDatabase;
 import java.sql.Connection;
@@ -32,6 +33,10 @@ public class SandboxSchema {
 	/** @param key 스키마 이름 뒤에 붙는 작업 구분자. 검증은 숫자, 실험은 e와 숫자 */
 	public String create(TeamDatabase database, String key, Collection<String> tables) throws SQLException {
 		String schema = PREFIX + key;
+		if (isPostgres(database)) {
+			PostgresSandbox.create(database, schema, tables, maxCloneRows);
+			return schema;
+		}
 		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 			for (String table : tables) {
 				requireCloneable(connection, database.schema(), table);
@@ -51,6 +56,10 @@ public class SandboxSchema {
 	}
 
 	public void applyDdl(TeamDatabase database, String schema, String ddl, Collection<String> tables) throws SQLException {
+		if (isPostgres(database)) {
+			PostgresSandbox.applyDdl(database.sandbox(), schema, Engine.POSTGRES.ddl(ddl), tables);
+			return;
+		}
 		try (Connection connection = database.sandbox().open(schema); Statement statement = connection.createStatement()) {
 			statement.execute(ddl);
 			analyze(statement, schema, tables);
@@ -59,6 +68,9 @@ public class SandboxSchema {
 
 	/** 테이블들의 보조 인덱스 크기 합. 통계 캐시를 끄고 읽는다. */
 	public long indexBytes(TeamDatabase database, String schema) throws SQLException {
+		if (isPostgres(database)) {
+			return PostgresSandbox.indexBytes(database.sandbox(), schema);
+		}
 		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 			statement.execute("SET SESSION information_schema_stats_expiry = 0");
 			try (ResultSet rs = statement.executeQuery(
@@ -78,7 +90,8 @@ public class SandboxSchema {
 		List<String> leftovers = new ArrayList<>();
 		try (Connection connection = database.sandbox().open();
 				Statement statement = connection.createStatement();
-				ResultSet rs = statement.executeQuery("SHOW DATABASES LIKE 'sandbox\\_%'")) {
+				ResultSet rs = statement.executeQuery(isPostgres(database)
+						? "SELECT nspname FROM pg_namespace WHERE nspname LIKE 'sandbox\\_%'" : "SHOW DATABASES LIKE 'sandbox\\_%'")) {
 			while (rs.next()) {
 				leftovers.add(rs.getString(1));
 			}
@@ -89,9 +102,14 @@ public class SandboxSchema {
 		leftovers.stream().filter(name -> name.matches(PREFIX + "e?\\d+")).forEach(schema -> dropSchema(database, schema));
 	}
 
+	private static boolean isPostgres(TeamDatabase database) {
+		return database.sandbox().engine() == Engine.POSTGRES;
+	}
+
 	private void dropSchema(TeamDatabase database, String schema) {
 		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
-			statement.execute("DROP DATABASE IF EXISTS " + quote(schema));
+			statement.execute(isPostgres(database) ? "DROP SCHEMA IF EXISTS " + PostgresSandbox.quote(schema) + " CASCADE"
+					: "DROP DATABASE IF EXISTS " + quote(schema));
 		}
 		catch (SQLException | RuntimeException e) {
 			log.error("샌드박스 스키마 {}를 지우지 못했습니다. 나중에 다시 지웁니다.", schema, e);

@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import net.sf.jsqlparser.JSQLParserException;
+import net.sf.jsqlparser.expression.CastExpression;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.Function;
 import net.sf.jsqlparser.expression.LongValue;
@@ -183,6 +184,11 @@ class ConditionRewriter {
 	}
 
 	private Column dateColumn(Expression expression) {
+		// created_at::date, CAST(created_at AS DATE)
+		if (expression instanceof CastExpression cast && cast.getLeftExpression() instanceof Column column && isTemporal(column)
+				&& cast.getColDataType() != null && cast.getColDataType().getDataType().equalsIgnoreCase("date")) {
+			return column;
+		}
 		return expression instanceof Function function && isTemporal(argument(function, "DATE"))
 				? argument(function, "DATE") : null;
 	}

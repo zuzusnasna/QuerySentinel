@@ -2,6 +2,7 @@ package com.querysentinel.sandbox;
 
 import com.querysentinel.advisor.Suggestion;
 import com.querysentinel.common.DdlSyntax;
+import com.querysentinel.common.Engine;
 import com.querysentinel.judge.Status;
 import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.PlanExplainer;
@@ -25,6 +26,11 @@ record VerificationReport(List<String> findings, List<String> cautions, String r
 			Measurement after) {
 		return new VerificationReport(findings(suggestion, before, after), cautions(suggestion, verification, before, after),
 				suggestion.getDdl() == null ? null : rollback(suggestion.getDdl()));
+	}
+
+	/** 되돌리는 문장을 그 DB의 문법으로 바꾼다. */
+	VerificationReport in(Engine engine) {
+		return new VerificationReport(findings, cautions, engine.showDdl(rollbackDdl));
 	}
 
 	private static List<String> findings(Suggestion suggestion, Measurement before, Measurement after) {
@@ -79,7 +85,7 @@ record VerificationReport(List<String> findings, List<String> cautions, String r
 		if (suggestion.getDdl() != null) {
 			cautions.add("운영 테이블이 크면 인덱스를 만드는 동안 디스크와 CPU를 씁니다. 사용량이 적은 시간에 적용하세요.");
 		}
-		cautions.add("샘플 데이터에서 잰 값입니다. 운영 데이터의 크기와 분포가 다르면 개선 폭도 달라집니다.");
+		cautions.add("샘플 데이터에서 측정한 값입니다. 운영 데이터의 크기와 분포가 다르면 개선 폭도 달라집니다.");
 		return cautions;
 	}
 

@@ -47,7 +47,7 @@ export default function QueryDetailPage() {
   const busy = check.isPending || baseline.isPending
 
   function measureBaseline() {
-    if (!data.baseline || window.confirm('지금 상태를 새 기준으로 삼습니다. 느려진 상태라면 회귀가 정상으로 보이게 됩니다. 계속할까요?')) {
+    if (!data.baseline || window.confirm('지금 상태를 새 기준으로 저장합니다. 이미 느려진 상태라면 앞으로 정상으로 판정됩니다. 계속할까요?')) {
       baseline.mutate()
     }
   }
@@ -164,7 +164,7 @@ function Suggestions({ id, suggestions }) {
       </div>
       <ErrorMessage error={generate.error ?? suggestions.error ?? llm.error} />
       <div role="status">
-        {asking && <p className="muted">규칙으로 고치지 못해 로컬 LLM에 묻고 있습니다. 답은 샌드박스에서 바로 재고, 효과가 없으면 그 결과를 알려 주고 다시 묻습니다(최대 3번). 몇 분 걸릴 수 있습니다.</p>}
+        {asking && <p className="muted">규칙으로 고치지 못해 로컬 LLM에 묻고 있습니다. 받은 답은 샌드박스에서 측정하고, 효과가 없으면 최대 3번까지 묻습니다. 몇 분 걸릴 수 있습니다.</p>}
         {llm.data?.status === 'NO_FIX' && <p className="muted">{llm.data.message}</p>}
         {llm.data?.status === 'FAILED' && <p className="notice fail">로컬 LLM에서 수정안을 받지 못했습니다: {llm.data.message}</p>}
       </div>

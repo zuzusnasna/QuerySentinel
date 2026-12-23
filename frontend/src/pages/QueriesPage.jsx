@@ -16,8 +16,8 @@ export default function QueriesPage() {
   return (
     <>
       <header className="page-head">
-        <h1>감시할 쿼리를 등록하고 관리합니다</h1>
-        <p className="prose">등록하면 바로 기준을 측정합니다. 지금이 정상 상태일 때 등록하세요. {canEdit && <>어떤 쿼리를 등록할지 모르면 <Link to="/queries/import">슬로우 쿼리 로그에서 가져오세요</Link>.</>}</p>
+        <h1>쿼리 관리</h1>
+        <p className="prose">등록하면 바로 기준을 측정하므로 정상 상태일 때 등록하세요. {canEdit && <>어떤 쿼리를 등록할지 모르면 <Link to="/queries/import">슬로우 쿼리 로그에서 가져오세요</Link>.</>}</p>
       </header>
       <div className={canEdit ? 'flow' : undefined}>
       <section>
@@ -124,7 +124,7 @@ function RegisterForm() {
         파라미터 (? 순서대로 JSON 배열, 한 줄에 한 세트, 최대 5줄)
         <textarea name="params" value={form.params} onChange={change} rows={2} spellCheck={false} placeholder={'[1234]\n[98765]'} />
       </label>
-      <p className="muted">값에 따라 느려질 수 있으면 여러 줄로 적으세요. 모두 재고 가장 나쁜 결과로 판정합니다.</p>
+      <p className="muted">값에 따라 느려질 수 있으면 여러 줄로 적으세요. 모두 측정해 가장 나쁜 결과로 판정합니다.</p>
       <div className="row start">
         <button type="submit" className="primary" disabled={register.isPending}>
           {register.isPending ? '등록하고 기준 측정 중' : '등록하고 기준 측정'}

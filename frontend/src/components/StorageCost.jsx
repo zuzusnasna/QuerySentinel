@@ -11,7 +11,7 @@ export default function StorageCost({ indexSizeBytes, writeBeforeMs, writeAfterM
       </div>
       <div>
         <dt>1,000행 추가 시간</dt>
-        <dd>{writeBeforeMs != null && writeAfterMs != null ? `${formatMs(writeBeforeMs)} → ${formatMs(writeAfterMs)}` : '잴 수 없음'}</dd>
+        <dd>{writeBeforeMs != null && writeAfterMs != null ? `${formatMs(writeBeforeMs)} → ${formatMs(writeAfterMs)}` : '측정 불가'}</dd>
       </div>
     </dl>
   )

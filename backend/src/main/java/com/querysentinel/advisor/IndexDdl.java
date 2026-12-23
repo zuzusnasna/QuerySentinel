@@ -3,12 +3,17 @@ package com.querysentinel.advisor;
 import com.querysentinel.measure.IndexInfo;
 import com.querysentinel.measure.TableInfo;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /** CREATE INDEX 문을 만든다. */
 final class IndexDdl {
 
 	private static final int MAX_NAME_LENGTH = 64;
+
+	private static final Pattern LAST_COLUMN = Pattern.compile("`([^`]+)`\\)$");
 
 	private IndexDdl() {
 	}
@@ -23,6 +28,22 @@ final class IndexDdl {
 		return "ALTER TABLE `" + table.name() + "` " + indexes.stream()
 			.map(columns -> "ADD INDEX `" + uniqueName(table, columns) + "` " + columnList(columns))
 			.collect(Collectors.joining(", "));
+	}
+
+	/**
+	 * PostgreSQL은 C 콜레이션이 아니면 보통 인덱스를 {@code LIKE '앞부분%'}에 쓰지 못한다. 마지막 컬럼을 LIKE로 찾으면
+	 * 글자 순서로 비교하는 연산자 클래스를 붙인다.
+	 */
+	static String forPostgresLike(String ddl, String sql, TableInfo table) {
+		Matcher last = LAST_COLUMN.matcher(ddl == null ? "" : ddl);
+		if (table == null || !last.find() || !Set.of("varchar", "char").contains(table.columns().getOrDefault(last.group(1), ""))) {
+			return ddl;
+		}
+		boolean like = Pattern.compile("(?<![\\w$])`?" + Pattern.quote(last.group(1)) + "`?\\s+LIKE\\b", Pattern.CASE_INSENSITIVE)
+			.matcher(sql)
+			.find();
+		String type = table.columns().get(last.group(1)).equals("char") ? "bpchar" : "text";
+		return like ? ddl.substring(0, last.end(1) + 1) + " " + type + "_pattern_ops)" : ddl;
 	}
 
 	static String recreate(IndexInfo index) {

@@ -16,8 +16,14 @@ public final class SelectParser {
 	private static final Pattern COMMENT = Pattern.compile("/\\*|\\*/|--|#");
 
 	private static final Pattern FORBIDDEN = Pattern.compile(
-			"\\b(INTO|LOCK\\s+IN\\s+SHARE\\s+MODE|FOR\\s+(UPDATE|SHARE))\\b"
-					+ "|\\b(SLEEP|BENCHMARK|GET_LOCK|RELEASE_LOCK|RELEASE_ALL_LOCKS|LOAD_FILE)\\s*\\(|@",
+			"\\b(INTO|LOCK\\s+IN\\s+SHARE\\s+MODE|FOR\\s+(NO\\s+KEY\\s+UPDATE|KEY\\s+SHARE|UPDATE|SHARE))\\b"
+					+ "|\\b(SLEEP|BENCHMARK|GET_LOCK|RELEASE_LOCK|RELEASE_ALL_LOCKS|LOAD_FILE)\\s*\\("
+					// PostgreSQL의 서버 관리, 파일, 다른 서버 접속 함수. 이름을 따옴표로 감싸도 부를 수 있다
+					+ "|\\b(PG_\\w+|LO_\\w+|DBLINK\\w*|SET_CONFIG|NEXTVAL|SETVAL|\\w+_TO_XML\\w*)`?\\s*\\("
+					// WITH 안에서 데이터를 바꾸는 문장
+					+ "|\\(\\s*(UPDATE\\s+[\\w`]|DELETE\\s+FROM\\b|MERGE\\b)"
+					// 사용자 변수. jsonb와 배열의 포함 연산자(@>, <@)는 허용한다
+					+ "|(?<!<)@(?!>)|<@(?!\\s)",
 			Pattern.CASE_INSENSITIVE);
 
 	private SelectParser() {

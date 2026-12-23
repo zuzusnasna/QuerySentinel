@@ -2,6 +2,8 @@ package com.querysentinel.diagnose;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** SQL 파일을 문장으로 나누고, 괄호 안의 목록을 항목으로 나눈다. */
 final class SqlScript {
@@ -9,6 +11,9 @@ final class SqlScript {
 	/** @param offset 파일에서 문장이 시작하는 위치 */
 	record Statement(String sql, int offset) {
 	}
+
+	/** PostgreSQL의 {@code $$ .. $$}, {@code $body$ .. $body$} */
+	private static final Pattern DOLLAR_QUOTE = Pattern.compile("\\$(?:[A-Za-z_]\\w*)?\\$");
 
 	private SqlScript() {
 	}
@@ -24,6 +29,14 @@ final class SqlScript {
 			if (commentEnd > i) {
 				current.append(' ');
 				i = commentEnd - 1;
+				continue;
+			}
+			Matcher dollar = DOLLAR_QUOTE.matcher(script).region(i, script.length());
+			int body = c == '$' && dollar.lookingAt() ? script.indexOf(dollar.group(), dollar.end()) : -1;
+			if (body > 0) {
+				// 함수 본문 안의 ;에서 나누지 않는다
+				current.append("''");
+				i = body + dollar.group().length() - 1;
 				continue;
 			}
 			if (c == ';') {
@@ -58,8 +71,8 @@ final class SqlScript {
 			int end = text.indexOf("*/", at + 2);
 			return end < 0 ? text.length() : end + 2;
 		}
-		// #{값}은 MyBatis의 파라미터다
-		boolean line = text.charAt(at) == '#' && !text.startsWith("#{", at)
+		// #{값}은 MyBatis의 파라미터고, #>는 PostgreSQL의 JSON 연산자다
+		boolean line = text.charAt(at) == '#' && !text.startsWith("#{", at) && !text.startsWith("#>", at)
 				|| text.startsWith("--", at) && (at + 2 == text.length() || Character.isWhitespace(text.charAt(at + 2)));
 		if (!line) {
 			return at;

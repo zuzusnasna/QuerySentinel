@@ -30,7 +30,7 @@ export default function UsersPage() {
       <div className="split form-split">
         <div className="guide">
           <h1>계정</h1>
-          <p>사람마다 계정을 따로 만드세요. 작업 기록에 누가 했는지 남습니다.</p>
+          <p>누가 작업했는지 기록에 남도록 한 사람에 하나씩 계정을 만드세요.</p>
           <dl className="roles">
             {Object.entries(ROLES).map(([key, { label, description }]) => <div key={key}><dt>{label}</dt><dd>{description}</dd></div>)}
           </dl>

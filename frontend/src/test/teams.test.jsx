@@ -42,7 +42,28 @@ describe('팀', () => {
     expect(await screen.findByText('결제 팀의 DB를 연결했습니다.')).toBeTruthy()
     expect(await screen.findByText('db.pay:3306/pay')).toBeTruthy()
     expect(calls).toContainEqual(['PUT /teams/2/connection', {
-      host: 'db.pay', port: 3306, schema: 'pay', targetUsername: 'reader', targetPassword: 'pw-1', sandboxUsername: 'sandbox', sandboxPassword: 'pw-2',
+      engine: 'MYSQL', host: 'db.pay', port: 3306, schema: 'pay', targetUsername: 'reader', targetPassword: 'pw-1', sandboxUsername: 'sandbox', sandboxPassword: 'pw-2',
+    }])
+  })
+
+  it('PostgreSQL을 고르면 데이터베이스 이름을 묻고 기본 포트를 바꾼다', async () => {
+    const calls = renderApp('/teams', {
+      'GET /session': operator,
+      'GET /teams': [team(2, '결제', { connection: { engine: 'POSTGRES', database: 'shop', host: 'db.pay', port: 5432, schema: 'public', targetUsername: 'r', sandboxUsername: 's' } }), team(3, '배송')],
+      'PUT /teams/3/connection': [204],
+    })
+    expect(await screen.findByText('PostgreSQL db.pay:5432/shop/public')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: '배송 DB 연결' }))
+    expect(screen.queryByLabelText('데이터베이스')).toBeNull()
+    await userEvent.selectOptions(screen.getByLabelText('DB 종류'), 'PostgreSQL')
+    expect(screen.getByLabelText('포트').value).toBe('5432')
+    for (const [label, value] of [['호스트', 'db.ship'], ['데이터베이스', 'ship'], ['스키마', 'public'], ['대상 DB 아이디', 'r'], ['대상 DB 비밀번호', 'p'], ['샌드박스 DB 아이디', 's'], ['샌드박스 DB 비밀번호', 'q']]) {
+      await userEvent.type(screen.getByLabelText(label), value)
+    }
+    await userEvent.click(screen.getByRole('button', { name: '접속해 보고 저장' }))
+    expect(await screen.findByText('배송 팀의 DB를 연결했습니다.')).toBeTruthy()
+    expect(calls).toContainEqual(['PUT /teams/3/connection', {
+      engine: 'POSTGRES', database: 'ship', host: 'db.ship', port: 5432, schema: 'public', targetUsername: 'r', targetPassword: 'p', sandboxUsername: 's', sandboxPassword: 'q',
     }])
   })
 

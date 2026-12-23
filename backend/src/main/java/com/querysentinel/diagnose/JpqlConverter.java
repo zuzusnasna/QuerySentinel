@@ -20,6 +20,9 @@ final class JpqlConverter {
 			"\\b(FROM|JOIN)\\s+(FETCH\\s+)?([\\w.]+)(?:\\s+(?:AS\\s+)?(?!(?:WHERE|JOIN|LEFT|INNER|RIGHT|CROSS|ON|WITH|ORDER|GROUP|HAVING|FETCH|SET)\\b)(\\w+))?",
 			Pattern.CASE_INSENSITIVE);
 
+	/** {@code FROM A a, B b}의 뒤쪽 엔티티 */
+	private static final Pattern NEXT_SOURCE = Pattern.compile(",\\s*([A-Z]\\w*)\\s+(?:(?i:AS)\\s+)?(\\w+)(?=\\s*(?:,|\\)|$)|\\s+(?i:WHERE|JOIN|LEFT|INNER|ORDER|GROUP)\\b)");
+
 	private static final Pattern PATH = Pattern.compile("(?<![\\w.'])([A-Za-z_]\\w*)((?:\\.\\w+)+)");
 
 	private static final Pattern CONSTRUCTOR = Pattern.compile("\\bnew\\s+[\\w.]+\\s*\\(", Pattern.CASE_INSENSITIVE);
@@ -55,6 +58,8 @@ final class JpqlConverter {
 		if (sql.regionMatches(true, 0, "FROM", 0, 4)) {
 			sql = "SELECT * " + sql;
 		}
+		sql = NEXT_SOURCE.matcher(sql).replaceAll(found -> model.entity(found.group(1)) == null ? Matcher.quoteReplacement(found.group())
+				: " CROSS JOIN " + found.group(1) + " " + found.group(2));
 		Matcher source = SOURCE.matcher(sql);
 		StringBuilder replaced = new StringBuilder();
 		while (source.find()) {
@@ -161,7 +166,8 @@ final class JpqlConverter {
 			String name = Pattern.quote(alias.getKey());
 			result = result.replaceAll("(?i)(\\bCOUNT\\s*\\(\\s*(?:DISTINCT\\s+)?)" + name + "\\s*\\)", "$1" + id + ")")
 				.replaceAll("(?i)^(SELECT\\s+(?:DISTINCT\\s+)?)" + name + "(?=\\s|,)", "$1" + alias.getKey() + ".*")
-				.replaceAll("(?i)(?<![\\w.])" + name + "\\s*(=|IN\\b)\\s*(?=\\?|\\()", id + " $1 ");
+				.replaceAll("(?i)(?<![\\w.])" + name + "\\s*(=|IN\\b)\\s*(?=\\?|\\()", id + " $1 ")
+				.replaceAll("(?i)(=\\s*)" + name + "(?![\\w.])", "$1" + id);
 		}
 		return result;
 	}

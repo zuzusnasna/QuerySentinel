@@ -1,6 +1,8 @@
 package com.querysentinel.query;
 
 import com.querysentinel.audit.AuditLog;
+import com.querysentinel.common.Engine;
+import com.querysentinel.team.TeamDatabases;
 import com.querysentinel.team.TeamId;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
@@ -27,7 +29,10 @@ class QueryController {
 
 	private final QueryService service;
 
-	QueryController(QueryService service) {
+	private final TeamDatabases databases;
+
+	QueryController(QueryService service, TeamDatabases databases) {
+		this.databases = databases;
 		this.service = service;
 	}
 
@@ -35,24 +40,25 @@ class QueryController {
 	@ResponseStatus(HttpStatus.CREATED)
 	QueryResponse register(@TeamId long teamId, @Valid @RequestBody RegisterRequest request) {
 		AuditLog.note(request.name());
-		return QueryResponse.from(service.register(teamId, request.name(), request.sql(), request.paramSets()));
+		return QueryResponse.from(databases.engine(teamId), service.register(teamId, request.name(), request.sql(), request.paramSets()));
 	}
 
 	@GetMapping
 	List<QueryResponse> list(@TeamId long teamId) {
-		return service.findAll(teamId).stream().map(QueryResponse::from).toList();
+		Engine engine = databases.engine(teamId);
+		return service.findAll(teamId).stream().map(query -> QueryResponse.from(engine, query)).toList();
 	}
 
 	@GetMapping("/{id}")
 	QueryResponse get(@TeamId long teamId, @PathVariable long id) {
-		return QueryResponse.from(service.get(teamId, id));
+		return QueryResponse.from(databases.engine(teamId), service.get(teamId, id));
 	}
 
 	@PutMapping("/{id}/settings")
 	QueryResponse configure(@TeamId long teamId, @PathVariable long id, @Valid @RequestBody Settings request) {
 		MonitoredQuery query = service.configure(teamId, id, request.warnMs(), request.failMs(), request.owner());
 		AuditLog.note(query.getName() + " 경고 " + request.warnMs() + "ms, 실패 " + request.failMs() + "ms, 담당 " + query.getOwner());
-		return QueryResponse.from(query);
+		return QueryResponse.from(databases.engine(teamId), query);
 	}
 
 	@DeleteMapping("/{id}")
@@ -84,9 +90,9 @@ class QueryController {
 	record QueryResponse(long id, String name, String sql, List<Object> params, String executableSql,
 			int variantCount, Double warnMs, Double failMs, String owner, LocalDateTime createdAt) {
 
-		static QueryResponse from(MonitoredQuery query) {
-			return new QueryResponse(query.getId(), query.getName(), query.getSqlText(), query.getParams(),
-					query.getExecutableSql(), query.variants().size(), query.getWarnMs(), query.getFailMs(),
+		static QueryResponse from(Engine engine, MonitoredQuery query) {
+			return new QueryResponse(query.getId(), query.getName(), engine.write(query.getSqlText()), query.getParams(),
+					engine.write(query.getExecutableSql()), query.variants().size(), query.getWarnMs(), query.getFailMs(),
 					query.getOwner(), query.getCreatedAt());
 		}
 

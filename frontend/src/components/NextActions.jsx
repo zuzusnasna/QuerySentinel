@@ -17,7 +17,7 @@ function Reading({ stats }) {
 /** 좁은 칸에서도 테이블과 컬럼이 보이게 인덱스 이름을 뺀다. 그대로 실행할 문장은 진단 화면에 있다. */
 const shorten = (ddl) => ddl?.replace(/^CREATE INDEX `[^`]+` ON (.+)$/, '인덱스 추가: $1').replaceAll('`', '')
 
-/** 느려진 쿼리와 최근 진단의 심각한 문제를 합쳐 지금 고칠 것만 고른다. slow는 심한 것부터 */
+/** 느려진 쿼리와 최근 진단의 심각한 문제를 합쳐 우선 처리할 문제만 고른다. slow는 심한 것부터 */
 export default function NextActions({ slow }) {
   const recent = useQuery({ queryKey: ['diagnoses'], queryFn: api.diagnoses })
   const latest = recent.data?.[0]
@@ -31,7 +31,7 @@ export default function NextActions({ slow }) {
   return (
     <section>
       <div className="row">
-        <h2>지금 고칠 것</h2>
+        <h2>우선 처리할 문제</h2>
         {latest && <Link to={`/diagnose/${latest.id}`}>최근 진단 전체 보기</Link>}
       </div>
       <ul className="actions-list">
@@ -61,7 +61,7 @@ export default function NextActions({ slow }) {
             <p>등록하지 않은 쿼리에도 느린 조회와 빠진 인덱스가 있을 수 있습니다.</p>
           </li>
         )}
-        {latest && diagnosis.data && queries.length + findings.length === 0 && <li><h3>급한 문제가 없습니다</h3><p>느려진 쿼리도, 최근 진단의 심각한 문제도 없습니다.</p></li>}
+        {latest && diagnosis.data && queries.length + findings.length === 0 && <li><h3>급한 문제가 없습니다</h3><p>느려진 쿼리가 없고 최근 진단에서도 심각한 문제가 나오지 않았습니다.</p></li>}
       </ul>
     </section>
   )

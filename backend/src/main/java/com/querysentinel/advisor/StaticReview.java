@@ -2,7 +2,9 @@ package com.querysentinel.advisor;
 
 import com.querysentinel.advisor.StaticIssue.Severity;
 import com.querysentinel.advisor.TableUsage.SortColumn;
+import com.querysentinel.common.Engine;
 import com.querysentinel.measure.IndexInfo;
+import com.querysentinel.measure.PostgresSchema;
 import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.SelectParser;
 import java.util.ArrayList;
@@ -38,14 +40,21 @@ public final class StaticReview {
 
 	private final List<StaticIssue> issues = new ArrayList<>();
 
-	private StaticReview(Map<String, TableInfo> schema) {
+	private final Engine engine;
+
+	private StaticReview(Map<String, TableInfo> schema, Engine engine) {
+		this.engine = engine;
 		this.schema = schema;
 	}
 
 	/** @param sql {@code ?}가 남아 있어도 된다. 읽을 수 없으면 InvalidSqlException */
 	public static List<StaticIssue> review(String sql, Map<String, TableInfo> schema) {
+		return review(sql, schema, Engine.MYSQL);
+	}
+
+	public static List<StaticIssue> review(String sql, Map<String, TableInfo> schema, Engine engine) {
 		SelectParser.Parsed parsed = SelectParser.parse(sql);
-		StaticReview review = new StaticReview(schema);
+		StaticReview review = new StaticReview(PartialIndexes.resolve(parsed.select(), schema), engine);
 		review.conditions(parsed);
 		review.indexes(parsed.select());
 		return review.issues;
@@ -55,23 +64,32 @@ public final class StaticReview {
 		return IndexDdl.create(table, columns);
 	}
 
+	public static String forPostgresLike(String ddl, String sql, TableInfo table) {
+		return IndexDdl.forPostgresLike(ddl, sql, table);
+	}
+
 	private void conditions(SelectParser.Parsed parsed) {
 		ConditionScan scan = ConditionScan.of(parsed.select());
 		String table = parsed.tables().size() == 1 ? parsed.tables().iterator().next() : null;
 		boolean narrowed = table != null && narrowedByIndex(parsed.select());
 		Severity bySize = narrowed ? Severity.LOW : bySize(Severity.HIGH, parsed.tables().stream().map(schema::get).toList());
 		String effect = narrowed ? " 다만 다른 조건의 인덱스로 먼저 좁히므로 영향은 작을 수 있습니다." : "";
+		if (engine == Engine.POSTGRES) {
+			scan.wrapped.removeIf(condition -> parsed.tables().stream().anyMatch(each -> hasExpressionIndex(schema.get(each), condition)));
+		}
 		if (!scan.wrapped.isEmpty()) {
 			// 바꿔 쓸 수 있는지는 구문 트리를 직접 고쳐 보고 정한다. 트리가 바뀌므로 새로 해석한 것을 쓴다
 			String rewritten = rewrite(parsed.sql());
 			issues.add(new StaticIssue(bySize, "FUNCTION_ON_COLUMN", "컬럼을 가공해 비교해서 인덱스를 못 씁니다", table,
 					"`" + String.join("`, `", scan.wrapped) + "`는 행마다 값을 계산해야 비교할 수 있어, 컬럼에 인덱스가 있어도 전체를 읽습니다." + effect,
-					"컬럼은 그대로 두고 비교하는 값을 바꿉니다. 예: `DATE(created_at) = ?`는 `created_at >= 시작 AND created_at < 다음 날`로 씁니다.",
+					"컬럼은 그대로 두고 비교하는 값을 바꿉니다. 예: `DATE(created_at) = ?`는 `created_at >= 시작 AND created_at < 다음 날`로 씁니다."
+							+ (engine == Engine.POSTGRES ? " `lower(email)`처럼 바꿀 수 없는 식이면 그 식 그대로 표현식 인덱스를 만듭니다." : ""),
 					List.of(), rewritten));
 		}
 		else {
 			String rewritten = rewrite(parsed.sql());
-			if (rewritten != null) {
+			// PostgreSQL은 문자열과 숫자를 비교하면 느려지는 것이 아니라 오류가 난다
+			if (rewritten != null && engine == Engine.MYSQL) {
 				// 형변환된 비교는 그 컬럼의 인덱스로 좁힐 수 없으므로 낮추지 않는다
 				issues.add(new StaticIssue(bySize(Severity.HIGH, parsed.tables().stream().map(schema::get).toList()), "IMPLICIT_CONVERSION", "문자열 컬럼을 숫자와 비교합니다", table,
 						"MySQL이 컬럼 값을 행마다 숫자로 바꿔 비교하므로 인덱스를 쓰지 못합니다.", "비교하는 값을 문자열로 넘깁니다.", List.of(),
@@ -82,12 +100,14 @@ public final class StaticReview {
 			issues.add(new StaticIssue(narrowed ? Severity.LOW : bySize(Severity.MEDIUM, parsed.tables().stream().map(schema::get).toList()),
 					"LEADING_WILDCARD", "앞에 %가 붙은 LIKE는 인덱스를 못 씁니다", table,
 					"`" + String.join("`, `", scan.wildcards) + "`는 어떤 글자로 시작하는지 알 수 없어 모든 값을 확인합니다." + effect,
-					"앞부분이 일치하는 검색이면 `LIKE '검색어%'`로 바꿉니다. 중간 검색이 꼭 필요하면 FULLTEXT 인덱스(한국어는 ngram 파서)나 검색 엔진을 씁니다.",
+					"앞부분이 일치하는 검색이면 `LIKE '검색어%'`로 바꿉니다. 중간 검색이 꼭 필요하면 " + (engine == Engine.POSTGRES
+							? "pg_trgm 확장의 GIN 인덱스(gin_trgm_ops)를 씁니다. 이미 있으면 그대로 둬도 됩니다."
+							: "FULLTEXT 인덱스(한국어는 ngram 파서)나 검색 엔진을 씁니다."),
 					List.of(), null));
 		}
 		if (scan.random) {
-			issues.add(new StaticIssue(bySize, "ORDER_BY_RAND", "무작위 정렬이 모든 행을 정렬합니다", table,
-					"ORDER BY RAND()는 몇 행만 필요해도 모든 행에 난수를 붙여 정렬합니다.",
+			issues.add(new StaticIssue(bySize, "ORDER_BY_RAND", "무작위 정렬 때문에 모든 행을 정렬합니다", table,
+					"무작위 정렬은 몇 행만 필요해도 모든 행에 난수를 붙여 정렬합니다.",
 					"애플리케이션에서 기본 키 범위 안의 난수를 정한 뒤 `WHERE id >= ? ORDER BY id LIMIT 1`로 찾습니다.", List.of(), null));
 		}
 		if (scan.offset >= RewriteRule.DEEP_OFFSET) {
@@ -107,6 +127,13 @@ public final class StaticReview {
 					"서브쿼리를 `GROUP BY`로 한 번에 집계한 뒤 LEFT JOIN합니다. 몇 행만 보여 주는 화면이면 그대로 둬도 됩니다.", List.of(), null));
 		}
 		largeColumns(parsed);
+	}
+
+	private static boolean hasExpressionIndex(TableInfo table, String condition) {
+		return table != null && table.indexes()
+			.stream()
+			.map(index -> index.columns().getFirst())
+			.anyMatch(first -> first.startsWith("(") && PostgresSchema.expression(condition).startsWith(first.substring(1, first.lastIndexOf(')'))));
 	}
 
 	private void largeColumns(SelectParser.Parsed parsed) {
@@ -238,7 +265,7 @@ public final class StaticReview {
 					"OR의 한쪽에 인덱스가 없습니다", table.name(),
 					"OR로 묶인 " + String.join(", ", branches.stream().map(TableUsage::leading).distinct().toList())
 							+ " 가운데 하나라도 인덱스가 없으면 테이블 전체를 읽습니다.",
-					"갈래마다 인덱스를 갖추면 각각 찾아 합칠 수 있습니다.", columns, null)));
+					"조건마다 인덱스가 있으면 따로 찾아 합칠 수 있습니다.", columns, null)));
 	}
 
 	/** 유니크 인덱스의 모든 컬럼이 등치 조건이면 많아야 한 행이라 더 좁힐 것이 없다. */
@@ -248,7 +275,7 @@ public final class StaticReview {
 
 	/** InnoDB의 보조 인덱스 끝에는 기본 키가 붙어 있어, 등치로 찾은 행은 이미 기본 키 순서다. */
 	private static boolean sortedByPrimaryKey(TableInfo table, TableUsage usage) {
-		return usage.sort.size() == 1 && table.indexes()
+		return table.clustered() && usage.sort.size() == 1 && table.indexes()
 			.stream()
 			.anyMatch(index -> index.name().equals("PRIMARY") && index.columns().equals(List.of(usage.sort.getFirst().column())))
 				&& table.indexes().stream().anyMatch(index -> usage.equality.containsAll(index.columns()));

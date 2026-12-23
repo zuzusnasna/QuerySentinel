@@ -1,5 +1,6 @@
 package com.querysentinel.sandbox;
 
+import com.querysentinel.common.Engine;
 import com.querysentinel.common.SqlDatabase;
 import java.nio.ByteBuffer;
 import java.security.MessageDigest;
@@ -21,6 +22,7 @@ record ResultFingerprint(long rows, long hashSum, long orderHash) {
 	static ResultFingerprint of(SqlDatabase database, String schema, String sql, int timeoutSeconds)
 			throws SQLException {
 		try (Connection connection = database.open(schema)) {
+			connection.setReadOnly(true);
 			return of(connection, sql, timeoutSeconds);
 		}
 	}
@@ -28,8 +30,8 @@ record ResultFingerprint(long rows, long hashSum, long orderHash) {
 	static ResultFingerprint of(Connection connection, String sql, int timeoutSeconds) throws SQLException {
 		try (Statement statement = connection.createStatement()) {
 			statement.setQueryTimeout(timeoutSeconds);
-			statement.setFetchSize(Integer.MIN_VALUE);
-			try (ResultSet rs = statement.executeQuery(sql)) {
+			SqlDatabase.stream(statement);
+			try (ResultSet rs = statement.executeQuery(Engine.of(connection).write(sql))) {
 				int columns = rs.getMetaData().getColumnCount();
 				MessageDigest digest = sha256();
 				long rows = 0;

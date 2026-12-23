@@ -13,7 +13,7 @@ import CodeBlock from './CodeBlock.jsx'
 import { ErrorMessage } from './Feedback.jsx'
 import StateBadge from './StateBadge.jsx'
 
-/** 왼쪽에 쿼리가 읽는 캐비닛을, 오른쪽에 결론과 먼저 해 볼 수정안을 놓는다. children은 점검 버튼 */
+/** 왼쪽에 쿼리가 읽는 캐비닛을, 오른쪽에 결론과 추천 수정안을 놓는다. children은 점검 버튼 */
 export default function QueryHero({ name, state, data, suggestions, children }) {
   const { baseline, current, check, missingIndexes } = data
   const fix = suggestions.find((each) => each.type !== 'CACHE' && each.guardStatus !== 'REJECTED' && !each.superseded && !isUnproven(each))
@@ -68,8 +68,8 @@ function Stage({ name, data: { baseline, current }, fix }) {
       {!rows.rowsPartial && rows.rowsExamined != null && (
         <p className="read">
           <strong>{formatCount(rows.rowsExamined)}</strong>행 읽음
-          {tried && <span>샌드박스에 적용한 모습입니다. 대상 DB는 그대로입니다.</span>}
-          {running && <span>샌드박스에서 재는 중입니다.</span>}
+          {tried && <span>샌드박스에 적용한 결과입니다. 대상 DB는 바뀌지 않았습니다.</span>}
+          {running && <span>샌드박스에서 측정하고 있습니다.</span>}
         </p>
       )}
     </CabinetStage>
@@ -111,7 +111,7 @@ function FirstFix({ fix }) {
   const running = verify.isPending || isInProgress(verification)
   return (
     <section>
-      <h2>먼저 해 볼 수정안</h2>
+      <h2>추천 수정안</h2>
       <p>{suggestionTitle(fix)}</p>
       {fix.ddl && <CodeBlock label="수정 SQL" code={`${fix.ddl};`} />}
       {fix.rewrittenSql && <CodeBlock label="바꾼 쿼리" code={`${fix.rewrittenSql};`} />}

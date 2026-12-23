@@ -15,7 +15,11 @@ public class SqlDatabase implements AutoCloseable {
 
 	private final HikariDataSource dataSource;
 
-	public SqlDatabase(String poolName, String url, String username, String password) {
+	private final Engine engine;
+
+	/** @param readOnly PostgreSQL이면 이 접속의 모든 문장을 읽기 전용으로 실행한다 */
+	public SqlDatabase(String poolName, String url, String username, String password, boolean readOnly) {
+		this.engine = Engine.ofUrl(url);
 		HikariConfig config = new HikariConfig();
 		config.setPoolName(poolName);
 		config.setJdbcUrl(url);
@@ -26,7 +30,15 @@ public class SqlDatabase implements AutoCloseable {
 		config.setConnectionTimeout(5000);
 		// DB가 꺼져 있어도 앱은 뜨고, 상태 화면에서 DOWN으로 보이게 한다
 		config.setInitializationFailTimeout(-1);
+		if (engine == Engine.POSTGRES) {
+			config.setReadOnly(readOnly);
+			config.addDataSourceProperty("readOnlyMode", "always");
+		}
 		this.dataSource = new HikariDataSource(config);
+	}
+
+	public Engine engine() {
+		return engine;
 	}
 
 	public Connection open() {
@@ -42,7 +54,12 @@ public class SqlDatabase implements AutoCloseable {
 	public Connection open(String schema) throws SQLException {
 		Connection connection = open();
 		try {
-			connection.setCatalog(schema);
+			if (engine == Engine.POSTGRES) {
+				connection.setSchema(schema);
+			}
+			else {
+				connection.setCatalog(schema);
+			}
 			return connection;
 		}
 		catch (SQLException e) {
@@ -51,11 +68,23 @@ public class SqlDatabase implements AutoCloseable {
 		}
 	}
 
-	/** MySQL 서버의 고유 번호. 주소를 다르게 적었어도 같은 서버인지 알 수 있다. */
+	/** 결과가 커도 메모리에 쌓지 않고 나눠 읽게 한다. PostgreSQL은 트랜잭션 안에서만 나눠 준다. */
+	public static void stream(Statement statement) throws SQLException {
+		if (Engine.of(statement.getConnection()) == Engine.POSTGRES) {
+			statement.getConnection().setAutoCommit(false);
+			statement.setFetchSize(1000);
+		}
+		else {
+			statement.setFetchSize(Integer.MIN_VALUE);
+		}
+	}
+
+	/** DB 서버의 고유 번호. 주소를 다르게 적었어도 같은 서버인지 알 수 있다. */
 	public String serverId() {
 		try (Connection connection = open();
 				Statement statement = connection.createStatement();
-				ResultSet rs = statement.executeQuery("SELECT @@server_uuid")) {
+				ResultSet rs = statement.executeQuery(engine == Engine.POSTGRES
+						? "SELECT system_identifier FROM pg_control_system()" : "SELECT @@server_uuid")) {
 			rs.next();
 			return rs.getString(1);
 		}

@@ -79,11 +79,11 @@ function Overview({ diagnosis: { name, createdAt, createdBy, report } }) {
   return (
     <header className="page-head say">
       <Link to="/diagnose">진단 목록으로 돌아가기</Link>
-      <h1>{findings.length === 0 ? '찾은 문제가 없습니다' : `고칠 곳 ${formatCount(findings.length)}개`}</h1>
-      {findings.length > 0 && <p>{countLabel({ high: count('HIGH'), medium: count('MEDIUM'), low: count('LOW') })}. {read}를 살펴봤습니다.</p>}
-      {findings.length === 0 && <p>{read}를 살펴봤습니다.</p>}
+      <h1>{findings.length === 0 ? '찾은 문제가 없습니다' : `찾은 문제 ${formatCount(findings.length)}개`}</h1>
+      {findings.length > 0 && <p>{countLabel({ high: count('HIGH'), medium: count('MEDIUM'), low: count('LOW') })}. {read}를 분석했습니다.</p>}
+      {findings.length === 0 && <p>{read}를 분석했습니다.</p>}
       <p className="muted">{name}, {formatTime(createdAt)}, {createdBy}. {basis === 'DATABASE' ? '연결된 DB의 실제 인덱스와 행 수로 판단했습니다.' : '프로젝트 안의 테이블 정의로 판단했습니다.'}
-        {unsupported > 0 && ` 쿼리 ${formatCount(unsupported)}개는 해석하지 못해 뺐습니다.`}</p>
+        {unsupported > 0 && ` 쿼리 ${formatCount(unsupported)}개는 해석하지 못해 제외했습니다.`}</p>
     </header>
   )
 }

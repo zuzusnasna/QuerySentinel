@@ -72,8 +72,8 @@ export function drawerOfFinding(cabinets, { table, ddl, title, reason }) {
 
 /** CREATE INDEX 문이 만들 인덱스. 다른 문장이면 null */
 export function indexOfDdl(ddl) {
-  const found = /^CREATE\s+(?:UNIQUE\s+)?INDEX\s+`?([^\s`]+)`?\s+ON\s+`?([^\s`(]+)`?\s*\((.*)\)\s*;?\s*$/is.exec(ddl ?? '')
-  return found && { name: found[1], table: found[2], columns: found[3].replaceAll('`', '').split(',').map((each) => each.trim()), key: keyOf(found[2], found[1]) }
+  const found = /^CREATE\s+(?:UNIQUE\s+)?INDEX\s+[`"]?([^\s`"]+)[`"]?\s+ON\s+[`"]?([^\s`"(]+)[`"]?\s*\((.*)\)\s*;?\s*$/is.exec(ddl ?? '')
+  return found && { name: found[1], table: found[2], columns: found[3].replace(/[`"]|\s+(?:text|bpchar)_pattern_ops/g, '').split(',').map((each) => each.trim()), key: keyOf(found[2], found[1]) }
 }
 
 /** 수정안이 만들 인덱스의 자리를 비워 둔다. 이미 있거나 사라진 자리가 있으면 그대로 둔다. */

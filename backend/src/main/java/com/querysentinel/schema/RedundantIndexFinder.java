@@ -28,7 +28,7 @@ public final class RedundantIndexFinder {
 	}
 
 	private static boolean covers(IndexInfo other, IndexInfo index) {
-		if (index.name().equals("PRIMARY") || !other.startsWith(index.columns())) {
+		if (index.isPartial() || other.isPartial() || index.name().equals("PRIMARY") || !other.startsWith(index.columns())) {
 			return false;
 		}
 		// 유니크 인덱스는 중복 값을 막는 역할이 있어, 똑같은 유니크 인덱스가 있을 때만 중복이다

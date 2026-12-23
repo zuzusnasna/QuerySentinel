@@ -1,6 +1,7 @@
 package com.querysentinel.advisor;
 
 import com.querysentinel.common.ApiException;
+import com.querysentinel.common.Engine;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.Measurement.Kind;
@@ -90,7 +91,10 @@ public class SuggestionService {
 		String sql = analysis.sql();
 		Measurement current = analysis.current();
 		List<Draft> drafts = advisor.advise(new AdvisorInput(sql, analysis.schema(), analysis.baseline(), current,
-				matchingRows(databases.of(teamId), sql)));
+				matchingRows(databases.of(teamId), sql)))
+			.stream()
+			.map(draft -> databases.engine(teamId) == Engine.POSTGRES ? forPostgres(draft, sql, analysis.schema()) : draft)
+			.toList();
 		// LLM에 다시 물을 때는 새 답이 올 때까지 이전 답을 남긴다
 		boolean asksLlm = llm.isEnabled() && drafts.stream().allMatch(draft -> draft.type() == Suggestion.Type.CACHE);
 		List<Suggestion> previous = suggestions.findByQueryIdAndSupersededFalseOrderById(queryId);
@@ -110,6 +114,11 @@ public class SuggestionService {
 							guard.check(sql, draft.ddl(), draft.rewrittenSql()))));
 		}
 		return result;
+	}
+
+	private Draft forPostgres(Draft draft, String sql, Map<String, TableInfo> schema) {
+		String table = draft.ddl() == null ? null : guard.indexedTable(draft.ddl());
+		return table == null ? draft : draft.withDdl(IndexDdl.forPostgresLike(draft.ddl(), sql, schema.get(table)));
 	}
 
 	/**
@@ -179,7 +188,7 @@ public class SuggestionService {
 		try (Connection connection = database.target().open(database.schema());
 				Statement statement = connection.createStatement()) {
 			statement.setQueryTimeout(timeoutSeconds);
-			try (ResultSet rs = statement.executeQuery(count)) {
+			try (ResultSet rs = statement.executeQuery(database.engine().write(count))) {
 				return rs.next() ? rs.getLong(1) : null;
 			}
 		}

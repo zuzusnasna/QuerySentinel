@@ -40,10 +40,10 @@ final class DerivedQuery {
 		OPERATORS.put("Like", "%s LIKE ?");
 		OPERATORS.put("NotIn", "%s NOT IN (?)");
 		OPERATORS.put("In", "%s IN (?)");
-		OPERATORS.put("IsTrue", "%s = 1");
-		OPERATORS.put("True", "%s = 1");
-		OPERATORS.put("IsFalse", "%s = 0");
-		OPERATORS.put("False", "%s = 0");
+		OPERATORS.put("IsTrue", "%s = TRUE");
+		OPERATORS.put("True", "%s = TRUE");
+		OPERATORS.put("IsFalse", "%s = FALSE");
+		OPERATORS.put("False", "%s = FALSE");
 		OPERATORS.put("IsNot", "%s <> ?");
 		OPERATORS.put("Not", "%s <> ?");
 		OPERATORS.put("Equals", "%s = ?");

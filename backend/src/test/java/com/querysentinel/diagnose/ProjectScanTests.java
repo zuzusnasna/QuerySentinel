@@ -139,6 +139,20 @@ class ProjectScanTests {
 	}
 
 	@Test
+	void entitiesJoinedByCommaAndFullyQualifiedAnnotationsAreConverted() {
+		assertThat(queries(new SourceFile("R.java", """
+				interface R extends JpaRepository<Order, Long> {
+					@org.springframework.data.jpa.repository.Query("select o from OrderItem i, Order o where o.id = i.order.id and o.user.email = :a")
+					List<Order> findByEmail(String a);
+					@Query("select u from User u where exists (select 1 from Order o where o.user = u and o.status = :s)")
+					List<User> buyers(String s);
+				}
+				"""))).containsExactlyInAnyOrder(
+				"select o.* from order_item i CROSS JOIN orders o JOIN users o_user ON o.user_id = o_user.id where o.id = i.order_id and o_user.email = ?",
+				"select u.* from users u where exists (select 1 from orders o where o.user_id = u.id and o.status = ?)");
+	}
+
+	@Test
 	void sqlStringsAreFoundInEveryLanguage() {
 		assertThat(queries(new SourceFile("Dao.java", """
 				class Dao {
@@ -223,7 +237,7 @@ class ProjectScanTests {
 
 	@Test
 	void migrationsAreAppliedInOrder() {
-		SchemaScript script = new SchemaScript();
+		SchemaScript script = new SchemaScript(com.querysentinel.common.Engine.MYSQL);
 		SqlScript.split("""
 				-- 주문; 테이블
 				CREATE TABLE IF NOT EXISTS `shop`.`Orders` (
@@ -243,6 +257,37 @@ class ProjectScanTests {
 		assertThat(orders.indexes()).extracting(index -> index.name() + index.unique() + index.columns())
 			.containsExactlyInAnyOrder("PRIMARYtrue[id]", "uktrue[user_id, status]", "idx_memofalse[memo(20), price DESC]",
 					"idx_pricetrue[price]");
+	}
+
+	@Test
+	void postgresMigrationsAreRead() {
+		SchemaScript script = new SchemaScript(com.querysentinel.common.Engine.POSTGRES);
+		SqlScript.split("""
+				CREATE EXTENSION IF NOT EXISTS vector;
+				CREATE TABLE IF NOT EXISTS public.orders (
+				  id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users (id), code VARCHAR(20),
+				  status TEXT NOT NULL, tags TEXT[], meta JSONB, created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+				  CONSTRAINT uk_code UNIQUE (code)
+				);
+				CREATE FUNCTION f() RETURNS trigger AS $body$ BEGIN DROP TABLE orders; RETURN NEW; END; $body$ LANGUAGE plpgsql;
+				CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_user ON ONLY orders USING btree (user_id, created_at DESC);
+				CREATE INDEX idx_wait ON orders (status) WHERE status = 'WAIT';
+				CREATE INDEX idx_meta ON orders USING gin (meta);
+				CREATE INDEX idx_lower ON orders (lower(status));
+				CREATE INDEX idx_gone ON orders (code); DROP INDEX IF EXISTS idx_gone;
+				ALTER TABLE ONLY orders DROP CONSTRAINT IF EXISTS uk_code;
+				ALTER TABLE IF EXISTS orders RENAME COLUMN code TO order_code;
+				ALTER TABLE orders RENAME TO purchases;
+				""").forEach(statement -> script.apply(statement.sql()));
+		assertThat(script.tables()).containsOnlyKeys("purchases");
+		TableInfo table = script.tables().get("purchases");
+		assertThat(table.clustered()).isFalse();
+		assertThat(table.columns()).containsOnlyKeys("id", "user_id", "order_code", "status", "tags", "meta", "created_at")
+			.containsEntry("status", "varchar")
+			.containsEntry("tags", "json");
+		assertThat(table.indexes()).extracting(index -> index.name() + index.unique() + index.columns() + index.isPartial())
+			.containsExactlyInAnyOrder("PRIMARYtrue[id]false", "idx_userfalse[user_id, created_at DESC]false",
+					"idx_waitfalse[status]true", "idx_lowerfalse[(lower(status))]false");
 	}
 
 	@Test

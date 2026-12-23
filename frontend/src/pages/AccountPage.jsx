@@ -29,7 +29,7 @@ export default function AccountPage({ session }) {
       <header className="page-head">
         <h1>{mustChangePassword ? '비밀번호를 먼저 바꾸세요' : '내 계정'}</h1>
         <p className="prose">
-          {mustChangePassword ? '지금 비밀번호는 관리자가 정한 임시 비밀번호입니다. 본인만 아는 비밀번호로 바꾸면 화면을 쓸 수 있습니다.'
+          {mustChangePassword ? '지금 비밀번호는 관리자가 정한 임시 비밀번호입니다. 본인만 아는 비밀번호로 바꿔야 서비스를 쓸 수 있습니다.'
             : <><strong>{username}</strong> · {ROLES[role].label} 권한. {ROLES[role].description}</>}
         </p>
       </header>

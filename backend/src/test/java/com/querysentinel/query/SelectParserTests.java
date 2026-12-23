@@ -17,7 +17,10 @@ class SelectParserTests {
 			"SELECT id FROM orders -- x", "SELECT id FROM orders # x", "SELECT id INTO OUTFILE '/tmp/x' FROM orders",
 			"SELECT id INTO @a FROM orders", "SELECT id FROM orders FOR UPDATE", "SELECT id FROM orders FOR SHARE",
 			"SELECT SLEEP(10) FROM orders", "SELECT benchmark (1, 1) FROM orders", "SELECT LOAD_FILE('/etc/passwd') FROM orders",
-			"SELECT @@version FROM orders", "SELECT user FROM mysql.user", "SELECT user FROM `mysql`.`user`",
+			"SELECT pg_read_file('x') FROM orders", "SELECT `pg_sleep` (1) FROM orders", "SELECT lo_import('x') FROM orders",
+			"SELECT dblink_exec('x') FROM orders", "SELECT query_to_xml('x', true, true, '') FROM orders",
+			"WITH d AS (DELETE FROM orders RETURNING id) SELECT id FROM d", "SELECT id FROM orders FOR KEY SHARE",
+			"SELECT id<@a FROM orders", "SELECT @@version FROM orders", "SELECT user FROM mysql.user", "SELECT user FROM `mysql`.`user`",
 			"SELECT id FROM orders WHERE id IN (SELECT 1 FROM mysql.user)", "SELECT 1", "SELECT id FROM orders WHERE name = 'x",
 			"not sql" })
 	void rejects(String sql) {

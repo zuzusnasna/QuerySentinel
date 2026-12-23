@@ -52,6 +52,8 @@ describe('인덱스 캐비닛', () => {
   it('수정안의 DDL이 만들 자리를 비워 두고, 이미 빈 자리가 있으면 더하지 않는다', () => {
     const made = indexOfDdl('CREATE INDEX `idx_a` ON `users` (`email`, `name`);')
     expect(made).toEqual({ name: 'idx_a', table: 'users', columns: ['email', 'name'], key: 'users.idx_a' })
+    expect(indexOfDdl('CREATE INDEX "idx_a" ON "users" ("name", "email" text_pattern_ops)'))
+      .toEqual({ name: 'idx_a', table: 'users', columns: ['name', 'email'], key: 'users.idx_a' })
     expect(withSlot([users], made)[0].missing).toHaveLength(1)
     expect(withSlot([orders], indexOfDdl('CREATE INDEX `idx_user` ON `orders` (`user_id`)'))[0]).toBe(orders)
     expect(indexOfDdl('ALTER TABLE `t` DROP INDEX `a`')).toBeNull()

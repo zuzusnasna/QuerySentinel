@@ -9,6 +9,7 @@ import com.querysentinel.query.SelectParser;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -43,7 +44,7 @@ final class IndexRule {
 		for (IndexInfo index : input.baseline().getIndexes()) {
 			TableInfo table = input.schema().get(index.table());
 			boolean used = input.baseline().getPlan().stream().anyMatch(row -> index.name().equals(row.key()));
-			boolean restorable = !index.name().equals("PRIMARY")
+			boolean restorable = !index.isPartial() && !index.name().equals("PRIMARY")
 					&& index.columns().stream().noneMatch(column -> column.startsWith("("));
 			if (table == null || !used || !restorable
 					|| table.indexes().stream().anyMatch(existing -> existing.startsWith(index.columns()))) {
@@ -60,13 +61,14 @@ final class IndexRule {
 	}
 
 	static List<Draft> addMissing(AdvisorInput input, List<TableUsage> usages) {
+		Map<String, TableInfo> schema = PartialIndexes.resolve(SelectParser.parse(input.sql()).select(), input.schema());
 		List<Draft> drafts = new ArrayList<>();
 		for (TableUsage usage : usages) {
 			PlanRow row = planRow(input.current().getPlan(), usage.alias).orElse(null);
 			if (row == null || !needsIndex(row) || alreadyReadsFew(input, row)) {
 				continue;
 			}
-			TableInfo table = input.schema().get(usage.table);
+			TableInfo table = schema.get(usage.table);
 			// 키로 한 행씩 찾는 테이블은, 조건의 인덱스로 이 테이블부터 읽게 할 때만 이득이다
 			if ("eq_ref".equals(row.accessType()) && (usage.nullable || usage.isIndexed(table))) {
 				continue;
@@ -123,7 +125,7 @@ final class IndexRule {
 	/** 본문을 읽지 않고 인덱스만으로 답할 수 있는지. 보조 인덱스 끝에는 기본 키가 붙어 있다. */
 	private static boolean covers(TableInfo table, TableUsage usage, List<String> columns) {
 		List<String> stored = new ArrayList<>(columns.stream().map(column -> column.replace(" DESC", "")).toList());
-		table.indexes().stream().filter(index -> index.name().equals("PRIMARY")).forEach(index -> stored.addAll(index.columns()));
+		table.indexes().stream().filter(index -> table.clustered() && index.name().equals("PRIMARY")).forEach(index -> stored.addAll(index.columns()));
 		return usage.referenced != null && stored.containsAll(usage.referenced);
 	}
 
@@ -206,7 +208,7 @@ final class IndexRule {
 			parts.add("정렬 " + String.join(", ", usage.sort.stream().map(SortColumn::column).toList()));
 		}
 		String access = row.isFullTableScan() ? "인덱스 없이 전체를 읽습니다(type=ALL, 예상 " + formatRows(row.rows()) + "행)."
-				: "조건에 꼭 맞는 인덱스가 없습니다(type=" + row.accessType() + ", key=" + row.key() + ", Extra=" + row.extra() + ").";
+				: "조건에 맞는 인덱스가 없습니다(type=" + row.accessType() + ", key=" + row.key() + ", Extra=" + row.extra() + ").";
 		return usage.table + " 테이블을 " + access + " " + String.join(" → ", parts) + " 순서로 복합 인덱스를 만들면 필요한 행만 읽습니다.";
 	}
 

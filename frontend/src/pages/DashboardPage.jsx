@@ -50,7 +50,7 @@ function Overview({ summary }) {
     <IndexCabinets queries={bySeverity(queries)} slow={slow}>
       <div className="say">
         <h1>{attention ? `쿼리 ${queries.length}개 중 ${attention}개가 느려졌습니다` : unchecked === queries.length ? '점검을 시작하세요' : '느려진 쿼리가 없습니다'}</h1>
-        <dl className="opinion"><dt className="visually-hidden">종합 소견</dt><dd><Opinion summary={summary} /></dd></dl>
+        <dl className="opinion"><dt className="visually-hidden">요약</dt><dd><Opinion summary={summary} /></dd></dl>
         <div className="row start">
           {slow.length > 0 && <Link className="button primary" to={`/queries/${slow[0].id}`}>원인과 수정안</Link>}
           {canEdit && <button type="button" className={slow.length ? undefined : 'primary'} onClick={() => checkAll.mutate()}
@@ -70,7 +70,7 @@ function Fixes({ fixes }) {
   if (fixes.length === 0) return null
   return (
     <section>
-      <h2>고친 뒤 달라진 시간</h2>
+      <h2>수정 전후 실행 시간</h2>
       <ul className="fixes">
         {fixes.map((fix) => (
           <li key={`${fix.queryId} ${fix.appliedAt}`}>
@@ -104,7 +104,7 @@ function Opinion({ summary: { ok, warn, fail, unchecked, queries } }) {
   return (
     <>
       <strong className={STATES[worst.state].tone}>{worst.name}</strong>에 {worst.state === 'FAIL' ? '조치가 필요합니다' : '주의가 필요합니다'}. {worst.reasons[0]}
-      {others > 0 && ` 이 밖에도 ${others}개를 살펴봐야 합니다.`}
+      {others > 0 && ` 확인할 쿼리가 ${others}개 더 있습니다.`}
       {others === 0 && ok > 0 && ` 나머지 ${unchecked ? '가운데 ' : ''}${ok}개는 정상입니다.`}
     </>
   )
@@ -199,14 +199,14 @@ function Empty() {
     <section className="overview">
       <div className="verdict">
         <h1>느린 조회와 빠진 인덱스를 찾습니다</h1>
-        <p>프로젝트나 DB를 넣으면 문제와 고치는 방법을 정리해 드립니다. 중요한 쿼리는 등록해 두면 느려질 때마다 알려 줍니다.</p>
+        <p>프로젝트 파일을 올리거나 DB를 연결하면 문제와 수정 방법을 보여줍니다. 중요한 쿼리를 등록해 두면 느려졌을 때 알려줍니다.</p>
         <div className="row start">
           <Link className="button primary" to="/diagnose">진단 시작하기</Link>
         </div>
       </div>
       <div className="guide">
         <h2>감시할 쿼리를 등록하세요</h2>
-        <p>정상일 때를 기준으로 재 두면, 변경 뒤에 느려진 쿼리와 고치는 방법을 찾아 줍니다.</p>
+        <p>정상 상태에서 측정한 값을 기준으로 저장해 두고, 느려진 쿼리와 수정 방법을 찾습니다.</p>
         <Link className="button" to="/queries">쿼리 등록하기</Link>
         <p>샘플로 먼저 보려면 프로젝트 루트에서 실행하세요.</p>
         <pre>node --env-file=.env sample-app/register-queries.mjs</pre>

@@ -3,6 +3,7 @@ package com.querysentinel.advisor;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.querysentinel.advisor.StaticIssue.Severity;
+import com.querysentinel.common.Engine;
 import com.querysentinel.measure.IndexInfo;
 import com.querysentinel.measure.TableInfo;
 import java.util.List;
@@ -113,6 +114,35 @@ class StaticReviewTests {
 		assertThat(StaticReview.review(sql, schema(5_000)).getFirst().severity()).isEqualTo(Severity.MEDIUM);
 		assertThat(StaticReview.review(sql, schema(10)).getFirst().severity()).isEqualTo(Severity.LOW);
 		assertThat(StaticReview.review(sql, schema(StaticReview.UNKNOWN_ROWS)).getFirst().severity()).isEqualTo(Severity.HIGH);
+	}
+
+	private static List<String> postgresCodes(String sql) {
+		List<IndexInfo> indexes = List.of(new IndexInfo("users", "PRIMARY", true, List.of("id")),
+				new IndexInfo("users", "idx_unpurged", false, List.of("deleted_at"),
+						"(((status)::text = 'WITHDRAWN'::text) AND (purged_at IS NULL))"),
+				new IndexInfo("users", "idx_company_unread", false, List.of("company_id"), "read_at IS NULL"),
+				new IndexInfo("users", "idx_client", false, List.of("client_id"), "(client_id IS NOT NULL)"),
+				new IndexInfo("users", "idx_email", false, List.of("(lower(email))")));
+		TableInfo users = new TableInfo("users", 1_000_000, Map.of("id", "bigint", "status", "varchar", "purged_at", "timestamp", "deleted_at",
+				"timestamp", "read_at", "timestamp", "company_id", "bigint", "client_id", "bigint", "email", "varchar"), indexes, Map.of(), false);
+		return StaticReview.review(sql, Map.of("users", users), Engine.POSTGRES).stream().map(StaticIssue::code).toList();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "SELECT u.id FROM users u WHERE u.status = 'WITHDRAWN' AND u.deleted_at <= ? AND u.purged_at IS NULL ORDER BY u.deleted_at",
+			"SELECT COUNT(*) FROM users WHERE company_id = ? AND read_at IS NULL", "SELECT id FROM users WHERE client_id = ?",
+			"SELECT u.id FROM users u WHERE lower(u.email) = ?",
+			"SELECT u.id FROM users u WHERE u.id = ? AND NOT EXISTS (SELECT 1 FROM users r WHERE r.client_id = u.id)" })
+	void postgresPartialAndExpressionIndexesAreUsed(String sql) {
+		assertThat(postgresCodes(sql)).isEmpty();
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = { "SELECT id FROM users WHERE status = 'ACTIVE' AND deleted_at <= ? AND purged_at IS NULL|MISSING_INDEX",
+			"SELECT id FROM users WHERE company_id = ?|MISSING_INDEX", "SELECT id FROM users WHERE upper(email) = ?|FUNCTION_ON_COLUMN",
+			"SELECT a.id FROM users a JOIN users b ON a.status = b.status WHERE a.company_id = ? AND b.read_at IS NULL|MISSING_INDEX" })
+	void partialIndexIsIgnoredWhenConditionDiffers(String sql, String code) {
+		assertThat(postgresCodes(sql)).contains(code);
 	}
 
 }

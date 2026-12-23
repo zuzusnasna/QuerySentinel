@@ -3,6 +3,7 @@ package com.querysentinel.measure;
 import com.querysentinel.common.ApiException;
 import com.querysentinel.common.ClusterLock;
 import com.querysentinel.common.DatabaseUnavailableException;
+import com.querysentinel.common.Engine;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.common.SqlDatabase;
 import com.querysentinel.query.SelectParser;
@@ -14,12 +15,15 @@ import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /**
  * 쿼리 하나를 실행해 계획, 시간, 조회 행 수를 잰다. 시간과 행 수는 클라이언트 시계가 아니라
- * performance_schema가 기록한 값을 쓴다.
+ * performance_schema가 기록한 값을, PostgreSQL이면 EXPLAIN ANALYZE의 값을 쓴다.
  */
 @Component
 public class QueryMeasurer {
@@ -28,6 +32,9 @@ public class QueryMeasurer {
 			+ "FROM performance_schema.events_statements_history "
 			+ "WHERE THREAD_ID = PS_CURRENT_THREAD_ID() AND EVENT_NAME = 'statement/sql/select' "
 			+ "ORDER BY EVENT_ID DESC LIMIT 1";
+
+	/** 제한 시간이 지나 취소됐을 때의 SQLSTATE */
+	private static final String POSTGRES_CANCELED = "57014";
 
 	/** 느린 쿼리를 여러 번 돌려 DB에 부담을 주지 않도록, 반복 측정에 쓴 시간이 이만큼 되면 멈춘다. */
 	private static final double SAMPLING_BUDGET_MS = 3000;
@@ -59,12 +66,12 @@ public class QueryMeasurer {
 	}
 
 	private MeasuredValues measureAlone(SqlDatabase database, String schema, SelectParser.Parsed parsed) {
-		try (Connection connection = database.open()) {
-			connection.setCatalog(schema);
+		try (Connection connection = database.open(schema)) {
 			connection.setReadOnly(true);
 			try (Statement statement = connection.createStatement()) {
 				statement.setQueryTimeout(settings.timeoutSeconds());
-				return measure(connection, statement, schema, parsed);
+				return database.engine() == Engine.POSTGRES ? measurePostgres(database, connection, statement, schema, parsed)
+						: measure(connection, statement, schema, parsed);
 			}
 			catch (SQLException e) {
 				// 서버가 내려가는 중이면 쿼리가 중단됐다는 오류로 온다. 쿼리 탓으로 돌리지 않는다
@@ -78,7 +85,7 @@ public class QueryMeasurer {
 			if (e.getSQLState() != null && e.getSQLState().startsWith("08")) {
 				throw new DatabaseUnavailableException(schema, e);
 			}
-			String reason = e instanceof SQLTimeoutException
+			String reason = e instanceof SQLTimeoutException || POSTGRES_CANCELED.equals(e.getSQLState())
 					? "제한 시간 " + settings.timeoutSeconds() + "초를 넘었습니다."
 					: e.getMessage();
 			throw new MeasurementFailedException(reason, e);
@@ -114,6 +121,50 @@ public class QueryMeasurer {
 		int middle = count / 2;
 		return new MeasuredValues(times[middle], times[0], times[count - 1], rows[middle], rowsReturned, plan,
 				analyze(statement, parsed.sql()), indexes, count);
+	}
+
+	private MeasuredValues measurePostgres(SqlDatabase database, Connection connection, Statement statement, String schema,
+			SelectParser.Parsed parsed) throws SQLException {
+		String sql = Engine.POSTGRES.write(parsed.sql());
+		List<IndexInfo> indexes = schemaReader.read(connection, schema, parsed.tables())
+			.values()
+			.stream()
+			.flatMap(table -> table.indexes().stream())
+			.toList();
+		Map<String, IndexInfo> byName = new HashMap<>();
+		// 기본 키는 테이블마다 이름이 PRIMARY라 구분할 수 없다. 가장 긴 것으로 봐서 한 행만 찾는다고 잘못 말하지 않게 한다
+		indexes.forEach(index -> byName.merge(index.name(), index,
+				(one, other) -> one.columns().size() >= other.columns().size() ? one : other));
+		Set<String> primaryNames = PostgresSchema.primaryNames(connection, schema);
+
+		SqlDatabase.stream(statement);
+		long rowsReturned = 0;
+		try (ResultSet rs = statement.executeQuery(sql)) {
+			while (rs.next()) {
+				rowsReturned++;
+			}
+		}
+		List<PostgresPlan> samples = new ArrayList<>();
+		for (double spent = 0; samples.size() < settings.samples() && spent < SAMPLING_BUDGET_MS;) {
+			PostgresPlan sample = PostgresPlan.parse(text(statement, "EXPLAIN (ANALYZE, TIMING OFF, FORMAT JSON) " + sql), byName,
+					primaryNames);
+			samples.add(sample);
+			spent += sample.timeMs();
+		}
+		double[] times = samples.stream().mapToDouble(PostgresPlan::timeMs).sorted().toArray();
+		long[] rows = samples.stream().mapToLong(PostgresPlan::rowsExamined).sorted().toArray();
+		return new MeasuredValues(times[times.length / 2], times[0], times[times.length - 1], rows[rows.length / 2], rowsReturned,
+				samples.getLast().rows(), text(statement, "EXPLAIN (ANALYZE, BUFFERS) " + sql), indexes, samples.size());
+	}
+
+	private static String text(Statement statement, String explain) throws SQLException {
+		List<String> lines = new ArrayList<>();
+		try (ResultSet rs = statement.executeQuery(explain)) {
+			while (rs.next()) {
+				lines.add(rs.getString(1));
+			}
+		}
+		return String.join("\n", lines);
 	}
 
 	private List<PlanRow> explain(Statement statement, String sql) throws SQLException {

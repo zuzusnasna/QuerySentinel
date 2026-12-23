@@ -89,7 +89,7 @@ function TeamTable({ teams }) {
               <tr key={id}>
                 <td data-label="이름"><strong>{name}</strong></td>
                 <td data-label="계정" className="nowrap">{formatCount(members)}명</td>
-                <td data-label="DB">{isDefault ? '서버 설정 사용' : connection ? `${connection.host}:${connection.port}/${connection.schema}` : '연결 전'}</td>
+                <td data-label="DB">{isDefault ? '서버 설정 사용' : connection ? `${connection.engine === 'POSTGRES' ? 'PostgreSQL ' : ''}${connection.host}:${connection.port}/${connection.database ? `${connection.database}/` : ''}${connection.schema}` : '연결 전'}</td>
                 <td data-label="알림" className="nowrap">{isDefault ? '서버 설정 사용' : alertSet ? '켜짐' : '꺼짐'}</td>
                 <td>
                   <div className="actions">
@@ -136,17 +136,28 @@ function RenameForm({ team, onSaved, onClose }) {
   )
 }
 
+const DEFAULT_PORTS = { MYSQL: 3306, POSTGRES: 5432 }
+
 function ConnectionForm({ team, onSaved, onClose }) {
-  const { host = '', port = 3306, schema = '', targetUsername = '', sandboxUsername = '' } = team.connection ?? {}
-  const [form, setForm] = useState({ host, port, schema, targetUsername, targetPassword: '', sandboxUsername, sandboxPassword: '' })
+  const { engine = 'MYSQL', host = '', port = DEFAULT_PORTS[engine], schema = '', targetUsername = '', sandboxUsername = '' } = team.connection ?? {}
+  const [database, setDatabase] = useState(team.connection?.database ?? '')
+  const [form, setForm] = useState({ engine, host, port, schema, targetUsername, targetPassword: '', sandboxUsername, sandboxPassword: '' })
   const connect = useAction(api.connectTeam, { onSuccess: () => onSaved(`${team.name} 팀의 DB를 연결했습니다.`) })
   const change = (event) => setForm({ ...form, [event.target.name]: event.target.value })
+  const postgres = form.engine === 'POSTGRES'
+
+  function changeEngine({ target }) {
+    // 포트를 직접 바꿨으면 그대로 둔다
+    const port = Number(form.port) === DEFAULT_PORTS[form.engine] ? DEFAULT_PORTS[target.value] : form.port
+    setForm({ ...form, engine: target.value, port })
+  }
+
   const field = (name) => ({ name, value: form[name], onChange: change, required: true, autoComplete: 'off', autoCapitalize: 'none', spellCheck: false })
   const secret = (name) => ({ ...field(name), type: 'password', autoComplete: 'new-password' })
 
   function submit(event) {
     event.preventDefault()
-    connect.mutate({ ...form, id: team.id, port: Number(form.port) })
+    connect.mutate({ ...form, ...(postgres && { database }), id: team.id, port: Number(form.port) })
   }
 
   return (
@@ -154,8 +165,16 @@ function ConnectionForm({ team, onSaved, onClose }) {
       <h3>{team.name} DB 연결</h3>
       <p className="prose muted">저장하기 전에 실제로 접속해 봅니다. 비밀번호는 다시 보여주지 않으므로 바꿀 때마다 새로 입력하세요.</p>
       <div className="fields">
-        <label>호스트<input {...field('host')} autoFocus /></label>
+        <label>
+          DB 종류
+          <select value={form.engine} onChange={changeEngine} autoFocus>
+            <option value="MYSQL">MySQL</option>
+            <option value="POSTGRES">PostgreSQL</option>
+          </select>
+        </label>
+        <label>호스트<input {...field('host')} /></label>
         <label>포트<input {...field('port')} type="number" min={1} max={65535} /></label>
+        {postgres && <label>데이터베이스<input {...field('database')} value={database} onChange={(event) => setDatabase(event.target.value)} /></label>}
         <label>스키마<input {...field('schema')} /></label>
         <label>대상 DB 아이디<input {...field('targetUsername')} /></label>
         <label>대상 DB 비밀번호<input {...secret('targetPassword')} /></label>

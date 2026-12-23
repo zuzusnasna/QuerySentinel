@@ -3,6 +3,7 @@ package com.querysentinel.advisor;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import net.sf.jsqlparser.expression.BinaryExpression;
 import net.sf.jsqlparser.expression.CaseExpression;
@@ -64,7 +65,7 @@ final class ConditionScan {
 			random |= select.getOrderByElements()
 				.stream()
 				.anyMatch(element -> element.getExpression() instanceof Function function
-						&& "RAND".equalsIgnoreCase(function.getName()));
+						&& List.of("RAND", "RANDOM").contains(function.getName().toUpperCase(Locale.ROOT)));
 		}
 		Expression skipped = select.getOffset() != null ? select.getOffset().getOffset()
 				: select.getLimit() == null ? null : select.getLimit().getOffset();

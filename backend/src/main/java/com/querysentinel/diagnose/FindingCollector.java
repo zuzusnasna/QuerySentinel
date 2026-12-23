@@ -3,6 +3,7 @@ package com.querysentinel.diagnose;
 import com.querysentinel.advisor.StaticIssue;
 import com.querysentinel.advisor.StaticIssue.Severity;
 import com.querysentinel.advisor.StaticReview;
+import com.querysentinel.common.Engine;
 import com.querysentinel.diagnose.Finding.Place;
 import com.querysentinel.diagnose.FoundQuery.Stats;
 import com.querysentinel.measure.TableInfo;
@@ -45,7 +46,10 @@ final class FindingCollector {
 
 	private int unsupported;
 
-	FindingCollector(Map<String, TableInfo> schema) {
+	private final Engine engine;
+
+	FindingCollector(Map<String, TableInfo> schema, Engine engine) {
+		this.engine = engine;
 		this.schema = schema;
 	}
 
@@ -58,7 +62,7 @@ final class FindingCollector {
 	}
 
 	void review(FoundQuery query) {
-		Optional<List<StaticIssue>> read = reviewed.computeIfAbsent(query.sql(), this::issues);
+		Optional<List<StaticIssue>> read = reviewed.computeIfAbsent(query.sql(), sql -> issues(query));
 		if (read.isEmpty()) {
 			unsupported++;
 			return;
@@ -80,9 +84,9 @@ final class FindingCollector {
 		}
 	}
 
-	private Optional<List<StaticIssue>> issues(String sql) {
+	private Optional<List<StaticIssue>> issues(FoundQuery query) {
 		try {
-			return Optional.of(StaticReview.review(sql, schema));
+			return Optional.of(StaticReview.review(query.readable(engine), schema, engine));
 		}
 		catch (InvalidSqlException e) {
 			return Optional.empty();
@@ -124,11 +128,16 @@ final class FindingCollector {
 		StaticIssue lead = group.stream().map(Each::issue).min(Comparator.comparing(StaticIssue::severity)).orElseThrow();
 		List<String> columns = group.getFirst().issue().indexColumns();
 		String ddl = columns.isEmpty() ? null : StaticReview.createIndex(schema.get(lead.table()), columns);
+		if (ddl != null && engine == Engine.POSTGRES) {
+			for (Each each : group) {
+				ddl = ddl.endsWith("_ops)") ? ddl : StaticReview.forPostgresLike(ddl, each.query().sql(), schema.get(lead.table()));
+			}
+		}
 		Collection<Place> places = group.stream()
 			.map(Each::query)
-			.map(query -> new Place(query.source(), query.line(), query.sql(), query.stats()))
+			.map(query -> new Place(query.source(), query.line(), query.generated() ? engine.write(query.sql()) : query.sql(), query.stats()))
 			.collect(Collectors.toCollection(LinkedHashSet::new));
-		return new Finding(lead.severity(), lead.code(), lead.title(), lead.table(), rows(lead.table()), lead.reason(), lead.fix(), ddl, lead.rewrittenSql(),
+		return new Finding(lead.severity(), lead.code(), lead.title(), lead.table(), rows(lead.table()), lead.reason(), lead.fix(), engine.showDdl(ddl), engine.write(lead.rewrittenSql()),
 				places.stream().limit(MAX_PLACES).toList(), places.size());
 	}
 
@@ -142,10 +151,10 @@ final class FindingCollector {
 	}
 
 	/** 읽을 수 있는 쿼리들이 쓰는 테이블 */
-	static List<String> tables(List<FoundQuery> queries) {
-		return queries.stream().map(FoundQuery::sql).distinct().flatMap(sql -> {
+	static List<String> tables(List<FoundQuery> queries, Engine engine) {
+		return queries.stream().flatMap(query -> {
 			try {
-				return SelectParser.parse(sql).tables().stream();
+				return SelectParser.parse(query.readable(engine)).tables().stream();
 			}
 			catch (InvalidSqlException e) {
 				return Stream.empty();

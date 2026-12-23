@@ -2,6 +2,7 @@ package com.querysentinel.team;
 
 import com.querysentinel.common.ApiException;
 import com.querysentinel.common.DatabaseUnavailableException;
+import com.querysentinel.common.Engine;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.common.SqlDatabase;
 import jakarta.annotation.PreDestroy;
@@ -37,12 +38,17 @@ public class TeamDatabases {
 		var target = properties.target();
 		var sandbox = properties.sandbox();
 		this.defaultDatabase = new TeamDatabase(
-				new SqlDatabase("target", target.url(), target.username(), target.password()), target.schema(),
-				new SqlDatabase("sandbox", sandbox.url(), sandbox.username(), sandbox.password()));
+				new SqlDatabase("target", target.url(), target.username(), target.password(), true), target.schema(),
+				new SqlDatabase("sandbox", sandbox.url(), sandbox.username(), sandbox.password(), false));
 	}
 
 	public boolean isConnected(long teamId) {
 		return teamId == Team.DEFAULT_ID || teams.findById(teamId).map(Team::getHost).isPresent();
+	}
+
+	/** 연결하지 않은 팀이면 MySQL로 본다. */
+	public Engine engine(long teamId) {
+		return isConnected(teamId) ? of(teamId).engine() : Engine.MYSQL;
 	}
 
 	/** DB가 있는 모든 팀 */
@@ -71,7 +77,7 @@ public class TeamDatabases {
 		if (known != null && known.version() >= team.getConnectionVersion()) {
 			return known.database();
 		}
-		TeamDatabase database = connect(new ConnectionSettings(team.getHost(), team.getPort(), team.getSchemaName(),
+		TeamDatabase database = connect(new ConnectionSettings(team.getEngine(), team.getDatabaseName(), team.getHost(), team.getPort(), team.getSchemaName(),
 				team.getTargetUsername(), secrets.open(team.getTargetPassword(), purpose(team, "target")),
 				team.getSandboxUsername(), secrets.open(team.getSandboxPassword(), purpose(team, "sandbox"))));
 		opened.put(team.getId(), new Opened(team.getConnectionVersion(), database));
@@ -87,9 +93,9 @@ public class TeamDatabases {
 
 	private static TeamDatabase connect(ConnectionSettings settings) {
 		return new TeamDatabase(
-				new SqlDatabase("target", settings.url(), settings.targetUsername(), settings.targetPassword()),
+				new SqlDatabase("target", settings.url(), settings.targetUsername(), settings.targetPassword(), true),
 				settings.schema(),
-				new SqlDatabase("sandbox", settings.url(), settings.sandboxUsername(), settings.sandboxPassword()));
+				new SqlDatabase("sandbox", settings.url(), settings.sandboxUsername(), settings.sandboxPassword(), false));
 	}
 
 	/** 두 계정으로 실제로 접속해, 측정과 샌드박스에 필요한 권한이 있는지 본다. */
@@ -98,9 +104,10 @@ public class TeamDatabases {
 			verifyReads(database.target(), settings.schema(), "대상");
 			verifyReads(database.sandbox(), settings.schema(), "샌드박스");
 			try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
-				statement.execute("DROP DATABASE IF EXISTS sandbox_0");
-				statement.execute("CREATE DATABASE IF NOT EXISTS sandbox_0");
-				statement.execute("DROP DATABASE IF EXISTS sandbox_0");
+				String kind = database.engine() == Engine.POSTGRES ? "SCHEMA" : "DATABASE";
+				statement.execute("DROP " + kind + " IF EXISTS sandbox_0");
+				statement.execute("CREATE " + kind + " IF NOT EXISTS sandbox_0");
+				statement.execute("DROP " + kind + " IF EXISTS sandbox_0");
 			}
 			catch (SQLException e) {
 				throw ApiException.badRequest("샌드박스 계정이 sandbox_* 스키마를 만들 수 없습니다: " + e.getMessage());
@@ -112,9 +119,12 @@ public class TeamDatabases {
 	}
 
 	private static void verifyReads(SqlDatabase database, String schema, String account) {
+		boolean postgres = database.engine() == Engine.POSTGRES;
 		try (Connection connection = database.open();
-				PreparedStatement tables = connection.prepareStatement(
-						"SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'");
+				PreparedStatement tables = connection.prepareStatement(postgres
+						? "SELECT COUNT(*) FROM pg_class t JOIN pg_namespace n ON n.oid = t.relnamespace WHERE n.nspname = ? "
+								+ "AND t.relkind IN ('r', 'p') AND has_schema_privilege(n.oid, 'USAGE') AND has_table_privilege(t.oid, 'SELECT')"
+						: "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'");
 				Statement statement = connection.createStatement()) {
 			tables.setString(1, schema);
 			try (ResultSet rs = tables.executeQuery()) {
@@ -123,7 +133,9 @@ public class TeamDatabases {
 					throw ApiException.badRequest(account + " 계정으로 볼 수 있는 테이블이 " + schema + " 스키마에 없습니다.");
 				}
 			}
-			statement.execute("SELECT 1 FROM performance_schema.events_statements_history LIMIT 1");
+			if (!postgres) {
+				statement.execute("SELECT 1 FROM performance_schema.events_statements_history LIMIT 1");
+			}
 		}
 		catch (SQLException e) {
 			throw ApiException.badRequest(account + " 계정의 권한이 부족합니다: " + e.getMessage());

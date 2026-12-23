@@ -1,5 +1,6 @@
 package com.querysentinel.sandbox;
 
+import com.querysentinel.common.Engine;
 import com.querysentinel.team.TeamDatabase;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -36,7 +37,12 @@ public class RowMultiplier {
 			for (int copy = 1; copy < factor; copy++) {
 				statement.execute(plan.insert(plan.maxKey() * copy, "WHERE " + plan.key() + " <= " + plan.maxKey()));
 			}
-			statement.execute("ANALYZE TABLE " + plan.table());
+			if (isPostgres(connection)) {
+				PostgresSandbox.analyze(database.sandbox(), schema, List.of(table));
+			}
+			else {
+				statement.execute("ANALYZE TABLE " + plan.table());
+			}
 			return true;
 		}
 	}
@@ -82,28 +88,35 @@ public class RowMultiplier {
 
 	}
 
+	private static boolean isPostgres(Connection connection) throws SQLException {
+		return Engine.of(connection) == Engine.POSTGRES;
+	}
+
 	/** 복사할 수 없는 테이블이면 null */
 	private CopyPlan plan(Connection connection, String schema, String table) throws SQLException {
 		String uniqueColumns = "SELECT s.INDEX_NAME, s.COLUMN_NAME, c.DATA_TYPE FROM information_schema.STATISTICS s "
 				+ "LEFT JOIN information_schema.COLUMNS c ON c.TABLE_SCHEMA = s.TABLE_SCHEMA "
 				+ "AND c.TABLE_NAME = s.TABLE_NAME AND c.COLUMN_NAME = s.COLUMN_NAME "
 				+ "WHERE s.TABLE_SCHEMA = ? AND s.TABLE_NAME = ? AND s.NON_UNIQUE = 0";
+		boolean postgres = isPostgres(connection);
 		String key;
-		try (PreparedStatement statement = prepare(connection, uniqueColumns, schema, table);
+		try (PreparedStatement statement = prepare(connection, postgres ? PostgresSandbox.UNIQUE_COLUMNS : uniqueColumns, schema, table);
 				ResultSet rs = statement.executeQuery()) {
 			if (!rs.next() || !rs.getString(1).equals("PRIMARY") || !COPYABLE_KEYS.contains(rs.getString(3))) {
 				return null;
 			}
-			key = SandboxSchema.quote(rs.getString(2));
+			key = postgres ? PostgresSandbox.quote(rs.getString(2)) : SandboxSchema.quote(rs.getString(2));
 			if (rs.next()) {
 				return null;
 			}
 		}
-		String name = SandboxSchema.quote(schema) + "." + SandboxSchema.quote(table);
+		String name = postgres ? PostgresSandbox.quote(schema) + "." + PostgresSandbox.quote(table)
+				: SandboxSchema.quote(schema) + "." + SandboxSchema.quote(table);
 		try (Statement statement = connection.createStatement();
 				ResultSet rs = statement.executeQuery("SELECT COALESCE(MAX(" + key + "), 0) FROM " + name)) {
 			rs.next();
-			return new CopyPlan(name, key, rs.getLong(1), storedColumns(connection, schema, table));
+			return new CopyPlan(name, key, rs.getLong(1), postgres
+					? PostgresSandbox.storedColumns(connection, schema, table) : storedColumns(connection, schema, table));
 		}
 	}
 

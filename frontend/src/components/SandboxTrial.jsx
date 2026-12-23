@@ -34,8 +34,8 @@ export default function SandboxTrial({ ddl }) {
   return (
     <div className="trial">
       <div className="row start">
-        <button type="button" className="primary" disabled={running} onClick={() => start.mutate()}>{running ? '샌드박스에서 재는 중' : result ? '다시 재기' : '샌드박스에서 실측하기'}</button>
-        <span className="muted">대상 DB는 바꾸지 않고, 복제한 임시 스키마에서 이 테이블을 쓰는 감시 쿼리를 잽니다.</span>
+        <button type="button" className="primary" disabled={running} onClick={() => start.mutate()}>{running ? '샌드박스에서 측정 중' : result ? '다시 측정' : '샌드박스에서 측정하기'}</button>
+        <span className="muted">이 테이블을 쓰는 감시 쿼리를 복제한 임시 스키마에서 측정합니다. 대상 DB는 바뀌지 않습니다.</span>
       </div>
       {running && <div className="progress" />}
       <ErrorMessage error={start.error ?? experiments.error} />

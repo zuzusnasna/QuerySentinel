@@ -1,6 +1,7 @@
 package com.querysentinel.team;
 
 import com.querysentinel.audit.AuditLog;
+import com.querysentinel.common.Engine;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -77,7 +78,7 @@ class TeamController {
 
 	}
 
-	record Connection(String host, int port, String schema, String targetUsername, String sandboxUsername) {
+	record Connection(Engine engine, String database, String host, int port, String schema, String targetUsername, String sandboxUsername) {
 	}
 
 	/** @param connection 연결하지 않았거나 환경변수를 쓰는 기본 팀이면 null */
@@ -88,7 +89,7 @@ class TeamController {
 			return new TeamResponse(team.getId(), team.getName(), team.getCreatedAt(),
 					members.getOrDefault(team.getId(), 0), team.isDefault(),
 					team.getHost() == null ? null
-							: new Connection(team.getHost(), team.getPort(), team.getSchemaName(), team.getTargetUsername(),
+							: new Connection(team.getEngine() == null ? Engine.MYSQL : team.getEngine(), team.getDatabaseName(), team.getHost(), team.getPort(), team.getSchemaName(), team.getTargetUsername(),
 									team.getSandboxUsername()),
 					team.getAlertWebhook() != null);
 		}

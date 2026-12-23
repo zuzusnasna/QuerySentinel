@@ -7,6 +7,6 @@ export async function registerWithBaseline(draft) {
     await api.baseline(query.id)
     return { query }
   } catch (error) {
-    return { query, error: new Error(`등록했지만 기준을 재지 못했습니다. ${error.message}`, { cause: error }) }
+    return { query, error: new Error(`등록했지만 기준을 측정하지 못했습니다. ${error.message}`, { cause: error }) }
   }
 }
