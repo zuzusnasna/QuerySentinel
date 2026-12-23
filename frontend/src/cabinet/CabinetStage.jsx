@@ -15,12 +15,11 @@ const supported = () => typeof WebGL2RenderingContext !== 'undefined'
  * 테이블은 캐비닛, 인덱스는 서랍으로 보여준다. 사라진 인덱스는 빈 자리로 남는다.
  * cabinets는 네 개까지. label은 그림을 볼 수 없는 사람에게 읽어 줄 설명이다.
  */
-export default function CabinetStage({ cabinets, tickets = [], open = {}, focus = 0, close = false, inserted = null, reading = null, label, describe, onPick, children }) {
+export default function CabinetStage({ cabinets, tickets = [], open = {}, focus = 0, close = false, inserted = null, reading = null, label, onPick, children }) {
   const canvas = useRef(null)
   const scene = useRef(null)
   const view = useRef({})
   const [failed, setFailed] = useState(!supported())
-  const [tip, setTip] = useState(null)
   // 서랍 구성이 바뀔 때만 장면을 새로 만든다
   const shape = JSON.stringify([cabinets.map(({ table, drawers }) => [table, drawers.map(({ name, columns, gone }) => [name, columns, gone])]), tickets])
   const latest = JSON.stringify({ open, focus, close, inserted, reading })
@@ -86,12 +85,6 @@ export default function CabinetStage({ cabinets, tickets = [], open = {}, focus 
     const drawer = find(event)
     scene.current?.hover(drawer && scene.current.at(event.clientX, event.clientY))
     canvas.current.classList.toggle('pointing', Boolean(drawer && onPick))
-    setTip(drawer && { text: describe(drawer), x: Math.min(event.clientX + 14, window.innerWidth - 316), y: event.clientY + 16 })
-  }
-
-  function leave() {
-    scene.current?.hover(null)
-    setTip(null)
   }
 
   const heights = cabinets.map(({ drawers }) => cabinetHeight(drawers.length))
@@ -99,12 +92,11 @@ export default function CabinetStage({ cabinets, tickets = [], open = {}, focus 
   return (
     <div className={`stage ${close ? 'close' : ''} ${failed ? 'plain' : ''}`} style={size}>
       {children}
-      {!failed && <canvas ref={canvas} role="img" aria-label={label} onPointerMove={hover} onPointerLeave={leave}
+      {!failed && <canvas ref={canvas} role="img" aria-label={label} onPointerMove={hover} onPointerLeave={() => scene.current?.hover(null)}
         onClick={(event) => {
           const drawer = find(event)
           if (drawer) onPick?.(drawer)
         }} />}
-      {tip && <p className="stage-tip" aria-hidden="true" style={{ left: tip.x, top: tip.y }}>{tip.text}</p>}
     </div>
   )
 }

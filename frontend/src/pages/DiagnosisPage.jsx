@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
 import CabinetStage from '../cabinet/CabinetStage.jsx'
-import { describeCabinets, describeDrawer } from '../cabinet/describe.js'
+import { describeCabinets } from '../cabinet/describe.js'
 import { drawerOfFinding } from '../cabinet/model.js'
 import Pager from '../cabinet/Pager.jsx'
 import { useIndexes, usePages } from '../cabinet/useCabinets.js'
@@ -60,7 +60,7 @@ function Report({ diagnosis }) {
         <>
           <CabinetStage cabinets={placed} focus={focus} open={picked ? { [picked.key]: 0.62 } : {}} label={describeCabinets(placed)}
             tickets={drawers.map((drawer, index) => drawer && { key: drawer.key, text: index + 1, urgent: findings[index].severity === 'HIGH' }).filter(Boolean)}
-            describe={(drawer) => describeFindings(drawer, findings.filter((_, index) => drawers[index]?.key === drawer.key))} onPick={pickDrawer}>
+            onPick={pickDrawer}>
             <Overview diagnosis={diagnosis} />
           </CabinetStage>
           <Pager {...paging} />
@@ -70,10 +70,6 @@ function Report({ diagnosis }) {
       {findings.length > 0 && <Findings findings={findings} shown={shown} current={current} connected={connected} severity={severity} table={table} update={update} />}
     </>
   )
-}
-
-function describeFindings(drawer, own) {
-  return own.length ? `${drawer.name}: ${own.map(({ title }) => title).join(', ')}` : describeDrawer(drawer)
 }
 
 function Overview({ diagnosis: { name, createdAt, createdBy, report } }) {

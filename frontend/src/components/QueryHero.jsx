@@ -4,7 +4,7 @@ import { useAction } from '../api/useAction.js'
 import { useCanEdit } from '../api/useSession.js'
 import { isInProgress } from '../api/verification.js'
 import CabinetStage from '../cabinet/CabinetStage.jsx'
-import { describeCabinets, describeDrawer } from '../cabinet/describe.js'
+import { describeCabinets } from '../cabinet/describe.js'
 import { drawersOf, drawersOfPlan, homeTable, indexOfDdl, toCabinets, withSlot } from '../cabinet/model.js'
 import { useIndexes } from '../cabinet/useCabinets.js'
 import { formatCount, formatMs, formatRatio } from '../format.js'
@@ -64,7 +64,7 @@ function Stage({ name, data: { baseline, current }, fix }) {
   const rows = tried ?? measured
   return (
     <CabinetStage close cabinets={shown} focus={shown.indexOf(home)} open={open} inserted={tried && index.key}
-      reading={running ? Object.keys(open)[0] : null} label={describeCabinets([home])} describe={describeDrawer}>
+      reading={running ? Object.keys(open)[0] : null} label={describeCabinets([home])}>
       {!rows.rowsPartial && rows.rowsExamined != null && (
         <p className="read">
           <strong>{formatCount(rows.rowsExamined)}</strong>행 읽음

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import CabinetStage from '../cabinet/CabinetStage.jsx'
-import { describeCabinets, describeDrawer } from '../cabinet/describe.js'
+import { describeCabinets } from '../cabinet/describe.js'
 import { drawersOf, homeTable } from '../cabinet/model.js'
 import Pager from '../cabinet/Pager.jsx'
 import { useIndexes, usePages } from '../cabinet/useCabinets.js'
@@ -34,7 +34,7 @@ export default function IndexCabinets({ queries, slow, children }) {
   if (shown.length === 0) return <div className="stage plain">{children}<ErrorMessage error={indexes.error} onRetry={indexes.refetch} /></div>
   return (
     <>
-      <CabinetStage cabinets={shown} open={open} focus={focus} label={describeCabinets(shown)} describe={describeDrawer} onPick={pick}>
+      <CabinetStage cabinets={shown} open={open} focus={focus} label={describeCabinets(shown)} onPick={pick}>
         {children}
       </CabinetStage>
       <div className="cols">
