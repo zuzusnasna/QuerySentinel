@@ -27,7 +27,7 @@ export default function ThemeSwitch() {
   return (
     <div className="segmented theme" role="group" aria-label="화면 모드">
       {THEMES.map(({ key, label, icon }) => (
-        <button key={key} type="button" aria-pressed={theme === key} onClick={() => choose(key)}><Icon name={icon} />{label}</button>
+        <button key={key} type="button" title={label} aria-pressed={theme === key} onClick={() => choose(key)}><Icon name={icon} /><span className="visually-hidden">{label}</span></button>
       ))}
     </div>
   )

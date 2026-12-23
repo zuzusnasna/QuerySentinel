@@ -5,7 +5,10 @@ export function useWidth(initial) {
   const ref = useRef(null)
   const [width, setWidth] = useState(initial)
   useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
+    const observer = new ResizeObserver(([entry]) => {
+      // 아직 놓이지 않은 요소는 너비가 0이다
+      if (entry.contentRect.width > 0) setWidth(entry.contentRect.width)
+    })
     observer.observe(ref.current)
     return () => observer.disconnect()
   }, [])

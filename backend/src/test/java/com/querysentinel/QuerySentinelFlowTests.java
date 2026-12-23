@@ -75,6 +75,14 @@ class QuerySentinelFlowTests {
 			assertThat(comparison.at("/missingIndexes/0/name").asString()).isEqualTo("idx_orders_user_created");
 			assertThat(comparison.at("/check/reasons/0").asString()).contains("조회 행 수");
 
+			assertThat(get("/api/schema/indexes")).filteredOn(table -> table.get("table").asString().equals("orders"))
+				.singleElement()
+				.satisfies(table -> {
+					assertThat(table.at("/missing/0/name").asString()).isEqualTo("idx_orders_user_created");
+					assertThat(table.at("/missing/0/queries/0").asString()).isEqualTo("recent orders");
+					assertThat(table.at("/queries/0").asString()).isEqualTo("recent orders");
+				});
+
 			JsonNode fix = post("/api/queries/" + id + "/suggestions", 200).get(0);
 			assertThat(fix.get("ruleCode").asString()).isEqualTo("RESTORE_INDEX");
 			assertThat(fix.get("ddl").asString()).isEqualTo(

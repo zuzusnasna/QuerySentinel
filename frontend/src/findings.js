@@ -22,14 +22,3 @@ export function countByTable(findings) {
   return [...tables].map(([table, counts]) => ({ table, ...counts }))
     .toSorted((a, b) => b.HIGH - a.HIGH || b.MEDIUM - a.MEDIUM || b.LOW - a.LOW || a.table.localeCompare(b.table))
 }
-
-const ICONS = {
-  MISSING_INDEX: 'missing', JOIN_WITHOUT_INDEX: 'missing', PARTIAL_INDEX: 'missing', REFERENCE_WITHOUT_INDEX: 'missing',
-  FUNCTION_ON_COLUMN: 'function', IMPLICIT_CONVERSION: 'convert', LEADING_WILDCARD: 'wildcard', OR_WITHOUT_INDEX: 'branch',
-  SORT_WITHOUT_INDEX: 'sort', ORDER_BY_RAND: 'shuffle', DEEP_OFFSET: 'pages', VARIABLE_OFFSET: 'pages',
-  REPEATED_SUBQUERY: 'refresh', HEAVY_READ: 'funnel', UNBOUNDED_READ: 'funnel', SELECT_LARGE_COLUMNS: 'columns',
-  REDUNDANT_INDEX: 'layers', MANY_INDEXES: 'layers', NO_PRIMARY_KEY: 'key',
-}
-
-/** 문제의 종류를 나타내는 그림 이름 */
-export const findingIcon = ({ code }) => ICONS[code] ?? 'diagnose'

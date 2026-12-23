@@ -26,7 +26,7 @@ describe('진단', () => {
     })
     const file = new File(['zip'], 'shop.zip')
     await userEvent.upload(await screen.findByLabelText('진단할 파일'), file)
-    expect(await screen.findByRole('heading', { name: '먼저 고칠 문제가 1건 있습니다' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: '고칠 곳 2개' })).toBeTruthy()
     expect(calls.find(([key]) => key.startsWith('POST'))[1]).toBe(file)
   })
 
@@ -58,7 +58,7 @@ describe('진단', () => {
   it('문제를 골라 자세히 보고, 심각도와 테이블로 거른다', async () => {
     renderApp('/diagnose/5', { 'GET /diagnoses/5': diagnosis() })
     expect(await screen.findByRole('heading', { name: '조건에 맞는 인덱스가 없습니다' })).toBeTruthy()
-    expect(screen.getByText('src/OrderMapper.xml:12')).toBeTruthy()
+    expect(within(screen.getByRole('article')).getByText('src/OrderMapper.xml:12')).toBeTruthy()
     expect(screen.getByRole('link', { name: '감시 쿼리로 등록하기' }).getAttribute('href')).toContain('/queries?sql=SELECT%20id')
 
     await userEvent.click(screen.getByRole('button', { name: /^참고, logs|기본 키가 없습니다/ }))
@@ -94,7 +94,7 @@ describe('진단', () => {
 
   it('연결된 DB와 무관한 프로젝트면 시험과 등록 링크를 숨긴다', async () => {
     renderApp('/diagnose/5', { 'GET /diagnoses/5': diagnosis({ basis: 'PROJECT' }) })
-    expect(await screen.findByText('src/OrderMapper.xml:12')).toBeTruthy()
+    expect(within(await screen.findByRole('article')).getByText('src/OrderMapper.xml:12')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /샌드박스/ })).toBeNull()
     expect(screen.queryByRole('link', { name: '감시 쿼리로 등록하기' })).toBeNull()
   })

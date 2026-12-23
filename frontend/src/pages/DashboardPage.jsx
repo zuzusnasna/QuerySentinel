@@ -5,7 +5,7 @@ import { useAction } from '../api/useAction.js'
 import { useCanEdit } from '../api/useSession.js'
 import CheckStrip from '../components/CheckStrip.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
-import Icon from '../components/Icon.jsx'
+import IndexCabinets from '../components/IndexCabinets.jsx'
 import NextActions from '../components/NextActions.jsx'
 import StateBadge from '../components/StateBadge.jsx'
 import StatusTimeline from '../components/StatusTimeline.jsx'
@@ -31,6 +31,7 @@ export default function DashboardPage() {
     <>
       <Overview summary={summary.data} />
       <NextActions slow={slowest(summary.data.queries)} />
+      <StatusTimeline queries={summary.data.queries} />
       <Fixes fixes={summary.data.fixes ?? []} />
       <QueryTable queries={summary.data.queries} />
     </>
@@ -44,22 +45,23 @@ function Overview({ summary }) {
   const checkedAt = queries.map((query) => query.checkedAt).filter(Boolean).toSorted().at(-1)
 
   const attention = fail + warn
+  const slow = slowest(queries)
   return (
-    <section className="overview">
-      <div className="verdict">
-        <h1>{attention ? `쿼리 ${attention}개가 느려졌습니다` : unchecked === queries.length ? '점검을 시작하세요' : '느려진 쿼리가 없습니다'}</h1>
+    <IndexCabinets queries={bySeverity(queries)} slow={slow}>
+      <div className="say">
+        <h1>{attention ? `쿼리 ${queries.length}개 중 ${attention}개가 느려졌습니다` : unchecked === queries.length ? '점검을 시작하세요' : '느려진 쿼리가 없습니다'}</h1>
         <dl className="opinion"><dt className="visually-hidden">종합 소견</dt><dd><Opinion summary={summary} /></dd></dl>
         <div className="row start">
-          {canEdit && <button type="button" className="primary" onClick={() => checkAll.mutate()}
+          {slow.length > 0 && <Link className="button primary" to={`/queries/${slow[0].id}`}>원인과 수정안</Link>}
+          {canEdit && <button type="button" className={slow.length ? undefined : 'primary'} onClick={() => checkAll.mutate()}
             disabled={checkAll.isPending || queries.every((query) => query.state === 'NO_BASELINE')}>
-            <Icon name="refresh" />{checkAll.isPending ? '점검 중' : '전체 다시 점검'}
+            {checkAll.isPending ? '점검 중' : '전체 다시 점검'}
           </button>}
-          <span className="muted">{checkedAt ? `마지막 점검 ${formatTime(checkedAt)}` : '점검 전'}</span>
         </div>
+        <p className="muted">{checkedAt ? `마지막 점검 ${formatTime(checkedAt)}` : '점검 전'}</p>
         <ErrorMessage error={checkAll.error} />
       </div>
-      <StatusTimeline queries={queries} />
-    </section>
+    </IndexCabinets>
   )
 }
 
@@ -82,6 +84,8 @@ function Fixes({ fixes }) {
   )
 }
 
+const bySeverity = (queries) => queries.toSorted((a, b) => SEVERITY.indexOf(a.state) - SEVERITY.indexOf(b.state))
+
 /** 실패, 경고 순으로, 같으면 더 느려진 것부터 */
 function slowest(queries) {
   return queries
@@ -102,7 +106,6 @@ function Opinion({ summary: { ok, warn, fail, unchecked, queries } }) {
       <strong className={STATES[worst.state].tone}>{worst.name}</strong>에 {worst.state === 'FAIL' ? '조치가 필요합니다' : '주의가 필요합니다'}. {worst.reasons[0]}
       {others > 0 && ` 이 밖에도 ${others}개를 살펴봐야 합니다.`}
       {others === 0 && ok > 0 && ` 나머지 ${unchecked ? '가운데 ' : ''}${ok}개는 정상입니다.`}
-      {' '}<Link to={`/queries/${worst.id}`}>원인과 수정안 보기</Link>
     </>
   )
 }
@@ -121,9 +124,8 @@ function QueryTable({ queries }) {
     }, { replace: true })
   }
 
-  const shown = queries
+  const shown = bySeverity(queries)
     .filter((query) => filter.states.includes(query.state) && query.name.toLowerCase().includes(search.trim().toLowerCase()))
-    .toSorted((a, b) => SEVERITY.indexOf(a.state) - SEVERITY.indexOf(b.state))
 
   return (
     <section>

@@ -1,27 +1,25 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
 import { pollWhile } from '../api/polling.js'
 import { useCanEdit } from '../api/useSession.js'
 import { isInProgress } from '../api/verification.js'
-import BeforeAfter from '../components/BeforeAfter.jsx'
 import CodeBlock from '../components/CodeBlock.jsx'
 import CopyButton from '../components/CopyButton.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import MuteControl from '../components/MuteControl.jsx'
 import PlanComparison from '../components/PlanComparison.jsx'
 import PlanTable from '../components/PlanTable.jsx'
+import QueryHero from '../components/QueryHero.jsx'
 import QuerySettings from '../components/QuerySettings.jsx'
 import RowField from '../components/RowField.jsx'
-import StateBadge from '../components/StateBadge.jsx'
 import SuggestionCard from '../components/SuggestionCard.jsx'
 import TrendChart from '../components/TrendChart.jsx'
 import VariantTable from '../components/VariantTable.jsx'
-import { formatCount, formatMs, formatRatio, formatTime } from '../format.js'
+import { formatCount, formatTime } from '../format.js'
 import { buildReport } from '../report.js'
-import { STATES } from '../states.js'
 
 export default function QueryDetailPage() {
   const { id } = useParams()
@@ -46,7 +44,6 @@ export default function QueryDetailPage() {
 
   const data = comparison.data
   const state = !data.baseline ? 'NO_BASELINE' : (data.check?.status ?? 'NOT_CHECKED')
-  const verified = suggestions.data?.find(({ verification, superseded }) => !superseded && verification?.status === 'VERIFIED')?.verification
   const busy = check.isPending || baseline.isPending
 
   function measureBaseline() {
@@ -57,28 +54,23 @@ export default function QueryDetailPage() {
 
   return (
     <>
-      <header className="page-head">
-        <Link to="/">대시보드로 돌아가기</Link>
-        <div className="row">
-          <div className="row start"><h1>{query.data.name}</h1><StateBadge state={state} /></div>
-          <div className="actions">
-            {data.check && suggestions.data && (
-              <CopyButton className="" label="리포트 복사" text={buildReport(query.data, data, suggestions.data)} />
-            )}
-            {canEdit && <button type="button" onClick={measureBaseline} disabled={busy}>
-              {baseline.isPending ? '측정 중' : data.baseline ? '기준 다시 측정' : '기준 측정'}
-            </button>}
-            {canEdit && <button type="button" className="primary" onClick={() => check.mutate()} disabled={busy || !data.baseline}>
-              {check.isPending ? '점검 중' : '다시 점검'}
-            </button>}
-          </div>
+      <QueryHero name={query.data.name} state={state} data={data} suggestions={suggestions.data ?? []}>
+        <div className="actions">
+          {canEdit && <button type="button" className="primary" onClick={() => check.mutate()} disabled={busy || !data.baseline}>
+            {check.isPending ? '점검 중' : '다시 점검'}
+          </button>}
+          {canEdit && <button type="button" onClick={measureBaseline} disabled={busy}>
+            {baseline.isPending ? '측정 중' : data.baseline ? '기준 다시 측정' : '기준 측정'}
+          </button>}
+          {data.check && suggestions.data && (
+            <CopyButton className="" label="리포트 복사" text={buildReport(query.data, data, suggestions.data)} />
+          )}
         </div>
-      </header>
-      <ErrorMessage error={check.error ?? baseline.error} />
-      {!data.baseline && <p className="empty">기준 측정이 없습니다. 정상 상태에서 기준을 먼저 측정하세요.</p>}
+        <ErrorMessage error={check.error ?? baseline.error} />
+        {!data.baseline && <p className="empty">기준 측정이 없습니다. 정상 상태에서 기준을 먼저 측정하세요.</p>}
+      </QueryHero>
       <div className="flow">
         <div className="flow-main">
-          {data.baseline && <Verdict data={data} state={state} verified={verified} />}
           <Cause data={data} />
           {data.baseline && <Suggestions id={id} suggestions={suggestions} />}
           {data.baseline && history.data?.length > 0 && (
@@ -109,37 +101,12 @@ export default function QueryDetailPage() {
   )
 }
 
-/** 결론부터: 기준과 지금이 얼마나 다른지, 고치면 어디까지 돌아가는지 */
-function Verdict({ data: { baseline, current, check }, state, verified }) {
-  const { tone } = STATES[state]
-  // MySQL이 일부 행을 세지 않은 측정이 섞이면 조회 행 수를 비교할 수 없다
-  const partial = baseline.rowsPartial || current?.rowsPartial
-  if (!current) {
-    return <p className="figure">{formatMs(baseline.execTimeMs)}<span>기준입니다. &lsquo;다시 점검&rsquo;을 누르면 현재 상태와 비교합니다.</span></p>
-  }
-  return (
-    <section aria-label="판정" className="outcome">
-      <BeforeAfter tone={tone} rows={[
-        { label: '실행 시간', before: baseline.execTimeMs, after: current.execTimeMs, format: formatMs, note: `기준의 ${formatRatio(check.timeRatio)}` },
-        !partial && { label: '조회 행', before: baseline.rowsExamined, after: current.rowsExamined, format: formatCount, note: `기준의 ${formatRatio(check.rowsRatio)}` },
-      ].filter(Boolean)} />
-      {partial && <p className="muted">조회 행 수는 비교할 수 없습니다. MySQL이 임시 결과를 만들며 읽은 행을 세지 않습니다.</p>}
-      {verified && <p className="recovered">수정안을 적용하면 <strong>{formatMs(verified.before.execTimeMs)}에서 {formatMs(verified.after.execTimeMs)}로</strong> 줄어듭니다. 샌드박스에서 잰 값입니다.</p>}
-    </section>
-  )
-}
-
 function Cause({ data }) {
-  const { check, missingIndexes, current } = data
+  const { check, current } = data
   const slow = check && check.status !== 'OK'
   return (
     <section>
-      <h2>{slow ? '원인' : '감시 중인 쿼리'}</h2>
-      {check?.reasons.map((reason) => <p key={reason}>{reason}</p>)}
-      {check?.reasons.length === 0 && <p>기준과 비교해 느려지지 않았습니다.</p>}
-      {missingIndexes.map((index) => (
-        <p key={index.name}>기준 때 있던 인덱스가 사라졌습니다: <code>{index.name} ({index.columns.join(', ')})</code></p>
-      ))}
+      <h2>{slow ? '느려진 과정' : '감시 중인 쿼리'}</h2>
       <CodeBlock label="실행한 쿼리" code={data.sql} />
       {slow && current?.rowsExamined > 0 && current.rowsReturned != null && !current.rowsPartial && (
         <figure className="reading">
@@ -169,7 +136,7 @@ function Suggestions({ id, suggestions }) {
   const canEdit = useCanEdit()
   const generate = useAction(() => api.generateSuggestions(id))
   return (
-    <section>
+    <section id="fixes">
       <div className="row">
         <h2>수정안</h2>
         {canEdit && <button type="button" className={suggestions.data?.length ? undefined : 'primary'} onClick={() => generate.mutate()} disabled={generate.isPending}>

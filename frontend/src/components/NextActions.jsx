@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { api } from '../api/client.js'
-import { findingIcon, SEVERITIES } from '../findings.js'
+import { SEVERITIES } from '../findings.js'
 import { formatCount, formatMs, formatRatio } from '../format.js'
 import { STATES } from '../states.js'
 import CheckStrip from './CheckStrip.jsx'
-import Icon from './Icon.jsx'
 import { Badge } from './StateBadge.jsx'
 
 const SHOWN = 3
@@ -38,7 +37,7 @@ export default function NextActions({ slow }) {
       <ul className="actions-list">
         {queries.map((query) => (
           <li key={query.id}>
-            <p className="kind-row"><Badge {...STATES[query.state]} /><Icon name="slow" /></p>
+            <Badge {...STATES[query.state]} />
             <h3><Link to={`/queries/${query.id}`}>{query.name} 고치기</Link></h3>
             {query.timeRatio != null && (
               <div className="slow">
@@ -50,7 +49,7 @@ export default function NextActions({ slow }) {
         ))}
         {findings.map(({ finding, index }) => (
           <li key={index}>
-            <p className="kind-row"><Badge {...SEVERITIES[finding.severity]} /><Icon name={findingIcon(finding)} /></p>
+            <Badge {...SEVERITIES[finding.severity]} />
             <h3><Link to={`/diagnose/${latest.id}?f=${index}`}>{finding.title}</Link></h3>
             <Reading stats={finding.places[0]?.stats} />
             <code>{shorten(finding.ddl) ?? finding.places[0]?.sql}</code>

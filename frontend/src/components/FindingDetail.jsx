@@ -1,27 +1,21 @@
 import { Link } from 'react-router'
 import { useCanEdit } from '../api/useSession.js'
-import { findingIcon, SEVERITIES } from '../findings.js'
 import { formatCount, formatMs } from '../format.js'
 import CodeBlock from './CodeBlock.jsx'
-import Icon from './Icon.jsx'
 import RowField from './RowField.jsx'
 import SandboxTrial from './SandboxTrial.jsx'
-import { Badge } from './StateBadge.jsx'
 
 /** 인덱스를 못 써서 테이블을 처음부터 끝까지 읽는 문제 */
 const READS_ALL = ['MISSING_INDEX', 'FUNCTION_ON_COLUMN', 'IMPLICIT_CONVERSION', 'LEADING_WILDCARD', 'ORDER_BY_RAND', 'UNBOUNDED_READ']
 
 /** 문제 하나를 원인, 고치는 방법, 실측 순서로 보여준다. connected는 연결된 DB에 있는 테이블이라 시험하고 감시할 수 있는지. */
-export default function FindingDetail({ finding, connected, headingRef }) {
-  const { severity, title, table, reason, fix, ddl, rewrittenSql, places, placeCount } = finding
+export default function FindingDetail({ finding, connected }) {
+  const { title, reason, fix, ddl, rewrittenSql, places, placeCount } = finding
   const canEdit = useCanEdit()
   const [worst, ...others] = places.toSorted((a, b) => (b.stats?.totalMs ?? 0) - (a.stats?.totalMs ?? 0))
   return (
     <article className="finding">
-      <header>
-        <p className="row start"><Badge {...SEVERITIES[severity]} />{table && <code>{table}</code>}</p>
-        <h2 ref={headingRef} tabIndex={-1}><span className="kind"><Icon name={findingIcon(finding)} /></span>{title}</h2>
-      </header>
+      <h2 className="visually-hidden">{title}</h2>
       <Reading finding={finding} stats={worst?.stats} />
       <section>
         <h3>원인</h3>
