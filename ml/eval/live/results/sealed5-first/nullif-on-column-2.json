@@ -1,0 +1,81 @@
+{
+ "id": "nullif-on-column-2",
+ "kind": "nullif-on-column",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 41.92,
+  "min_ms": 38.9,
+  "max_ms": 57.35,
+  "reads": 300003,
+  "examined": 300000,
+  "rows": 511,
+  "result": [
+   511,
+   "e2b70486e14fde45",
+   "fbc9b950cb806e1b"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 291737,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at DATETIME,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"drug_code\"],[\"id\"]]\n\n## Row counts\nprescriptions=291737\n\n## Slow query\nSELECT p.id, p.dose, p.days FROM prescriptions p WHERE NULLIF(p.drug_code, '') = 'D0123'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 291737 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression NULLIF(p.drug_code, '') hides column p.drug_code from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, dose, days FROM prescriptions WHERE drug_code = 'D0123'\", \"rationale\": \"NULLIF() 함수로 인덱스를 사용하지 못하므로 drug_code가 'D0123'인 행만 선택하도록 바꿉니다.\", \"expected_improvement\": \"전체 스캔 대신 drug_code 인덱스를 사용해 29만 건에서 해당 행 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=291737 (idx_prescriptions_drug가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, dose, days FROM prescriptions WHERE drug_code = 'D0123'",
+    "rejected": null
+   },
+   "seconds": 29.9,
+   "tokens": 4202,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.44,
+    "min_ms": 1.23,
+    "max_ms": 1.6,
+    "reads": 512,
+    "examined": 511,
+    "rows": 511,
+    "result": [
+     511,
+     "e2b70486e14fde45",
+     "fbc9b950cb806e1b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "prescriptions",
+      "accessType": "ref",
+      "possibleKeys": "idx_prescriptions_drug",
+      "key": "idx_prescriptions_drug",
+      "rows": 511,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

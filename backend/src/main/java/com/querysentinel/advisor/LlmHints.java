@@ -37,7 +37,7 @@ final class LlmHints {
 
 	private static final Pattern NOT_IN = pattern("\\bNOT\\s+IN\\b");
 
-	private static final Pattern AGGREGATE = pattern("\\b(?:SUM|MAX|MIN|AVG)\\(\\s*[\\w.`]+\\s*\\)");
+	private static final Pattern AGGREGATE = pattern("\\b(?:SUM|MAX|MIN|AVG)\\(\\s*(?:`?(\\w+)`?\\.)?`?(\\w+)`?\\s*\\)");
 
 	private static final Pattern EQUALITY = pattern("\\b(\\w+)`?\\s*=\\s*(?:\\d+|'[^']*')");
 
@@ -151,7 +151,7 @@ final class LlmHints {
 					: "Index %s already reads about %s of %s. Another index cannot reduce that much; recommend caching."
 						.formatted(row.key(), percent, row.table()));
 		}
-		else if (AGGREGATE.matcher(sql).find() && !row.extraContains("Using index")) {
+		else if (AGGREGATE.matcher(sql).results().anyMatch(each -> isColumnOf(row, table, each.group(1), each.group(2))) && !row.extraContains("Using index")) {
 			hints.add("Index %s is used but every matching row is still fetched from the table (Extra lacks 'Using index'). A composite index that also includes the aggregated column makes it index-only."
 				.formatted(row.key()));
 		}
@@ -170,6 +170,10 @@ final class LlmHints {
 		RANGE.matcher(sql).results().forEach(match -> ranged.add(match.group(1) != null ? match.group(1) : match.group(2)));
 		return table.indexes().stream().map(IndexInfo::columns).anyMatch(columns -> columns.size() >= 2
 				&& ranged.contains(columns.get(0)) && columns.stream().skip(1).anyMatch(equal::contains));
+	}
+
+	private static boolean isColumnOf(PlanRow row, TableInfo table, String qualifier, String column) {
+		return (qualifier == null || qualifier.equalsIgnoreCase(row.table())) && table.columns().containsKey(column.toLowerCase(Locale.ROOT));
 	}
 
 	private static boolean isString(Map<String, TableInfo> schema, String column) {

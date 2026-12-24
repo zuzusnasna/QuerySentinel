@@ -1,0 +1,143 @@
+{
+ "id": "json-filter-after-equality-2",
+ "kind": "json-filter-after-equality",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 106.36,
+  "min_ms": 102.59,
+  "max_ms": 116.23,
+  "reads": 400003,
+  "examined": 400000,
+  "rows": 2,
+  "result": [
+   2,
+   "6a9396f5e63bbfe1",
+   "7c15ddd3681e5e92"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "e",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397393,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"actor_id\"],[\"id\"]]\n\n## Row counts\nticket_events=397393\n\n## Slow query\nSELECT e.id, e.kind, e.created_at FROM ticket_events e WHERE e.ticket_id = 77123 AND JSON_EXTRACT(e.payload, '$.size') > 1000\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | e | ALL | NULL | NULL | 397393 | 10.0 | Using where\n\n## Diagnosis hints\n- e: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT e.id, e.kind, e.created_at FROM ticket_events e WHERE e.ticket_id = 77123 AND e.payload->>'$.size' > 1000\", \"rationale\": \"JSON_EXTRACT는 인덱스를 사용하지 못하므로 payload의 size 필드를 문자열로 추출하여 비교합니다.\", \"expected_improvement\": \"전체 스캔 대신 actor_id 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=397393\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT e.id, e.kind, e.created_at FROM ticket_events e WHERE e.ticket_id = 77123 AND e.payload->>'$.size' > 1000",
+    "rejected": null
+   },
+   "seconds": 27.1,
+   "tokens": 4145,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 91.16,
+    "min_ms": 89.43,
+    "max_ms": 101.25,
+    "reads": 400003,
+    "examined": 400000,
+    "rows": 2,
+    "result": [
+     2,
+     "6a9396f5e63bbfe1",
+     "7c15ddd3681e5e92"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "e",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 397393,
+      "filtered": 10.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 2 -> 2. Rows read: 400000 -> 400000. Time: 106.4 ms -> 91.2 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | e | ALL | NULL | NULL | 397393 | 10.0 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_ticket_payload ON ticket_events (ticket_id, payload->>'$.size')\", \"rationale\": \"ticket_id와 payload의 size 필드를 함께 사용하여 인덱스를 만듭니다. 이로 인해 WHERE 절의 조건을 만족하는 행만 인덱스에서 읽을 수 있습니다.\", \"expected_improvement\": \"rows가 약 39.7만에서 해당 ticket_id와 size 조건을 만족하는 행 수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=397393\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX idx_events_ticket_payload ON ticket_events (ticket_id, payload->>'$.size')",
+    "sql": null,
+    "rejected": "인덱스를 추가하는 문장 하나만 허용합니다."
+   },
+   "seconds": 29.3,
+   "tokens": 4457,
+   "outcome": "REJECTED",
+   "problem": "인덱스를 추가하는 문장 하나만 허용합니다."
+  },
+  {
+   "question": "That answer cannot be used: 인덱스를 추가하는 문장 하나만 허용합니다. The statement must be exactly CREATE INDEX name ON table (column, ...) or one SELECT.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT e.id, e.kind, e.created_at FROM ticket_events e WHERE e.ticket_id = 77123 AND CAST(e.payload->>'$.size' AS UNSIGNED) > 1000\", \"rationale\": \"payload의 size 필드를 문자열에서 숫자로 변환하여 비교합니다. 이로 인해 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 actor_id 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=397393\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT e.id, e.kind, e.created_at FROM ticket_events e WHERE e.ticket_id = 77123 AND CAST(e.payload->>'$.size' AS UNSIGNED) > 1000",
+    "rejected": null
+   },
+   "seconds": 26.8,
+   "tokens": 4697,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 90.87,
+    "min_ms": 87.18,
+    "max_ms": 110.82,
+    "reads": 400003,
+    "examined": 400000,
+    "rows": 2,
+    "result": [
+     2,
+     "6a9396f5e63bbfe1",
+     "7c15ddd3681e5e92"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "e",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 397393,
+      "filtered": 10.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

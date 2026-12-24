@@ -1,0 +1,109 @@
+{
+ "id": "json-filter-after-equality-1",
+ "kind": "json-filter-after-equality",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 104.32,
+  "min_ms": 99.03,
+  "max_ms": 109.23,
+  "reads": 400003,
+  "examined": 400000,
+  "rows": 27,
+  "result": [
+   27,
+   "ce20218421774069",
+   "c8a8b39873020d38"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397632,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397632\n\n## Slow query\nSELECT id, recorded_at, speed FROM pings WHERE vehicle_id = 615 AND meta->>'$.src' = 'cell'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | ALL | NULL | NULL | 397632 | 10.0 | Using where\n\n## Diagnosis hints\n- pings: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, recorded_at, speed FROM pings WHERE vehicle_id = 615 AND JSON_UNQUOTE(JSON_EXTRACT(meta, '$.src')) = 'cell'\", \"rationale\": \"meta 컬럼에 함수가 적용되어 인덱스를 사용하지 못합니다. JSON 함수를 사용하지 않고 문자열 리터럴로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"idx_pings_recorded를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=397632\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, recorded_at, speed FROM pings WHERE vehicle_id = 615 AND JSON_UNQUOTE(JSON_EXTRACT(meta, '$.src')) = 'cell'",
+    "rejected": null
+   },
+   "seconds": 28.4,
+   "tokens": 4148,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 95.21,
+    "min_ms": 94.54,
+    "max_ms": 105.09,
+    "reads": 400003,
+    "examined": 400000,
+    "rows": 27,
+    "result": [
+     27,
+     "ce20218421774069",
+     "c8a8b39873020d38"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 397632,
+      "filtered": 10.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 27 -> 27. Rows read: 400000 -> 400000. Time: 104.3 ms -> 95.2 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | ALL | NULL | NULL | 397632 | 10.0 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle_meta ON pings (vehicle_id, meta->>'$.src')\", \"rationale\": \"vehicle_id와 meta->>'$.src'를 포함한 복합 인덱스를 생성하면 WHERE 절의 조건을 만족하는 행을 빠르게 찾을 수 있습니다.\", \"expected_improvement\": \"rows가 약 39.8만에서 해당 조건의 행 수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=397632\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX idx_pings_vehicle_meta ON pings (vehicle_id, meta->>'$.src')",
+    "sql": null,
+    "rejected": "인덱스를 추가하는 문장 하나만 허용합니다."
+   },
+   "seconds": 28.2,
+   "tokens": 4471,
+   "outcome": "REJECTED",
+   "problem": "인덱스를 추가하는 문장 하나만 허용합니다."
+  },
+  {
+   "question": "That answer cannot be used: 인덱스를 추가하는 문장 하나만 허용합니다. The statement must be exactly CREATE INDEX name ON table (column, ...) or one SELECT.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, recorded_at, speed FROM pings WHERE vehicle_id = 615 AND meta->>'$.src' = 'cell'\", \"rationale\": \"meta 컬럼에 함수가 적용되어 인덱스를 사용하지 못합니다. JSON 함수를 사용하지 않고 문자열 리터럴로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"idx_pings_recorded를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=397632\"}",
+   "answer": {
+    "message": "로컬 LLM이 원래와 같은 쿼리를 돌려줬습니다.",
+    "gaveUp": false
+   },
+   "seconds": 25.7,
+   "tokens": 4702,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 원래와 같은 쿼리를 돌려줬습니다."
+  }
+ ]
+}

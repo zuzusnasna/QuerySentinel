@@ -1,0 +1,81 @@
+{
+ "id": "epoch-difference-1",
+ "kind": "epoch-difference",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 34.81,
+  "min_ms": 32.85,
+  "max_ms": 48.17,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 560,
+  "result": [
+   560,
+   "0f6e774d83b90d3f",
+   "ef323bd4dc753866"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198671,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198671\n\n## Slow query\nSELECT id, order_no, status FROM orders WHERE UNIX_TIMESTAMP('2026-12-13 08:00:00') - UNIX_TIMESTAMP(created_at) < 7200\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198671 | 100.0 | Using where\n\n## Diagnosis hints\n- The condition UNIX_TIMESTAMP('2026-12-13 08:00:00') - UNIX_TIMESTAMP(created_at) < 7200 is exactly the same as created_at > '2026-12-13 08:00:00' - INTERVAL 7200 SECOND. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression UNIX_TIMESTAMP('2026-12-13 08:00:00') - UNIX_TIMESTAMP(created_at) hides column orders.created_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, status FROM orders WHERE created_at > '2026-12-13 08:00:00' - INTERVAL 7200 SECOND\", \"rationale\": \"UNIX_TIMESTAMP() 함수로 인해 created_at 컬럼이 인덱스에서 사용되지 않습니다. created_at 컬럼을 기준으로 하는 범위 조건으로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"created_at 인덱스를 사용해 198671건에서 해당 범위의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198671\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, status FROM orders WHERE created_at > '2026-12-13 08:00:00' - INTERVAL 7200 SECOND",
+    "rejected": null
+   },
+   "seconds": 39.6,
+   "tokens": 4375,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.9,
+    "min_ms": 0.75,
+    "max_ms": 1.01,
+    "reads": 561,
+    "examined": 560,
+    "rows": 560,
+    "result": [
+     560,
+     "0f6e774d83b90d3f",
+     "ef323bd4dc753866"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_created",
+      "key": "idx_orders_created",
+      "rows": 560,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "id": "case-in-order-by-2",
+ "kind": "case-in-order-by",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 41.23,
+  "min_ms": 36.37,
+  "max_ms": 47.27,
+  "reads": 300003,
+  "examined": 300000,
+  "rows": 0,
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 299268,
+    "filtered": 10.0,
+    "extra": "Using where; Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at DATETIME,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"drug_code\"],[\"id\"]]\n\n## Row counts\nprescriptions=299268\n\n## Slow query\nSELECT p.id, p.drug_code, p.dose, p.days FROM prescriptions p WHERE p.visit_id = 90210 ORDER BY CASE WHEN p.days > 30 THEN 0 ELSE 1 END, p.drug_code\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 299268 | 10.0 | Using where; Using filesort\n\n## Diagnosis hints\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_prescriptions_visit_drug ON prescriptions (visit_id, drug_code)\", \"rationale\": \"visit_id로 거른 뒤 drug_code로 정렬하므로 (visit_id, drug_code) 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"29만 건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=299268, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_prescriptions_visit_id_drug_code` ON `prescriptions` (`visit_id`, `drug_code`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.4,
+   "tokens": 4160,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.12,
+    "min_ms": 0.1,
+    "max_ms": 0.13,
+    "reads": 1,
+    "examined": 0,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_prescriptions_visit_id_drug_code",
+      "key": "idx_prescriptions_visit_id_drug_code",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

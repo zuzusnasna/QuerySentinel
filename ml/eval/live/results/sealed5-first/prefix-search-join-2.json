@@ -1,0 +1,101 @@
+{
+ "id": "prefix-search-join-2",
+ "kind": "prefix-search-join",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 8.51,
+  "min_ms": 7.32,
+  "max_ms": 12.16,
+  "reads": 40047,
+  "examined": 40033,
+  "rows": 33,
+  "result": [
+   33,
+   "3736f616d7dc7799",
+   "63ab9fc75c3dc420"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": "PRIMARY",
+    "key": null,
+    "rows": 39783,
+    "filtered": 11.11,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "r",
+    "accessType": "ref",
+    "possibleKeys": "idx_reviews_product",
+    "key": "idx_reviews_product",
+    "rows": 3,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price DECIMAL,\n  stock INT,\n  attrs JSON,\n  brand VARCHAR,\n  discontinued_at DATETIME,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"products.category_id\"],[\"products.id\"],[\"products.sku\"],[\"reviews.product_id\"],[\"reviews.id\"]]\n\n## Row counts\nproducts=39783, reviews=118658\n\n## Slow query\nSELECT p.name, r.rating, r.created_at FROM products p JOIN reviews r ON r.product_id = p.id WHERE p.name LIKE 'Product 3999%'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | PRIMARY | NULL | 39783 | 11.11 | Using where\nSIMPLE | r | ref | idx_reviews_product | idx_reviews_product | 3 | 100.0 | NULL\n\n## Diagnosis hints\n- Columns of p (products) in this query: joined to another table: id; range: name. No existing index has them all. An index on products should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- p: candidate index PRIMARY exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_products_name ON products (name)\", \"rationale\": \"products 테이블에서 name으로 LIKE 검색하므로 name 컬럼을 시작으로 하는 인덱스가 필요합니다.\", \"expected_improvement\": \"name 인덱스가 있으면 name LIKE 검색이 인덱스를 사용해 속도가 향상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=39783\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_products_name` ON `products` (`name`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.8,
+   "tokens": 4337,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.44,
+    "min_ms": 0.34,
+    "max_ms": 0.51,
+    "reads": 56,
+    "examined": 44,
+    "rows": 33,
+    "result": [
+     33,
+     "3736f616d7dc7799",
+     "63ab9fc75c3dc420"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY,idx_products_name",
+      "key": "idx_products_name",
+      "rows": 11,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "r",
+      "accessType": "ref",
+      "possibleKeys": "idx_reviews_product",
+      "key": "idx_reviews_product",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

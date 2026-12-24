@@ -50,6 +50,11 @@ class LlmAdvisorTests {
 	}
 
 	@Test
+	void indexOnColumnOfAnotherTableNamesTheRightColumns() throws Exception {
+		assertThat(ask("INDEX", "CREATE INDEX x ON orders (user_id, depot_id)").message()).contains("depot_id", "ON `orders` (`user_id`)입니다");
+	}
+
+	@Test
 	void sameQueryIsNotFix() throws Exception {
 		assertThat(ask("REWRITE", "select id from `orders`  where user_id = 1;").draft()).isNull();
 	}
@@ -93,10 +98,17 @@ class LlmAdvisorTests {
 			SELECT id FROM orders WHERE TIMESTAMPDIFF(HOUR, paid_at, NOW()) < 48          | same as paid_at > NOW() - INTERVAL 48 HOUR
 			SELECT id FROM orders WHERE TIMESTAMPDIFF(HOUR, paid_at, NOW()) <= 48         | same as paid_at > NOW() - INTERVAL 49 HOUR
 			SELECT id FROM orders WHERE TIMESTAMPDIFF(MINUTE, '2026-05-05', paid_at) >= 10 | same as paid_at >= '2026-05-05' + INTERVAL 10 MINUTE
+			SELECT id FROM orders WHERE UNIX_TIMESTAMP('2026-05-05 08:00:00') - UNIX_TIMESTAMP(paid_at) < 7200 | same as paid_at > '2026-05-05 08:00:00' - INTERVAL 7200 SECOND
+			SELECT id FROM orders WHERE UNIX_TIMESTAMP(paid_at) >= UNIX_TIMESTAMP() - 3600 * 24 | hides column orders.paid_at
+			SELECT id FROM orders WHERE UNIX_TIMESTAMP(paid_at) >= UNIX_TIMESTAMP() - 3600 | same as paid_at >= NOW() - INTERVAL 3600 SECOND
+			SELECT id FROM orders WHERE UNIX_TIMESTAMP() - 60 <= UNIX_TIMESTAMP(paid_at)  | same as paid_at >= NOW() - INTERVAL 60 SECOND
+			SELECT id FROM orders WHERE UNIX_TIMESTAMP(paid_at) BETWEEN 1700000000 AND 1700003600 | same as paid_at >= FROM_UNIXTIME(1700000000) AND paid_at <= FROM_UNIXTIME(1700003600)
+			SELECT id FROM orders WHERE TO_DAYS(NOW()) - TO_DAYS(paid_at) <= 1            | same as paid_at >= DATE(NOW()) - INTERVAL 1 DAY
+			SELECT id FROM orders WHERE TO_DAYS(paid_at) = TO_DAYS('2026-05-05')          | same as paid_at >= DATE('2026-05-05') AND paid_at < DATE('2026-05-05') + INTERVAL 1 DAY
 			SELECT id FROM orders WHERE status REGEXP '^AB-1'                             | same as status LIKE 'AB-1%'
 			SELECT id FROM orders WHERE user_id = 3 AND kind                              | compared with = or IN: user_id; range: kind
-			SELECT id FROM orders WHERE user_id IN (SELECT id FROM users WHERE name = 'a') | joined to another table: user_id
-			SELECT id FROM orders WHERE paid_at = (SELECT MAX(paid_at) FROM orders)       | joined to another table: paid_at
+			SELECT id FROM orders WHERE user_id IN (SELECT id FROM users WHERE name = 'a') | Add an index on orders (user_id)
+			SELECT id FROM orders WHERE paid_at = (SELECT MAX(paid_at) FROM orders)       | Add an index on orders (paid_at)
 			SELECT x.id FROM (SELECT o.id, ROW_NUMBER() OVER (ORDER BY o.paid_at DESC, o.id) AS n FROM orders o WHERE o.user_id = 3) x WHERE x.n <= 10 | FROM orders o WHERE o.user_id = 3 ORDER BY o.paid_at DESC, o.id LIMIT 10
 			SELECT id, status FROM orders ORDER BY amount DESC, id LIMIT 20 OFFSET 50000  | FROM orders JOIN (SELECT orders.id FROM orders ORDER BY amount DESC, id LIMIT 20 OFFSET 50000) page ON page.id = orders.id
 			SELECT o.id, u.id FROM orders o JOIN users u ON u.id = o.user_id ORDER BY o.paid_at DESC LIMIT 5 | just the ORDER BY columns (paid_at DESC)
@@ -118,6 +130,25 @@ class LlmAdvisorTests {
 						List.of(new IndexInfo("orders", "PRIMARY", true, List.of("id")), new IndexInfo("orders", "idx_amount", false, List.of("amount"))), Map.of("kind", "json_unquote(json_extract(`meta`,_utf8mb4\\'$.kind\\'))"), true),
 				"users", new TableInfo("users", 100_000, Map.of("id", "bigint", "name", "varchar"), List.of()));
 		PlanRow scan = new PlanRow("SIMPLE", sql.contains(" o ") ? "o" : "orders", "ALL", null, null, 100_000L, 10.0, "Using where");
+		assertThat(String.join("\n", LlmHints.diagnose(sql, schema, List.of(scan)))).contains(expected);
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			SELECT id FROM orders ORDER BY DATE(paid_at) DESC, paid_at DESC, id LIMIT 5   | with ORDER BY paid_at DESC, id
+			SELECT id FROM orders ORDER BY UNIX_TIMESTAMP(paid_at) DESC LIMIT 5           | with ORDER BY paid_at DESC
+			SELECT id FROM orders ORDER BY amount + 10 LIMIT 5                            | with ORDER BY amount
+			SELECT id FROM orders ORDER BY DATE(paid_at) DESC, id LIMIT 5                 | ORDER BY sorts by a value calculated
+			SELECT id FROM orders ORDER BY DATE(paid_at) DESC, paid_at LIMIT 5            | ORDER BY sorts by a value calculated
+			SELECT id FROM orders ORDER BY status + 0 LIMIT 5                             | ORDER BY sorts by a value calculated
+			SELECT id FROM orders WHERE amount = 3 ORDER BY YEAR(paid_at), paid_at LIMIT 5 | with ORDER BY paid_at
+			""")
+	void calculatedOrderIsReplacedOnlyWhenColumnKeepsIt(String sql, String expected) {
+		Map<String, TableInfo> schema = Map.of("orders", new TableInfo("orders", 100_000,
+				Map.of("id", "bigint", "status", "varchar", "paid_at", "datetime", "amount", "int"),
+				List.of(new IndexInfo("orders", "idx_paid", false, List.of("paid_at")), new IndexInfo("orders", "idx_status", false, List.of("status")),
+						new IndexInfo("orders", "idx_amount", false, List.of("amount", "paid_at")))));
+		PlanRow scan = new PlanRow("SIMPLE", "orders", "ALL", null, null, 100_000L, 100.0, "Using filesort");
 		assertThat(String.join("\n", LlmHints.diagnose(sql, schema, List.of(scan)))).contains(expected);
 	}
 

@@ -1,0 +1,109 @@
+{
+ "id": "random-sample-1",
+ "kind": "random-sample",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 32.0,
+  "min_ms": 26.16,
+  "max_ms": 34.72,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 37,
+  "result": [
+   37,
+   "669d52ed840208a0",
+   "dda344b3d4533d5b"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 199217,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=199217\n\n## Slow query\nSELECT id, subject, state, priority FROM tickets WHERE RAND() < 0.0002\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | tickets | ALL | NULL | NULL | 199217 | 100.0 | Using where\n\n## Diagnosis hints\n- tickets: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"RAND() 함수는 인덱스를 사용하지 못하고 전체 테이블을 스캔합니다. 결과를 캐싱하여 재사용하면 성능 향상이 가능합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, rows=199217\"}",
+   "answer": {
+    "message": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 37행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.",
+    "gaveUp": false
+   },
+   "seconds": 23.8,
+   "tokens": 4166,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 37행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 고칠 방법이 없다고(CACHE) 답했지만, 37행만 돌려주면서 훨씬 많이 읽는 쿼리라 인덱스나 재작성으로 줄일 여지가 있습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, subject, state, priority FROM tickets WHERE id BETWEEN FLOOR(RAND() * 199217) AND FLOOR(RAND() * 199217) + 37\", \"rationale\": \"RAND() 함수를 사용하지 않고 특정 범위의 id를 랜덤하게 선택하여 쿼리를 재작성합니다.\", \"expected_improvement\": \"랜덤한 37건을 선택하므로 전체 테이블을 스캔하지 않고 인덱스를 사용할 수 있습니다.\", \"evidence\": \"type=ALL, rows=199217\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, subject, state, priority FROM tickets WHERE id BETWEEN FLOOR(RAND() * 199217) AND FLOOR(RAND() * 199217) + 37",
+    "rejected": null
+   },
+   "seconds": 29.7,
+   "tokens": 4392,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 36.33,
+    "min_ms": 35.83,
+    "max_ms": 41.04,
+    "reads": 200003,
+    "examined": 200000,
+    "rows": 33085,
+    "result": [
+     33085,
+     "cc769997df828ccc",
+     "4b98e02aface92f6"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 199283,
+      "filtered": 11.11,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 37 -> 33085. Rows read: 200000 -> 200000. Time: 32.0 ms -> 36.3 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | tickets | ALL | NULL | NULL | 199283 | 11.11 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_random ON tickets (RAND())\", \"rationale\": \"RAND() 함수를 사용하여 랜덤한 행을 선택할 수 있는 인덱스를 생성합니다.\", \"expected_improvement\": \"랜덤한 37건을 선택하므로 전체 테이블을 스캔하지 않고 인덱스를 사용할 수 있습니다.\", \"evidence\": \"type=ALL, rows=199283, filtered=11.11\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX idx_tickets_random ON tickets (RAND())",
+    "sql": null,
+    "rejected": "인덱스를 추가하는 문장 하나만 허용합니다."
+   },
+   "seconds": 26.3,
+   "tokens": 4746,
+   "outcome": "REJECTED",
+   "problem": "인덱스를 추가하는 문장 하나만 허용합니다."
+  }
+ ]
+}

@@ -1,0 +1,101 @@
+{
+ "id": "equals-overall-max-2",
+ "kind": "equals-overall-max",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 61.27,
+  "min_ms": 58.72,
+  "max_ms": 68.91,
+  "reads": 500006,
+  "examined": 500000,
+  "rows": 2,
+  "result": [
+   2,
+   "7c0153a70d425b9d",
+   "7c0153a70d425b9d"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248589,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "m",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248589,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=248589\n\n## Slow query\nSELECT l.id, l.chart_no, l.value FROM lab_results l WHERE l.value = (SELECT MIN(m.value) FROM lab_results m)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | l | ALL | NULL | NULL | 248589 | 10.0 | Using where\nSUBQUERY | m | ALL | NULL | NULL | 248589 | 100.0 | NULL\n\n## Diagnosis hints\n- l (lab_results) is only joined on value in this query, and no index starts with it. Add an index on lab_results (value); do not put columns of the other tables in it.\n- l: full table scan and no candidate index.\n- m: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_value ON lab_results (value)\", \"rationale\": \"value 컬럼만 사용되므로 value로 시작하는 인덱스를 추가합니다. 다른 테이블의 컬럼은 포함하지 않습니다.\", \"expected_improvement\": \"value 인덱스를 사용해 전체 스캔 대신 value 범위를 사용할 수 있습니다.\", \"evidence\": \"type=ALL, key=NULL, rows=248589\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_lab_results_value` ON `lab_results` (`value`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.6,
+   "tokens": 4223,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.17,
+    "min_ms": 0.16,
+    "max_ms": 0.28,
+    "reads": 5,
+    "examined": 3,
+    "rows": 2,
+    "result": [
+     2,
+     "7c0153a70d425b9d",
+     "7c0153a70d425b9d"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "l",
+      "accessType": "ref",
+      "possibleKeys": "idx_lab_results_value",
+      "key": "idx_lab_results_value",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": null,
+      "accessType": null,
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Select tables optimized away"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

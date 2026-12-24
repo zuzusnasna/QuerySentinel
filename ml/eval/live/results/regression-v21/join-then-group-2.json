@@ -1,0 +1,101 @@
+{
+ "id": "join-then-group-2",
+ "kind": "join-then-group",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 80.88,
+  "min_ms": 77.31,
+  "max_ms": 88.62,
+  "reads": 400420,
+  "examined": 400095,
+  "rows": 95,
+  "result": [
+   95,
+   "8592e64af004eb36",
+   "b5fd93a85b78552c"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ref",
+    "possibleKeys": "idx_tickets_workspace_state",
+    "key": "idx_tickets_workspace_state",
+    "rows": 95,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "e",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397393,
+    "filtered": 100.0,
+    "extra": "Using where; Using join buffer (hash join)"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"ticket_events.actor_id\"],[\"ticket_events.id\"],[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"]]\n\n## Row counts\nticket_events=397393, tickets=198884\n\n## Slow query\nSELECT t.id, t.subject, COUNT(e.id) AS events FROM tickets t LEFT JOIN ticket_events e ON e.ticket_id = t.id WHERE t.workspace_id = 901 GROUP BY t.id, t.subject\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ref | idx_tickets_workspace_state | idx_tickets_workspace_state | 95 | 100.0 | Using temporary\nSIMPLE | e | ALL | NULL | NULL | 397393 | 100.0 | Using where; Using join buffer (hash join)\n\n## Diagnosis hints\n- e (ticket_events) is only joined on ticket_id in this query, and no index starts with it. Add an index on ticket_events (ticket_id); do not put columns of the other tables in it.\n- Temporary table: put the column compared with = or IN first in the index and the grouping column after it. An index starting with the grouping column still reads the whole table.\n- e: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_ticket ON ticket_events (ticket_id, id)\", \"rationale\": \"ticket_events 테이블은 ticket_id로 조인되므로 ticket_id와 id를 포함한 복합 인덱스가 필요합니다. grouping column인 id가 먼저 오면 전체 테이블을 읽어도 됩니다.\", \"expected_improvement\": \"ticket_events 테이블의 전체 스캔이 사라지고 idx_events_ticket 인덱스를 사용해 상위 95건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, key=idx_tickets_workspace_state, rows=95, Extra=Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_ticket_events_ticket_id_id` ON `ticket_events` (`ticket_id`, `id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 43.6,
+   "tokens": 4383,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.68,
+    "min_ms": 1.36,
+    "max_ms": 1.98,
+    "reads": 726,
+    "examined": 309,
+    "rows": 95,
+    "result": [
+     95,
+     "8592e64af004eb36",
+     "9c5c39936fc6dbda"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_tickets_workspace_state",
+      "key": "idx_tickets_workspace_state",
+      "rows": 95,
+      "filtered": 100.0,
+      "extra": "Using temporary"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "e",
+      "accessType": "ref",
+      "possibleKeys": "idx_ticket_events_ticket_id_id",
+      "key": "idx_ticket_events_ticket_id_id",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

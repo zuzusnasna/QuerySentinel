@@ -1,0 +1,101 @@
+{
+ "id": "child-count-column-2",
+ "kind": "child-count-column",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 49.03,
+  "min_ms": 47.72,
+  "max_ms": 54.15,
+  "reads": 480181,
+  "examined": 480168,
+  "rows": 4,
+  "result": [
+   4,
+   "3677c4958aea99b9",
+   "35ca679ffd5f3024"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "c",
+    "accessType": "range",
+    "possibleKeys": "idx_customers_signup",
+    "key": "idx_customers_signup",
+    "rows": 168,
+    "filtered": 10.0,
+    "extra": "Using index condition; Using where"
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "r",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 119053,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at DATETIME,\n  referrer_id BIGINT,\n  KEY idx_customers_signup (signup_at),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_customers_email (email)\n);\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"customers.signup_at\"],[\"customers.id\"],[\"customers.email\"],[\"reviews.product_id\"],[\"reviews.id\"]]\n\n## Row counts\ncustomers=59786, reviews=119053\n\n## Slow query\nSELECT c.id, c.email, (SELECT SUM(r.helpful) FROM reviews r WHERE r.customer_id = c.id) AS thanks FROM customers c WHERE c.signup_at >= '2026-11-30' AND c.tier = 'vip'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | c | range | idx_customers_signup | idx_customers_signup | 168 | 10.0 | Using index condition; Using where\nDEPENDENT SUBQUERY | r | ALL | NULL | NULL | 119053 | 10.0 | Using where\n\n## Diagnosis hints\n- r (reviews) is only joined on customer_id in this query, and no index starts with it. Add an index on reviews (customer_id); do not put columns of the other tables in it.\n- r: full table scan and no candidate index.\n- The subquery on r runs once per outer row with a full scan because its correlation column (the column joined to the outer table) has no index. Rewriting EXISTS / IN / JOIN does not remove the scan; add an index on that column of r.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_customer ON reviews (customer_id)\", \"rationale\": \"customer_id로만 조인되므로 reviews 테이블에 customer_id로 인덱스를 추가합니다. 다른 테이블의 컬럼은 포함하지 않습니다.\", \"expected_improvement\": \"r 테이블의 전체 스캔이 사라지고 customer_id 인덱스를 사용해 상위 168건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=119053\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_customer_id` ON `reviews` (`customer_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 35.0,
+   "tokens": 4383,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.59,
+    "min_ms": 0.54,
+    "max_ms": 0.75,
+    "reads": 184,
+    "examined": 179,
+    "rows": 4,
+    "result": [
+     4,
+     "3677c4958aea99b9",
+     "35ca679ffd5f3024"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "c",
+      "accessType": "range",
+      "possibleKeys": "idx_customers_signup",
+      "key": "idx_customers_signup",
+      "rows": 168,
+      "filtered": 10.0,
+      "extra": "Using index condition; Using where"
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "r",
+      "accessType": "ref",
+      "possibleKeys": "idx_reviews_customer_id",
+      "key": "idx_reviews_customer_id",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "id": "combined-equalities-1",
+ "kind": "combined-equalities",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 15.76,
+  "min_ms": 14.35,
+  "max_ms": 17.84,
+  "reads": 120003,
+  "examined": 120000,
+  "rows": 89,
+  "result": [
+   89,
+   "6837292c2148d10a",
+   "f1e11321aaee7b49"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "reviews",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118658,
+    "filtered": 1.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"product_id\"],[\"id\"]]\n\n## Row counts\nreviews=118658\n\n## Slow query\nSELECT id, product_id, created_at FROM reviews WHERE rating = 4 AND helpful = 187\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | reviews | ALL | NULL | NULL | 118658 | 1.0 | Using where\n\n## Diagnosis hints\n- Columns of reviews (reviews) in this query: compared with = or IN: rating, helpful. No existing index has them all. An index on reviews should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- reviews: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_rating_helpful ON reviews (rating, helpful)\", \"rationale\": \"rating과 helpful로 조회하므로 (rating, helpful) 복합 인덱스가 있으면 단건 조회 수준으로 줄 수 있습니다.\", \"expected_improvement\": \"118658건에서 해당 조건에 맞는 행 수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=118658, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_rating_helpful` ON `reviews` (`rating`, `helpful`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 26.2,
+   "tokens": 4182,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.37,
+    "min_ms": 0.35,
+    "max_ms": 0.45,
+    "reads": 90,
+    "examined": 89,
+    "rows": 89,
+    "result": [
+     89,
+     "6837292c2148d10a",
+     "f1e11321aaee7b49"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "reviews",
+      "accessType": "ref",
+      "possibleKeys": "idx_reviews_rating_helpful",
+      "key": "idx_reviews_rating_helpful",
+      "rows": 89,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

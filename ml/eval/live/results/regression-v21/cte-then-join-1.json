@@ -1,0 +1,101 @@
+{
+ "id": "cte-then-join-1",
+ "kind": "cte-then-join",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 593.37,
+  "min_ms": 581.36,
+  "max_ms": 609.37,
+  "reads": 800000,
+  "examined": 800000,
+  "rows": 27,
+  "result": [
+   27,
+   "7439392d56f6b202",
+   "17673374b51749ae"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "e",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397905,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"ticket_events.actor_id\"],[\"ticket_events.id\"],[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"]]\n\n## Row counts\nticket_events=397905, tickets=198419\n\n## Slow query\nWITH picked AS (SELECT id, subject FROM tickets WHERE workspace_id = 777 AND state = 'open') SELECT picked.id, picked.subject, e.kind, e.created_at FROM picked JOIN ticket_events e ON e.ticket_id = picked.id\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | e | ALL | NULL | NULL | 397905 | 100.0 | NULL\nSIMPLE | tickets | eq_ref | PRIMARY,idx_tickets_workspace_state | PRIMARY | 1 | 5.0 | Using where\n\n## Diagnosis hints\n- e (ticket_events) is only joined on ticket_id in this query, and no index starts with it. Add an index on ticket_events (ticket_id); do not put columns of the other tables in it.\n- e: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_ticket ON ticket_events (ticket_id)\", \"rationale\": \"ticket_events 테이블은 ticket_id로만 조인되므로 ticket_id로 시작하는 인덱스가 필요합니다. 다른 테이블의 컬럼은 포함하지 않습니다.\", \"expected_improvement\": \"ticket_events 테이블의 전체 스캔이 사라지고 ticket_id로 인덱스를 사용하여 조인할 수 있습니다.\", \"evidence\": \"type=ALL, key=NULL, rows=397905\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_ticket_events_ticket_id` ON `ticket_events` (`ticket_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 33.3,
+   "tokens": 4341,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.36,
+    "min_ms": 0.33,
+    "max_ms": 0.45,
+    "reads": 62,
+    "examined": 44,
+    "rows": 27,
+    "result": [
+     27,
+     "7439392d56f6b202",
+     "fba49f9f1c05b759"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+      "key": "idx_tickets_workspace_state",
+      "rows": 17,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "e",
+      "accessType": "ref",
+      "possibleKeys": "idx_ticket_events_ticket_id",
+      "key": "idx_ticket_events_ticket_id",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

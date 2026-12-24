@@ -1,0 +1,81 @@
+{
+ "id": "year-in-list-1",
+ "kind": "year-in-list",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 7.13,
+  "min_ms": 6.92,
+  "max_ms": 7.28,
+  "reads": 60003,
+  "examined": 60000,
+  "rows": 1468,
+  "result": [
+   1468,
+   "b1b083b9d9a6267f",
+   "52e95e25e7b35d45"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "patients",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 59902,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\n\n## Existing indexes (column lists)\n[[\"birth_on\"],[\"id\"],[\"chart_no\"]]\n\n## Row counts\npatients=59902\n\n## Slow query\nSELECT id, name, region FROM patients WHERE YEAR(birth_on) IN (1961, 1988)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | patients | ALL | NULL | NULL | 59902 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression YEAR(birth_on) hides column patients.birth_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- patients: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name, region FROM patients WHERE birth_on BETWEEN '1961-01-01' AND '1961-12-31' OR birth_on BETWEEN '1988-01-01' AND '1988-12-31'\", \"rationale\": \"birth_on에 이미 인덱스가 있지만 YEAR()로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 birth_on 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=59902 (idx_patients_birth가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, name, region FROM patients WHERE birth_on BETWEEN '1961-01-01' AND '1961-12-31' OR birth_on BETWEEN '1988-01-01' AND '1988-12-31'",
+    "rejected": null
+   },
+   "seconds": 35.4,
+   "tokens": 4201,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 3.82,
+    "min_ms": 2.98,
+    "max_ms": 4.5,
+    "reads": 1470,
+    "examined": 1468,
+    "rows": 1468,
+    "result": [
+     1468,
+     "b1b083b9d9a6267f",
+     "99df8cc80fdb69e2"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "patients",
+      "accessType": "range",
+      "possibleKeys": "idx_patients_birth",
+      "key": "idx_patients_birth",
+      "rows": 1468,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

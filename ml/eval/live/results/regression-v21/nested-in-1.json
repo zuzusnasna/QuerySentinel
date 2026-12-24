@@ -1,0 +1,121 @@
+{
+ "id": "nested-in-1",
+ "kind": "nested-in",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 550.68,
+  "min_ms": 543.71,
+  "max_ms": 564.5,
+  "reads": 800001,
+  "examined": 800000,
+  "rows": 41,
+  "result": [
+   41,
+   "6c25630b103d63c1",
+   "1b22fa801f9b9fe5"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "workspaces",
+    "accessType": "const",
+    "possibleKeys": "PRIMARY,uq_workspaces_slug",
+    "key": "uq_workspaces_slug",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": "Using index"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "ticket_events",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397521,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at DATETIME,\n  payload JSON,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\nCREATE TABLE workspaces (\n  id BIGINT,\n  slug VARCHAR,\n  plan VARCHAR,\n  created_at DATETIME,\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_workspaces_slug (slug)\n);\n\n## Existing indexes (column lists)\n[[\"ticket_events.actor_id\"],[\"ticket_events.id\"],[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"],[\"workspaces.id\"],[\"workspaces.slug\"]]\n\n## Row counts\nticket_events=397521, tickets=199017, workspaces=2000\n\n## Slow query\nSELECT id, kind, created_at FROM ticket_events WHERE ticket_id IN (SELECT id FROM tickets WHERE state = 'open' AND workspace_id IN (SELECT id FROM workspaces WHERE slug = 'team-00456'))\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | workspaces | const | PRIMARY,uq_workspaces_slug | uq_workspaces_slug | 1 | 100.0 | Using index\nSIMPLE | ticket_events | ALL | NULL | NULL | 397521 | 100.0 | NULL\nSIMPLE | tickets | eq_ref | PRIMARY,idx_tickets_workspace_state | PRIMARY | 1 | 5.0 | Using where\n\n## Diagnosis hints\n- ticket_events (ticket_events) is only joined on ticket_id in this query, and no index starts with it. Add an index on ticket_events (ticket_id); do not put columns of the other tables in it.\n- ticket_events: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_ticket ON ticket_events (ticket_id)\", \"rationale\": \"ticket_events 테이블에서 ticket_id로 조회하므로 ticket_id로 인덱스를 추가합니다. 다른 테이블의 컬럼은 포함하지 않습니다.\", \"expected_improvement\": \"ticket_events 전체 스캔이 사라지고 ticket_id로 인덱스를 사용하여 조회가 빨라집니다.\", \"evidence\": \"type=ALL, key=NULL, rows=397521\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_ticket_events_ticket_id` ON `ticket_events` (`ticket_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 29.3,
+   "tokens": 4432,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.34,
+    "min_ms": 0.33,
+    "max_ms": 0.54,
+    "reads": 77,
+    "examined": 58,
+    "rows": 41,
+    "result": [
+     41,
+     "6c25630b103d63c1",
+     "2fd8ca970a221fa1"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "workspaces",
+      "accessType": "const",
+      "possibleKeys": "PRIMARY,uq_workspaces_slug",
+      "key": "uq_workspaces_slug",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using index"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_tickets_workspace_state",
+      "key": "idx_tickets_workspace_state",
+      "rows": 17,
+      "filtered": 100.0,
+      "extra": "Using index"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "ticket_events",
+      "accessType": "ref",
+      "possibleKeys": "idx_ticket_events_ticket_id",
+      "key": "idx_ticket_events_ticket_id",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

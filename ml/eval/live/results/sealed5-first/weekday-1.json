@@ -1,0 +1,139 @@
+{
+ "id": "weekday-1",
+ "kind": "weekday",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 35.25,
+  "min_ms": 34.28,
+  "max_ms": 41.48,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 26400,
+  "result": [
+   26400,
+   "9b1d6287e34b89a9",
+   "e2cacfefdb6e94e9"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198756,
+    "filtered": 11.11,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198756\n\n## Slow query\nSELECT id, order_no, memo FROM orders WHERE DAYOFWEEK(created_at) = 1 AND memo LIKE '%note gift%'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198756 | 11.11 | Using where\n\n## Diagnosis hints\n- LIKE with a leading % cannot use a B-tree index, and any prefix rewrite changes the result. No index or rewrite fixes it; recommend caching.\n- The expression DAYOFWEEK(created_at) hides column orders.created_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, memo FROM orders WHERE created_at >= '2023-10-02' AND created_at < '2023-10-03' AND memo LIKE '%note gift%'\", \"rationale\": \"DAYOFWEEK()로 감싸서 사용하지 못하므로 created_at 범위 조건으로 바꿔야 합니다. created_at에 인덱스가 있으므로 범위 조건으로 바꾸면 인덱스만으로 조회할 수 있습니다.\", \"expected_improvement\": \"created_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=198756 (idx_orders_created가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, memo FROM orders WHERE created_at >= '2023-10-02' AND created_at < '2023-10-03' AND memo LIKE '%note gift%'",
+    "rejected": null
+   },
+   "seconds": 36.7,
+   "tokens": 4266,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.42,
+    "min_ms": 0.26,
+    "max_ms": 0.44,
+    "reads": 1,
+    "examined": 0,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_created",
+      "key": "idx_orders_created",
+      "rows": 1,
+      "filtered": 11.11,
+      "extra": "Using index condition; Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 26400 -> 0. Rows read: 200000 -> 0. Time: 35.3 ms -> 0.4 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | range | idx_orders_created | idx_orders_created | 1 | 11.11 | Using index condition; Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, memo FROM orders WHERE created_at >= '2023-10-02' AND created_at < '2023-10-03' AND memo LIKE '%note gift%' AND DAYOFWEEK(created_at) = 1\", \"rationale\": \"created_at 범위 조건으로 바꾸고 DAYOFWEEK()를 추가하여 원래 쿼리와 동일한 결과를 얻습니다.\", \"expected_improvement\": \"created_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=range, key=idx_orders_created, rows=1, filtered=11.11\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, memo FROM orders WHERE created_at >= '2023-10-02' AND created_at < '2023-10-03' AND memo LIKE '%note gift%' AND DAYOFWEEK(created_at) = 1",
+    "rejected": null
+   },
+   "seconds": 34.2,
+   "tokens": 4641,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.24,
+    "min_ms": 0.17,
+    "max_ms": 0.28,
+    "reads": 1,
+    "examined": 0,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_created",
+      "key": "idx_orders_created",
+      "rows": 1,
+      "filtered": 11.11,
+      "extra": "Using index condition; Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 26400 -> 0. Rows read: 200000 -> 0. Time: 35.3 ms -> 0.2 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | range | idx_orders_created | idx_orders_created | 1 | 11.11 | Using index condition; Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 인덱스나 재작성으로 해결되지 않아 결과 캐싱을 권합니다.\", \"expected_improvement\": \"DB 조회를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=range, rows=1, filtered=11.11\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 26.3,
+   "tokens": 5004,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "id": "to-days-compare-1",
+ "kind": "to-days-compare",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 29.62,
+  "min_ms": 26.62,
+  "max_ms": 35.4,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 576,
+  "result": [
+   576,
+   "fe57b18e739f2f4f",
+   "8452fbd043838436"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198842,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198842\n\n## Slow query\nSELECT id, order_no, total FROM orders WHERE TO_DAYS(created_at) = TO_DAYS('2026-08-14')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198842 | 100.0 | Using where\n\n## Diagnosis hints\n- The condition TO_DAYS(created_at) = TO_DAYS('2026-08-14') is exactly the same as created_at >= DATE('2026-08-14') AND created_at < DATE('2026-08-14') + INTERVAL 1 DAY. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression TO_DAYS(created_at) hides column orders.created_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, total FROM orders WHERE created_at >= '2026-08-14' AND created_at < '2026-08-15'\", \"rationale\": \"TO_DAYS() 함수로 인덱스를 사용하지 못하므로 created_at 컬럼을 범위 조건으로 바꾸어 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"created_at 인덱스를 사용해 198842건에서 해당 날짜의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198842, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, total FROM orders WHERE created_at >= '2026-08-14' AND created_at < '2026-08-15'",
+    "rejected": null
+   },
+   "seconds": 36.4,
+   "tokens": 4326,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.81,
+    "min_ms": 0.76,
+    "max_ms": 0.83,
+    "reads": 577,
+    "examined": 576,
+    "rows": 576,
+    "result": [
+     576,
+     "fe57b18e739f2f4f",
+     "8452fbd043838436"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_created",
+      "key": "idx_orders_created",
+      "rows": 576,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

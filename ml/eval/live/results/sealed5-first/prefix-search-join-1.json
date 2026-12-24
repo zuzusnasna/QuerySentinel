@@ -1,0 +1,101 @@
+{
+ "id": "prefix-search-join-1",
+ "kind": "prefix-search-join",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 1.88,
+  "min_ms": 1.64,
+  "max_ms": 2.07,
+  "reads": 8189,
+  "examined": 8086,
+  "rows": 86,
+  "result": [
+   86,
+   "818a157f02eba775",
+   "21ea4a11b629fe63"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "d",
+    "accessType": "ALL",
+    "possibleKeys": "PRIMARY",
+    "key": null,
+    "rows": 7852,
+    "filtered": 11.11,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ref",
+    "possibleKeys": "idx_trips_driver_started",
+    "key": "idx_trips_driver_started",
+    "rows": 25,
+    "filtered": 33.33,
+    "extra": "Using index condition"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE drivers (\n  id BIGINT,\n  name VARCHAR,\n  license_no VARCHAR,\n  team_id INT,\n  hired_on DATE,\n  KEY idx_drivers_hired (hired_on),\n  PRIMARY KEY (id)\n);\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"drivers.hired_on\"],[\"drivers.id\"],[\"trips.driver_id\",\"trips.started_at\"],[\"trips.route_code\"],[\"trips.vehicle_id\"],[\"trips.id\"]]\n\n## Row counts\ndrivers=7852, trips=197917\n\n## Slow query\nSELECT d.name, t.id, t.route_code FROM drivers d JOIN trips t ON t.driver_id = d.id WHERE d.license_no LIKE 'L000073%' AND t.started_at >= '2026-12-01'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | d | ALL | PRIMARY | NULL | 7852 | 11.11 | Using where\nSIMPLE | t | ref | idx_trips_driver_started | idx_trips_driver_started | 25 | 33.33 | Using index condition\n\n## Diagnosis hints\n- Columns of d (drivers) in this query: joined to another table: id; range: license_no. No existing index has them all. An index on drivers should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- d: candidate index PRIMARY exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_drivers_license_hired ON drivers (license_no, hired_on)\", \"rationale\": \"license_no로 거른 뒤 hired_on으로 정렬하므로 (license_no, hired_on) 복합 인덱스가 있으면 정렬 없이 조회할 수 있습니다.\", \"expected_improvement\": \"license_no로 걸리는 7852건 중 11%만을 읽고 hired_on으로 정렬하므로 877건 정도로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=7852, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_drivers_license_no_hired_on` ON `drivers` (`license_no`, `hired_on`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 35.6,
+   "tokens": 4389,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.18,
+    "min_ms": 0.84,
+    "max_ms": 1.41,
+    "reads": 287,
+    "examined": 186,
+    "rows": 86,
+    "result": [
+     86,
+     "818a157f02eba775",
+     "21ea4a11b629fe63"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "d",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY,idx_drivers_license_no_hired_on",
+      "key": "idx_drivers_license_no_hired_on",
+      "rows": 100,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_trips_driver_started",
+      "key": "idx_trips_driver_started",
+      "rows": 26,
+      "filtered": 33.33,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

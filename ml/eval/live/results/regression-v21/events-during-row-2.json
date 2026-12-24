@@ -1,0 +1,101 @@
+{
+ "id": "events-during-row-2",
+ "kind": "events-during-row",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 521.79,
+  "min_ms": 513.08,
+  "max_ms": 556.16,
+  "reads": 600002,
+  "examined": 600000,
+  "rows": 24,
+  "result": [
+   24,
+   "6967db30c12bede0",
+   "6ad58c6ba981b863"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 299268,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_visits_visited_doctor,idx_visits_doctor",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at DATETIME,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"prescriptions.drug_code\"],[\"prescriptions.id\"],[\"visits.doctor_id\"],[\"visits.patient_id\"],[\"visits.visited_at\",\"visits.doctor_id\"],[\"visits.id\"]]\n\n## Row counts\nprescriptions=299268, visits=246386\n\n## Slow query\nSELECT v.id, p.drug_code, p.issued_at FROM visits v JOIN prescriptions p ON p.visit_id = v.id AND p.issued_at BETWEEN v.visited_at AND v.visited_at + INTERVAL 30 DAY WHERE v.doctor_id = 45\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 299268 | 100.0 | NULL\nSIMPLE | v | eq_ref | PRIMARY,idx_visits_visited_doctor,idx_visits_doctor | PRIMARY | 1 | 5.0 | Using where\n\n## Diagnosis hints\n- p (prescriptions) is only joined on visit_id in this query, and no index starts with it. Add an index on prescriptions (visit_id); do not put columns of the other tables in it.\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_prescriptions_visit ON prescriptions (visit_id)\", \"rationale\": \"prescriptions 테이블은 visit_id로 조인되지만 visit_id로 시작하는 인덱스가 없어 전체 테이블을 스캔합니다.\", \"expected_improvement\": \"visit_id로 시작하는 인덱스가 있으므로 조인 조건에 해당하는 행만 읽게 됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=299268\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_prescriptions_visit_id` ON `prescriptions` (`visit_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 32.0,
+   "tokens": 4372,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 3.66,
+    "min_ms": 3.3,
+    "max_ms": 4.14,
+    "reads": 1548,
+    "examined": 1056,
+    "rows": 24,
+    "result": [
+     24,
+     "6967db30c12bede0",
+     "25ac46b8abaf2a24"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_visits_visited_doctor,idx_visits_doctor",
+      "key": "idx_visits_doctor",
+      "rows": 491,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_prescriptions_visit_id",
+      "key": "idx_prescriptions_visit_id",
+      "rows": 1,
+      "filtered": 11.11,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

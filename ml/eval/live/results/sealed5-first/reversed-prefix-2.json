@@ -1,0 +1,173 @@
+{
+ "id": "reversed-prefix-2",
+ "kind": "reversed-prefix",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 1.1,
+  "min_ms": 1.01,
+  "max_ms": 1.24,
+  "reads": 8003,
+  "examined": 8000,
+  "rows": 8,
+  "result": [
+   8,
+   "de7e806bd1e1cc5f",
+   "1b9e406074d00e44"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "d",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 8004,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE drivers (\n  id BIGINT,\n  name VARCHAR,\n  license_no VARCHAR,\n  team_id INT,\n  hired_on DATE,\n  KEY idx_drivers_hired (hired_on),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"hired_on\"],[\"id\"]]\n\n## Row counts\ndrivers=8004\n\n## Slow query\nSELECT d.id, d.name, d.license_no, d.team_id FROM drivers d WHERE REVERSE(d.license_no) LIKE '321%'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | d | ALL | NULL | NULL | 8004 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression REVERSE(d.license_no) hides column d.license_no from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- d: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT d.id, d.name, d.license_no, d.team_id FROM drivers d WHERE d.license_no LIKE '%123'\", \"rationale\": \"license_no에 REVERSE() 함수가 있으므로 인덱스를 사용할 수 없습니다. license_no를 뒤집은 문자열을 미리 계산해두고 LIKE를 사용하면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 license_no 인덱스를 사용해 8004건에서 해당 license_no의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=8004 (idx_drivers_hired가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT d.id, d.name, d.license_no, d.team_id FROM drivers d WHERE d.license_no LIKE '%123'",
+    "rejected": null
+   },
+   "seconds": 35.8,
+   "tokens": 4193,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 1.58,
+    "min_ms": 1.3,
+    "max_ms": 2.29,
+    "reads": 8003,
+    "examined": 8000,
+    "rows": 8,
+    "result": [
+     8,
+     "de7e806bd1e1cc5f",
+     "1b9e406074d00e44"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "d",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 7852,
+      "filtered": 11.11,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 8 -> 8. Rows read: 8000 -> 8000. Time: 1.1 ms -> 1.6 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | d | ALL | NULL | NULL | 7852 | 11.11 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT d.id, d.name, d.license_no, d.team_id FROM drivers d WHERE license_no LIKE '%123' AND LENGTH(license_no) = 3\", \"rationale\": \"license_no를 뒤집은 문자열을 미리 계산해두고 LIKE를 사용하면 인덱스를 사용할 수 있습니다. 추가로 license_no의 길이를 체크하여 정확한 행을 필터링합니다.\", \"expected_improvement\": \"전체 스캔 대신 license_no 인덱스를 사용해 8004건에서 해당 license_no의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=7852 (idx_drivers_hired가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT d.id, d.name, d.license_no, d.team_id FROM drivers d WHERE license_no LIKE '%123' AND LENGTH(license_no) = 3",
+    "rejected": null
+   },
+   "seconds": 35.9,
+   "tokens": 4535,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 1.57,
+    "min_ms": 1.49,
+    "max_ms": 2.38,
+    "reads": 8003,
+    "examined": 8000,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "d",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 7852,
+      "filtered": 11.11,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 8 -> 0. Rows read: 8000 -> 8000. Time: 1.1 ms -> 1.6 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | d | ALL | NULL | NULL | 7852 | 11.11 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT d.id, d.name, d.license_no, d.team_id FROM drivers d WHERE license_no LIKE '%123' AND license_no REGEXP '^\\\\d{3}$'\", \"rationale\": \"license_no를 뒤집은 문자열을 미리 계산해두고 LIKE를 사용하면 인덱스를 사용할 수 있습니다. 추가로 license_no의 길이를 체크하여 정확한 행을 필터링합니다.\", \"expected_improvement\": \"전체 스캔 대신 license_no 인덱스를 사용해 8004건에서 해당 license_no의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=7852 (idx_drivers_hired가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT d.id, d.name, d.license_no, d.team_id FROM drivers d WHERE license_no LIKE '%123' AND license_no REGEXP '^\\d{3}$'",
+    "rejected": null
+   },
+   "seconds": 37.1,
+   "tokens": 4909,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 1.43,
+    "min_ms": 1.36,
+    "max_ms": 1.44,
+    "reads": 8003,
+    "examined": 8000,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "d",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 7852,
+      "filtered": 11.11,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  }
+ ]
+}

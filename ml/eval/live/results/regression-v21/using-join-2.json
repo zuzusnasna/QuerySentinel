@@ -1,0 +1,101 @@
+{
+ "id": "using-join-2",
+ "kind": "using-join",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 34.79,
+  "min_ms": 31.97,
+  "max_ms": 37.62,
+  "reads": 400006,
+  "examined": 400002,
+  "rows": 20,
+  "result": [
+   20,
+   "f648854c312571be",
+   "62922b70344cec5e"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "r",
+    "accessType": "ref",
+    "possibleKeys": "idx_reviews_product",
+    "key": "idx_reviews_product",
+    "rows": 2,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "i",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 398958,
+    "filtered": 10.0,
+    "extra": "Using where; Using join buffer (hash join)"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE order_items (\n  id BIGINT,\n  order_id BIGINT,\n  product_id BIGINT,\n  qty INT,\n  unit_price DECIMAL,\n  KEY idx_items_order (order_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"order_items.order_id\"],[\"order_items.id\"],[\"reviews.product_id\"],[\"reviews.id\"]]\n\n## Row counts\norder_items=398958, reviews=118263\n\n## Slow query\nSELECT r.id, r.rating, i.qty FROM reviews r JOIN order_items i USING (product_id) WHERE r.product_id = 777\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | r | ref | idx_reviews_product | idx_reviews_product | 2 | 100.0 | NULL\nSIMPLE | i | ALL | NULL | NULL | 398958 | 10.0 | Using where; Using join buffer (hash join)\n\n## Diagnosis hints\n- i (order_items) is only joined on product_id in this query, and no index starts with it. Add an index on order_items (product_id); do not put columns of the other tables in it.\n- i: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_items_product ON order_items (product_id)\", \"rationale\": \"order_items 테이블에서 product_id로 조인하므로 product_id로 시작하는 인덱스가 필요합니다. 다른 테이블의 컬럼은 포함하지 않습니다.\", \"expected_improvement\": \"order_items 테이블에서 product_id로 조인하는 데 인덱스를 사용해 39만 건에서 해당 product_id의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=398958\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_order_items_product_id` ON `order_items` (`product_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 32.4,
+   "tokens": 4284,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.17,
+    "min_ms": 0.15,
+    "max_ms": 0.17,
+    "reads": 25,
+    "examined": 22,
+    "rows": 20,
+    "result": [
+     20,
+     "f648854c312571be",
+     "442c49e10f9cb064"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "r",
+      "accessType": "ref",
+      "possibleKeys": "idx_reviews_product",
+      "key": "idx_reviews_product",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "i",
+      "accessType": "ref",
+      "possibleKeys": "idx_order_items_product_id",
+      "key": "idx_order_items_product_id",
+      "rows": 10,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

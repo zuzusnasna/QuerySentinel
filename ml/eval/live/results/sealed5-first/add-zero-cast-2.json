@@ -1,0 +1,81 @@
+{
+ "id": "add-zero-cast-2",
+ "kind": "add-zero-cast",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 37.95,
+  "min_ms": 34.6,
+  "max_ms": 44.05,
+  "reads": 250003,
+  "examined": 250000,
+  "rows": 5,
+  "result": [
+   5,
+   "057675aefca05b84",
+   "d5a9c90ca93e48ab"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248050,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=248050\n\n## Slow query\nSELECT v.id, v.visited_at, v.outcome FROM visits v WHERE v.patient_id * 1 = 31415\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | ALL | NULL | NULL | 248050 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression v.patient_id * 1 hides column v.patient_id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- v: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT v.id, v.visited_at, v.outcome FROM visits v WHERE v.patient_id = 31415\", \"rationale\": \"patient_id에 이미 인덱스가 있지만 v.patient_id * 1로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 patient_id 인덱스를 사용하게 됩니다.\", \"evidence\": \"possible_keys=NULL, type=ALL, rows=248050 (idx_visits_patient가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT v.id, v.visited_at, v.outcome FROM visits v WHERE v.patient_id = 31415",
+    "rejected": null
+   },
+   "seconds": 31.1,
+   "tokens": 4247,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.17,
+    "min_ms": 0.15,
+    "max_ms": 0.28,
+    "reads": 6,
+    "examined": 5,
+    "rows": 5,
+    "result": [
+     5,
+     "057675aefca05b84",
+     "d5a9c90ca93e48ab"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "ref",
+      "possibleKeys": "idx_visits_patient",
+      "key": "idx_visits_patient",
+      "rows": 5,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

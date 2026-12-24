@@ -1,0 +1,101 @@
+{
+ "id": "in-subquery-child-1",
+ "kind": "in-subquery-child",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 428.8,
+  "min_ms": 355.56,
+  "max_ms": 560.99,
+  "reads": 799928,
+  "examined": 800000,
+  "rows": 465,
+  "result": [
+   465,
+   "a6a171877a4b35e7",
+   "c434365c3be42006"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397632,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_vehicles_depot",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\nCREATE TABLE vehicles (\n  id BIGINT,\n  plate VARCHAR,\n  depot_id INT,\n  model VARCHAR,\n  active TINYINT,\n  commissioned_on DATE,\n  KEY idx_vehicles_depot (depot_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_vehicles_plate (plate)\n);\n\n## Existing indexes (column lists)\n[[\"pings.recorded_at\"],[\"pings.id\"],[\"vehicles.depot_id\"],[\"vehicles.id\"],[\"vehicles.plate\"]]\n\n## Row counts\npings=397632, vehicles=5000\n\n## Slow query\nSELECT p.id, p.recorded_at, p.speed FROM pings p WHERE p.vehicle_id IN (SELECT v.id FROM vehicles v WHERE v.depot_id = 7 AND v.active = 0)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 397632 | 100.0 | NULL\nSIMPLE | v | eq_ref | PRIMARY,idx_vehicles_depot | PRIMARY | 1 | 5.0 | Using where\n\n## Diagnosis hints\n- p (pings) is only joined on vehicle_id in this query, and no index starts with it. Add an index on pings (vehicle_id); do not put columns of the other tables in it.\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle ON pings (vehicle_id)\", \"rationale\": \"pings 테이블에서 vehicle_id로 조인하므로 vehicle_id로 시작하는 인덱스가 필요합니다. 다른 테이블의 컬럼은 포함하지 않습니다.\", \"expected_improvement\": \"vehicle_id로 조인하는 pings 테이블의 전체 스캔이 사라지고 idx_pings_vehicle 인덱스를 사용하게 됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=397632\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_vehicle_id` ON `pings` (`vehicle_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 40.0,
+   "tokens": 4317,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.88,
+    "min_ms": 1.51,
+    "max_ms": 2.14,
+    "reads": 567,
+    "examined": 560,
+    "rows": 465,
+    "result": [
+     465,
+     "a6a171877a4b35e7",
+     "e214989250b48b78"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_vehicles_depot",
+      "key": "idx_vehicles_depot",
+      "rows": 95,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_pings_vehicle_id",
+      "key": "idx_pings_vehicle_id",
+      "rows": 79,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,81 @@
+{
+ "id": "per-day-count-of-one-2",
+ "kind": "per-day-count-of-one",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 31.87,
+  "min_ms": 31.58,
+  "max_ms": 35.23,
+  "reads": 250010,
+  "examined": 250000,
+  "rows": 3,
+  "result": [
+   3,
+   "d64c2e8989cb2680",
+   "e11e0502dae005a1"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": "idx_labs_taken",
+    "key": null,
+    "rows": 248672,
+    "filtered": 10.0,
+    "extra": "Using where; Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=248672\n\n## Slow query\nSELECT DATE_FORMAT(l.taken_at, '%Y-%m') AS month, COUNT(*) AS tests FROM lab_results l WHERE l.chart_no = 'P0031415' GROUP BY month\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | l | ALL | idx_labs_taken | NULL | 248672 | 10.0 | Using where; Using temporary\n\n## Diagnosis hints\n- l: candidate index idx_labs_taken exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_chart_taken ON lab_results (chart_no, taken_at)\", \"rationale\": \"taken_at과 chart_no를 포함한 복합 인덱스를 추가하면 GROUP BY에서 사용할 수 있습니다.\", \"expected_improvement\": \"GROUP BY를 위해 인덱스를 사용하므로 임시 테이블을 사용하지 않습니다.\", \"evidence\": \"type=ALL, key=NULL, Extra=Using where; Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_lab_results_chart_no_taken_at` ON `lab_results` (`chart_no`, `taken_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.4,
+   "tokens": 4194,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.14,
+    "min_ms": 0.13,
+    "max_ms": 0.18,
+    "reads": 11,
+    "examined": 3,
+    "rows": 3,
+    "result": [
+     3,
+     "d64c2e8989cb2680",
+     "e11e0502dae005a1"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "l",
+      "accessType": "ref",
+      "possibleKeys": "idx_labs_taken,idx_lab_results_chart_no_taken_at",
+      "key": "idx_lab_results_chart_no_taken_at",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": "Using index; Using temporary"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

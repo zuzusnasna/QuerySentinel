@@ -1,0 +1,81 @@
+{
+ "id": "combined-equalities-2",
+ "kind": "combined-equalities",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 41.39,
+  "min_ms": 36.73,
+  "max_ms": 41.81,
+  "reads": 300003,
+  "examined": 300000,
+  "rows": 2,
+  "result": [
+   2,
+   "1c7d8e100826fb45",
+   "1c7d8e100826fb45"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 299268,
+    "filtered": 1.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at DATETIME,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"drug_code\"],[\"id\"]]\n\n## Row counts\nprescriptions=299268\n\n## Slow query\nSELECT p.id, p.visit_id, p.issued_at FROM prescriptions p WHERE p.dose = 250 AND p.days = 14\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 299268 | 1.0 | Using where\n\n## Diagnosis hints\n- Columns of p (prescriptions) in this query: compared with = or IN: dose, days. No existing index has them all. An index on prescriptions should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_prescriptions_dose_days ON prescriptions (dose, days)\", \"rationale\": \"dose와 days로 조회하므로 (dose, days) 복합 인덱스가 있으면 조건 만족하는 행만 읽을 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 dose와 days 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=299268, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_prescriptions_dose_days` ON `prescriptions` (`dose`, `days`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 26.8,
+   "tokens": 4190,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.14,
+    "min_ms": 0.13,
+    "max_ms": 0.15,
+    "reads": 3,
+    "examined": 2,
+    "rows": 2,
+    "result": [
+     2,
+     "1c7d8e100826fb45",
+     "1c7d8e100826fb45"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_prescriptions_dose_days",
+      "key": "idx_prescriptions_dose_days",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

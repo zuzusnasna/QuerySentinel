@@ -1,0 +1,101 @@
+{
+ "id": "self-join-duplicates-2",
+ "kind": "self-join-duplicates",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 637.93,
+  "min_ms": 630.61,
+  "max_ms": 653.33,
+  "reads": 5026977,
+  "examined": 166,
+  "rows": 22,
+  "result": [
+   22,
+   "bd7467286508785b",
+   "4bbb2e104cdb8b47"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p1",
+    "accessType": "range",
+    "possibleKeys": "PRIMARY,idx_patients_birth",
+    "key": "idx_patients_birth",
+    "rows": 166,
+    "filtered": 100.0,
+    "extra": "Using index condition"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "p2",
+    "accessType": "ALL",
+    "possibleKeys": "PRIMARY",
+    "key": null,
+    "rows": 59945,
+    "filtered": 3.33,
+    "extra": "Range checked for each record (index map: 0x1)"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\n\n## Existing indexes (column lists)\n[[\"birth_on\"],[\"id\"],[\"chart_no\"]]\n\n## Row counts\npatients=59945\n\n## Slow query\nSELECT p1.id, p2.id AS twin_id FROM patients p1 INNER JOIN patients p2 ON p2.phone = p1.phone AND p2.id > p1.id WHERE p1.birth_on BETWEEN '1990-01-01' AND '1990-03-31'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p1 | range | PRIMARY,idx_patients_birth | idx_patients_birth | 166 | 100.0 | Using index condition\nSIMPLE | p2 | ALL | PRIMARY | NULL | 59945 | 3.33 | Range checked for each record (index map: 0x1)\n\n## Diagnosis hints\n- p2 (patients) is only joined on phone in this query, and no index starts with it. Add an index on patients (phone); do not put columns of the other tables in it.\n- p2: candidate index PRIMARY exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_patients_phone ON patients (phone)\", \"rationale\": \"p2 테이블은 phone 컬럼으로 조인되지만 phone 컬럼으로 시작하는 인덱스가 없어 전체 테이블을 스캔합니다. phone 컬럼으로 인덱스를 추가하면 조인 효율이 향상됩니다.\", \"expected_improvement\": \"p2 테이블의 phone 컬럼으로 인덱스가 있으므로 조인 시 효율이 향상되고 rows가 59945에서 166 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=59945\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_patients_phone` ON `patients` (`phone`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 38.4,
+   "tokens": 4281,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.16,
+    "min_ms": 1.03,
+    "max_ms": 1.38,
+    "reads": 550,
+    "examined": 383,
+    "rows": 22,
+    "result": [
+     22,
+     "bd7467286508785b",
+     "4bbb2e104cdb8b47"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p1",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY,idx_patients_birth,idx_patients_phone",
+      "key": "idx_patients_birth",
+      "rows": 166,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p2",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_patients_phone",
+      "key": "idx_patients_phone",
+      "rows": 1,
+      "filtered": 33.33,
+      "extra": "Using where; Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

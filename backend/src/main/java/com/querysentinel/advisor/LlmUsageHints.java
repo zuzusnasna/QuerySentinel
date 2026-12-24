@@ -74,7 +74,11 @@ final class LlmUsageHints {
 		}
 		aggregatesTooMuch(usages, plan, hints);
 		boolean filtered = usages.stream().anyMatch(usage -> usage.hasFilter() || !usage.wrapped.isEmpty());
-		if (sortsByCalculation(sql) && !filtered) {
+		String sameOrder = LlmTimeHints.sameOrder(SelectParser.parse(sql).select().getOrderByElements(), schema, usages);
+		if (sameOrder != null) {
+			hints.add(sameOrder);
+		}
+		else if (sortsByCalculation(sql) && !filtered) {
 			hints.add("ORDER BY sorts by a value calculated from columns, and nothing filters the rows. An index stores columns, not that value, so every row must be read and sorted; recommend caching.");
 		}
 		if (plan.size() == 1 && usages.size() == 1 && !filtered && readsLongText(sql, usages.getFirst(), schema)) {
@@ -167,6 +171,10 @@ final class LlmUsageHints {
 		if (exact.isEmpty() && range.isEmpty() && !sort.isEmpty() && !join.isEmpty() && alone && LIMIT.matcher(sql).find()) {
 			return "Nothing filters the rows and ORDER BY ... LIMIT needs only the first ones, so an index on %s with just the ORDER BY columns (%s) is read in order and stops early. Do not put the join column in it."
 				.formatted(table.name(), usage.sort.stream().map(column -> column.column() + (column.descending() ? " DESC" : "")).collect(Collectors.joining(", ")));
+		}
+		if (all.size() == 1) {
+			return "%s (%s) is only joined on %s in this query, and no index starts with it. Add an index on %s (%s); do not put columns of the other tables in it."
+				.formatted(usage.alias, table.name(), join.iterator().next(), table.name(), join.iterator().next());
 		}
 		role(roles, "compared with = or IN", exact);
 		role(roles, "joined to another table", join);

@@ -39,6 +39,9 @@ class RewriteCheckTests {
 			DIFFERENT | SELECT id FROM users WHERE id NOT IN (SELECT user_id FROM orders)            | SELECT u.id FROM users u WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.user_id = u.id)
 			SAME      | SELECT id FROM orders WHERE code = 12                                        | SELECT id FROM orders WHERE code = '12'
 			DIFFERENT | SELECT id FROM orders WHERE code = 12                                        | SELECT id FROM orders WHERE code = '13'
+			DIFFERENT | SELECT id FROM orders WHERE SHA2(code, 256) = SHA2('AB12', 256)              | SELECT id FROM orders WHERE code = 'AB12'
+			SAME      | SELECT id FROM orders WHERE code COLLATE utf8mb4_bin = 'AB12'                | SELECT id FROM orders WHERE code = 'AB12' COLLATE utf8mb4_bin
+			SAME      | SELECT id FROM orders WHERE code COLLATE utf8mb4_bin = 'Ab@mail.test'        | SELECT id FROM orders WHERE code = 'Ab@mail.test' AND code COLLATE utf8mb4_bin = 'Ab@mail.test'
 			SAME      | SELECT id FROM orders WHERE LEFT(code, 2) = 'AB'                             | SELECT id FROM orders WHERE code LIKE 'AB%'
 			DIFFERENT | SELECT id FROM orders WHERE id < (SELECT MAX(id) FROM orders LIMIT 1)        | SELECT id FROM orders
 			DIFFERENT | SELECT MAX(amount) FROM orders | SELECT MAX(amount) FROM (SELECT amount FROM orders LIMIT 10000) t

@@ -1,0 +1,157 @@
+{
+ "id": "events-during-row-1",
+ "kind": "events-during-row",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 2.03,
+  "min_ms": 1.83,
+  "max_ms": 2.54,
+  "reads": 2121,
+  "examined": 15,
+  "rows": 1,
+  "result": [
+   1,
+   "d2b1baa3501117ce",
+   "d2b1baa3501117ce"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ref",
+    "possibleKeys": "idx_trips_vehicle,idx_trips_driver_started",
+    "key": "idx_trips_driver_started",
+    "rows": 15,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": "idx_pings_recorded",
+    "key": null,
+    "rows": 397632,
+    "filtered": 1.11,
+    "extra": "Range checked for each record (index map: 0x2)"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"pings.recorded_at\"],[\"pings.id\"],[\"trips.driver_id\",\"trips.started_at\"],[\"trips.route_code\"],[\"trips.vehicle_id\"],[\"trips.id\"]]\n\n## Row counts\npings=397632, trips=198382\n\n## Slow query\nSELECT t.id, p.recorded_at, p.speed FROM trips t JOIN pings p ON p.vehicle_id = t.vehicle_id AND p.recorded_at BETWEEN t.started_at AND t.ended_at WHERE t.driver_id = 1201\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ref | idx_trips_vehicle,idx_trips_driver_started | idx_trips_driver_started | 15 | 100.0 | NULL\nSIMPLE | p | ALL | idx_pings_recorded | NULL | 397632 | 1.11 | Range checked for each record (index map: 0x2)\n\n## Diagnosis hints\n- p (pings) is only joined on vehicle_id in this query, and no index starts with it. Add an index on pings (vehicle_id); do not put columns of the other tables in it.\n- p: candidate index idx_pings_recorded exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle ON pings (vehicle_id)\", \"rationale\": \"pings 테이블은 vehicle_id로 조인되지만 idx_pings_recorded는 사용되지 않습니다. vehicle_id로 인덱스를 추가하면 조인 효율이 향상됩니다.\", \"expected_improvement\": \"pings 테이블의 rows가 397632에서 15로 줄어들 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=idx_pings_recorded, rows=397632\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_vehicle_id` ON `pings` (`vehicle_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 34.8,
+   "tokens": 4419,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 2.57,
+    "min_ms": 2.46,
+    "max_ms": 2.96,
+    "reads": 1190,
+    "examined": 1174,
+    "rows": 1,
+    "result": [
+     1,
+     "d2b1baa3501117ce",
+     "d2b1baa3501117ce"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_trips_vehicle,idx_trips_driver_started",
+      "key": "idx_trips_driver_started",
+      "rows": 15,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_pings_recorded,idx_pings_vehicle_id",
+      "key": "idx_pings_vehicle_id",
+      "rows": 79,
+      "filtered": 11.11,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 1 -> 1. Rows read: 15 -> 1174. Time: 2.0 ms -> 2.6 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ref | idx_trips_vehicle,idx_trips_driver_started | idx_trips_driver_started | 15 | 100.0 | NULL\nSIMPLE | p | ref | idx_pings_recorded,idx_pings_vehicle_id | idx_pings_vehicle_id | 79 | 11.11 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle_id ON pings (vehicle_id, recorded_at)\", \"rationale\": \"vehicle_id로 조인되지만 recorded_at도 함께 사용하므로 복합 인덱스를 추가합니다. 이렇게 하면 조인과 WHERE 조건이 인덱스에서 처리됩니다.\", \"expected_improvement\": \"rows가 15에서 79로 줄어들고, 읽는 행이 1174에서 79로 줄어들 것으로 예상됩니다.\", \"evidence\": \"type=ref, key=idx_pings_vehicle_id, rows=79\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_vehicle_id_recorded_at` ON `pings` (`vehicle_id`, `recorded_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 31.7,
+   "tokens": 4772,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.47,
+    "min_ms": 0.38,
+    "max_ms": 0.74,
+    "reads": 32,
+    "examined": 16,
+    "rows": 1,
+    "result": [
+     1,
+     "d2b1baa3501117ce",
+     "d2b1baa3501117ce"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_trips_vehicle,idx_trips_driver_started",
+      "key": "idx_trips_driver_started",
+      "rows": 15,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_pings_recorded,idx_pings_vehicle_id_recorded_at",
+      "key": "idx_pings_vehicle_id_recorded_at",
+      "rows": 77,
+      "filtered": 11.11,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

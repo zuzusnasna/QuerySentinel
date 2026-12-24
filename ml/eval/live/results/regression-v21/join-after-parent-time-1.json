@@ -1,0 +1,157 @@
+{
+ "id": "join-after-parent-time-1",
+ "kind": "join-after-parent-time",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 155.35,
+  "min_ms": 138.87,
+  "max_ms": 169.24,
+  "reads": 240001,
+  "examined": 240000,
+  "rows": 172,
+  "result": [
+   172,
+   "3053014819bb39d6",
+   "fef9408fc4a46392"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "r",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 118026,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "c",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_customers_signup",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at DATETIME,\n  referrer_id BIGINT,\n  KEY idx_customers_signup (signup_at),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_customers_email (email)\n);\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating TINYINT,\n  body TEXT,\n  helpful INT,\n  created_at DATETIME,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"customers.signup_at\"],[\"customers.id\"],[\"customers.email\"],[\"reviews.product_id\"],[\"reviews.id\"]]\n\n## Row counts\ncustomers=59916, reviews=118026\n\n## Slow query\nSELECT c.id, c.name, r.id AS review_id, r.rating FROM customers c JOIN reviews r ON r.customer_id = c.id AND r.created_at < c.signup_at + INTERVAL 7 DAY WHERE c.signup_at BETWEEN '2026-07-01' AND '2026-07-03'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | r | ALL | NULL | NULL | 118026 | 100.0 | NULL\nSIMPLE | c | eq_ref | PRIMARY,idx_customers_signup | PRIMARY | 1 | 5.0 | Using where\n\n## Diagnosis hints\n- The expression c.signup_at + INTERVAL 7 DAY hides column c.signup_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. Write the constant with the opposite INTERVAL, like '2020-01-31' - INTERVAL 7 DAY instead of a date you worked out yourself.\n- r (reviews) is only joined on customer_id in this query, and no index starts with it. Add an index on reviews (customer_id); do not put columns of the other tables in it.\n- r: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT c.id, c.name, r.id AS review_id, r.rating FROM customers c JOIN reviews r ON r.customer_id = c.id AND r.created_at < '2026-07-10' WHERE c.signup_at BETWEEN '2026-07-01' AND '2026-07-03'\", \"rationale\": \"signup_at에 함수를 적용하여 인덱스를 사용하지 못하므로, created_at의 범위 조건을 사용하여 리뷰 테이블을 필터링합니다.\", \"expected_improvement\": \"리뷰 테이블 전체 스캔 대신 created_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=118026\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT c.id, c.name, r.id AS review_id, r.rating FROM customers c JOIN reviews r ON r.customer_id = c.id AND r.created_at < '2026-07-10' WHERE c.signup_at BETWEEN '2026-07-01' AND '2026-07-03'",
+    "rejected": null
+   },
+   "seconds": 45.4,
+   "tokens": 4437,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 89.32,
+    "min_ms": 83.13,
+    "max_ms": 92.23,
+    "reads": 185074,
+    "examined": 185074,
+    "rows": 176,
+    "result": [
+     176,
+     "0901a6967063053d",
+     "0aca53be4a21ba7e"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "r",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 118895,
+      "filtered": 33.33,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY,idx_customers_signup",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 5.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 172 -> 176. Rows read: 240000 -> 185074. Time: 155.4 ms -> 89.3 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | r | ALL | NULL | NULL | 118895 | 33.33 | Using where\nSIMPLE | c | eq_ref | PRIMARY,idx_customers_signup | PRIMARY | 1 | 5.0 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_customer_created ON reviews (customer_id, created_at)\", \"rationale\": \"customer_id로 거른 뒤 created_at으로 정렬하므로 (customer_id, created_at) 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"118895건 중 33.33%만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=118895, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_reviews_customer_id_created_at` ON `reviews` (`customer_id`, `created_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 30.4,
+   "tokens": 4856,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.55,
+    "min_ms": 1.33,
+    "max_ms": 1.64,
+    "reads": 515,
+    "examined": 343,
+    "rows": 172,
+    "result": [
+     172,
+     "3053014819bb39d6",
+     "3b9423d430f5133c"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY,idx_customers_signup",
+      "key": "idx_customers_signup",
+      "rows": 171,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "r",
+      "accessType": "ref",
+      "possibleKeys": "idx_reviews_customer_id_created_at",
+      "key": "idx_reviews_customer_id_created_at",
+      "rows": 2,
+      "filtered": 33.33,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

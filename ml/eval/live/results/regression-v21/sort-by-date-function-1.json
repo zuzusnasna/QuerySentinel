@@ -1,0 +1,81 @@
+{
+ "id": "sort-by-date-function-1",
+ "kind": "sort-by-date-function",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 50.22,
+  "min_ms": 48.45,
+  "max_ms": 51.64,
+  "reads": 200003,
+  "examined": 200020,
+  "rows": 20,
+  "result": [
+   20,
+   "4505a21cf742c32c",
+   "c9f2e9e684ca8724"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 197902,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=197902\n\n## Slow query\nSELECT id, order_no, memo FROM orders ORDER BY DATE(created_at) DESC, created_at DESC LIMIT 20\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 197902 | 100.0 | Using filesort\n\n## Diagnosis hints\n- ORDER BY sorts by a value calculated from a column, but that value keeps the order of the column, and index idx_orders_created already has that order. REWRITE: replace the whole ORDER BY clause with ORDER BY created_at DESC and keep everything else unchanged.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, memo FROM orders ORDER BY created_at DESC LIMIT 20\", \"rationale\": \"created_at 컬럼의 날짜를 기준으로 정렬하므로 created_at 컬럼의 순서를 유지하는 인덱스 idx_orders_created를 사용할 수 있습니다.\", \"expected_improvement\": \"created_at 인덱스를 사용해 정렬이 되고 filesort가 사라집니다.\", \"evidence\": \"type=ALL, rows=197902, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, memo FROM orders ORDER BY created_at DESC LIMIT 20",
+    "rejected": null
+   },
+   "seconds": 36.6,
+   "tokens": 4221,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.5,
+    "min_ms": 0.43,
+    "max_ms": 0.6,
+    "reads": 21,
+    "examined": 20,
+    "rows": 20,
+    "result": [
+     20,
+     "4505a21cf742c32c",
+     "c9f2e9e684ca8724"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_orders_created",
+      "rows": 20,
+      "filtered": 100.0,
+      "extra": "Backward index scan"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

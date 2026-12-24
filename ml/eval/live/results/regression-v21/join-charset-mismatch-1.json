@@ -1,0 +1,101 @@
+{
+ "id": "join-charset-mismatch-1",
+ "kind": "join-charset-mismatch",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 38.7,
+  "min_ms": 36.24,
+  "max_ms": 47.72,
+  "reads": 250052,
+  "examined": 250048,
+  "rows": 219,
+  "result": [
+   219,
+   "25c93d7d60bfd656",
+   "794ab1e8d3244642"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "range",
+    "possibleKeys": "uq_patients_chart,idx_patients_birth",
+    "key": "idx_patients_birth",
+    "rows": 48,
+    "filtered": 100.0,
+    "extra": "Using index condition"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 248589,
+    "filtered": 10.0,
+    "extra": "Using where; Using join buffer (hash join)"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value DECIMAL,\n  flagged TINYINT,\n  taken_at DATETIME,\n  raw JSON,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\n\n## Existing indexes (column lists)\n[[\"lab_results.taken_at\"],[\"lab_results.id\"],[\"patients.birth_on\"],[\"patients.id\"],[\"patients.chart_no\"]]\n\n## Row counts\nlab_results=248589, patients=59988\n\n## Slow query\nSELECT p.name, l.test_code, l.value FROM patients p JOIN lab_results l ON l.chart_no = p.chart_no WHERE p.birth_on BETWEEN '1980-03-01' AND '1980-03-20'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | range | uq_patients_chart,idx_patients_birth | idx_patients_birth | 48 | 100.0 | Using index condition\nSIMPLE | l | ALL | NULL | NULL | 248589 | 10.0 | Using where; Using join buffer (hash join)\n\n## Diagnosis hints\n- l (lab_results) is only joined on chart_no in this query, and no index starts with it. Add an index on lab_results (chart_no); do not put columns of the other tables in it.\n- l: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_chart ON lab_results (chart_no)\", \"rationale\": \"lab_results는 chart_no로 조인되지만 인덱스가 없어 전체 테이블을 스캔합니다. chart_no로 인덱스를 추가하면 조인 효율이 향상됩니다.\", \"expected_improvement\": \"rows가 248589에서 48 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=248589\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_lab_results_chart_no` ON `lab_results` (`chart_no`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 35.2,
+   "tokens": 4341,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.41,
+    "min_ms": 1.24,
+    "max_ms": 1.49,
+    "reads": 316,
+    "examined": 267,
+    "rows": 219,
+    "result": [
+     219,
+     "25c93d7d60bfd656",
+     "644ebf0d5f8d6dcc"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": "uq_patients_chart,idx_patients_birth",
+      "key": "idx_patients_birth",
+      "rows": 48,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "l",
+      "accessType": "ref",
+      "possibleKeys": "idx_lab_results_chart_no",
+      "key": "idx_lab_results_chart_no",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

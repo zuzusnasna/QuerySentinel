@@ -1,0 +1,101 @@
+{
+ "id": "children-of-parent-2",
+ "kind": "children-of-parent",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 122.05,
+  "min_ms": 100.07,
+  "max_ms": 130.86,
+  "reads": 250039,
+  "examined": 250036,
+  "rows": 12,
+  "result": [
+   12,
+   "a161514babd5fd1e",
+   "0cad804ef826f223"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198382,
+    "filtered": 100.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_trips_driver_started",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 5.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at DATETIME,\n  ended_at DATETIME,\n  distance_km DECIMAL,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=198382\n\n## Slow query\nSELECT t.id, t.status, t.remark FROM trips t WHERE t.parent_trip_id IN (SELECT p.id FROM trips p WHERE p.driver_id = 612)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ALL | NULL | NULL | 198382 | 100.0 | Using where\nSIMPLE | p | eq_ref | PRIMARY,idx_trips_driver_started | PRIMARY | 1 | 5.0 | Using where\n\n## Diagnosis hints\n- t (trips) is only joined on parent_trip_id in this query, and no index starts with it. Add an index on trips (parent_trip_id); do not put columns of the other tables in it.\n- t: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_trips_parent ON trips (parent_trip_id)\", \"rationale\": \"trips 테이블에서 parent_trip_id로 조회하므로 parent_trip_id로 인덱스를 추가합니다. 다른 테이블의 컬럼은 포함하지 않습니다.\", \"expected_improvement\": \"parent_trip_id로 조회할 때 전체 스캔 대신 인덱스를 사용해 성능이 향상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=198382\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_trips_parent_trip_id` ON `trips` (`parent_trip_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 29.8,
+   "tokens": 4269,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.29,
+    "min_ms": 0.25,
+    "max_ms": 0.31,
+    "reads": 81,
+    "examined": 46,
+    "rows": 12,
+    "result": [
+     12,
+     "a161514babd5fd1e",
+     "d970d0c67c18337e"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_trips_driver_started",
+      "key": "idx_trips_driver_started",
+      "rows": 34,
+      "filtered": 100.0,
+      "extra": "Using index"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": "idx_trips_parent_trip_id",
+      "key": "idx_trips_parent_trip_id",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

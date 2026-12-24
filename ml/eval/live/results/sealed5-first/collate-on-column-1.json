@@ -1,0 +1,127 @@
+{
+ "id": "collate-on-column-1",
+ "kind": "collate-on-column",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 7.7,
+  "min_ms": 7.13,
+  "max_ms": 9.48,
+  "reads": 60003,
+  "examined": 60000,
+  "rows": 1,
+  "result": [
+   1,
+   "f505c03f62eac0af",
+   "f505c03f62eac0af"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "customers",
+    "accessType": "ALL",
+    "possibleKeys": "uq_customers_email",
+    "key": null,
+    "rows": 59935,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at DATETIME,\n  referrer_id BIGINT,\n  KEY idx_customers_signup (signup_at),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_customers_email (email)\n);\n\n## Existing indexes (column lists)\n[[\"signup_at\"],[\"id\"],[\"email\"]]\n\n## Row counts\ncustomers=59935\n\n## Slow query\nSELECT id, name, tier FROM customers WHERE email COLLATE utf8mb4_bin = 'user4242@mail.test'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | customers | ALL | uq_customers_email | NULL | 59935 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression email COLLATE utf8mb4_bin hides column customers.email from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- customers: candidate index uq_customers_email exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name, tier FROM customers WHERE email = 'user4242@mail.test'\", \"rationale\": \"email에 COLLATE 함수가 있어서 인덱스를 사용하지 못합니다. email 컬럼과 정확히 일치하는 문자열로 바꾸면 됩니다.\", \"expected_improvement\": \"uq_customers_email 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"possible_keys=uq_customers_email, type=ALL, rows=59935\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, name, tier FROM customers WHERE email = 'user4242@mail.test'",
+    "rejected": null
+   },
+   "seconds": 28.8,
+   "tokens": 4235,
+   "outcome": "DIFFERENT",
+   "problem": "지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.13,
+    "min_ms": 0.12,
+    "max_ms": 0.17,
+    "reads": 1,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "f505c03f62eac0af",
+     "f505c03f62eac0af"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "customers",
+      "accessType": "const",
+      "possibleKeys": "uq_customers_email",
+      "key": "uq_customers_email",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.\nRows returned: 1 -> 1. Rows read: 60000 -> 1. Time: 7.7 ms -> 0.1 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | customers | const | uq_customers_email | uq_customers_email | 1 | 100.0 | NULL\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name, tier FROM customers WHERE email = 'user4242@mail.test' COLLATE utf8mb4_bin\", \"rationale\": \"원래 쿼리와 동일하게 COLLATE 함수를 사용하여 인덱스를 사용할 수 있도록 합니다.\", \"expected_improvement\": \"uq_customers_email 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"possible_keys=uq_customers_email, type=const, rows=1\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, name, tier FROM customers WHERE email = 'user4242@mail.test' COLLATE utf8mb4_bin",
+    "rejected": null
+   },
+   "seconds": 26.6,
+   "tokens": 4568,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.17,
+    "min_ms": 0.14,
+    "max_ms": 0.23,
+    "reads": 1,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "f505c03f62eac0af",
+     "f505c03f62eac0af"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "customers",
+      "accessType": "range",
+      "possibleKeys": "uq_customers_email",
+      "key": "uq_customers_email",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

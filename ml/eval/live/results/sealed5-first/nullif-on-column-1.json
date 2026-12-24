@@ -1,0 +1,81 @@
+{
+ "id": "nullif-on-column-1",
+ "kind": "nullif-on-column",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 24.27,
+  "min_ms": 24.0,
+  "max_ms": 27.71,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 2,
+  "result": [
+   2,
+   "0e6a04b613a12442",
+   "0e6a04b613a12442"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198500,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198500\n\n## Slow query\nSELECT id, order_no, total FROM orders WHERE NULLIF(customer_id, 0) = 15151\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198500 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression NULLIF(customer_id, 0) hides column orders.customer_id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, total FROM orders WHERE customer_id = 15151\", \"rationale\": \"customer_id에 이미 인덱스가 있지만 NULLIF()로 감싸서 사용하지 못하므로 간단한 비교로 바꿔야 합니다.\", \"expected_improvement\": \"customer_id 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198500 (idx_orders_customer가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, total FROM orders WHERE customer_id = 15151",
+    "rejected": null
+   },
+   "seconds": 28.6,
+   "tokens": 4234,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.16,
+    "min_ms": 0.16,
+    "max_ms": 0.19,
+    "reads": 3,
+    "examined": 2,
+    "rows": 2,
+    "result": [
+     2,
+     "0e6a04b613a12442",
+     "0e6a04b613a12442"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": "idx_orders_customer",
+      "key": "idx_orders_customer",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

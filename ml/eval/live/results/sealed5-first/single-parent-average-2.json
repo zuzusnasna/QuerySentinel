@@ -1,0 +1,81 @@
+{
+ "id": "single-parent-average-2",
+ "kind": "single-parent-average",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 38.92,
+  "min_ms": 38.07,
+  "max_ms": 46.49,
+  "reads": 400003,
+  "examined": 400000,
+  "rows": 1,
+  "result": [
+   1,
+   "64d80fd03e45a7a0",
+   "64d80fd03e45a7a0"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397632,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397632\n\n## Slow query\nSELECT ROUND(AVG(p.speed), 1) AS avg_speed, MAX(p.speed) AS top_speed FROM pings p WHERE p.vehicle_id = 1402\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 397632 | 10.0 | Using where\n\n## Diagnosis hints\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle_speed ON pings (vehicle_id, speed)\", \"rationale\": \"vehicle_id로 거른 뒤 speed로 평균과 최대를 구하므로 (vehicle_id, speed) 복합 인덱스가 있으면 인덱스만으로 계산됩니다.\", \"expected_improvement\": \"전체 스캔 대신 vehicle_id와 speed 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=397632, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_vehicle_id_speed` ON `pings` (`vehicle_id`, `speed`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.9,
+   "tokens": 4153,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.22,
+    "min_ms": 0.2,
+    "max_ms": 0.28,
+    "reads": 90,
+    "examined": 88,
+    "rows": 1,
+    "result": [
+     1,
+     "64d80fd03e45a7a0",
+     "64d80fd03e45a7a0"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_pings_vehicle_id_speed",
+      "key": "idx_pings_vehicle_id_speed",
+      "rows": 88,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,111 @@
+{
+ "id": "no-recent-child-2",
+ "kind": "no-recent-child",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 92.31,
+  "min_ms": 63.67,
+  "max_ms": 102.85,
+  "reads": 300054,
+  "examined": 300037,
+  "rows": 13,
+  "result": [
+   13,
+   "f2e1908488a42659",
+   "071d39ecf00215c4"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "range",
+    "possibleKeys": "idx_visits_patient",
+    "key": "idx_visits_patient",
+    "rows": 25,
+    "filtered": 100.0,
+    "extra": "Using index condition"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "<subquery2>",
+    "accessType": "eq_ref",
+    "possibleKeys": "<auto_distinct_key>",
+    "key": "<auto_distinct_key>",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": "Using where; Not exists"
+   },
+   {
+    "selectType": "MATERIALIZED",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 299268,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at DATETIME,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"prescriptions.drug_code\"],[\"prescriptions.id\"],[\"visits.doctor_id\"],[\"visits.patient_id\"],[\"visits.visited_at\",\"visits.doctor_id\"],[\"visits.id\"]]\n\n## Row counts\nprescriptions=299268, visits=248050\n\n## Slow query\nSELECT v.id, v.visited_at FROM visits v WHERE v.patient_id BETWEEN 5000 AND 5005 AND NOT EXISTS (SELECT 1 FROM prescriptions p WHERE p.visit_id = v.id AND p.issued_at > '2025-09-01')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | range | idx_visits_patient | idx_visits_patient | 25 | 100.0 | Using index condition\nSIMPLE | <subquery2> | eq_ref | <auto_distinct_key> | <auto_distinct_key> | 1 | 100.0 | Using where; Not exists\nMATERIALIZED | p | ALL | NULL | NULL | 299268 | 100.0 | Using where\n\n## Diagnosis hints\n- Columns of p (prescriptions) in this query: joined to another table: visit_id; range: issued_at. No existing index has them all. An index on prescriptions should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_prescriptions_visit_issued ON prescriptions (visit_id, issued_at)\", \"rationale\": \"visit_id로 조인하고 issued_at으로 범위 조건이 있으므로 (visit_id, issued_at) 복합 인덱스가 있으면 조인과 범위 조건을 인덱스에서 처리할 수 있습니다.\", \"expected_improvement\": \"prescriptions 테이블 전체 스캔이 사라지고 인덱스만으로 조인과 범위 조건을 처리할 수 있습니다.\", \"evidence\": \"type=ALL, rows=299268\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_prescriptions_visit_id_issued_at` ON `prescriptions` (`visit_id`, `issued_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 36.2,
+   "tokens": 4434,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.4,
+    "min_ms": 0.36,
+    "max_ms": 0.52,
+    "reads": 57,
+    "examined": 43,
+    "rows": 13,
+    "result": [
+     13,
+     "f2e1908488a42659",
+     "071d39ecf00215c4"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "range",
+      "possibleKeys": "idx_visits_patient",
+      "key": "idx_visits_patient",
+      "rows": 25,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_prescriptions_visit_id_issued_at",
+      "key": "idx_prescriptions_visit_id_issued_at",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using where; Not exists; Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

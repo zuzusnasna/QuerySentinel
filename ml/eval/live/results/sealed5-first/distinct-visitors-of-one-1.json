@@ -1,0 +1,93 @@
+{
+ "id": "distinct-visitors-of-one-1",
+ "kind": "distinct-visitors-of-one",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 34.86,
+  "min_ms": 32.13,
+  "max_ms": 40.15,
+  "reads": 400003,
+  "examined": 400000,
+  "rows": 1,
+  "result": [
+   1,
+   "1048f03db5d45f65",
+   "1048f03db5d45f65"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "order_items",
+    "accessType": "ALL",
+    "possibleKeys": "idx_items_order",
+    "key": null,
+    "rows": 398958,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE order_items (\n  id BIGINT,\n  order_id BIGINT,\n  product_id BIGINT,\n  qty INT,\n  unit_price DECIMAL,\n  KEY idx_items_order (order_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"order_items.order_id\"],[\"order_items.id\"],[\"orders.created_at\"],[\"orders.customer_id\"],[\"orders.id\"],[\"orders.order_no\"]]\n\n## Row counts\norder_items=398958, orders=198329\n\n## Slow query\nSELECT COUNT(DISTINCT order_id) AS orders FROM order_items WHERE product_id = 8080\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | order_items | ALL | idx_items_order | NULL | 398958 | 10.0 | Using where\n\n## Diagnosis hints\n- order_items: candidate index idx_items_order exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT COUNT(DISTINCT order_id) AS orders FROM order_items WHERE product_id = 8080\", \"rationale\": \"product_id에 이미 인덱스가 있지만 WHERE절에 함수가 없으므로 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"idx_items_order를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=398958\"}",
+   "answer": {
+    "message": "로컬 LLM이 원래와 같은 쿼리를 돌려줬습니다.",
+    "gaveUp": false
+   },
+   "seconds": 27.2,
+   "tokens": 4256,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 원래와 같은 쿼리를 돌려줬습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 원래와 같은 쿼리를 돌려줬습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_items_product_order ON order_items (product_id, order_id)\", \"rationale\": \"product_id로 거른 뒤 order_id로 정렬하므로 (product_id, order_id) 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"39.9만 건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=398958, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_order_items_product_id_order_id` ON `order_items` (`product_id`, `order_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.4,
+   "tokens": 4449,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.16,
+    "min_ms": 0.14,
+    "max_ms": 0.24,
+    "reads": 8,
+    "examined": 7,
+    "rows": 1,
+    "result": [
+     1,
+     "1048f03db5d45f65",
+     "1048f03db5d45f65"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "order_items",
+      "accessType": "ref",
+      "possibleKeys": "idx_items_order,idx_order_items_product_id_order_id",
+      "key": "idx_order_items_product_id_order_id",
+      "rows": 7,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

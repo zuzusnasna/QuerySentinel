@@ -159,7 +159,7 @@ public final class RewriteCheck {
 		}
 		Set<String> kept = conditions(before);
 		Set<String> now = conditions(after);
-		String text = original.toString();
+		String text = plain(original.toString());
 		return now.containsAll(kept) && now.stream().filter(condition -> !kept.contains(condition))
 			.anyMatch(condition -> !literals(STRING, text).containsAll(literals(STRING, condition))
 					|| !literals(NUMBER, SqlText.maskLiterals(text)).containsAll(literals(NUMBER, SqlText.maskLiterals(condition))));
@@ -184,8 +184,13 @@ public final class RewriteCheck {
 			collect(group.get(0), found);
 		}
 		else if (expression != null) {
-			found.add(expression.toString().toLowerCase(Locale.ROOT).replaceAll("`|\\b[a-z_]\\w*\\.", ""));
+			found.add(plain(expression.toString()));
 		}
+	}
+
+	/** 문자열 안의 글자도 바뀌므로 같은 방법으로 바꾼 것끼리만 비교한다. */
+	private static String plain(String sql) {
+		return sql.toLowerCase(Locale.ROOT).replaceAll("`|\\b[a-z_]\\w*\\.", "");
 	}
 
 	private static boolean picksRows(String sql) {
@@ -253,7 +258,8 @@ public final class RewriteCheck {
 			// 원래 숫자로 적은 값에 따옴표만 붙인 재작성은 규칙도 권한다. '12x'를 12로 읽는 차이까지 따지지 않는다
 			for (String text : strings.stream().filter(text -> !text.contains("\\") && !numbers.contains(text)).toList()) {
 				String plain = text.replaceAll("^%+|%+$", "");
-				choices.addAll(List.of("'" + plain + "'", "UPPER('" + plain + "')", "CONCAT('" + plain + "', 'x')", "CONCAT('x', '" + plain + "')"));
+				// 대소문자만 다른 값은 해시처럼 글자를 그대로 비교하던 조건을 =로 바꾼 재작성을 찾는다
+				choices.addAll(List.of("'" + plain + "'", "UPPER('" + plain + "')", "LOWER('" + plain + "')", "CONCAT('" + plain + "', 'x')", "CONCAT('x', '" + plain + "')"));
 			}
 			numbers.forEach(number -> choices.add("'" + number + "'"));
 			choices.add("CAST(1 + " + random(column, salt + "key", KEYS) + " AS CHAR)");

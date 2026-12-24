@@ -1,0 +1,81 @@
+{
+ "id": "open-ended-period-2",
+ "kind": "open-ended-period",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 30.46,
+  "min_ms": 29.88,
+  "max_ms": 41.22,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 4,
+  "result": [
+   4,
+   "4d76db89966a2b5b",
+   "1ff8bfa246cbe396"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198619,
+    "filtered": 4.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=198619\n\n## Slow query\nSELECT t.id, t.subject, t.closed_at FROM tickets t WHERE t.requester_id = 9120 AND (t.closed_at IS NULL OR t.closed_at >= '2026-11-01')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ALL | NULL | NULL | 198619 | 4.0 | Using where\n\n## Diagnosis hints\n- Columns of t (tickets) in this query: compared with = or IN: requester_id; range: closed_at. No existing index has them all. An index on tickets should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- t: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_requester_closed ON tickets (requester_id, closed_at)\", \"rationale\": \"requester_id로 거른 뒤 closed_at으로 범위 조건이 있으므로 (requester_id, closed_at) 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"19만 건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=198619, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_tickets_requester_id_closed_at` ON `tickets` (`requester_id`, `closed_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 31.1,
+   "tokens": 4248,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.17,
+    "min_ms": 0.15,
+    "max_ms": 0.26,
+    "reads": 6,
+    "examined": 4,
+    "rows": 4,
+    "result": [
+     4,
+     "4d76db89966a2b5b",
+     "1ff8bfa246cbe396"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "range",
+      "possibleKeys": "idx_tickets_requester_id_closed_at",
+      "key": "idx_tickets_requester_id_closed_at",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

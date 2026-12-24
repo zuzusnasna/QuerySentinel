@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 26.8,
+    "by_kind": {
+      "leading-wildcard": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-leading-wildcard-v2",
+      "kind": "leading-wildcard",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 26.8,
+      "detail": "CACHE",
+      "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"앞쪽 와일드카드(%son)는 B-tree 인덱스로 찾을 수 없고, 접두 검색으로 바꾸면 결과 의미가 달라집니다. 인덱스나 재작성으로 해결되지 않아 결과 캐싱을 권합니다.\", \"expected_improvement\": \"DB 조회를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=index, possible_keys=NULL, rows=591000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

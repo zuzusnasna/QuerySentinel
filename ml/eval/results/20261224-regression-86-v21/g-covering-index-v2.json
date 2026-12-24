@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 29.8,
+    "by_kind": {
+      "covering-index": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-covering-index-v2",
+      "kind": "covering-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 29.8,
+      "detail": "tickets(assignee_id, points)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_assignee_points ON tickets (assignee_id, points)\", \"rationale\": \"assignee_id로 거른 뒤 points로 합계하므로 (assignee_id, points) 복합 인덱스가 있으면 인덱스만으로 계산됩니다.\", \"expected_improvement\": \"assignee_id 인덱스 범위 스캔이 사라지고 인덱스만으로 계산할 수 있게 됩니다.\", \"evidence\": \"type=ref, rows=90000, Extra=NULL (커버링 아님)\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

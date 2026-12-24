@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 33.1,
+    "by_kind": {
+      "n-eq-range-extend": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-n-eq-range-extend-v1",
+      "kind": "n-eq-range-extend",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 33.1,
+      "detail": "invoices(customer_id, amount)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_invoices_customer_amount ON invoices (customer_id, amount)\", \"rationale\": \"customer_id로 거른 뒤 amount로 범위 조건이 있으므로 (customer_id, amount) 복합 인덱스가 있으면 인덱스만으로 조회할 수 있습니다.\", \"expected_improvement\": \"customer_id로 4만 건을 거르고 amount로 1만 건을 거르므로 4만 건에서 1만 건으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ref, key=idx_customer_id, rows=40000, Extra=Using index condition; Using where\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

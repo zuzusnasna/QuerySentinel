@@ -1,0 +1,81 @@
+{
+ "id": "per-day-count-of-one-1",
+ "kind": "per-day-count-of-one",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 45.34,
+  "min_ms": 41.76,
+  "max_ms": 50.7,
+  "reads": 400147,
+  "examined": 400066,
+  "rows": 66,
+  "result": [
+   66,
+   "bf55deb7f1142f97",
+   "6265a971eeb95b12"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "ALL",
+    "possibleKeys": "idx_pings_recorded",
+    "key": null,
+    "rows": 397632,
+    "filtered": 10.0,
+    "extra": "Using where; Using temporary; Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397632\n\n## Slow query\nSELECT DATE(recorded_at) AS day, COUNT(*) AS n FROM pings WHERE vehicle_id = 3055 GROUP BY DATE(recorded_at) ORDER BY day\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | ALL | idx_pings_recorded | NULL | 397632 | 10.0 | Using where; Using temporary; Using filesort\n\n## Diagnosis hints\n- pings: candidate index idx_pings_recorded exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle_recorded ON pings (vehicle_id, recorded_at)\", \"rationale\": \"vehicle_id로 거른 뒤 날짜로 그룹화하므로 (vehicle_id, recorded_at) 복합 인덱스가 있으면 정렬 없이 그룹화하고 카운트할 수 있습니다.\", \"expected_improvement\": \"39만 건 정렬이 사라지고 그룹화와 카운트만 인덱스에서 가능합니다.\", \"evidence\": \"type=ALL, rows=397632, Extra=Using where; Using temporary; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_vehicle_id_recorded_at` ON `pings` (`vehicle_id`, `recorded_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 31.3,
+   "tokens": 4219,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.18,
+    "min_ms": 0.16,
+    "max_ms": 0.25,
+    "reads": 222,
+    "examined": 143,
+    "rows": 66,
+    "result": [
+     66,
+     "bf55deb7f1142f97",
+     "6265a971eeb95b12"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "ref",
+      "possibleKeys": "idx_pings_recorded,idx_pings_vehicle_id_recorded_at",
+      "key": "idx_pings_vehicle_id_recorded_at",
+      "rows": 77,
+      "filtered": 100.0,
+      "extra": "Using index; Using temporary; Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

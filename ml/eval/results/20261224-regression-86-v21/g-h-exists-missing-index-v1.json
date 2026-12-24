@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 43.1,
+    "by_kind": {
+      "h-exists-missing-index": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-h-exists-missing-index-v1",
+      "kind": "h-exists-missing-index",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 43.1,
+      "detail": "invoice_lines(invoice_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_invoice_lines_invoice_id ON invoice_lines (invoice_id)\", \"rationale\": \"invoice_lines 테이블의 invoice_id로 인덱스를 추가하면 EXISTS 서브쿼리가 훨씬 효율적으로 실행됩니다.\", \"expected_improvement\": \"invoice_lines 테이블의 invoice_id 인덱스가 있으면 서브쿼리의 rows가 2693000에서 2700000으로 줄어들 것으로 예상됩니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ALL, rows=2693000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

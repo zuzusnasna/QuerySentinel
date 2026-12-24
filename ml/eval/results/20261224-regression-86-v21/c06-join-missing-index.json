@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 48.1,
+    "by_kind": {
+      "hand": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "c06-join-missing-index",
+      "kind": "hand",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 48.1,
+      "detail": "order_items(order_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_order_items_order_id ON order_items (order_id)\", \"rationale\": \"order_items 테이블은 order_id로만 조인되므로 order_id로 인덱스를 만듭니다. 다른 테이블의 컬럼은 인덱스에 포함하지 않습니다.\", \"expected_improvement\": \"order_items 테이블의 전체 스캔이 사라지고 join buffer를 사용하지 않도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, Extra=Using where; Using join buffer (hash join)\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

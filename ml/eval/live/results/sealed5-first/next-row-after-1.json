@@ -1,0 +1,81 @@
+{
+ "id": "next-row-after-1",
+ "kind": "next-row-after",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 5.28,
+  "min_ms": 4.17,
+  "max_ms": 5.97,
+  "reads": 1972,
+  "examined": 1972,
+  "rows": 1,
+  "result": [
+   1,
+   "f7f4debb1cbf62e4",
+   "f7f4debb1cbf62e4"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "range",
+    "possibleKeys": "idx_pings_recorded",
+    "key": "idx_pings_recorded",
+    "rows": 198750,
+    "filtered": 10.0,
+    "extra": "Using index condition; Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397501\n\n## Slow query\nSELECT id, recorded_at, speed FROM pings WHERE vehicle_id = 4100 AND recorded_at > '2026-06-03 12:00:00' ORDER BY recorded_at LIMIT 1\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | range | idx_pings_recorded | idx_pings_recorded | 198750 | 10.0 | Using index condition; Using where\n\n## Diagnosis hints\n- Columns of pings (pings) in this query: compared with = or IN: vehicle_id; range: recorded_at; ORDER BY: recorded_at. No existing index has them all. An index on pings should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- Index idx_pings_recorded already reads about 50% of pings. Another index cannot reduce that much; recommend caching.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle_recorded ON pings (vehicle_id, recorded_at)\", \"rationale\": \"vehicle_id로 거른 뒤 recorded_at으로 정렬하므로 (vehicle_id, recorded_at) 복합 인덱스가 있으면 정렬 없이 상위 1건만 읽습니다.\", \"expected_improvement\": \"19.8만 건 정렬이 사라지고 1건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=range, rows=198750, Extra=Using index condition; Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_pings_vehicle_id_recorded_at` ON `pings` (`vehicle_id`, `recorded_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 32.2,
+   "tokens": 4266,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.47,
+    "min_ms": 0.37,
+    "max_ms": 0.6,
+    "reads": 1,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "f7f4debb1cbf62e4",
+     "f7f4debb1cbf62e4"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "range",
+      "possibleKeys": "idx_pings_recorded,idx_pings_vehicle_id_recorded_at",
+      "key": "idx_pings_vehicle_id_recorded_at",
+      "rows": 89,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

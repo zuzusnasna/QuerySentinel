@@ -147,6 +147,13 @@ class LlmAdvisor {
 			TableInfo table = matcher.matches() ? schema.get(DdlSyntax.tableName(matcher.group(1))) : null;
 			if (table != null) {
 				List<String> columns = columns(matcher.group(2));
+				List<String> unknown = columns.stream().map(column -> column.replaceAll("[ (].*", "")).filter(column -> !table.columns().containsKey(column)).toList();
+				if (!unknown.isEmpty()) {
+					List<String> known = columns.stream().filter(column -> table.columns().containsKey(column.replaceAll("[ (].*", ""))).toList();
+					return unusable("%s 테이블에 없는 컬럼입니다: %s.".formatted(table.name(), String.join(", ", unknown))
+							+ (known.isEmpty() || table.indexes().stream().anyMatch(index -> index.startsWith(known)) ? ""
+									: " 이 컬럼을 빼면 " + IndexDdl.create(table, known) + "입니다."), content);
+				}
 				return table.indexes().stream().anyMatch(index -> index.startsWith(columns))
 						? unusable("로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다.", content)
 						: new Answer(draft(type, IndexDdl.create(table, columns), null, answer), null, content, false);

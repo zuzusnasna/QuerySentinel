@@ -1,0 +1,177 @@
+{
+ "id": "share-of-subtotal-2",
+ "kind": "share-of-subtotal",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 77.67,
+  "min_ms": 73.25,
+  "max_ms": 90.46,
+  "reads": 800007,
+  "examined": 800000,
+  "rows": 6,
+  "result": [
+   6,
+   "7b95a9177c6d888d",
+   "acfba303f0e29752"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "system",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "PRIMARY",
+    "table": "i",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 398958,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "order_items",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 398958,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE order_items (\n  id BIGINT,\n  order_id BIGINT,\n  product_id BIGINT,\n  qty INT,\n  unit_price DECIMAL,\n  KEY idx_items_order (order_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"order_id\"],[\"id\"]]\n\n## Row counts\norder_items=398958\n\n## Slow query\nSELECT i.order_id, i.qty * 100 / t.total_qty AS pct FROM order_items i CROSS JOIN (SELECT SUM(qty) AS total_qty FROM order_items WHERE product_id = 12345) t WHERE i.product_id = 12345\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | <derived2> | system | NULL | NULL | 1 | 100.0 | NULL\nPRIMARY | i | ALL | NULL | NULL | 398958 | 10.0 | Using where\nDERIVED | order_items | ALL | NULL | NULL | 398958 | 10.0 | Using where\n\n## Diagnosis hints\n- i: full table scan and no candidate index.\n- order_items: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT i.order_id, i.qty * 100 / (SELECT SUM(qty) FROM order_items WHERE product_id = 12345) AS pct FROM order_items i WHERE i.product_id = 12345\", \"rationale\": \"CROSS JOIN 대신 서브쿼리를 사용하여 product_id 조건을 한 번만 적용하면 전체 테이블 스캔을 줄일 수 있습니다.\", \"expected_improvement\": \"order_items 테이블을 두 번 스캔하는 과정이 하나로 줄어듭니다.\", \"evidence\": \"type=ALL, rows=398958\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT i.order_id, i.qty * 100 / (SELECT SUM(qty) FROM order_items WHERE product_id = 12345) AS pct FROM order_items i WHERE i.product_id = 12345",
+    "rejected": null
+   },
+   "seconds": 33.0,
+   "tokens": 4223,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 65.94,
+    "min_ms": 62.9,
+    "max_ms": 82.65,
+    "reads": 800006,
+    "examined": 800000,
+    "rows": 6,
+    "result": [
+     6,
+     "7b95a9177c6d888d",
+     "acfba303f0e29752"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "i",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 398958,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "order_items",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 398958,
+      "filtered": 10.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 6 -> 6. Rows read: 800000 -> 800000. Time: 77.7 ms -> 65.9 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | i | ALL | NULL | NULL | 398958 | 10.0 | Using where\nSUBQUERY | order_items | ALL | NULL | NULL | 398958 | 10.0 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_items_product_qty ON order_items (product_id, qty)\", \"rationale\": \"product_id와 qty를 포함한 복합 인덱스를 추가하면 product_id로 필터링 후 qty를 사용할 때 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"idx_items_product_qty 인덱스를 사용해 rows가 398958에서 60000 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=398958\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_order_items_product_id_qty` ON `order_items` (`product_id`, `qty`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.1,
+   "tokens": 4582,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.19,
+    "min_ms": 0.16,
+    "max_ms": 0.26,
+    "reads": 15,
+    "examined": 12,
+    "rows": 6,
+    "result": [
+     6,
+     "7b95a9177c6d888d",
+     "02c62b812ac5d700"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "system",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "i",
+      "accessType": "ref",
+      "possibleKeys": "idx_order_items_product_id_qty",
+      "key": "idx_order_items_product_id_qty",
+      "rows": 6,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "order_items",
+      "accessType": "ref",
+      "possibleKeys": "idx_order_items_product_id_qty",
+      "key": "idx_order_items_product_id_qty",
+      "rows": 6,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

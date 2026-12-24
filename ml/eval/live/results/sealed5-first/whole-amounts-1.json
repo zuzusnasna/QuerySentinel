@@ -1,0 +1,143 @@
+{
+ "id": "whole-amounts-1",
+ "kind": "whole-amounts",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 40.0,
+  "min_ms": 36.77,
+  "max_ms": 44.27,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 1998,
+  "result": [
+   1998,
+   "dbe24576a64a0ab2",
+   "67538b2de023defe"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198329,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198329\n\n## Slow query\nSELECT id, order_no, customer_id, total, memo FROM orders WHERE total = ROUND(total)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198329 | 10.0 | Using where\n\n## Diagnosis hints\n- The expression ROUND(total) hides column orders.total from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, customer_id, total, memo FROM orders WHERE total BETWEEN FLOOR(total) AND CEIL(total)\", \"rationale\": \"total에 ROUND()를 사용하여 인덱스를 사용하지 못하므로, FLOOR()와 CEIL()을 사용하여 정확한 범위를 지정합니다.\", \"expected_improvement\": \"전체 스캔 대신 total 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=198329 (idx_orders_created, idx_orders_customer, idx_orders_no가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, customer_id, total, memo FROM orders WHERE total BETWEEN FLOOR(total) AND CEIL(total)",
+    "rejected": null
+   },
+   "seconds": 32.7,
+   "tokens": 4221,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 88.7,
+    "min_ms": 84.63,
+    "max_ms": 102.14,
+    "reads": 200003,
+    "examined": 200000,
+    "rows": 200000,
+    "result": [
+     200000,
+     "8f88606cfe1ef4f3",
+     "c38e78eae0b04688"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 199013,
+      "filtered": 11.11,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 1998 -> 200000. Rows read: 200000 -> 200000. Time: 40.0 ms -> 88.7 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 199013 | 11.11 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_total_round ON orders (total, ROUND(total))\", \"rationale\": \"total과 ROUND(total)를 함께 사용하는 쿼리를 위해 복합 인덱스를 생성합니다.\", \"expected_improvement\": \"rows가 약 19.9만에서 11.11% 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=199013, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX idx_orders_total_round ON orders (total, ROUND(total))",
+    "sql": null,
+    "rejected": "인덱스를 추가하는 문장 하나만 허용합니다."
+   },
+   "seconds": 26.9,
+   "tokens": 4576,
+   "outcome": "REJECTED",
+   "problem": "인덱스를 추가하는 문장 하나만 허용합니다."
+  },
+  {
+   "question": "That answer cannot be used: 인덱스를 추가하는 문장 하나만 허용합니다. The statement must be exactly CREATE INDEX name ON table (column, ...) or one SELECT.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, customer_id, total, memo FROM orders WHERE total = FLOOR(total) OR total = CEIL(total)\", \"rationale\": \"ROUND(total) 대신 FLOOR()와 CEIL()을 사용하여 정확한 범위를 지정합니다.\", \"expected_improvement\": \"전체 스캔 대신 total 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=199013 (idx_orders_created, idx_orders_customer, idx_orders_no가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, customer_id, total, memo FROM orders WHERE total = FLOOR(total) OR total = CEIL(total)",
+    "rejected": null
+   },
+   "seconds": 26.8,
+   "tokens": 4785,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 46.85,
+    "min_ms": 46.84,
+    "max_ms": 59.35,
+    "reads": 200003,
+    "examined": 200000,
+    "rows": 1998,
+    "result": [
+     1998,
+     "dbe24576a64a0ab2",
+     "67538b2de023defe"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 199013,
+      "filtered": 19.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

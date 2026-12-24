@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 34.8,
+    "by_kind": {
+      "hand": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "c03-wrong-column-order",
+      "kind": "hand",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 34.8,
+      "detail": "orders(user_id, created_at)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_user_created ON orders (user_id, created_at)\", \"rationale\": \"등치 조건인 user_id를 앞에, 범위 조건인 created_at을 뒤에 둔 인덱스가 필요합니다. 기존 인덱스는 순서가 반대라 범위 스캔 범위가 큽니다.\", \"expected_improvement\": \"조회 행이 64만 건에서 해당 user의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=range, key=idx_orders_created_user, rows=640000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

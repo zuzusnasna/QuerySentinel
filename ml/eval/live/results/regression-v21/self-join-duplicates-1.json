@@ -1,0 +1,101 @@
+{
+ "id": "self-join-duplicates-1",
+ "kind": "self-join-duplicates",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 535.09,
+  "min_ms": 526.75,
+  "max_ms": 543.68,
+  "reads": 4165422,
+  "examined": 60000,
+  "rows": 13,
+  "result": [
+   13,
+   "da02934140e760ec",
+   "5b43c7cfdf739a02"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "a",
+    "accessType": "ALL",
+    "possibleKeys": "PRIMARY",
+    "key": null,
+    "rows": 59879,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "b",
+    "accessType": "ALL",
+    "possibleKeys": "PRIMARY",
+    "key": null,
+    "rows": 59879,
+    "filtered": 3.33,
+    "extra": "Range checked for each record (index map: 0x1)"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at DATETIME,\n  referrer_id BIGINT,\n  KEY idx_customers_signup (signup_at),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_customers_email (email)\n);\n\n## Existing indexes (column lists)\n[[\"signup_at\"],[\"id\"],[\"email\"]]\n\n## Row counts\ncustomers=59879\n\n## Slow query\nSELECT a.id, b.id AS other_id, a.phone FROM customers a JOIN customers b ON a.phone = b.phone AND a.id < b.id WHERE a.country = 'IS'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | a | ALL | PRIMARY | NULL | 59879 | 10.0 | Using where\nSIMPLE | b | ALL | PRIMARY | NULL | 59879 | 3.33 | Range checked for each record (index map: 0x1)\n\n## Diagnosis hints\n- Columns of a (customers) in this query: compared with = or IN: country; joined to another table: phone. No existing index has them all. An index on customers should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- b (customers) is only joined on phone in this query, and no index starts with it. Add an index on customers (phone); do not put columns of the other tables in it.\n- a: candidate index PRIMARY exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n- b: candidate index PRIMARY exists but is not used. Look for a function, arithmetic or type mismatch on the indexed column.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_customers_phone ON customers (phone)\", \"rationale\": \"a와 b를 phone으로 조인하므로 phone 컬럼에 인덱스가 필요합니다. 다른 테이블의 컬럼은 포함하지 않습니다.\", \"expected_improvement\": \"b 테이블의 phone 컬럼 인덱스가 있으면 조인 효율이 향상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=59879 (a 테이블의 경우), type=ALL, key=NULL, rows=59879 (b 테이블의 경우)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_customers_phone` ON `customers` (`phone`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 37.7,
+   "tokens": 4334,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 11.08,
+    "min_ms": 10.6,
+    "max_ms": 11.65,
+    "reads": 60277,
+    "examined": 60150,
+    "rows": 13,
+    "result": [
+     13,
+     "da02934140e760ec",
+     "5b43c7cfdf739a02"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "a",
+      "accessType": "ALL",
+      "possibleKeys": "PRIMARY,idx_customers_phone",
+      "key": null,
+      "rows": 59768,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "b",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_customers_phone",
+      "key": "idx_customers_phone",
+      "rows": 1,
+      "filtered": 33.33,
+      "extra": "Using where; Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

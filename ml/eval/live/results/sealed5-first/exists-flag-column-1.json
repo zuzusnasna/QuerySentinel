@@ -1,0 +1,101 @@
+{
+ "id": "exists-flag-column-1",
+ "kind": "exists-flag-column",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 21.98,
+  "min_ms": 20.09,
+  "max_ms": 23.78,
+  "reads": 234816,
+  "examined": 234809,
+  "rows": 3,
+  "result": [
+   3,
+   "6b26909a62fa081a",
+   "6b26909a62fa081a"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "o",
+    "accessType": "ref",
+    "possibleKeys": "idx_orders_customer",
+    "key": "idx_orders_customer",
+    "rows": 3,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "s",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 149562,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\nCREATE TABLE shipments (\n  id BIGINT,\n  order_ref BIGINT,\n  carrier VARCHAR,\n  tracking_no VARCHAR,\n  status VARCHAR,\n  promised_on DATE,\n  delivered_at DATETIME,\n  KEY idx_shipments_promised (promised_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_shipments_tracking (tracking_no)\n);\n\n## Existing indexes (column lists)\n[[\"orders.created_at\"],[\"orders.customer_id\"],[\"orders.id\"],[\"orders.order_no\"],[\"shipments.promised_on\"],[\"shipments.id\"],[\"shipments.tracking_no\"]]\n\n## Row counts\norders=198329, shipments=149562\n\n## Slow query\nSELECT o.id, o.order_no, EXISTS (SELECT 1 FROM shipments s WHERE s.order_ref = o.id + 500000) AS has_shipment FROM orders o WHERE o.customer_id = 31007\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | o | ref | idx_orders_customer | idx_orders_customer | 3 | 100.0 | NULL\nDEPENDENT SUBQUERY | s | ALL | NULL | NULL | 149562 | 10.0 | Using where\n\n## Diagnosis hints\n- The subquery on s runs once per outer row with a full scan because its correlation column (the column joined to the outer table) has no index. Rewriting EXISTS / IN / JOIN does not remove the scan; add an index on that column of s.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_shipments_order_ref ON shipments (order_ref)\", \"rationale\": \"shipments 테이블의 order_ref 컬럼에 인덱스를 추가하면 EXISTS 서브쿼리가 order_ref로 필터링할 수 있습니다.\", \"expected_improvement\": \"order_ref 인덱스가 있으면 서브쿼리가 order_ref로 필터링할 수 있어 전체 스캔이 줄어듭니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ALL, rows=149562\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_shipments_order_ref` ON `shipments` (`order_ref`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 32.3,
+   "tokens": 4362,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.2,
+    "min_ms": 0.17,
+    "max_ms": 0.33,
+    "reads": 7,
+    "examined": 6,
+    "rows": 3,
+    "result": [
+     3,
+     "6b26909a62fa081a",
+     "6b26909a62fa081a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "o",
+      "accessType": "ref",
+      "possibleKeys": "idx_orders_customer",
+      "key": "idx_orders_customer",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "s",
+      "accessType": "ref",
+      "possibleKeys": "idx_shipments_order_ref",
+      "key": "idx_shipments_order_ref",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

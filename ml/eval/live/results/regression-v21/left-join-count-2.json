@@ -1,0 +1,101 @@
+{
+ "id": "left-join-count-2",
+ "kind": "left-join-count",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 27.46,
+  "min_ms": 25.65,
+  "max_ms": 30.24,
+  "reads": 102394,
+  "examined": 100112,
+  "rows": 112,
+  "result": [
+   112,
+   "755b07fc560e7b98",
+   "c415e0562b48598b"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "ref",
+    "possibleKeys": "uq_vehicles_plate,idx_vehicles_depot",
+    "key": "idx_vehicles_depot",
+    "rows": 112,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "s",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98426,
+    "filtered": 100.0,
+    "extra": "Using where; Using join buffer (hash join)"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\nCREATE TABLE vehicles (\n  id BIGINT,\n  plate VARCHAR,\n  depot_id INT,\n  model VARCHAR,\n  active TINYINT,\n  commissioned_on DATE,\n  KEY idx_vehicles_depot (depot_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_vehicles_plate (plate)\n);\n\n## Existing indexes (column lists)\n[[\"service_logs.next_due_on\"],[\"service_logs.kind\"],[\"service_logs.id\"],[\"vehicles.depot_id\"],[\"vehicles.id\"],[\"vehicles.plate\"]]\n\n## Row counts\nservice_logs=98426, vehicles=5000\n\n## Slow query\nSELECT v.id, v.plate, COUNT(s.id) AS services, MAX(s.serviced_on) AS last_service FROM vehicles v LEFT JOIN service_logs s ON s.vehicle_id = v.id WHERE v.depot_id = 17 GROUP BY v.id, v.plate\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | ref | uq_vehicles_plate,idx_vehicles_depot | idx_vehicles_depot | 112 | 100.0 | Using temporary\nSIMPLE | s | ALL | NULL | NULL | 98426 | 100.0 | Using where; Using join buffer (hash join)\n\n## Diagnosis hints\n- s (service_logs) is only joined on vehicle_id in this query, and no index starts with it. Add an index on service_logs (vehicle_id); do not put columns of the other tables in it.\n- Temporary table: put the column compared with = or IN first in the index and the grouping column after it. An index starting with the grouping column still reads the whole table.\n- s: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_service_logs_vehicle ON service_logs (vehicle_id, next_due_on)\", \"rationale\": \"service_logs 테이블에서 vehicle_id로 조인하므로 vehicle_id를 첫 번째로 하는 인덱스가 필요합니다. grouping column인 id는 뒤에 두어야 합니다.\", \"expected_improvement\": \"service_logs 테이블의 전체 스캔이 사라지고 조인과 그룹화가 더 효율적으로 이루어집니다.\", \"evidence\": \"type=ref, key=idx_vehicles_depot, rows=112, Extra=Using temporary (그룹화로 인한 임시 테이블 생성)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_service_logs_vehicle_id_next_due_on` ON `service_logs` (`vehicle_id`, `next_due_on`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 51.5,
+   "tokens": 4388,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 6.75,
+    "min_ms": 6.6,
+    "max_ms": 7.57,
+    "reads": 4668,
+    "examined": 2277,
+    "rows": 112,
+    "result": [
+     112,
+     "755b07fc560e7b98",
+     "725d606d658353fb"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "ref",
+      "possibleKeys": "uq_vehicles_plate,idx_vehicles_depot",
+      "key": "idx_vehicles_depot",
+      "rows": 112,
+      "filtered": 100.0,
+      "extra": "Using temporary"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "s",
+      "accessType": "ref",
+      "possibleKeys": "idx_service_logs_vehicle_id_next_due_on",
+      "key": "idx_service_logs_vehicle_id_next_due_on",
+      "rows": 19,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

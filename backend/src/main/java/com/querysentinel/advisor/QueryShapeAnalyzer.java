@@ -53,7 +53,7 @@ class QueryShapeAnalyzer {
 
 	private static final Set<String> TEXTS = Set.of("char", "varchar", "text");
 
-	private static final Set<String> NUMBERS = Set.of("tinyint", "smallint", "mediumint", "int", "bigint", "decimal");
+	static final Set<String> NUMBERS = Set.of("tinyint", "smallint", "mediumint", "int", "bigint", "decimal");
 
 	private final Map<String, TableInfo> schema;
 

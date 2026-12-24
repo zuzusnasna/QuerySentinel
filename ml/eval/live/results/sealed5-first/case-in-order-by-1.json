@@ -1,0 +1,81 @@
+{
+ "id": "case-in-order-by-1",
+ "kind": "case-in-order-by",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 34.79,
+  "min_ms": 27.82,
+  "max_ms": 35.7,
+  "reads": 200003,
+  "examined": 200008,
+  "rows": 8,
+  "result": [
+   8,
+   "fcbeb0b1e38e8dab",
+   "3e358fe3d1ec1c4a"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 199217,
+    "filtered": 10.0,
+    "extra": "Using where; Using filesort"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority TINYINT,\n  opened_at DATETIME,\n  closed_at DATETIME,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=199217\n\n## Slow query\nSELECT id, subject, state, opened_at FROM tickets WHERE assignee_id = 3107 ORDER BY CASE state WHEN 'open' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END, opened_at\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | tickets | ALL | NULL | NULL | 199217 | 10.0 | Using where; Using filesort\n\n## Diagnosis hints\n- tickets: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_assignee_state_opened ON tickets (assignee_id, state, opened_at)\", \"rationale\": \"assignee_id로 거른 뒤 state와 opened_at으로 정렬하므로 (assignee_id, state, opened_at) 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"19만 건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=199217, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_tickets_assignee_id_state_opened_at` ON `tickets` (`assignee_id`, `state`, `opened_at`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 30.9,
+   "tokens": 4194,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.16,
+    "min_ms": 0.15,
+    "max_ms": 0.16,
+    "reads": 9,
+    "examined": 16,
+    "rows": 8,
+    "result": [
+     8,
+     "fcbeb0b1e38e8dab",
+     "3e358fe3d1ec1c4a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "ref",
+      "possibleKeys": "idx_tickets_assignee_id_state_opened_at",
+      "key": "idx_tickets_assignee_id_state_opened_at",
+      "rows": 8,
+      "filtered": 100.0,
+      "extra": "Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

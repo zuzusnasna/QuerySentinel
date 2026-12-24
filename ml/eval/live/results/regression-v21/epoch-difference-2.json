@@ -1,0 +1,81 @@
+{
+ "id": "epoch-difference-2",
+ "kind": "epoch-difference",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 53.86,
+  "min_ms": 47.22,
+  "max_ms": 70.07,
+  "reads": 400003,
+  "examined": 400000,
+  "rows": 4631,
+  "result": [
+   4631,
+   "364eb1d06eaf6cb3",
+   "2726402da9c3a416"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 397632,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at DATETIME,\n  speed SMALLINT,\n  fuel_pct TINYINT,\n  event_type VARCHAR,\n  meta JSON,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=397632\n\n## Slow query\nSELECT p.id, p.fuel_pct FROM pings p WHERE UNIX_TIMESTAMP(p.recorded_at) - UNIX_TIMESTAMP('2026-12-01 00:00:00') >= 3600\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 397632 | 100.0 | Using where\n\n## Diagnosis hints\n- The condition UNIX_TIMESTAMP(p.recorded_at) - UNIX_TIMESTAMP('2026-12-01 00:00:00') >= 3600 is exactly the same as p.recorded_at >= '2026-12-01 00:00:00' + INTERVAL 3600 SECOND. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression UNIX_TIMESTAMP(p.recorded_at) - UNIX_TIMESTAMP('2026-12-01 00:00:00') hides column p.recorded_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- p: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT p.id, p.fuel_pct FROM pings p WHERE p.recorded_at >= '2026-12-01 00:00:00' + INTERVAL 3600 SECOND\", \"rationale\": \"UNIX_TIMESTAMP() 함수로 인덱스를 사용하지 못하므로, 기존의 recorded_at 컬럼과 동일한 범위 조건으로 바꾸어줍니다.\", \"expected_improvement\": \"idx_pings_recorded 인덱스를 사용해 397632에서 해당 시간대의 행 수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=397632\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT p.id, p.fuel_pct FROM pings p WHERE p.recorded_at >= '2026-12-01 00:00:00' + INTERVAL 3600 SECOND",
+    "rejected": null
+   },
+   "seconds": 40.4,
+   "tokens": 4363,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 6.58,
+    "min_ms": 5.48,
+    "max_ms": 8.15,
+    "reads": 4632,
+    "examined": 4631,
+    "rows": 4631,
+    "result": [
+     4631,
+     "364eb1d06eaf6cb3",
+     "2726402da9c3a416"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": "idx_pings_recorded",
+      "key": "idx_pings_recorded",
+      "rows": 4631,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

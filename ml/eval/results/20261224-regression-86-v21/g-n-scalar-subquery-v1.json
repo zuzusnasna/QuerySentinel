@@ -1,0 +1,29 @@
+{
+  "model": "qwen2.5-coder:7b",
+  "summary": {
+    "json_ok": 1,
+    "guard_ok": 1,
+    "correct": 1,
+    "total": 1,
+    "avg_seconds": 35.9,
+    "by_kind": {
+      "n-scalar-subquery": {
+        "correct": 1,
+        "total": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "g-n-scalar-subquery-v1",
+      "kind": "n-scalar-subquery",
+      "json_ok": true,
+      "guard_ok": true,
+      "correct": true,
+      "seconds": 35.9,
+      "detail": "invoice_lines(invoice_id)",
+      "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_invoice_lines_invoice_id ON invoice_lines (invoice_id)\", \"rationale\": \"invoice_lines 테이블에서 invoice_id로만 조인되므로 invoice_id로 인덱스를 추가합니다. 다른 테이블의 컬럼은 포함하지 않습니다.\", \"expected_improvement\": \"invoice_id 인덱스가 있으므로 invoice_lines 테이블 전체 스캔이 사라지고 269만 건에서 해당 invoice_id의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ALL, rows=2691000\"}",
+      "done_reason": "stop"
+    }
+  ]
+}

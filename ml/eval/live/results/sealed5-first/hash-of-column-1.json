@@ -1,0 +1,139 @@
+{
+ "id": "hash-of-column-1",
+ "kind": "hash-of-column",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 112.64,
+  "min_ms": 103.86,
+  "max_ms": 127.75,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 0,
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198414,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198414\n\n## Slow query\nSELECT id, order_no, customer_id, memo FROM orders WHERE MD5(order_no) = 'c4ca4238a0b923820dcc509a6f75849b'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198414 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression MD5(order_no) hides column orders.order_no from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, customer_id, memo FROM orders WHERE order_no = '12345678901234567890123456789012'\", \"rationale\": \"MD5() 함수로 감싸서 사용하지 못하므로 order_no를 직접 비교하는 쿼리를 작성합니다.\", \"expected_improvement\": \"전체 스캔 대신 order_no 인덱스를 사용하게 됩니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, customer_id, memo FROM orders WHERE order_no = '12345678901234567890123456789012'",
+    "rejected": null
+   },
+   "seconds": 30.0,
+   "tokens": 4255,
+   "outcome": "DIFFERENT",
+   "problem": "지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.13,
+    "min_ms": 0.12,
+    "max_ms": 0.17,
+    "reads": 1,
+    "examined": 0,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": null,
+      "accessType": null,
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "no matching row in const table"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.\nRows returned: 0 -> 0. Rows read: 200000 -> 0. Time: 112.6 ms -> 0.1 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | NULL | NULL | NULL | NULL | NULL | NULL | no matching row in const table\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, customer_id, memo FROM orders WHERE order_no = UNHEX('c4ca4238a0b923820dcc509a6f75849b')\", \"rationale\": \"MD5() 함수로 감싸서 사용하지 못하므로 order_no를 직접 비교하는 쿼리를 작성합니다. UNHEX() 함수를 사용하여 MD5 해시 값을 원래 문자열로 변환합니다.\", \"expected_improvement\": \"전체 스캔 대신 order_no 인덱스를 사용하게 됩니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, customer_id, memo FROM orders WHERE order_no = UNHEX('c4ca4238a0b923820dcc509a6f75849b')",
+    "rejected": null
+   },
+   "seconds": 31.9,
+   "tokens": 4586,
+   "outcome": "DIFFERENT",
+   "problem": "지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.15,
+    "min_ms": 0.12,
+    "max_ms": 0.19,
+    "reads": 1,
+    "examined": 0,
+    "rows": 0,
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": null,
+      "accessType": null,
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "no matching row in const table"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.\nRows returned: 0 -> 0. Rows read: 200000 -> 0. Time: 112.6 ms -> 0.2 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | NULL | NULL | NULL | NULL | NULL | NULL | no matching row in const table\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, customer_id, memo FROM orders WHERE order_no = '12345678901234567890123456789012'\", \"rationale\": \"MD5() 함수로 감싸서 사용하지 못하므로 order_no를 직접 비교하는 쿼리를 작성합니다.\", \"expected_improvement\": \"전체 스캔 대신 order_no 인덱스를 사용하게 됩니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL\"}",
+   "answer": {
+    "message": "로컬 LLM이 이미 시험한 답을 다시 냈습니다.",
+    "gaveUp": false
+   },
+   "seconds": 28.7,
+   "tokens": 4940,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 이미 시험한 답을 다시 냈습니다."
+  }
+ ]
+}

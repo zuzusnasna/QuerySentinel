@@ -1,0 +1,101 @@
+{
+ "id": "status-breakdown-join-2",
+ "kind": "status-breakdown-join",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 383.89,
+  "min_ms": 363.85,
+  "max_ms": 444.06,
+  "reads": 800499,
+  "examined": 800000,
+  "rows": 24,
+  "result": [
+   24,
+   "b8741d13d1fff013",
+   "18abf8bf85f49bd8"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "i",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 398958,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY,idx_products_category",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE order_items (\n  id BIGINT,\n  order_id BIGINT,\n  product_id BIGINT,\n  qty INT,\n  unit_price DECIMAL,\n  KEY idx_items_order (order_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price DECIMAL,\n  stock INT,\n  attrs JSON,\n  brand VARCHAR,\n  discontinued_at DATETIME,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\n\n## Existing indexes (column lists)\n[[\"order_items.order_id\"],[\"order_items.id\"],[\"products.category_id\"],[\"products.id\"],[\"products.sku\"]]\n\n## Row counts\norder_items=398958, products=39765\n\n## Slow query\nSELECT p.category_id, SUM(IF(i.qty >= 3, 1, 0)) AS big, COUNT(*) AS lines_n FROM products p JOIN order_items i ON i.product_id = p.id WHERE p.seller_id = 640 GROUP BY p.category_id\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | i | ALL | NULL | NULL | 398958 | 100.0 | Using temporary\nSIMPLE | p | eq_ref | PRIMARY,idx_products_category | PRIMARY | 1 | 10.0 | Using where\n\n## Diagnosis hints\n- i (order_items) is only joined on product_id in this query, and no index starts with it. Add an index on order_items (product_id); do not put columns of the other tables in it.\n- i: full table scan and no candidate index.\n- Temporary table: put the column compared with = or IN first in the index and the grouping column after it. An index starting with the grouping column still reads the whole table.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_items_product ON order_items (product_id, order_id)\", \"rationale\": \"order_items 테이블에서 product_id로 조인하고 있으므로 product_id로 시작하는 인덱스가 필요합니다. grouping column인 category_id는 뒤에 두어야 합니다.\", \"expected_improvement\": \"order_items 테이블 전체 스캔이 사라지고 인덱스만으로 계산됩니다.\", \"evidence\": \"type=ALL, key=NULL, Extra=Using temporary\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_order_items_product_id_order_id` ON `order_items` (`product_id`, `order_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 32.3,
+   "tokens": 4363,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 6.92,
+    "min_ms": 6.75,
+    "max_ms": 7.18,
+    "reads": 41041,
+    "examined": 40484,
+    "rows": 24,
+    "result": [
+     24,
+     "b8741d13d1fff013",
+     "5aa6ec4daecdf385"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ALL",
+      "possibleKeys": "PRIMARY,idx_products_category",
+      "key": null,
+      "rows": 39783,
+      "filtered": 10.0,
+      "extra": "Using where; Using temporary"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "i",
+      "accessType": "ref",
+      "possibleKeys": "idx_order_items_product_id_order_id",
+      "key": "idx_order_items_product_id_order_id",
+      "rows": 10,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

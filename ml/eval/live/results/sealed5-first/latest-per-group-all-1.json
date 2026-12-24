@@ -1,0 +1,121 @@
+{
+ "id": "latest-per-group-all-1",
+ "kind": "latest-per-group-all",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 73.83,
+  "min_ms": 70.96,
+  "max_ms": 91.04,
+  "reads": 410078,
+  "examined": 105071,
+  "rows": 5071,
+  "result": [
+   5071,
+   "613ffdffe6597cbe",
+   "c00f015e3d6e7fd5"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "s",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98256,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ref",
+    "possibleKeys": "<auto_key0>",
+    "key": "<auto_key0>",
+    "rows": 10,
+    "filtered": 100.0,
+    "extra": "Using index"
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "service_logs",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98256,
+    "filtered": 100.0,
+    "extra": "Using temporary"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"next_due_on\"],[\"kind\"],[\"id\"]]\n\n## Row counts\nservice_logs=98256\n\n## Slow query\nSELECT s.vehicle_id, s.serviced_on, s.kind FROM service_logs s JOIN (SELECT vehicle_id, MAX(serviced_on) AS last_on FROM service_logs GROUP BY vehicle_id) x ON x.vehicle_id = s.vehicle_id AND x.last_on = s.serviced_on\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | s | ALL | NULL | NULL | 98256 | 100.0 | NULL\nPRIMARY | <derived2> | ref | <auto_key0> | <auto_key0> | 10 | 100.0 | Using index\nDERIVED | service_logs | ALL | NULL | NULL | 98256 | 100.0 | Using temporary\n\n## Diagnosis hints\n- Columns of s (service_logs) in this query: joined to another table: vehicle_id, serviced_on. No existing index has them all. An index on service_logs should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- s: full table scan and no candidate index.\n- service_logs: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_service_logs_vehicle_serviced ON service_logs (vehicle_id, serviced_on)\", \"rationale\": \"vehicle_id와 serviced_on으로 조인하므로 (vehicle_id, serviced_on) 복합 인덱스가 있으면 조인 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"조인과 함께 98256건에서 10건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=98256 (idx_service_due, idx_service_kind, idx_service_logs_vehicle_serviced가 있지만 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_service_logs_vehicle_id_serviced_on` ON `service_logs` (`vehicle_id`, `serviced_on`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 34.4,
+   "tokens": 4318,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 23.53,
+    "min_ms": 21.04,
+    "max_ms": 24.17,
+    "reads": 25076,
+    "examined": 10071,
+    "rows": 5071,
+    "result": [
+     5071,
+     "613ffdffe6597cbe",
+     "ad2553f2654cfa29"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 4976,
+      "filtered": 100.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "s",
+      "accessType": "ref",
+      "possibleKeys": "idx_service_logs_vehicle_id_serviced_on",
+      "key": "idx_service_logs_vehicle_id_serviced_on",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "service_logs",
+      "accessType": "range",
+      "possibleKeys": "idx_service_logs_vehicle_id_serviced_on",
+      "key": "idx_service_logs_vehicle_id_serviced_on",
+      "rows": 4976,
+      "filtered": 100.0,
+      "extra": "Using index for group-by"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

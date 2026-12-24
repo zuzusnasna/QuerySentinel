@@ -1,0 +1,113 @@
+{
+ "id": "share-of-subtotal-1",
+ "kind": "share-of-subtotal",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 26.84,
+  "min_ms": 25.17,
+  "max_ms": 28.18,
+  "reads": 200006,
+  "examined": 200000,
+  "rows": 18,
+  "result": [
+   18,
+   "a122154c2f6656d5",
+   "cc92cdd1fe737106"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "service_logs",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98341,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "service_logs",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 98341,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost DECIMAL,\n  serviced_on DATE,\n  next_due_on DATE,\n  note TEXT,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"next_due_on\"],[\"kind\"],[\"id\"]]\n\n## Row counts\nservice_logs=98341\n\n## Slow query\nSELECT id, kind, cost, cost / (SELECT SUM(cost) FROM service_logs WHERE vehicle_id = 733) AS share FROM service_logs WHERE vehicle_id = 733\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | service_logs | ALL | NULL | NULL | 98341 | 10.0 | Using where\nSUBQUERY | service_logs | ALL | NULL | NULL | 98341 | 10.0 | Using where\n\n## Diagnosis hints\n- service_logs: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, kind, cost, cost / (SELECT SUM(cost) FROM service_logs WHERE vehicle_id = 733) AS share FROM service_logs WHERE vehicle_id = 733\", \"rationale\": \"두 서브쿼리가 각각 전체 테이블을 스캔하므로, vehicle_id로 인덱스를 사용할 수 있도록 재작성합니다.\", \"expected_improvement\": \"vehicle_id 인덱스를 사용해 전체 스캔 대신 인덱스 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=98341\"}",
+   "answer": {
+    "message": "로컬 LLM이 원래와 같은 쿼리를 돌려줬습니다.",
+    "gaveUp": false
+   },
+   "seconds": 30.4,
+   "tokens": 4185,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 원래와 같은 쿼리를 돌려줬습니다."
+  },
+  {
+   "question": "That answer cannot be used: 로컬 LLM이 원래와 같은 쿼리를 돌려줬습니다.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_service_logs_vehicle_cost ON service_logs (vehicle_id, cost)\", \"rationale\": \"vehicle_id로 거른 뒤 cost로 계산하므로 (vehicle_id, cost) 복합 인덱스가 있으면 계산 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"vehicle_id 인덱스를 사용해 전체 스캔 대신 인덱스 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=98341\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_service_logs_vehicle_id_cost` ON `service_logs` (`vehicle_id`, `cost`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 24.1,
+   "tokens": 4408,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.25,
+    "min_ms": 0.23,
+    "max_ms": 0.28,
+    "reads": 38,
+    "examined": 36,
+    "rows": 18,
+    "result": [
+     18,
+     "a122154c2f6656d5",
+     "0722998825ed75c9"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "service_logs",
+      "accessType": "ref",
+      "possibleKeys": "idx_service_logs_vehicle_id_cost",
+      "key": "idx_service_logs_vehicle_id_cost",
+      "rows": 18,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "service_logs",
+      "accessType": "ref",
+      "possibleKeys": "idx_service_logs_vehicle_id_cost",
+      "key": "idx_service_logs_vehicle_id_cost",
+      "rows": 18,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

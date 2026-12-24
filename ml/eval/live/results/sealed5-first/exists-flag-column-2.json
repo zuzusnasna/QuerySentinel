@@ -1,0 +1,101 @@
+{
+ "id": "exists-flag-column-2",
+ "kind": "exists-flag-column",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 107.96,
+  "min_ms": 92.47,
+  "max_ms": 115.74,
+  "reads": 1098332,
+  "examined": 1098318,
+  "rows": 5,
+  "result": [
+   5,
+   "b42f5df08593164b",
+   "f35747818317478d"
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "v",
+    "accessType": "ref",
+    "possibleKeys": "idx_visits_patient",
+    "key": "idx_visits_patient",
+    "rows": 5,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 299268,
+    "filtered": 3.33,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at DATETIME,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"prescriptions.drug_code\"],[\"prescriptions.id\"],[\"visits.doctor_id\"],[\"visits.patient_id\"],[\"visits.visited_at\",\"visits.doctor_id\"],[\"visits.id\"]]\n\n## Row counts\nprescriptions=299268, visits=248050\n\n## Slow query\nSELECT v.id, v.fee, EXISTS (SELECT 1 FROM prescriptions p WHERE p.visit_id = v.id AND p.days >= 60) AS long_term FROM visits v WHERE v.patient_id = 40404\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nPRIMARY | v | ref | idx_visits_patient | idx_visits_patient | 5 | 100.0 | NULL\nDEPENDENT SUBQUERY | p | ALL | NULL | NULL | 299268 | 3.33 | Using where\n\n## Diagnosis hints\n- The subquery on p runs once per outer row with a full scan because its correlation column (the column joined to the outer table) has no index. Rewriting EXISTS / IN / JOIN does not remove the scan; add an index on that column of p.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_prescriptions_visit ON prescriptions (visit_id)\", \"rationale\": \"p의 visit_id에 인덱스가 없어 EXISTS 서브쿼리가 행마다 전체 스캔합니다. visit_id를 인덱스로 하면 서브쿼리가 인덱스를 사용해 성능이 향상됩니다.\", \"expected_improvement\": \"p의 visit_id 인덱스가 있으면 서브쿼리가 인덱스를 사용해 성능이 향상됩니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ALL, rows=299268\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX `idx_prescriptions_visit_id` ON `prescriptions` (`visit_id`)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 35.2,
+   "tokens": 4360,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.21,
+    "min_ms": 0.2,
+    "max_ms": 0.29,
+    "reads": 15,
+    "examined": 11,
+    "rows": 5,
+    "result": [
+     5,
+     "b42f5df08593164b",
+     "f35747818317478d"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "v",
+      "accessType": "ref",
+      "possibleKeys": "idx_visits_patient",
+      "key": "idx_visits_patient",
+      "rows": 5,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_prescriptions_visit_id",
+      "key": "idx_prescriptions_visit_id",
+      "rows": 1,
+      "filtered": 33.33,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

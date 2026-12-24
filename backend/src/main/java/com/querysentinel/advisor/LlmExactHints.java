@@ -16,6 +16,7 @@ import net.sf.jsqlparser.expression.Function;
 import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.StringValue;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
+import net.sf.jsqlparser.expression.operators.relational.Between;
 import net.sf.jsqlparser.expression.operators.relational.InExpression;
 import net.sf.jsqlparser.expression.operators.relational.LikeExpression;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
@@ -53,6 +54,8 @@ final class LlmExactHints {
 		String same = switch (where) {
 			case InExpression in -> dateList(in);
 			case LikeExpression like -> anchoredRegex(like);
+			case BinaryExpression comparison when LlmTimeHints.bare(comparison) != null -> LlmTimeHints.bare(comparison);
+			case Between between -> LlmTimeHints.bare(between);
 			case BinaryExpression comparison -> comparison.getLeftExpression() instanceof Function ? elapsed(comparison, shifted(comparison)) : shifted(comparison);
 			case null, default -> null;
 		};
