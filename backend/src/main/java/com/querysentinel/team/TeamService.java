@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class TeamService {
 
-	/** 환경변수의 DB를 쓰는 팀. SSO로 처음 온 사람도 여기로 들어온다 */
+	/** 처음부터 있는 팀. SSO로 처음 온 사람도 여기로 들어온다 */
 	public static final long DEFAULT_TEAM = Team.DEFAULT_ID;
 
 	private static final String ALERT = "alert";
@@ -85,12 +85,12 @@ public class TeamService {
 
 	/** 쓰고 있는 임시 스키마가 옛 DB에 남지 않게, 샌드박스 작업이 없을 때만 바꾼다. */
 	Team connect(long id, ConnectionSettings settings) {
-		requireOwnSettings(id);
+		requireOwnDatabase(id);
 		try (ClusterLock.Held turn = locks.tryAcquire(ClusterLock.Name.SANDBOX, sandboxServer(id), Duration.ofSeconds(10))) {
 			if (turn == null) {
 				throw ApiException.conflict("샌드박스 작업이 진행 중입니다. 끝난 뒤 다시 저장하세요.");
 			}
-			Team team = requireOwnSettings(id);
+			Team team = requireOwnDatabase(id);
 			String target = secrets.seal(settings.targetPassword(), TeamDatabases.purpose(team, "target"));
 			String sandbox = secrets.seal(settings.sandboxPassword(), TeamDatabases.purpose(team, "sandbox"));
 			databases.verify(settings);
@@ -114,7 +114,7 @@ public class TeamService {
 
 	/** @param webhookUrl 비어 있으면 알리지 않는다 */
 	Team alertTo(long id, String webhookUrl) {
-		Team team = requireOwnSettings(id);
+		Team team = requireOwnAlert(id);
 		team.alertTo(webhookUrl.isEmpty() ? null : secrets.seal(webhookUrl, TeamDatabases.purpose(team, ALERT)));
 		return teams.save(team);
 	}
@@ -129,10 +129,22 @@ public class TeamService {
 				: secrets.open(team.getAlertWebhook(), TeamDatabases.purpose(team, ALERT));
 	}
 
-	private Team requireOwnSettings(long id) {
+	boolean usesServerDatabase(long id) {
+		return databases.usesServerDatabase(id);
+	}
+
+	private Team requireOwnDatabase(long id) {
+		Team team = get(id);
+		if (usesServerDatabase(id)) {
+			throw ApiException.conflict("이 서버는 기본 팀의 DB를 환경변수 QS_TARGET_URL로 정합니다. 화면에서 연결하려면 그 값을 비우고 다시 띄우세요.");
+		}
+		return team;
+	}
+
+	private Team requireOwnAlert(long id) {
 		Team team = get(id);
 		if (team.isDefault()) {
-			throw ApiException.conflict("기본 팀의 DB와 알림은 서버 환경변수로 정합니다.");
+			throw ApiException.conflict("기본 팀의 알림은 서버 환경변수로 정합니다.");
 		}
 		return team;
 	}

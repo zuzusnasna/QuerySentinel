@@ -34,7 +34,7 @@ class TeamController {
 	@GetMapping
 	List<TeamResponse> list() {
 		Map<Long, Integer> members = service.members();
-		return service.findAll().stream().map(team -> TeamResponse.from(team, members)).toList();
+		return service.findAll().stream().map(team -> TeamResponse.from(team, members, service.usesServerDatabase(team.getId()))).toList();
 	}
 
 	@PostMapping
@@ -61,7 +61,7 @@ class TeamController {
 
 	private TeamResponse respond(Team team, String detail) {
 		AuditLog.note(team.getName() + (detail == null ? "" : " " + detail));
-		return TeamResponse.from(team, service.members());
+		return TeamResponse.from(team, service.members(), service.usesServerDatabase(team.getId()));
 	}
 
 	record TeamName(@NotBlank @Size(max = 50) String name) {
@@ -81,13 +81,16 @@ class TeamController {
 	record Connection(Engine engine, String database, String host, int port, String schema, String targetUsername, String sandboxUsername) {
 	}
 
-	/** @param connection 연결하지 않았거나 환경변수를 쓰는 기본 팀이면 null */
+	/**
+	 * @param serverDatabase 기본 팀이 환경변수의 DB를 쓰는지
+	 * @param connection 화면에서 연결한 적이 없으면 null
+	 */
 	record TeamResponse(long id, String name, LocalDateTime createdAt, int members, boolean isDefault,
-			Connection connection, boolean alertSet) {
+			boolean serverDatabase, Connection connection, boolean alertSet) {
 
-		static TeamResponse from(Team team, Map<Long, Integer> members) {
+		static TeamResponse from(Team team, Map<Long, Integer> members, boolean serverDatabase) {
 			return new TeamResponse(team.getId(), team.getName(), team.getCreatedAt(),
-					members.getOrDefault(team.getId(), 0), team.isDefault(),
+					members.getOrDefault(team.getId(), 0), team.isDefault(), serverDatabase,
 					team.getHost() == null ? null
 							: new Connection(team.getEngine() == null ? Engine.MYSQL : team.getEngine(), team.getDatabaseName(), team.getHost(), team.getPort(), team.getSchemaName(), team.getTargetUsername(),
 									team.getSandboxUsername()),

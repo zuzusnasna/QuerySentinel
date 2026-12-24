@@ -208,8 +208,6 @@ function Empty() {
         <h2>감시할 쿼리를 등록하세요</h2>
         <p>정상 상태에서 측정한 값을 기준으로 저장해 두고, 느려진 쿼리와 수정 방법을 찾습니다.</p>
         <Link className="button" to="/queries">쿼리 등록하기</Link>
-        <p>샘플로 먼저 보려면 프로젝트 루트에서 실행하세요.</p>
-        <pre>node --env-file=.env sample-app/register-queries.mjs</pre>
       </div>
     </section>
   )

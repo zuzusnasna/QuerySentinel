@@ -90,21 +90,17 @@ function TeamTable({ teams }) {
             </tr>
           </thead>
           <tbody>
-            {teams.map(({ id, name, members, isDefault, connection, alertSet }) => (
+            {teams.map(({ id, name, members, isDefault, serverDatabase, connection, alertSet }) => (
               <tr key={id}>
                 <td data-label="이름"><strong>{name}</strong></td>
                 <td data-label="계정" className="nowrap">{formatCount(members)}명</td>
-                <td data-label="DB">{isDefault ? '서버 설정 사용' : connection ? `${connection.engine === 'POSTGRES' ? 'PostgreSQL ' : ''}${connection.host}:${connection.port}/${connection.database ? `${connection.database}/` : ''}${connection.schema}` : '연결 전'}</td>
+                <td data-label="DB">{serverDatabase ? '서버 설정 사용' : connection ? `${connection.engine === 'POSTGRES' ? 'PostgreSQL ' : ''}${connection.host}:${connection.port}/${connection.database ? `${connection.database}/` : ''}${connection.schema}` : '연결 전'}</td>
                 <td data-label="알림" className="nowrap">{isDefault ? '서버 설정 사용' : alertSet ? '켜짐' : '꺼짐'}</td>
                 <td>
                   <div className="actions">
                     <button type="button" className="small" aria-label={`${name} 이름 변경`} onClick={() => open(id, 'rename')}>이름 변경</button>
-                    {!isDefault && (
-                      <>
-                        <button type="button" className="small" aria-label={`${name} DB 연결`} onClick={() => open(id, 'connect')}>DB 연결</button>
-                        <button type="button" className="small" aria-label={`${name} 알림 설정`} onClick={() => open(id, 'alert')}>알림 설정</button>
-                      </>
-                    )}
+                    {!serverDatabase && <button type="button" className="small" aria-label={`${name} DB 연결`} onClick={() => open(id, 'connect')}>DB 연결</button>}
+                    {!isDefault && <button type="button" className="small" aria-label={`${name} 알림 설정`} onClick={() => open(id, 'alert')}>알림 설정</button>}
                     {(isDefault || alertSet) && <button type="button" className="small" aria-label={`${name} 시험 알림 보내기`} disabled={test.isPending}
                       onClick={() => { setSaved(null); test.mutate(id) }}>시험 알림</button>}
                   </div>
@@ -147,7 +143,7 @@ function ConnectionForm({ team, onSaved, onClose }) {
   const { engine = 'MYSQL', host = '', port = DEFAULT_PORTS[engine], schema = '', targetUsername = '', sandboxUsername = '' } = team.connection ?? {}
   const [database, setDatabase] = useState(team.connection?.database ?? '')
   const [form, setForm] = useState({ engine, host, port, schema, targetUsername, targetPassword: '', sandboxUsername, sandboxPassword: '' })
-  const connect = useAction(api.connectTeam, { onSuccess: () => onSaved(`${team.name} 팀의 DB를 연결했습니다.`) })
+  const connect = useAction(api.connectTeam, { onSuccess: () => onSaved(`${team.name}의 DB를 연결했습니다.`) })
   const change = (event) => setForm({ ...form, [event.target.name]: event.target.value })
   const postgres = form.engine === 'POSTGRES'
 

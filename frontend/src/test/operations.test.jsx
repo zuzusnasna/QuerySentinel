@@ -149,7 +149,7 @@ describe('쿼리 운영', () => {
     let fail = true
     renderApp('/teams', {
       'GET /session': session('OPERATOR'),
-      'GET /teams': [{ id: 1, name: '기본 팀', members: 1, isDefault: true, connection: null, alertSet: false }, { id: 2, name: '결제', members: 1, isDefault: false, connection: null, alertSet: false }],
+      'GET /teams': [{ id: 1, name: '기본 팀', members: 1, isDefault: true, serverDatabase: true, connection: null, alertSet: false }, { id: 2, name: '결제', members: 1, isDefault: false, connection: null, alertSet: false }],
       'POST /teams/1/alert/test': () => (fail ? [409, { detail: '웹훅 주소가 없습니다.' }] : [204]),
     })
     const send = await screen.findByRole('button', { name: '기본 팀 시험 알림 보내기' })

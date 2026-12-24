@@ -29,7 +29,7 @@ services:
       QS_LLM_TIMEOUT_SECONDS: ${QS_LLM_TIMEOUT_SECONDS:-600}
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/querysentinel?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
-      QS_TARGET_URL: ${QS_TARGET_URL:-jdbc:mysql://sandbox-mysql:3306/sample?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+      QS_TARGET_URL: ${QS_TARGET_URL:-}
       QS_TARGET_SCHEMA: ${QS_TARGET_SCHEMA:-sample}
       TARGET_MYSQL_PASSWORD: ${TARGET_MYSQL_PASSWORD:?Set TARGET_MYSQL_PASSWORD in .env}
       QS_SANDBOX_URL: ${QS_SANDBOX_URL:-jdbc:mysql://sandbox-mysql:3306/?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
@@ -69,11 +69,12 @@ services:
       retries: 10
       start_period: 30s
 
-  # 감시 대상(sample 스키마)과 샌드박스(sandbox_* 임시 스키마)가 함께 있는 인스턴스.
+  # 데모용 샘플 DB. `--profile sample`을 붙였을 때만 뜬다. 감시 대상(sample 스키마)과 샌드박스(sandbox_* 임시 스키마)가 함께 있는 인스턴스.
   # 수정안은 임시 스키마에만 적용하고 재측정한다. 계정 권한은 sandbox-init에서 나눈다.
   sandbox-mysql:
     image: mysql:8.4
     container_name: querysentinel-sandbox-mysql
+    profiles: ["sample"]
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${SANDBOX_MYSQL_ROOT_PASSWORD:?Set SANDBOX_MYSQL_ROOT_PASSWORD in .env}

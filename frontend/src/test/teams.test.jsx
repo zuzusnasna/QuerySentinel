@@ -9,7 +9,7 @@ const user = (id, username, overrides) => ({
   id, username, role: 'VIEWER', active: true, mustChangePassword: false, sso: false, pending: false,
   createdAt: '2026-12-22T10:00:00', lastLoginAt: null, teamId: 1, teamName: '기본', ...overrides,
 })
-const TEAMS = [team(1, '기본', { isDefault: true }), team(2, '결제')]
+const TEAMS = [team(1, '기본', { isDefault: true, serverDatabase: true }), team(2, '결제')]
 
 describe('로컬 LLM 스위치', () => {
   it('운영 권한은 끄고 켤 수 있고, 켰는데 물을 수 없으면 이유를 보여준다', async () => {
@@ -60,7 +60,7 @@ describe('팀', () => {
 
     reachable = true
     await userEvent.click(screen.getByRole('button', { name: '접속해 보고 저장' }))
-    expect(await screen.findByText('결제 팀의 DB를 연결했습니다.')).toBeTruthy()
+    expect(await screen.findByText('결제의 DB를 연결했습니다.')).toBeTruthy()
     expect(await screen.findByText('db.pay:3306/pay')).toBeTruthy()
     expect(calls).toContainEqual(['PUT /teams/2/connection', {
       engine: 'MYSQL', host: 'db.pay', port: 3306, schema: 'pay', targetUsername: 'reader', targetPassword: 'pw-1', sandboxUsername: 'sandbox', sandboxPassword: 'pw-2',
@@ -82,7 +82,7 @@ describe('팀', () => {
       await userEvent.type(screen.getByLabelText(label), value)
     }
     await userEvent.click(screen.getByRole('button', { name: '접속해 보고 저장' }))
-    expect(await screen.findByText('배송 팀의 DB를 연결했습니다.')).toBeTruthy()
+    expect(await screen.findByText('배송의 DB를 연결했습니다.')).toBeTruthy()
     expect(calls).toContainEqual(['PUT /teams/3/connection', {
       engine: 'POSTGRES', database: 'ship', host: 'db.ship', port: 5432, schema: 'public', targetUsername: 'r', targetPassword: 'p', sandboxUsername: 's', sandboxPassword: 'q',
     }])
@@ -153,6 +153,14 @@ describe('팀', () => {
     await userEvent.type(screen.getByLabelText('아이디로 찾기'), 'le')
     await userEvent.click(screen.getByRole('button', { name: '찾기' }))
     expect(await screen.findByLabelText('lee 권한')).toBeTruthy()
+  })
+
+  it('서버 설정에 DB가 없으면 기본 팀도 화면에서 연결하고, 알림은 서버 설정을 쓴다', async () => {
+    renderApp('/teams', { 'GET /session': operator, 'GET /teams': [team(1, '기본', { isDefault: true, serverDatabase: false })] })
+    expect(await screen.findByRole('button', { name: '기본 DB 연결' })).toBeTruthy()
+    expect(screen.getByText('연결 전')).toBeTruthy()
+    expect(screen.getByText('서버 설정 사용')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '기본 알림 설정' })).toBeNull()
   })
 
   it.each([

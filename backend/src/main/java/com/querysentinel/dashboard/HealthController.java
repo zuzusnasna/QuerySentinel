@@ -41,12 +41,12 @@ class HealthController {
 		this.databases = databases;
 	}
 
-	/** 열린 화면마다 계속 묻는다. 사람이 많아도 감시 대상 DB에 연결이 몰리지 않게 잠시 같은 답을 준다. */
+	/** 열린 화면마다 계속 묻는다. 사람이 많아도 감시 대상 DB에 연결이 몰리지 않게 잠시 같은 답을 준다. 연결 전이라는 답은 연결하면 바로 바뀌어야 해서 다시 쓰지 않는다. */
 	@GetMapping("/api/health/dependencies")
 	Map<String, String> dependencies(@TeamId long teamId) {
 		Last last = lastByTeam.computeIfAbsent(teamId, id -> new Last());
 		synchronized (last) {
-			if (last.result == null || System.nanoTime() - last.checkedAt > REUSE.toNanos()) {
+			if (last.result == null || last.result.containsValue(NOT_SET) || System.nanoTime() - last.checkedAt > REUSE.toNanos()) {
 				last.result = probeAll(teamId);
 				last.checkedAt = System.nanoTime();
 			}

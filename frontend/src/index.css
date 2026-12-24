@@ -91,7 +91,6 @@ section, .verification, .form, .page-head, .trend { display: flex; flex-directio
 
 .guide { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .guide > p { max-width: 62ch; }
-.guide pre { width: 100%; }
 
 .fail { color: var(--fail); font-weight: 700; }
 .warn { color: var(--warn); font-weight: 700; }

@@ -117,7 +117,7 @@ ollama pull qwen2.5-coder:7b
 
 ## 1차 완성 기준
 
-샘플 앱에서 인덱스를 지우면 아래가 끝까지 동작하는 데모입니다.
+샘플 DB에서 인덱스를 지우면 아래가 끝까지 동작하는 데모입니다.
 
 1. 대시보드 요약에 '실패'로 표시된다.
 2. 쿼리를 누르면 실행 계획, 시간, 조회 행 수의 전후 비교가 보인다.
@@ -146,7 +146,7 @@ QuerySentinel/
 ├── sample-app/              # 감시 대상 샘플 스키마·데이터·쿼리, 인덱스 삭제/복구 스크립트
 ├── docker/
 │   ├── Dockerfile           # 화면과 API를 담은 배포 이미지
-│   ├── docker-compose.yml   # 도구 MySQL, 샌드박스 MySQL, 앱(--profile app), Ollama(--profile llm)
+│   ├── docker-compose.yml   # 도구 MySQL, 앱(--profile app), 샘플 MySQL(--profile sample), Ollama(--profile llm)
 │   └── sandbox-init/        # 대상·샌드박스 계정 권한과 샘플 데이터 초기화
 ├── docs/
 │   └── intent/              # 확정된 의도와 범위
@@ -159,12 +159,13 @@ QuerySentinel/
 ```text
  frontend ──(REST)──▶ backend ──▶ 도구 MySQL (:3308)            쿼리·측정·판정·수정안·검증 이력
                          │
-                         ├─qs_target──▶ MySQL (:3309) sample       감시 대상 (읽기 전용)
+                         ├─qs_target──▶ 연결한 DB의 스키마          감시 대상 (읽기 전용)
                          │
-                         └─qs_sandbox─▶ MySQL (:3309) sandbox_*    검증마다 만들고 지우는 임시 스키마
+                         └─qs_sandbox─▶ 같은 DB의 sandbox_*        검증마다 만들고 지우는 임시 스키마
 ```
 
-- `qs_target`은 `sample`을 읽기만 합니다. `qs_sandbox`는 `sample`을 읽고 `sandbox_*`에만 쓸 수 있습니다. 수정안이 대상 스키마를 바꾸는 경로는 권한에서 막혀 있습니다.
+- 처음에는 연결된 DB가 없습니다. **팀** 화면에서 연결하며, 데모용 샘플 DB는 따로 띄웁니다.
+- `qs_target`은 감시할 스키마를 읽기만 합니다. `qs_sandbox`는 그 스키마를 읽고 `sandbox_*`에만 쓸 수 있습니다. 수정안이 대상 스키마를 바꾸는 경로는 권한에서 막혀 있습니다.
 - 수정안은 실행 직전에 허용 목록 검사(`SuggestionGuard`)를 거칩니다. 원래 쿼리에 있는 테이블에 인덱스를 추가하는 문장 하나와 단일 `SELECT`만 통과합니다.
 - `/api`는 로그인해야 쓸 수 있고, 상태를 바꾸는 요청에는 CSRF 토큰이 필요합니다. 비밀번호를 1분에 한 주소에서 한 계정에 10번, 한 주소에서 50번, 한 계정에 100번 틀리면 잠시 로그인을 막습니다. 기본은 `127.0.0.1`에서만 접속을 받습니다.
 - 데이터는 팀별로 나뉘고, 서버가 요청에 적힌 값이 아니라 로그인 정보의 팀으로 찾습니다. 다른 팀의 번호를 넣으면 없는 것으로 답합니다. 번호를 받는 모든 주소가 이렇게 답하는지 `TeamIsolationTests`가 확인하므로, 주소를 추가하면 이 테스트도 통과해야 합니다.
@@ -217,13 +218,14 @@ Copy-Item .env.example .env
 | `QS_PASSWORD` | 처음 띄울 때 만드는 `admin` 계정의 비밀번호(12자 이상). 그 뒤에는 화면에서 바꿈 |
 | `MYSQL_ROOT_PASSWORD` | 도구 DB root 비밀번호 |
 | `MYSQL_PASSWORD` | Spring Boot가 쓰는 `qs_app` 계정 비밀번호 |
-| `SANDBOX_MYSQL_ROOT_PASSWORD` | 샌드박스 DB root 비밀번호 |
-| `SANDBOX_MYSQL_PASSWORD` | 샌드박스 DB `qs_sandbox` 계정 비밀번호 |
-| `TARGET_MYSQL_PASSWORD` | 감시 대상 `sample`을 읽는 `qs_target` 계정 비밀번호 |
+| `SANDBOX_MYSQL_ROOT_PASSWORD` | 샘플 DB root 비밀번호 |
+| `SANDBOX_MYSQL_PASSWORD` | 샘플 DB의 `qs_sandbox` 계정 비밀번호 |
+| `TARGET_MYSQL_PASSWORD` | 샘플 DB를 읽는 `qs_target` 계정 비밀번호 |
+| `QS_SECRET_KEY` | **팀** 화면에서 DB를 연결할 때 필요. 저장하는 비밀번호를 암호화하는 열쇠(32자 이상 임의 값) |
 
 > MySQL 컨테이너를 처음 만들 때 `.env` 값으로 계정이 생성됩니다.
 > 이미 볼륨이 생긴 뒤에 비밀번호만 바꾸면 기존 DB 계정 비밀번호는 바뀌지 않습니다.
-> 바꾸려면 볼륨을 지우고 다시 만들어야 합니다 (`docker compose -f docker/docker-compose.yml down -v`, 저장된 데이터가 모두 삭제됩니다).
+> 바꾸려면 볼륨을 지우고 다시 만들어야 합니다 (`docker compose -f docker/docker-compose.yml --profile sample down -v`, 저장된 데이터가 모두 삭제됩니다).
 
 ## 4. DB 실행
 
@@ -233,9 +235,17 @@ Copy-Item .env.example .env
 docker compose -f docker/docker-compose.yml up -d
 ```
 
-샌드박스 DB는 처음 뜰 때 샘플 데이터(주문 20만 건, 주문 항목 40만 건)를 넣습니다. 끝나기 전에는 접속되지 않으며, 진행 상황은 `docker logs querysentinel-sandbox-mysql`로 봅니다.
+도구 DB만 뜹니다. 감시할 DB는 로그인한 뒤 **팀** 화면에서 연결합니다("우리 DB에 연결하기" 참고).
 
-> 샌드박스 볼륨은 처음 만들 때만 초기화됩니다. `sandbox-init`이나 `sample-app/schema.sql`이 바뀌기 전에 만든 볼륨에는 새 계정·데이터·인덱스가 없습니다. 위의 `down -v`로 볼륨을 지우고 다시 만드세요.
+샘플 DB로 먼저 써 보려면 `--profile sample`을 붙이고, `.env.example`의 `QS_TARGET_URL` 줄을 `.env`에 넣은 뒤 백엔드를 다시 켭니다. 이 값이 있으면 기본 팀은 화면이 아니라 이 주소의 DB를 씁니다.
+
+```powershell
+docker compose -f docker/docker-compose.yml --profile sample up -d
+```
+
+샘플 DB는 처음 뜰 때 데이터(주문 20만 건, 주문 항목 40만 건)를 넣습니다. 끝나기 전에는 접속되지 않으며, 진행 상황은 `docker logs querysentinel-sandbox-mysql`로 봅니다.
+
+> 샘플 볼륨은 처음 만들 때만 초기화됩니다. `sandbox-init`이나 `sample-app/schema.sql`이 바뀌기 전에 만든 볼륨에는 새 계정·데이터·인덱스가 없습니다. 위의 `down -v`로 볼륨을 지우고 다시 만드세요.
 
 로컬 LLM(Ollama)까지 함께 띄울 때는 `--profile llm`을 붙이고 모델을 받습니다. PC에 Ollama를 이미 설치했다면 필요 없습니다.
 
@@ -253,7 +263,7 @@ docker exec querysentinel-ollama ollama pull qwen2.5-coder:7b
 docker compose -f docker/docker-compose.yml ps
 ```
 
-| 항목 | 도구 DB | 샌드박스 DB |
+| 항목 | 도구 DB | 샘플 DB(`--profile sample`) |
 |---|---|---|
 | Host | `localhost` | `localhost` |
 | Port | `3308` | `3309` |
@@ -316,7 +326,7 @@ Docker Desktop, DB, 백엔드, 프론트를 차례로 켜고 브라우저를 엽
       ↓
 3. Docker Desktop 실행
       ↓
-4. docker compose up -d (필요하면 --profile llm)
+4. docker compose up -d (필요하면 --profile sample, --profile llm)
       ↓
 5. BackendApplication 실행
       ↓
@@ -325,7 +335,7 @@ Docker Desktop, DB, 백엔드, 프론트를 차례로 켜고 브라우저를 엽
 
 ### 데모: 인덱스가 사라진 회귀 잡기
 
-백엔드와 프론트를 켠 뒤 프로젝트 루트에서 실행합니다.
+"4. DB 실행"대로 샘플 DB를 연결하고 백엔드와 프론트를 켠 뒤, 프로젝트 루트에서 실행합니다.
 
 ```powershell
 # 1. 샘플 쿼리 11개를 등록하고 기준을 측정
@@ -375,11 +385,11 @@ docker compose -f docker/docker-compose.yml --profile app up -d --build
 | `QS_SECRET_KEY` | 없음 | 팀의 DB 비밀번호와 웹훅 주소를 암호화하는 열쇠(32자 이상). 아래 "팀 나누기" 참고 |
 | `QS_SSO_*` | 없음 | 아래 "SSO 연결" 참고 |
 | `QS_BIND`, `QS_PORT` | `127.0.0.1`, `8080` | 접속을 받을 주소와 포트 |
-| `QS_TARGET_URL`, `QS_TARGET_SCHEMA`, `QS_SANDBOX_URL` | 샘플 DB | 기본 팀이 감시할 MySQL 8.4나 PostgreSQL의 JDBC 주소와 스키마. 샌드박스 주소는 **같은 인스턴스**여야 함 |
+| `QS_TARGET_URL`, `QS_TARGET_SCHEMA`, `QS_SANDBOX_URL` | 없음, `sample`, 샘플 DB | 기본 팀의 DB를 화면 대신 환경변수로 정할 때 셋을 함께 씀. MySQL 8.4나 PostgreSQL의 JDBC 주소와 스키마이고, 샌드박스 주소는 **같은 인스턴스**여야 함. `QS_TARGET_URL`이 비어 있으면 **팀** 화면에서 연결. 컨테이너에서 샘플 DB를 쓰려면 주소를 `jdbc:mysql://sandbox-mysql:3306/sample`로 함 |
 
 ### 팀 나누기
 
-회사나 팀마다 다른 DB를 감시하고 서로의 데이터를 볼 수 없게 나눕니다. 쿼리, 측정, 수정안, 검증, 시험, 작업 기록, 계정, 알림이 모두 팀별입니다. 한 팀만 쓰면 아무것도 할 필요가 없습니다.
+회사나 팀마다 다른 DB를 감시하고 서로의 데이터를 볼 수 없게 나눕니다. 쿼리, 측정, 수정안, 검증, 시험, 작업 기록, 계정, 알림이 모두 팀별입니다. 한 팀만 쓰면 팀을 더 만들지 않고 기본 팀에 DB를 연결하면 됩니다.
 
 | 권한 | 할 수 있는 일 |
 |---|---|
@@ -392,7 +402,7 @@ docker compose -f docker/docker-compose.yml --profile app up -d --build
 3. **팀** 화면에서 팀을 만들고 DB를 연결합니다. 저장하기 전에 실제로 접속해 권한을 확인합니다.
 4. **계정** 화면에서 그 팀의 `ADMIN`을 만듭니다. 나머지 계정은 그 사람이 만듭니다.
 
-- 처음부터 있는 기본 팀은 환경변수의 DB와 웹훅을 씁니다. 업그레이드하면 지금까지의 데이터와 계정은 모두 기본 팀에 남고, 기존 `ADMIN`은 `OPERATOR`가 됩니다. 업그레이드한 뒤에는 모두 다시 로그인해야 합니다. 서버가 여러 대면 이전 버전을 모두 멈춘 뒤 띄웁니다.
+- 처음부터 있는 기본 팀의 웹훅은 환경변수로 정합니다. DB는 `QS_TARGET_URL`이 있으면 그 값을 쓰고, 없으면 다른 팀처럼 화면에서 연결합니다. 샘플 DB를 쓰던 서버를 업그레이드하면 연결이 끊기므로, 계속 쓰려면 `QS_TARGET_URL`을 넣습니다. 업그레이드하면 지금까지의 데이터와 계정은 모두 기본 팀에 남고, 기존 `ADMIN`은 `OPERATOR`가 됩니다. 업그레이드한 뒤에는 모두 다시 로그인해야 합니다. 서버가 여러 대면 이전 버전을 모두 멈춘 뒤 띄웁니다.
 - 계정 하나는 팀 하나에 속하며, 아이디는 전체에서 겹칠 수 없습니다.
 - 팀은 지울 수 없습니다. 쓰지 않는 팀은 계정을 모두 중지합니다.
 - 같은 DB 서버를 쓰는 팀끼리는 측정을 한 번에 하나씩 하고, DB 서버가 다르면 동시에 합니다. 한 DB 서버를 나눠 쓰면 다른 팀의 점검이 끝나기를 기다리거나 다시 눌러야 할 수 있습니다.

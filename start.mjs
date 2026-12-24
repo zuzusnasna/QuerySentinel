@@ -28,10 +28,9 @@ async function until(check, seconds) {
 const responds = (url) => fetch(url, { signal: AbortSignal.timeout(3000) }).then((r) => r.ok, () => false)
 const dockerReady = () => spawnSync('docker', ['info'], { stdio: 'ignore' }).status === 0
 
-function databasesReady() {
-  const names = ['querysentinel-mysql', 'querysentinel-sandbox-mysql']
-  const { stdout } = spawnSync('docker', ['inspect', '--format', '{{.State.Health.Status}}', ...names], { encoding: 'utf8' })
-  return stdout.trim().split(/\s+/).filter((status) => status === 'healthy').length === names.length
+function databaseReady() {
+  const { stdout } = spawnSync('docker', ['inspect', '--format', '{{.State.Health.Status}}', 'querysentinel-mysql'], { encoding: 'utf8' })
+  return stdout.trim() === 'healthy'
 }
 
 async function startDocker() {
@@ -44,11 +43,11 @@ async function startDocker() {
   if (!(await until(dockerReady, 240))) fail('Docker가 켜지지 않습니다. Docker Desktop 창에 오류가 있는지 확인하세요.')
 }
 
-async function startDatabases() {
-  say('DB를 켭니다. 처음에는 샘플 데이터를 넣느라 몇 분 걸립니다.')
+async function startDatabase() {
+  say('DB를 켭니다.')
   const { status } = spawnSync('docker', ['compose', '--env-file', join(root, '.env'), '-f', join(root, 'docker', 'docker-compose.yml'), 'up', '-d'], { stdio: 'inherit' })
   if (status !== 0) fail('DB 컨테이너를 켜지 못했습니다. 위 메시지를 확인하세요.')
-  if (!(await until(databasesReady, 600))) fail('DB가 준비되지 않습니다. docker logs querysentinel-sandbox-mysql 을 확인하세요.')
+  if (!(await until(databaseReady, 600))) fail('DB가 준비되지 않습니다. docker logs querysentinel-mysql 을 확인하세요.')
 }
 
 function installPackages() {
@@ -100,7 +99,7 @@ try {
   if (error.code !== 'EEXIST') throw error
 }
 await startDocker()
-await startDatabases()
+await startDatabase()
 installPackages()
 await startBackend()
 await startFrontend()

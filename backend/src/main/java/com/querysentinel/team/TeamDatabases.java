@@ -28,6 +28,7 @@ public class TeamDatabases {
 
 	private final SecretBox secrets;
 
+	/** 서버 환경변수로 정한 기본 팀의 DB. 정하지 않았으면 null이고, 기본 팀도 화면에서 연결한다 */
 	private final TeamDatabase defaultDatabase;
 
 	private final Map<Long, Opened> opened = new HashMap<>();
@@ -37,13 +38,18 @@ public class TeamDatabases {
 		this.secrets = secrets;
 		var target = properties.target();
 		var sandbox = properties.sandbox();
-		this.defaultDatabase = new TeamDatabase(
+		this.defaultDatabase = target.url().isBlank() ? null : new TeamDatabase(
 				new SqlDatabase("target", target.url(), target.username(), target.password(), true), target.schema(),
 				new SqlDatabase("sandbox", sandbox.url(), sandbox.username(), sandbox.password(), false));
 	}
 
+	/** 환경변수로 정한 DB를 쓰는 팀인지 */
+	boolean usesServerDatabase(long teamId) {
+		return teamId == Team.DEFAULT_ID && defaultDatabase != null;
+	}
+
 	public boolean isConnected(long teamId) {
-		return teamId == Team.DEFAULT_ID || teams.findById(teamId).map(Team::getHost).isPresent();
+		return usesServerDatabase(teamId) || teams.findById(teamId).map(Team::getHost).isPresent();
 	}
 
 	/** 연결하지 않은 팀이면 MySQL로 본다. */
@@ -55,14 +61,14 @@ public class TeamDatabases {
 	public List<Long> connected() {
 		return teams.findAllByOrderById()
 			.stream()
-			.filter(team -> team.isDefault() || team.getHost() != null)
+			.filter(team -> usesServerDatabase(team.getId()) || team.getHost() != null)
 			.map(Team::getId)
 			.toList();
 	}
 
 	/** 연결하지 않은 팀이면 409. 기본 팀의 DB로 대신하지 않는다. */
 	public TeamDatabase of(long teamId) {
-		if (teamId == Team.DEFAULT_ID) {
+		if (usesServerDatabase(teamId)) {
 			return defaultDatabase;
 		}
 		Team team = teams.findById(teamId)
@@ -144,7 +150,9 @@ public class TeamDatabases {
 
 	@PreDestroy
 	synchronized void close() {
-		defaultDatabase.close();
+		if (defaultDatabase != null) {
+			defaultDatabase.close();
+		}
 		opened.values().forEach(each -> each.database().close());
 	}
 

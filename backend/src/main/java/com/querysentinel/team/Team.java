@@ -20,7 +20,7 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 class Team {
 
-	/** 서버 환경변수의 DB와 웹훅을 쓰는 팀 */
+	/** 처음부터 있는 팀. 웹훅은 서버 환경변수로 정하고, DB는 환경변수에 없으면 화면에서 연결한다 */
 	static final long DEFAULT_ID = 1;
 
 	@Id
