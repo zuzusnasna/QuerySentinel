@@ -14,7 +14,7 @@ export function renderApp(path, routes) {
   vi.stubGlobal('fetch', async (url, { method, body }) => {
     const key = `${method} ${url.replace('/api', '')}`
     calls.push([key, body instanceof URLSearchParams ? Object.fromEntries(body) : body instanceof Blob ? body : body && JSON.parse(body)])
-    let result = { 'GET /session': session('ADMIN'), 'GET /health/dependencies': HEALTH, 'GET /queries/2/llm': { status: 'OFF', message: null }, ...routes }[key]
+    let result = { 'GET /session': session('ADMIN'), 'GET /health/dependencies': HEALTH, 'GET /queries/2/llm': { status: 'OFF', message: null }, 'GET /llm': { enabled: false, model: 'm', problem: null }, ...routes }[key]
     if (result === undefined) throw new Error(`unexpected call: ${key}`)
     if (typeof result === 'function') result = result()
     const [status, data] = Array.isArray(result) && typeof result[0] === 'number' ? result : [200, result]

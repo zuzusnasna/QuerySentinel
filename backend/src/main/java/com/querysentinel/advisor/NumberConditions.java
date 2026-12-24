@@ -1,0 +1,273 @@
+package com.querysentinel.advisor;
+
+import java.util.List;
+import java.util.function.Function;
+import net.sf.jsqlparser.expression.BinaryExpression;
+import net.sf.jsqlparser.expression.CastExpression;
+import net.sf.jsqlparser.expression.Expression;
+import net.sf.jsqlparser.expression.SignedExpression;
+import net.sf.jsqlparser.expression.TranscodingFunction;
+import net.sf.jsqlparser.expression.operators.arithmetic.Addition;
+import net.sf.jsqlparser.expression.operators.arithmetic.Concat;
+import net.sf.jsqlparser.expression.operators.arithmetic.Division;
+import net.sf.jsqlparser.expression.operators.arithmetic.IntegerDivision;
+import net.sf.jsqlparser.expression.operators.arithmetic.Multiplication;
+import net.sf.jsqlparser.expression.operators.arithmetic.Subtraction;
+import net.sf.jsqlparser.schema.Column;
+
+/** 숫자 컬럼을 계산하거나 글자로 바꿔 비교하는 조건. 계산을 상수 쪽으로 옮긴다. */
+final class NumberConditions {
+
+	/** MySQL의 나눗셈은 소수 넷째 자리에서 반올림한다. 이보다 작은 수로 나누면 그 때문에 경계가 바뀌지 않는다. */
+	private static final long MAX_DIVISOR = 1000;
+
+	static final List<Function<Condition, String>> RULES = List.of(NumberConditions::added, NumberConditions::subtracted, NumberConditions::multiplied,
+			NumberConditions::divided, NumberConditions::integerDivided, NumberConditions::floored, NumberConditions::ceiled, NumberConditions::truncated,
+			NumberConditions::absolute, NumberConditions::negated, NumberConditions::signed, NumberConditions::greatest, NumberConditions::least,
+			NumberConditions::writtenAsText, NumberConditions::padded, NumberConditions::formatted, NumberConditions::castToNumber, NumberConditions::address);
+
+	private NumberConditions() {
+	}
+
+	/** {@code 컬럼 + 5 > 100} → {@code 컬럼 > 95} */
+	private static String added(Condition condition) {
+		if (!(condition.left() instanceof Addition sum) || condition.number() == null) {
+			return null;
+		}
+		Long right = Condition.number(Condition.plain(sum.getRightExpression()));
+		Long amount = right == null ? Condition.number(Condition.plain(sum.getLeftExpression())) : right;
+		Expression rest = right == null ? sum.getRightExpression() : sum.getLeftExpression();
+		return amount == null ? null : compare(condition, rest, condition.operator(), condition.number() - amount);
+	}
+
+	private static String subtracted(Condition condition) {
+		if (!(condition.left() instanceof Subtraction difference) || condition.number() == null) {
+			return null;
+		}
+		Long right = Condition.number(Condition.plain(difference.getRightExpression()));
+		Long left = Condition.number(Condition.plain(difference.getLeftExpression()));
+		return right != null ? compare(condition, difference.getLeftExpression(), condition.operator(), condition.number() + right)
+				: left != null ? compare(condition, difference.getRightExpression(), Condition.FLIPPED.get(condition.operator()), left - condition.number()) : null;
+	}
+
+	private static String multiplied(Condition condition) {
+		if (!(condition.left() instanceof Multiplication product) || condition.number() == null) {
+			return null;
+		}
+		Long right = Condition.number(Condition.plain(product.getRightExpression()));
+		Long factor = right == null ? Condition.number(Condition.plain(product.getLeftExpression())) : right;
+		Expression rest = right == null ? product.getRightExpression() : product.getLeftExpression();
+		if (factor == null || factor <= 0) {
+			return null;
+		}
+		long value = condition.number();
+		return switch (condition.operator()) {
+			case "=" -> value % factor == 0 ? compare(condition, rest, "=", value / factor) : null;
+			case ">", "<=" -> compare(condition, rest, condition.operator(), Math.floorDiv(value, factor));
+			default -> compare(condition, rest, condition.operator(), Math.ceilDiv(value, factor));
+		};
+	}
+
+	private static String divided(Condition condition) {
+		if (!(condition.left() instanceof Division division) || condition.number() == null) {
+			return null;
+		}
+		Long divisor = Condition.number(Condition.plain(division.getRightExpression()));
+		if (divisor == null || divisor <= 0 || divisor > MAX_DIVISOR) {
+			return null;
+		}
+		return condition.columns().isPostgres() ? bucket(condition, division.getLeftExpression(), divisor)
+				: compare(condition, division.getLeftExpression(), condition.operator(), condition.number() * divisor);
+	}
+
+	private static String integerDivided(Condition condition) {
+		Long divisor = condition.left() instanceof IntegerDivision division ? Condition.number(Condition.plain(division.getRightExpression())) : null;
+		return divisor == null || divisor <= 0 || condition.number() == null ? null
+				: bucket(condition, ((IntegerDivision) condition.left()).getLeftExpression(), divisor);
+	}
+
+	/** 소수점을 버린 나눗셈. 0쪽으로 버리므로 몫이 1 이상일 때만 한 구간이다. */
+	private static String bucket(Condition condition, Expression column, long divisor) {
+		return condition.number() < 1 || !isInteger(condition, column) ? null
+				: range(column, condition.operator(), condition.number() * divisor, (condition.number() + 1) * divisor);
+	}
+
+	private static String range(Expression column, String operator, long from, long until) {
+		return switch (operator) {
+			case "=" -> "%s >= %d AND %s < %d".formatted(column, from, column, until);
+			case ">" -> column + " >= " + until;
+			case ">=" -> column + " >= " + from;
+			case "<" -> column + " < " + from;
+			default -> column + " < " + until;
+		};
+	}
+
+	private static String floored(Condition condition) {
+		List<Expression> arguments = condition.arguments("FLOOR", 1);
+		if (arguments.isEmpty() || condition.number() == null) {
+			return null;
+		}
+		if (isDecimal(condition, arguments.getFirst())) {
+			return range(arguments.getFirst(), condition.operator(), condition.number(), condition.number() + 1);
+		}
+		Long divisor = arguments.getFirst() instanceof Division division ? Condition.number(Condition.plain(division.getRightExpression())) : null;
+		return divisor == null || divisor <= 0 || divisor > MAX_DIVISOR ? null
+				: bucket(condition, ((Division) arguments.getFirst()).getLeftExpression(), divisor);
+	}
+
+	/** {@code CEIL(컬럼) = 3}은 2보다 크고 3 이하다. */
+	private static String ceiled(Condition condition) {
+		List<Expression> arguments = condition.arguments("CEIL", 1).isEmpty() ? condition.arguments("CEILING", 1) : condition.arguments("CEIL", 1);
+		if (arguments.isEmpty() || condition.number() == null) {
+			return null;
+		}
+		Expression column = arguments.getFirst();
+		long divisor = 1;
+		if (column instanceof Division division && !condition.columns().isPostgres() && Condition.number(Condition.plain(division.getRightExpression())) instanceof Long by
+				&& by > 0 && by <= MAX_DIVISOR && isInteger(condition, division.getLeftExpression())) {
+			column = division.getLeftExpression();
+			divisor = by;
+		}
+		else if (!isDecimal(condition, column)) {
+			return null;
+		}
+		long above = (condition.number() - 1) * divisor;
+		long to = condition.number() * divisor;
+		return switch (condition.operator()) {
+			case "=" -> "%s > %d AND %s <= %d".formatted(column, above, column, to);
+			case ">" -> column + " > " + to;
+			case ">=" -> column + " > " + above;
+			case "<" -> column + " <= " + above;
+			default -> column + " <= " + to;
+		};
+	}
+
+	private static String truncated(Condition condition) {
+		List<Expression> arguments = condition.arguments("TRUNCATE", 2).isEmpty() ? condition.arguments("TRUNC", 2) : condition.arguments("TRUNCATE", 2);
+		Expression column = arguments.isEmpty() ? condition.arguments("TRUNC", 1).stream().findFirst().orElse(null)
+				: Long.valueOf(0).equals(Condition.number(arguments.get(1))) ? arguments.getFirst() : null;
+		return column == null || !isDecimal(condition, column) || condition.number() == null || condition.number() < 1 ? null
+				: range(column, condition.operator(), condition.number(), condition.number() + 1);
+	}
+
+	/** {@code ABS(컬럼 - 100) <= 5} → {@code 컬럼 >= 95 AND 컬럼 <= 105} */
+	private static String absolute(Condition condition) {
+		List<Expression> arguments = condition.arguments("ABS", 1);
+		if (arguments.isEmpty() || condition.number() == null || condition.number() < 1) {
+			return null;
+		}
+		Expression inner = arguments.getFirst();
+		Long middle = inner instanceof Subtraction difference ? Condition.number(Condition.plain(difference.getRightExpression())) : Long.valueOf(0);
+		Expression column = inner instanceof Subtraction difference ? difference.getLeftExpression() : inner;
+		if (middle == null || !(isInteger(condition, column) || isDecimal(condition, column))) {
+			return null;
+		}
+		long low = middle - condition.number();
+		long high = middle + condition.number();
+		return switch (condition.operator()) {
+			case "=" -> "%s IN (%d, %d)".formatted(column, low, high);
+			case "<", "<=" -> "%s %s %d AND %s %s %d".formatted(column, Condition.FLIPPED.get(condition.operator()), low, column, condition.operator(), high);
+			default -> "(%s %s %d OR %s %s %d)".formatted(column, Condition.FLIPPED.get(condition.operator()), low, column, condition.operator(), high);
+		};
+	}
+
+	private static String negated(Condition condition) {
+		return condition.left() instanceof SignedExpression signed && signed.getSign() == '-' && condition.number() != null
+				? compare(condition, signed.getExpression(), Condition.FLIPPED.get(condition.operator()), -condition.number()) : null;
+	}
+
+	private static String signed(Condition condition) {
+		List<Expression> arguments = condition.arguments("SIGN", 1);
+		if (arguments.isEmpty() || !condition.isEquality() || condition.number() == null || Math.abs(condition.number()) > 1
+				|| !(isInteger(condition, arguments.getFirst()) || isDecimal(condition, arguments.getFirst()))) {
+			return null;
+		}
+		return arguments.getFirst() + (condition.number() == 0 ? " = 0" : condition.number() > 0 ? " > 0" : " < 0");
+	}
+
+	/** {@code GREATEST(a, b) <= 10}은 둘 다 10 이하라는 뜻이다. PostgreSQL은 NULL을 건너뛰어 뜻이 다르다. */
+	private static String greatest(Condition condition) {
+		return condition.operator().startsWith("<") ? each(condition, condition.arguments("GREATEST", 2)) : null;
+	}
+
+	private static String least(Condition condition) {
+		return condition.operator().startsWith(">") ? each(condition, condition.arguments("LEAST", 2)) : null;
+	}
+
+	private static String each(Condition condition, List<Expression> arguments) {
+		boolean usable = !arguments.isEmpty() && !condition.columns().isPostgres() && condition.number() != null
+				&& arguments.stream().allMatch(each -> each instanceof Column && condition.columns().isInteger(each));
+		return !usable ? null : "%s %s %s AND %s %s %s".formatted(arguments.get(0), condition.operator(), condition.right(), arguments.get(1), condition.operator(), condition.right());
+	}
+
+	/** {@code CAST(id AS CHAR) = '41'}, {@code id::text = '41'}, {@code CONCAT(id, '') = '41'} */
+	private static String writtenAsText(Condition condition) {
+		Expression column = switch (condition.left()) {
+			case CastExpression cast when cast.getColDataType() != null && cast.getColDataType().getDataType().matches("(?i)char|text|varchar|character varying") -> cast.getLeftExpression();
+			case TranscodingFunction convert -> Condition.converted(convert, "CHAR");
+			case Concat concat when "".equals(Condition.text(concat.getRightExpression())) -> concat.getLeftExpression();
+			default -> condition.arguments("CONCAT", 2).stream().skip(1).allMatch(each -> "".equals(Condition.text(each)))
+					? condition.arguments("CONCAT", 2).stream().findFirst().orElse(null) : null;
+		};
+		return column != null && condition.isEquality() && condition.columns().isInteger(Condition.plain(column)) && isWholeNumber(condition.text())
+				? Condition.plain(column) + " = " + condition.text() : null;
+	}
+
+	/** 0으로 채운 번호. 자릿수를 넘어 잘린 값은 0으로 시작할 수 없으므로, 0으로 시작할 때만 한 값이다. */
+	private static String padded(Condition condition) {
+		List<Expression> arguments = condition.arguments("LPAD", 3);
+		String text = condition.text();
+		if (arguments.isEmpty() || !condition.isEquality() || text == null || !text.matches("0\\d{1,11}") || !"0".equals(Condition.text(arguments.get(2)))
+				&& !Long.valueOf(0).equals(Condition.number(arguments.get(2))) || !Long.valueOf(text.length()).equals(Condition.number(arguments.get(1)))) {
+			return null;
+		}
+		Expression column = arguments.getFirst() instanceof CastExpression cast ? Condition.plain(cast.getLeftExpression()) : arguments.getFirst();
+		return condition.columns().isInteger(column) ? column + " = " + Long.parseLong(text) : null;
+	}
+
+	private static String formatted(Condition condition) {
+		List<Expression> arguments = condition.arguments("FORMAT", 2);
+		String text = condition.text();
+		return !arguments.isEmpty() && condition.isEquality() && text != null && text.matches("[1-9]\\d{0,2}(,\\d{3}){0,3}")
+				&& Long.valueOf(0).equals(Condition.number(arguments.get(1))) && condition.columns().isInteger(arguments.getFirst())
+						? arguments.getFirst() + " = " + text.replace(",", "") : null;
+	}
+
+	private static String castToNumber(Condition condition) {
+		return condition.left() instanceof CastExpression cast && cast.getColDataType() != null && condition.number() != null
+				&& cast.getColDataType().getDataType().matches(condition.columns().isPostgres() ? "(?i)numeric|decimal|bigint|int8" : "(?i)signed")
+				&& (condition.columns().isPostgres() || condition.isEquality() && condition.number() >= 0)
+				&& cast.getColDataType().getArgumentsStringList() == null
+						? compare(condition, cast.getLeftExpression(), condition.operator(), condition.number()) : null;
+	}
+
+	/** {@code INET_NTOA(ip) = '10.0.0.1'} → {@code ip = INET_ATON('10.0.0.1')} */
+	private static String address(Condition condition) {
+		List<Expression> arguments = condition.arguments("INET_NTOA", 1);
+		return !arguments.isEmpty() && condition.isEquality() && condition.columns().isInteger(arguments.getFirst()) && condition.text() != null
+				&& condition.text().matches("(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(?:\\.|$)){4}(?<!\\.)")
+						? "%s = INET_ATON('%s')".formatted(arguments.getFirst(), condition.text()) : null;
+	}
+
+	private static String compare(Condition condition, Expression column, String operator, long value) {
+		return isInteger(condition, column) ? "%s %s %d".formatted(Condition.plain(column), operator, value) : null;
+	}
+
+	/** 정수 컬럼 하나를 정수로 더하고 빼고 곱한 식인지 */
+	private static boolean isInteger(Condition condition, Expression expression) {
+		Expression plain = Condition.plain(expression);
+		return plain instanceof BinaryExpression both && (both instanceof Addition || both instanceof Subtraction || both instanceof Multiplication)
+				? isInteger(condition, both.getLeftExpression()) && Condition.number(Condition.plain(both.getRightExpression())) != null
+						|| isInteger(condition, both.getRightExpression()) && Condition.number(Condition.plain(both.getLeftExpression())) != null
+				: condition.columns().isInteger(plain);
+	}
+
+	private static boolean isDecimal(Condition condition, Expression expression) {
+		return "decimal".equals(condition.columns().type(expression));
+	}
+
+	static boolean isWholeNumber(String text) {
+		return text != null && text.matches("0|-?[1-9]\\d{0,11}");
+	}
+
+}

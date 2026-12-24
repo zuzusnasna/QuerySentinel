@@ -4,10 +4,10 @@ import com.querysentinel.advisor.Suggestion.Type;
 import com.querysentinel.measure.IndexInfo;
 import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.SelectParser;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -48,13 +48,14 @@ final class RewriteRule {
 	/** select와 그 안의 서브쿼리에서 인덱스를 막는 조건을 직접 풀고, 바꾼 내용을 돌려준다. */
 	static List<String> unwrap(Select select, Map<String, TableInfo> schema) {
 		return ConditionScan.of(select).selects.stream().flatMap(each -> {
-			List<TableInfo> tables = Stream
-				.concat(Stream.of(each.getFromItem()),
+			Map<String, TableInfo> tables = new LinkedHashMap<>();
+			Stream.concat(Stream.of(each.getFromItem()),
 						each.getJoins() == null ? Stream.empty() : each.getJoins().stream().map(Join::getFromItem))
 				.filter(Table.class::isInstance)
-				.map(item -> schema.get(QueryShapeAnalyzer.clean(((Table) item).getName())))
-				.filter(Objects::nonNull)
-				.toList();
+				.map(Table.class::cast)
+				.filter(table -> schema.containsKey(QueryShapeAnalyzer.clean(table.getName())))
+				.forEach(table -> tables.put(QueryShapeAnalyzer.clean(table.getAlias() == null ? table.getName() : table.getAlias().getName()),
+						schema.get(QueryShapeAnalyzer.clean(table.getName()))));
 			return new ConditionRewriter(tables).rewrite(each).stream();
 		}).toList();
 	}

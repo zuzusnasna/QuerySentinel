@@ -9,10 +9,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /** MySQL은 information_schema에서, PostgreSQL은 {@link PostgresSchema}로 테이블, 컬럼, 인덱스를 읽는다. 뷰나 없는 테이블은 결과에서 빠진다. */
@@ -31,17 +33,21 @@ public class SchemaReader {
 		Map<String, Long> rows = new HashMap<>();
 		Map<String, Map<String, String>> columns = new HashMap<>();
 		Map<String, Map<String, String>> generated = new HashMap<>();
+		Map<String, Set<String>> ignoringCase = new HashMap<>();
 		Map<String, Map<String, IndexInfo>> indexes = new HashMap<>();
 		each(connection, "SELECT TABLE_NAME, TABLE_ROWS FROM information_schema.TABLES "
 				+ "WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME IN ", schema, tables, "",
 				rs -> rows.put(rs.getString(1), rs.getLong(2)));
-		each(connection, "SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, GENERATION_EXPRESSION FROM information_schema.COLUMNS "
+		each(connection, "SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, GENERATION_EXPRESSION, COLLATION_NAME FROM information_schema.COLUMNS "
 				+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME IN ", schema, tables, " ORDER BY TABLE_NAME, ORDINAL_POSITION",
 				rs -> {
 					String column = rs.getString(2).toLowerCase(Locale.ROOT);
 					columns.computeIfAbsent(rs.getString(1), table -> new LinkedHashMap<>()).put(column, rs.getString(3).toLowerCase(Locale.ROOT));
 					if (rs.getString(4) != null && !rs.getString(4).isEmpty()) {
 						generated.computeIfAbsent(rs.getString(1), table -> new HashMap<>()).put(column, rs.getString(4));
+					}
+					if (rs.getString(5) != null && rs.getString(5).endsWith("_ci")) {
+						ignoringCase.computeIfAbsent(rs.getString(1), table -> new HashSet<>()).add(column);
 					}
 				});
 		each(connection, "SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SUB_PART, COLLATION "
@@ -68,7 +74,7 @@ public class SchemaReader {
 							.stream()
 							.map(index -> new IndexInfo(asked, index.name(), index.unique(), index.columns()))
 							.toList(),
-						generated.getOrDefault(table, Map.of()), true));
+						generated.getOrDefault(table, Map.of()), true, ignoringCase.getOrDefault(table, Set.of())));
 			}
 		}
 		return result;

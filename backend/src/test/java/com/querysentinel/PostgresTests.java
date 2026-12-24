@@ -167,7 +167,7 @@ class PostgresTests {
 	void llmAnswerIsCheckedAndVerifiedOnPostgres() throws Exception {
 		ANSWERS.add(Map.of("type", "REWRITE", "statement", "SELECT id, \"order\" FROM orders WHERE id = 41 AND \"order\" > 0"));
 		ANSWERS.add(Map.of("type", "REWRITE", "statement", "SELECT id, \"order\" FROM \"orders\" WHERE id = 41;"));
-		long query = register("숫자를 글자로", "SELECT id, \"order\" FROM orders WHERE id::text = '41'", List.of());
+		long query = register("숫자를 글자로", "SELECT id, \"order\" FROM orders WHERE btrim(id::text) = '41'", List.of());
 		send(ADMIN, "POST", "/api/queries/" + query + "/baseline", null, 200);
 		send(ADMIN, "POST", "/api/queries/" + query + "/suggestions", null, 200);
 		JsonNode state = await("/api/queries/" + query + "/llm");

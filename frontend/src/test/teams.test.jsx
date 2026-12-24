@@ -11,6 +11,27 @@ const user = (id, username, overrides) => ({
 })
 const TEAMS = [team(1, '기본', { isDefault: true }), team(2, '결제')]
 
+describe('로컬 LLM 스위치', () => {
+  it('운영 권한은 끄고 켤 수 있고, 켰는데 물을 수 없으면 이유를 보여준다', async () => {
+    let enabled = false
+    const calls = renderApp('/teams', {
+      'GET /session': operator,
+      'GET /teams': TEAMS,
+      'GET /llm': () => ({ enabled, model: 'm', problem: enabled ? 'Ollama에 연결하지 못했습니다.' : null }),
+      'PUT /llm': () => {
+        enabled = true
+        return { enabled, model: 'm', problem: null }
+      },
+    })
+    const off = await screen.findByRole('switch', { name: '로컬 LLM 꺼짐' })
+    expect(off.getAttribute('aria-checked')).toBe('false')
+    await userEvent.click(off)
+    expect((await screen.findByRole('switch', { name: '로컬 LLM 켜짐' })).getAttribute('aria-checked')).toBe('true')
+    expect(await screen.findByText(/Ollama에 연결하지 못했습니다/)).toBeTruthy()
+    expect(calls).toContainEqual(['PUT /llm', { enabled: true }])
+  })
+})
+
 describe('팀', () => {
   it('팀을 만들고 DB를 연결하며, 접속하지 못한 이유를 보여주고 입력을 남긴다', async () => {
     let reachable = false

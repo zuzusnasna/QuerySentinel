@@ -1,0 +1,257 @@
+# 날짜를 단위로 자른 비교
++ YEAR(t) = 2026
++ YEAR(t) > 2025
++ YEAR(t) >= 2026
++ YEAR(t) < 2026
++ YEAR(t) <= 2025
++ 2026 = YEAR(t)
++ 2026 > YEAR(t)
++ YEAR(t) BETWEEN 2024 AND 2025
++ YEAR(t) IN (2024, 2026)
++ YEAR(dt) = 2026
++ EXTRACT(YEAR FROM t) = 2026
++ EXTRACT(YEAR_MONTH FROM t) = 202603
++ EXTRACT(YEAR_MONTH FROM t) >= 202603
++ DATE(t) = '2026-03-15'
++ DATE(t) < '2026-03-15'
++ DATE(t) <= '2026-03-15'
++ DATE(t) > '2026-03-15'
++ DATE(t) >= '2026-03-15'
++ DATE(t) IN ('2026-03-14', '2026-03-15')
++ DATE(t) BETWEEN '2026-03-14' AND '2026-03-31'
++ CAST(t AS DATE) = '2026-03-15'
++ CONVERT(t, DATE) = '2026-03-15'
++ LAST_DAY(t) = '2026-03-31'
++ LAST_DAY(t) > '2026-02-28'
++ DATE_FORMAT(t, '%Y') = '2026'
++ DATE_FORMAT(t, '%Y%m') = '202603'
++ DATE_FORMAT(t, '%Y-%m') >= '2026-03'
++ DATE_FORMAT(t, '%Y%m%d') = '20260315'
++ DATE_FORMAT(t, '%Y/%m/%d') BETWEEN '2026/03/14' AND '2026/03/15'
++ DATE_FORMAT(t, '%Y-%m-%d %H') = '2026-03-15 09'
++ DATE_FORMAT(t, '%Y-%m-%d %H:%i') = '2026-03-15 09:30'
++ DATE_FORMAT(t, '%Y-%m') IN ('2026-02', '2026-03')
++ LEFT(t, 7) = '2026-03'
++ LEFT(t, 10) = '2026-03-15'
++ SUBSTRING(t, 1, 4) = '2026'
++ t LIKE '2026-03%'
++ t LIKE '2026-03-15 %'
++ dt LIKE '2026-03-%'
++ YEAR(t) * 100 + MONTH(t) = 202603
++ YEAR(t) * 10000 + MONTH(t) * 100 + DAY(t) >= 20260315
++ CONCAT(YEAR(t), '-', LPAD(MONTH(t), 2, '0')) = '2026-03'
+# 나란히 쓴 연, 월, 일, 시
++ YEAR(t) = 2026 AND MONTH(t) = 3
++ MONTH(t) = 3 AND YEAR(t) = 2026 AND i > 3
++ YEAR(t) = 2026 AND MONTH(t) = 3 AND DAY(t) = 15
++ YEAR(t) = 2026 AND QUARTER(t) = 1
++ YEAR(t) = 2026 AND MONTH(t) BETWEEN 2 AND 6
++ YEAR(t) = 2026 AND MONTH(t) >= 10
++ YEAR(t) = 2026 AND MONTH(t) IN (2, 3)
++ YEAR(t) = 2026 AND MONTH(t) IN (1, 3)
++ DATE(t) = '2026-03-15' AND HOUR(t) = 9
++ EXTRACT(YEAR FROM t) = 2026 AND EXTRACT(MONTH FROM t) = 3
+# 지금을 기준으로 한 비교
++ DATE(t) = CURDATE()
++ DATE(t) = DATE(NOW())
++ DATE(t) = CURDATE() - INTERVAL 1 DAY
++ DATE(t) >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
++ DATE(t) BETWEEN CURDATE() - INTERVAL 7 DAY AND CURDATE()
++ YEAR(t) = YEAR(CURDATE())
++ YEAR(t) = YEAR(NOW()) - 1
++ DATE_FORMAT(t, '%Y-%m') = DATE_FORMAT(NOW(), '%Y-%m')
++ DATE_FORMAT(t, '%Y%m') = DATE_FORMAT(NOW() - INTERVAL 1 MONTH, '%Y%m')
++ EXTRACT(YEAR_MONTH FROM t) = EXTRACT(YEAR_MONTH FROM CURDATE())
++ LAST_DAY(t) = LAST_DAY(NOW())
++ YEARWEEK(t) = YEARWEEK(NOW())
++ YEARWEEK(t, 1) = YEARWEEK(CURDATE(), 1)
++ PERIOD_DIFF(DATE_FORMAT(NOW(), '%Y%m'), DATE_FORMAT(t, '%Y%m')) = 1
++ PERIOD_DIFF(EXTRACT(YEAR_MONTH FROM NOW()), EXTRACT(YEAR_MONTH FROM t)) <= 2
++ DATEDIFF(NOW(), t) <= 7
++ DATEDIFF(NOW(), t) = 0
++ DATEDIFF(CURDATE(), t) > 30
++ DATEDIFF(t, CURDATE()) < 3
++ DATEDIFF('2026-03-15', t) BETWEEN 0 AND 14
++ TO_DAYS(t) = TO_DAYS('2026-03-15')
++ TO_DAYS(NOW()) - TO_DAYS(t) <= 7
++ TIMESTAMPDIFF(DAY, t, NOW()) < 7
++ TIMESTAMPDIFF(HOUR, t, NOW()) >= 24
+# 시각을 옮긴 비교
++ DATE_ADD(t, INTERVAL 7 DAY) >= NOW()
++ t + INTERVAL 1 DAY > '2026-03-15 00:00:00'
++ DATE_SUB(t, INTERVAL 1 HOUR) < '2026-03-15 09:00:00'
++ DATE(DATE_ADD(t, INTERVAL 9 HOUR)) = '2026-03-15'
++ DATE_FORMAT(t + INTERVAL 9 HOUR, '%Y-%m-%d') = '2026-03-15'
++ DATE(CONVERT_TZ(t, '+00:00', '+09:00')) = '2026-03-15'
++ CONVERT_TZ(t, '+00:00', '+09:00') >= '2026-03-15 00:00:00'
++ UNIX_TIMESTAMP(t) >= 1773532800
++ FROM_UNIXTIME(e) >= '2026-03-15 00:00:00'
++ FROM_UNIXTIME(e) < '2026-03-15'
++ FROM_UNIXTIME(e) <= '2026-03-15 09:00:00'
++ DATE(FROM_UNIXTIME(e)) = '2026-03-15'
++ DATE(FROM_UNIXTIME(e)) > '2026-03-15'
++ DATE(FROM_UNIXTIME(ms / 1000)) = '2026-03-15'
++ FROM_UNIXTIME(ms / 1000) >= '2026-03-15'
+# 숫자 계산
++ i + 5 = 100
++ i + 5 > 100
++ 5 + i <= 100
++ i - 5 BETWEEN 1 AND 10
++ 100 - i >= 60
++ 100 - i = 60
++ i * 3 = 30
++ i * 3 > 31
++ i * 3 >= 31
++ i * 3 < 31
++ i * 3 <= 31
++ 10 * i < -95
++ i * 2 + 1 > 20
++ i / 10 = 3
++ i / 7 > 3
++ i / 100 <= 3
++ i DIV 10 = 3
++ i DIV 10 >= 3
++ FLOOR(i / 10) = 3
++ FLOOR(i / 10) <= 3
++ FLOOR(d) = 3
++ FLOOR(d) > -5
++ CEIL(d) = 3
++ CEILING(d) >= 3
++ CEIL(d) < 3
++ CEIL(i / 10) = 3
++ CEIL(i / 10) > 3
++ TRUNCATE(d, 0) = 3
++ TRUNCATE(d, 0) < 3
++ ABS(i) = 5
++ ABS(i) <= 5
++ ABS(i) > 100
++ ABS(i - 100) <= 5
++ ABS(d - 100) < 5
++ -i = 5
++ -i < 5
++ SIGN(i) = 1
++ SIGN(d) = -1
++ SIGN(i) = 0
++ GREATEST(i, j) <= 10
++ LEAST(i, j) > 30
++ CAST(i AS CHAR) = '100'
++ CONVERT(i, CHAR) = '100'
++ CONCAT(i, '') = '100'
++ CAST(i AS CHAR) IN ('1', '2', '100')
++ CAST(i AS SIGNED) = 100
++ i LIKE '100'
++ LPAD(i, 8, '0') = '00000100'
++ FORMAT(n, 0) = '3,000'
++ INET_NTOA(ip) = '10.0.0.7'
+# 글자
++ LEFT(s, 2) = 'AB'
++ LEFT(b, 2) = 'A_'
++ LEFT(b, 2) IN ('AB', 'A%')
++ SUBSTRING(s, 1, 2) = 'AB'
++ SUBSTR(b, 1, 3) = 'ABC'
++ MID(b, 1, 2) = 'AB'
++ LOCATE('AB', s) = 1
++ INSTR(b, 'AB') = 1
++ POSITION('AB' IN b) = 1
++ STRCMP(s, 'ab') = 0
++ LOWER(s) = 'ab'
++ UPPER(s) = 'AB'
++ LOWER(s) IN ('ab', 'abc')
++ LOWER(b) = '10.0.0.1'
++ CONCAT('ORD-', i) = 'ORD-12'
++ CONCAT(i, '-X') = '12-X'
++ CONCAT('X', b) = 'XAB'
++ FIND_IN_SET(s, 'AB,abc')
++ FIND_IN_SET(s, 'AB,abc') > 0
++ FIND_IN_SET(i, '1,2,3') > 0
++ FIELD(i, 1, 2, 3) > 0
++ FIELD(s, 'AB', 'kim') > 0
++ SUBSTRING_INDEX(s, '@', 1) = 'kim'
++ SUBSTRING_INDEX(b, '-', 1) = 'AB'
++ b REGEXP '^AB'
++ s REGEXP '^AB[0-9]+$'
++ s RLIKE '^ABC?'
++ HEX(bin) = 'A1B2'
++ BIN_TO_UUID(key16) = '0b7e3c1a-0000-4000-8000-000000000003'
++ CONCAT(i, '-', s) = '7-AB'
++ CONCAT(i, ':', j) = '7:7'
+# NULL, IF, CASE, 참·거짓
++ COALESCE(i, 0) = 0
++ IFNULL(i, 0) > 5
++ IFNULL(i, 0) <= 5
++ IF(i IS NULL, 0, i) >= 0
++ COALESCE(b, '') = 'AB'
++ COALESCE(b, 'AB') = 'AB'
++ IFNULL(d, 0) < 3
++ COALESCE(t, '1970-01-01') >= '2026-03-15'
++ COALESCE(dt, '9999-12-31') > '2026-03-15'
++ COALESCE(i, j) = 5
++ COALESCE(i, j) > 100
++ NULLIF(s, '') = 'AB'
++ NULLIF(i, 0) = 5
++ NULLIF(s, '') IS NULL
++ ISNULL(i)
++ ISNULL(i) = 1
++ ISNULL(i) = 0
++ IF(i = 5, 1, 0) = 1
++ IF(i > 5 OR j = 3, 'Y', 'N') = 'Y'
++ CASE WHEN i = 5 THEN 1 ELSE 0 END = 1
++ CASE WHEN i < 5 THEN 'low' WHEN i < 100 THEN 'mid' ELSE 'high' END = 'mid'
++ CASE s WHEN 'AB' THEN 1 WHEN 'kim' THEN 2 END = 2
++ (i = 5) = 1
++ (i > 5 AND j < 3) IS TRUE
++ (i, j) > (5, 10)
++ (i, j) <= (5, 10)
++ (t, id) < ('2026-03-15 00:00:00', 100)
+# 괄호와 OR 안
++ (YEAR(t) = 2026 OR i + 1 = 3) AND j > 3
++ i = 3 OR DATE(t) = '2026-03-15'
++ (DATE(t) = '2026-03-15')
++ YEAR(t) = 2026 AND MONTH(t) = 3 OR ABS(i) = 5
++ (SELECT COUNT(*) FROM r x WHERE x.i = 5) > 0 AND i = 3
+# 뜻이 달라질 수 있어 바꾸지 않는다
+- YEAR(t) <> 2026
+- NOT (YEAR(t) = 2026)
+- YEAR(t) NOT IN (2026)
+- MONTH(t) = 3
+- DATE(t) = '2026-02-30'
+- LAST_DAY(t) = '2026-03-15'
+- DATE_FORMAT(t, '%m-%d') = '03-15'
+- DATE_FORMAT(t, '%Y-%m') = '2026-3'
+- DATE_FORMAT(t, '%y-%m') = '26-03'
+- YEAR(t) = YEAR(dt)
+- DATE(t) = dt
+- i * -3 > 30
+- i * 3 = 31
+- i / 5000 = 1
+- i DIV 10 = 0
+- f + 1 = 2
+- ROUND(i / 10) = 3
+- MOD(i, 10) = 3
+- i % 10 = 3
+- GREATEST(i, j) >= 10
+- LEAST(i, j) < 10
+- CAST(i AS CHAR) = '0100'
+- LPAD(i, 2, '0') = '12'
+- LEFT(s, 3) = 'AB'
+- LEFT(s, 2) = 'A '
+- SUBSTRING(s, 2, 2) = 'AB'
+- LOCATE('AB', s) = 2
+- LOCATE('AB', s) > 0
+- LOWER(b) = 'ab'
+- TRIM(s) = 'AB'
+- CHAR_LENGTH(s) = 0
+- REPLACE(s, '-', '') = 'AB1'
+- CONCAT(s, b) = 'ABAB'
+- CONCAT(b, 'X') = 'ABX'
+- REVERSE(s) = 'BA'
+- s LIKE '%AB'
+- s REGEXP 'AB'
+- s REGEXP '^AB|kim'
+- s REGEXP '^[A-B]'
+- COALESCE(i, 0) <> 0
+- COALESCE(s, 'ab') = 'AB'
+- IF(i = 5, 1, 1) = 1
+- (i = 5) IS NOT TRUE
+- i = 5
+- s = 'AB'

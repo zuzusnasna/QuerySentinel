@@ -54,6 +54,8 @@ class SecurityConfig {
 				.hasAnyRole("ADMIN", "OPERATOR")
 				.requestMatchers("/api/teams/**")
 				.hasRole("OPERATOR")
+				.requestMatchers(HttpMethod.PUT, "/api/llm")
+				.hasRole("OPERATOR")
 				.requestMatchers(HttpMethod.GET, "/api/**")
 				.authenticated()
 				.requestMatchers("/api/**")

@@ -3,7 +3,6 @@ package com.querysentinel.advisor;
 import com.querysentinel.advisor.Suggestion.Type;
 import com.querysentinel.common.DdlSyntax;
 import com.querysentinel.common.Engine;
-import com.querysentinel.common.QsProperties;
 import com.querysentinel.measure.IndexInfo;
 import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.PlanRow;
@@ -60,8 +59,6 @@ class LlmAdvisor {
 
 	private final JsonMapper json;
 
-	private final boolean enabled;
-
 	private final JsonNode format;
 
 	/** 다시 물을 때 쓴다. 고칠 수 있는 쿼리인데도 거의 늘 포기(CACHE)로 답해 기회를 버리므로 그 답을 뺀다. */
@@ -70,10 +67,9 @@ class LlmAdvisor {
 	/** 역할 설명과 예시. ml/eval/export_prompt.py가 평가에 쓴 것 그대로 내보낸다. */
 	private final List<OllamaClient.Message> examples;
 
-	LlmAdvisor(OllamaClient ollama, JsonMapper json, QsProperties properties) throws IOException {
+	LlmAdvisor(OllamaClient ollama, JsonMapper json) throws IOException {
 		this.ollama = ollama;
 		this.json = json;
-		this.enabled = properties.llm() != null && properties.llm().enabled();
 		try (InputStream file = new ClassPathResource("llm/prompt.json").getInputStream()) {
 			JsonNode prompt = json.readTree(file);
 			this.format = prompt.get("format");
@@ -91,10 +87,6 @@ class LlmAdvisor {
 	 * @param gaveUp 고칠 방법이 없다고 답했으면 참
 	 */
 	record Answer(Draft draft, String message, String content, boolean gaveUp) {
-	}
-
-	boolean isEnabled() {
-		return enabled;
 	}
 
 	/** @param attempts 앞서 물어 쓸 수 없던 답들. 처음 물으면 비어 있다 */

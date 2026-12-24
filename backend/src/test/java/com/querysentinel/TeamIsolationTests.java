@@ -44,7 +44,7 @@ class TeamIsolationTests {
 	private static final String PASSWORD = "temporary-pw-1";
 
 	/** 로그인한 사람의 팀과 상관없는 주소. 새 주소를 여기에 넣기 전에 정말 팀 데이터가 없는지 확인한다 */
-	private static final Set<String> NOT_TEAM_DATA = Set.of("GET /api/sso", "POST /api/account/password", "GET /api/teams",
+	private static final Set<String> NOT_TEAM_DATA = Set.of("GET /api/llm", "PUT /api/llm", "GET /api/sso", "POST /api/account/password", "GET /api/teams",
 			"POST /api/teams");
 
 	@DynamicPropertySource
@@ -114,6 +114,12 @@ class TeamIsolationTests {
 				"experiments", experiment, "users", account, "diagnoses", diagnosis));
 		await("admin", "/api/verifications/" + verification);
 		await("admin", "/api/experiments/" + experiment);
+	}
+
+	@Test
+	void onlyOperatorTurnsLlm() throws Exception {
+		send("shop-admin", "PUT", "/api/llm", Map.of("enabled", true), 403);
+		assertThat(send("shop-admin", "GET", "/api/llm", null, 200).get("enabled").asBoolean()).isFalse();
 	}
 
 	/** 번호를 받는 모든 주소를 훑는다. 새 주소를 추가하면서 팀 확인을 빠뜨리면 여기서 실패한다. */

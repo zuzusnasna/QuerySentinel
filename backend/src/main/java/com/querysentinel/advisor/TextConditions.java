@@ -1,0 +1,230 @@
+package com.querysentinel.advisor;
+
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import net.sf.jsqlparser.expression.CastExpression;
+import net.sf.jsqlparser.expression.Expression;
+import net.sf.jsqlparser.expression.operators.arithmetic.Concat;
+import net.sf.jsqlparser.schema.Column;
+
+/** 글자를 자르거나 잇거나 바꿔 비교하는 조건. */
+final class TextConditions {
+
+	private static final Pattern UUID = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
+
+	static final List<Function<Condition, String>> RULES = List.of(TextConditions::firstLetters, TextConditions::startsAt, TextConditions::comparedByFunction,
+			TextConditions::sameIgnoringCase, TextConditions::withoutLetters, TextConditions::joinedWithConstant, TextConditions::inList, TextConditions::fieldOf,
+			TextConditions::firstPart, TextConditions::emptyLength, TextConditions::binaryAsText, TextConditions::uuidAsText, TextConditions::numberAndText);
+
+	private TextConditions() {
+	}
+
+	// shortcut: 'ß'와 'ss'처럼 글자 수가 다른데 같다고 보는 콜레이션에서는 LIKE가 그런 행을 빼먹는다. 문제가 되면 ci 컬럼을 뺀다
+	/** {@code LEFT(code, 2) = 'AB'}, {@code SUBSTRING(code, 1, 2) = 'AB'} → {@code code LIKE 'AB%'} */
+	private static String firstLetters(Condition condition) {
+		List<Expression> left = condition.arguments("LEFT", 2);
+		if (left.isEmpty()) {
+			left = Stream.of("SUBSTRING", "SUBSTR", "MID").map(name -> condition.arguments(name, 3)).filter(each -> !each.isEmpty()).findFirst().orElse(List.of());
+			if (left.isEmpty() || !Long.valueOf(1).equals(Condition.number(left.get(1)))) {
+				return null;
+			}
+			left = List.of(left.get(0), left.get(2));
+		}
+		String text = condition.text();
+		return condition.isEquality() && isSearchable(condition, left.getFirst()) && isSafe(text) && Long.valueOf(text.length()).equals(Condition.number(left.get(1)))
+				? left.getFirst() + " LIKE '" + escaped(text) + "%'" : null;
+	}
+
+	/** {@code LOCATE('AB', code) = 1} */
+	private static String startsAt(Condition condition) {
+		if (!condition.isEquality() || !Long.valueOf(1).equals(condition.number())) {
+			return null;
+		}
+		List<Expression> found = condition.arguments("LOCATE", 2);
+		Expression column = found.isEmpty() ? null : found.get(1);
+		Expression searched = found.isEmpty() ? null : found.get(0);
+		if (condition.left() instanceof net.sf.jsqlparser.expression.Function position && "POSITION".equalsIgnoreCase(position.getName())
+				&& position.getNamedParameters() != null && position.getNamedParameters().size() == 2) {
+			searched = position.getNamedParameters().get(0);
+			column = position.getNamedParameters().get(1);
+		}
+		for (String name : List.of("INSTR", "STRPOS")) {
+			List<Expression> arguments = condition.arguments(name, 2);
+			if (!arguments.isEmpty()) {
+				column = arguments.get(0);
+				searched = arguments.get(1);
+			}
+		}
+		return column != null && isSearchable(condition, column) && isSafe(Condition.text(searched))
+				? column + " LIKE '" + escaped(Condition.text(searched)) + "%'" : null;
+	}
+
+	private static String comparedByFunction(Condition condition) {
+		List<Expression> arguments = condition.arguments("STRCMP", 2);
+		return !arguments.isEmpty() && condition.isEquality() && Long.valueOf(0).equals(condition.number()) && condition.columns().isText(arguments.get(0))
+				&& Condition.text(arguments.get(1)) != null ? arguments.get(0) + " = " + arguments.get(1) : null;
+	}
+
+	/** 대소문자를 가리지 않는 컬럼은 LOWER나 UPPER로 감싸도 비교 결과가 같다. */
+	private static String sameIgnoringCase(Condition condition) {
+		Expression column = cased(condition);
+		return column != null && condition.isEquality() && condition.text() != null && condition.columns().ignoresCase(column) ? column + " = " + condition.right() : null;
+	}
+
+	/** 숫자와 기호뿐인 값은 LOWER나 UPPER로 바뀌지 않는다. */
+	private static String withoutLetters(Condition condition) {
+		Expression column = cased(condition);
+		return column != null && condition.isEquality() && condition.columns().isText(column) && condition.text() != null && condition.text().matches("[0-9.:+-]*[0-9]")
+				? column + " = " + condition.right() : null;
+	}
+
+	private static Expression cased(Condition condition) {
+		return Stream.of("LOWER", "UPPER", "LCASE", "UCASE").map(name -> condition.arguments(name, 1)).filter(each -> !each.isEmpty()).map(List::getFirst)
+			.filter(Column.class::isInstance).findFirst().orElse(null);
+	}
+
+	/** {@code CONCAT('ORD-', code) = 'ORD-17'}, {@code code || '-X' = '17-X'} */
+	private static String joinedWithConstant(Condition condition) {
+		List<Expression> parts = condition.left() instanceof Concat concat ? List.of(Condition.plain(concat.getLeftExpression()), Condition.plain(concat.getRightExpression()))
+				: condition.arguments("CONCAT", 2);
+		String text = condition.text();
+		if (parts.isEmpty() || !condition.isEquality() || !isSafe(text)) {
+			return null;
+		}
+		String before = Condition.text(parts.get(0));
+		String after = Condition.text(parts.get(1));
+		Expression column = before == null ? parts.get(0) : parts.get(1);
+		// 뒤에 붙인 글자를 떼면, 뒤의 빈칸을 무시하는 MySQL 컬럼에서는 'AB '도 같아진다
+		boolean suffix = after != null && (condition.columns().isPostgres() || condition.columns().isInteger(column));
+		boolean fits = before != null ? text.startsWith(before) : suffix && text.endsWith(after);
+		String rest = !fits ? "" : before != null ? text.substring(before.length()) : text.substring(0, text.length() - after.length());
+		if (rest.isEmpty()) {
+			return null;
+		}
+		return condition.columns().isInteger(column) ? NumberConditions.isWholeNumber(rest) ? column + " = " + rest : null
+				: isSearchable(condition, column) && rest.equals(rest.strip()) ? column + " = '" + rest + "'" : null;
+	}
+
+	/** {@code FIND_IN_SET(status, 'a,b') > 0}, {@code INSTR(',1,2,', CONCAT(',', id, ',')) > 0} */
+	private static String inList(Condition condition) {
+		boolean found = condition.operator().equals(">") && Long.valueOf(0).equals(condition.number()) || condition.operator().equals(">=") && Long.valueOf(1).equals(condition.number());
+		List<Expression> set = condition.arguments("FIND_IN_SET", 2);
+		return !found || set.isEmpty() || Condition.text(set.get(1)) == null ? null : list(condition, set.get(0), List.of(Condition.text(set.get(1)).split(",", -1)));
+	}
+
+	private static String fieldOf(Condition condition) {
+		boolean found = condition.operator().equals(">") && Long.valueOf(0).equals(condition.number());
+		if (!found || !(condition.left() instanceof net.sf.jsqlparser.expression.Function field) || !"FIELD".equalsIgnoreCase(field.getName())
+				|| field.getParameters() == null || field.getParameters().size() < 2) {
+			return null;
+		}
+		List<Expression> arguments = condition.arguments("FIELD", field.getParameters().size());
+		boolean texts = condition.columns().isText(arguments.getFirst());
+		List<Expression> values = arguments.subList(1, arguments.size());
+		return values.stream().allMatch(each -> texts ? Condition.text(each) != null : Condition.number(each) != null) && (texts || condition.columns().isInteger(arguments.getFirst()))
+				? arguments.getFirst() + " IN (" + values.stream().map(Object::toString).collect(Collectors.joining(", ")) + ")" + kept(condition, texts) : null;
+	}
+
+	private static String list(Condition condition, Expression column, List<String> values) {
+		boolean integer = condition.columns().isInteger(column);
+		if (!integer && !condition.columns().isText(column) || !values.stream().allMatch(value -> integer ? NumberConditions.isWholeNumber(value) : isSafe(value))) {
+			return null;
+		}
+		Set<String> unique = new LinkedHashSet<>(values);
+		return column + " IN (" + unique.stream().map(value -> integer ? value : "'" + value + "'").collect(Collectors.joining(", ")) + ")" + kept(condition, !integer);
+	}
+
+	/** 글자 컬럼은 뒤의 빈칸을 보는 방식이 함수와 IN이 다를 수 있어, 원래 조건도 남긴다. */
+	private static String kept(Condition condition, boolean texts) {
+		return texts ? " AND %s %s %s".formatted(condition.left(), condition.operator(), condition.right()) : "";
+	}
+
+	/** 구분자 앞부분이 같으면 그 글자로 시작한다. 원래 조건은 남겨 두고 인덱스로 찾을 범위만 더한다. */
+	private static String firstPart(Condition condition) {
+		List<Expression> arguments = condition.arguments(condition.columns().isPostgres() ? "SPLIT_PART" : "SUBSTRING_INDEX", 3);
+		return !arguments.isEmpty() && condition.isEquality() && isSearchable(condition, arguments.getFirst()) && Condition.text(arguments.get(1)) != null
+				&& Long.valueOf(1).equals(Condition.number(arguments.get(2))) && isSafe(condition.text())
+						? "%s LIKE '%s%%' AND %s = %s".formatted(arguments.getFirst(), escaped(condition.text()), condition.left(), condition.right()) : null;
+	}
+
+	/** MySQL은 비교할 때 뒤의 빈칸을 무시하는 컬럼이 있어 뜻이 다르다. */
+	private static String emptyLength(Condition condition) {
+		List<Expression> arguments = Stream.of("LENGTH", "CHAR_LENGTH", "OCTET_LENGTH").map(name -> condition.arguments(name, 1)).filter(each -> !each.isEmpty()).findFirst().orElse(List.of());
+		return !arguments.isEmpty() && condition.columns().isPostgres() && condition.isEquality() && Long.valueOf(0).equals(condition.number())
+				&& "varchar".equals(condition.columns().type(arguments.getFirst())) ? arguments.getFirst() + " = ''" : null;
+	}
+
+	/** {@code HEX(token) = 'A1B2'} → {@code token = UNHEX('A1B2')} */
+	private static String binaryAsText(Condition condition) {
+		List<Expression> hex = condition.arguments("HEX", 1);
+		if (!hex.isEmpty() && condition.isEquality() && isBinary(condition, hex.getFirst()) && condition.text() != null && condition.text().matches("([0-9A-F]{2})+")) {
+			return "%s = UNHEX('%s')".formatted(hex.getFirst(), condition.text());
+		}
+		List<Expression> uuid = condition.arguments("BIN_TO_UUID", 1).isEmpty() ? condition.arguments("BIN_TO_UUID", 2) : condition.arguments("BIN_TO_UUID", 1);
+		if (uuid.isEmpty() || !condition.isEquality() || !isBinary(condition, uuid.getFirst()) || condition.text() == null || !UUID.matcher(condition.text()).matches()) {
+			return null;
+		}
+		return uuid.size() == 2 && Condition.number(uuid.get(1)) == null ? null
+				: "%s = UUID_TO_BIN('%s'%s)".formatted(uuid.getFirst(), condition.text(), uuid.size() == 2 ? ", " + uuid.get(1) : "");
+	}
+
+	private static boolean isBinary(Condition condition, Expression column) {
+		return Set.of("binary", "varbinary").contains(condition.columns().type(column));
+	}
+
+	private static String uuidAsText(Condition condition) {
+		return condition.left() instanceof CastExpression cast && "uuid".equals(condition.columns().type(cast.getLeftExpression())) && condition.isEquality()
+				&& cast.getColDataType() != null && cast.getColDataType().getDataType().matches("(?i)text|varchar|character varying")
+				&& condition.text() != null && UUID.matcher(condition.text()).matches() ? cast.getLeftExpression() + " = '" + condition.text() + "'" : null;
+	}
+
+	/** {@code CONCAT(user_id, '-', code) = '7-AB'}. 앞이 숫자 컬럼이면 구분자에서 한 가지로만 나뉜다. */
+	private static String numberAndText(Condition condition) {
+		List<Expression> parts = condition.arguments("CONCAT", 3);
+		if (parts.isEmpty() || condition.columns().isPostgres() || !condition.isEquality() || !isSafe(condition.text()) || !condition.columns().isInteger(parts.get(0))) {
+			return null;
+		}
+		String separator = Condition.text(parts.get(1));
+		if (separator == null || !separator.matches("[-_:/|.#]")) {
+			return null;
+		}
+		Matcher split = Pattern.compile("(-?\\d+)" + Pattern.quote(separator) + "(.+)").matcher(condition.text());
+		if (!split.matches() || !NumberConditions.isWholeNumber(split.group(1))) {
+			return null;
+		}
+		boolean integer = condition.columns().isInteger(parts.get(2));
+		return integer ? !NumberConditions.isWholeNumber(split.group(2)) ? null : "%s = %s AND %s = %s".formatted(parts.get(0), split.group(1), parts.get(2), split.group(2))
+				: condition.columns().isText(parts.get(2)) ? "%s = %s AND %s = '%s'".formatted(parts.get(0), split.group(1), parts.get(2), split.group(2)) : null;
+	}
+
+	/** char는 뒤의 빈칸을 붙이고 떼는 방식이 DB마다 달라 뺀다. */
+	static boolean isSearchable(Condition condition, Expression column) {
+		return isSearchable(condition.columns(), column);
+	}
+
+	static boolean isSearchable(Condition.Columns columns, Expression column) {
+		return columns.isText(column) && !(columns.isPostgres() && "char".equals(columns.type(column)));
+	}
+
+	/** 그대로 따옴표 안에 넣어도 되고, 뒤의 빈칸 때문에 비교 결과가 달라지지 않는 글자 */
+	static boolean isSafe(String text) {
+		return text != null && !text.isEmpty() && text.equals(text.strip()) && !text.matches("(?s).*['\\\\\\p{Cntrl}].*");
+	}
+
+	static String escaped(String text) {
+		return text.replace("%", "\\%").replace("_", "\\_");
+	}
+
+	/** 숫자와 기호뿐이라 대소문자 구별이 없는 글자 */
+	static boolean hasNoLetters(String text) {
+		return text.toLowerCase(Locale.ROOT).equals(text.toUpperCase(Locale.ROOT));
+	}
+
+}

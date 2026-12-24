@@ -45,7 +45,7 @@ final class PartialIndexes {
 		schema.forEach((name, table) -> {
 			Set<String> asked = conditions.getOrDefault(name.toLowerCase(Locale.ROOT), Set.of());
 			List<IndexInfo> usable = table.indexes().stream().map(index -> usable(index, asked)).filter(index -> index != null).toList();
-			resolved.put(name, new TableInfo(table.name(), table.estimatedRows(), table.columns(), usable, table.generated(), table.clustered()));
+			resolved.put(name, new TableInfo(table.name(), table.estimatedRows(), table.columns(), usable, table.generated(), table.clustered(), table.ignoringCase()));
 		});
 		return resolved;
 	}

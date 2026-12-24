@@ -1,0 +1,110 @@
+# 날짜를 단위로 자른 비교
++ t::date = '2026-03-15'
++ CAST(t AS date) >= '2026-03-15'
++ DATE(t) BETWEEN '2026-03-14' AND '2026-03-31'
++ t::date IN ('2026-03-14', '2026-03-15')
++ t::date = CURRENT_DATE
++ t::date >= CURRENT_DATE - 7
++ EXTRACT(YEAR FROM t) = 2026
++ EXTRACT(YEAR FROM t) >= 2026
++ EXTRACT(YEAR FROM t) IN (2024, 2026)
++ date_part('year', t) = 2026
++ date_trunc('month', t) = '2026-03-01'
++ date_trunc('day', t) = '2026-03-15'
++ date_trunc('month', t) = date_trunc('month', now())
++ to_char(t, 'YYYY-MM') = '2026-03'
++ to_char(t, 'YYYY-MM') >= '2026-03'
++ to_char(t, 'YYYYMMDD') = '20260315'
++ to_char(t, 'YYYY-MM-DD HH24') = '2026-03-15 09'
++ to_char(t, 'YYYY') IN ('2024', '2026')
++ EXTRACT(YEAR FROM t) = 2026 AND EXTRACT(MONTH FROM t) = 3
++ EXTRACT(YEAR FROM t) = 2026 AND EXTRACT(QUARTER FROM t) = 1
++ date_part('year', t) = 2026 AND date_part('month', t) BETWEEN 2 AND 6
++ EXTRACT(YEAR FROM t) = 2026 AND EXTRACT(MONTH FROM t) = 3 AND EXTRACT(DAY FROM t) = 15
++ t + INTERVAL '7 days' >= '2026-03-15'
++ now() - t < INTERVAL '7 days'
++ to_timestamp(e) >= '2026-03-15'
++ tz::date = '2026-03-15'
++ date_trunc('month', tz) = date_trunc('month', now())
++ to_char(tz, 'YYYY-MM') = '2026-03'
++ EXTRACT(YEAR FROM tz) = 2026
++ tz >= now() - INTERVAL '7 days' AND tz::date <= CURRENT_DATE
++ now() - tz < INTERVAL '7 days'
++ dt - CURRENT_DATE < 3
+# 숫자 계산
++ i + 5 = 100
++ i + 5 > 100
++ i - 5 BETWEEN 1 AND 10
++ 100 - i >= 60
++ i * 3 = 30
++ i * 3 > 31
++ i * 3 <= 31
++ i / 10 = 3
++ i / 10 > 3
++ i / 10 <= 3
++ FLOOR(d) = 3
++ CEIL(d) >= 3
++ TRUNC(d) = 3
++ ABS(i) <= 5
++ ABS(i - 100) <= 5
++ -i < 5
++ SIGN(i) = 1
++ i::numeric = 100
++ i::text = '100'
++ i::text IN ('1', '2', '100')
++ CAST(i AS varchar) = '100'
++ LPAD(i::text, 8, '0') = '00000100'
+# 글자
++ LEFT(s, 2) = 'AB'
++ LEFT(s, 2) = 'A_'
++ SUBSTRING(s, 1, 2) = 'AB'
++ substr(s, 1, 3) = 'ABC'
++ POSITION('AB' IN s) = 1
++ strpos(s, 'AB') = 1
++ starts_with(s, 'A%')
++ s ~ '^AB'
++ s ~ '^AB[0-9]+$'
++ s ~* '^12'
++ s ILIKE '12%'
++ LOWER(s) = '10.0.0.1'
++ s || '-X' = '1-X'
++ 'X' || s = 'XAB'
++ CONCAT('ORD-', i) = 'ORD-12'
++ split_part(s, '@', 1) = 'kim'
++ LENGTH(s) = 0
++ u::text = '0b7e3c1a-0000-4000-8000-000000000003'
+# NULL, CASE, 참·거짓
++ COALESCE(i, 0) = 0
++ COALESCE(i, 0) > 5
++ COALESCE(s, '') = 'AB'
++ COALESCE(s, 'AB') = 'AB'
++ COALESCE(t, '1970-01-01') >= '2026-03-15'
++ COALESCE(i, j) = 5
++ NULLIF(s, '') = 'AB'
++ NULLIF(s, '') IS NULL
++ s IS NOT DISTINCT FROM 'AB'
++ i IS NOT DISTINCT FROM NULL
++ CASE WHEN i = 5 THEN 1 ELSE 0 END = 1
++ CASE WHEN i < 5 THEN 'low' WHEN i < 100 THEN 'mid' ELSE 'high' END = 'mid'
++ CASE s WHEN 'AB' THEN 1 WHEN 'kim' THEN 2 END = 2
++ (i > 5 AND j < 3) IS TRUE
++ (t::date = '2026-03-15' OR i + 1 = 3) AND j > 3
++ (SELECT COUNT(*) FROM r x WHERE x.i = 5) > 0 AND i = 3
+# 뜻이 달라질 수 있어 바꾸지 않는다
+- EXTRACT(MONTH FROM t) = 3
+- to_char(t, 'MM-DD') = '03-15'
+- to_char(t, 'YYYY-MM') = '2026-3'
+- to_char(t, 'IYYY') = '2026'
+- date_trunc('month', t) = '2026-03-15'
+- LOWER(s) = 'ab'
+- s ILIKE 'ab%'
+- s ~* '^ab'
+- LEFT(c, 2) = 'AB'
+- LEFT(s, 3) = 'AB'
+- TRIM(s) = 'AB'
+- GREATEST(i, j) <= 10
+- i / 10 = 0
+- i % 10 = 3
+- f + 1 = 2
+- (i, j) > (5, 10)
+- i = 5

@@ -1,0 +1,278 @@
+package com.querysentinel.advisor;
+
+import com.querysentinel.advisor.Suggestion.Type;
+import com.querysentinel.measure.TableInfo;
+import com.querysentinel.query.SelectParser;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import net.sf.jsqlparser.expression.BinaryExpression;
+import net.sf.jsqlparser.expression.Expression;
+import net.sf.jsqlparser.expression.ExpressionVisitorAdapter;
+import net.sf.jsqlparser.expression.Function;
+import net.sf.jsqlparser.expression.LongValue;
+import net.sf.jsqlparser.expression.operators.arithmetic.Addition;
+import net.sf.jsqlparser.expression.operators.arithmetic.Subtraction;
+import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
+import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
+import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
+import net.sf.jsqlparser.schema.Column;
+import net.sf.jsqlparser.schema.Table;
+import net.sf.jsqlparser.statement.select.AllColumns;
+import net.sf.jsqlparser.statement.select.Join;
+import net.sf.jsqlparser.statement.select.Limit;
+import net.sf.jsqlparser.statement.select.OrderByElement;
+import net.sf.jsqlparser.statement.select.ParenthesedSelect;
+import net.sf.jsqlparser.statement.select.PlainSelect;
+import net.sf.jsqlparser.statement.select.Select;
+import net.sf.jsqlparser.statement.select.SetOperationList;
+import net.sf.jsqlparser.statement.select.UnionOp;
+import net.sf.jsqlparser.statement.select.WithItem;
+
+/** 결과는 같은데 일을 더 하게 만드는 쿼리 구조를 줄인다. */
+final class StructureRule {
+
+	/** 컬럼과 상수만 남겨도 그룹마다 값이 하나뿐인 식 */
+	private static final Set<String> AGGREGATES = Set.of("count", "sum", "avg", "min", "max", "group_concat", "string_agg", "array_agg", "json_arrayagg", "json_objectagg",
+			"json_agg", "jsonb_agg", "bit_and", "bit_or", "bit_xor", "bool_and", "bool_or", "every", "std", "stddev", "stddev_pop", "stddev_samp", "variance", "var_pop", "var_samp",
+			"any_value", "grouping", "rand", "random", "uuid");
+
+	private StructureRule() {
+	}
+
+	static Optional<Draft> simplify(AdvisorInput input) {
+		Select select = SelectParser.parse(input.sql()).select();
+		List<String> changes = simplify(select, input.schema());
+		return changes.isEmpty() ? Optional.empty()
+				: Optional.of(new Draft("SIMPLIFY_QUERY", Type.REWRITE, null, select.toString(), null, String.join(" ", changes), RowPrediction.describe(input, null), null));
+	}
+
+	/** select를 직접 바꾸고, 바꾼 내용을 돌려준다. */
+	static List<String> simplify(Select select, Map<String, TableInfo> schema) {
+		boolean postgres = schema.values().stream().anyMatch(table -> !table.clustered());
+		List<String> changes = new ArrayList<>();
+		for (PlainSelect each : ConditionScan.of(select).selects) {
+			filterBeforeGrouping(each, changes);
+			distinctKey(each, schema, changes);
+			countedKey(each, schema, changes);
+			sortedByPlainColumn(each, schema, changes);
+			unusedJoin(each, schema, postgres, changes);
+			sortedBeforeCounting(each, changes);
+			emptyOffset(each, postgres, changes);
+		}
+		materialized(select, postgres, changes);
+		limitedUnion(select, changes);
+		return changes;
+	}
+
+	/** {@code GROUP BY a HAVING a = 1}: 묶는 컬럼의 조건은 묶기 전에 걸어도 결과가 같다. */
+	private static void filterBeforeGrouping(PlainSelect select, List<String> changes) {
+		if (select.getHaving() == null || select.getGroupBy() == null || select.getGroupBy().toString().toUpperCase().matches("(?s).*(ROLLUP|CUBE|GROUPING SETS).*")) {
+			return;
+		}
+		Set<String> keys = select.getGroupBy().getGroupByExpressionList() == null ? Set.of()
+				: ((List<?>) select.getGroupBy().getGroupByExpressionList()).stream().filter(Column.class::isInstance).map(Object::toString).collect(Collectors.toSet());
+		// SELECT의 별칭이 컬럼 이름을 가리면 무엇을 거르는지 알 수 없다
+		Set<String> aliases = select.getSelectItems().stream().filter(item -> item.getAlias() != null && !item.getExpression().toString().equals(item.getAlias().getName()))
+			.map(item -> QueryShapeAnalyzer.clean(item.getAlias().getName())).collect(Collectors.toSet());
+		List<Expression> moved = new ArrayList<>();
+		List<Expression> kept = new ArrayList<>();
+		for (Expression each : OrRule.split(select.getHaving(), false)) {
+			List<Column> columns = columns(each);
+			boolean usable = !columns.isEmpty() && columns.stream().allMatch(column -> keys.contains(column.toString()) && !aliases.contains(QueryShapeAnalyzer.clean(column.getColumnName())))
+					&& !each.toString().toUpperCase().contains("SELECT") && functions(each).stream().noneMatch(AGGREGATES::contains);
+			(usable ? moved : kept).add(each);
+		}
+		if (moved.isEmpty()) {
+			return;
+		}
+		select.setWhere(Stream.concat(select.getWhere() == null ? Stream.empty() : Stream.of(select.getWhere()), moved.stream()).map(StructureRule::grouped).reduce(AndExpression::new).orElseThrow());
+		select.setHaving(kept.stream().map(StructureRule::grouped).reduce(AndExpression::new).orElse(null));
+		changes.add("묶는 컬럼에 건 HAVING 조건 `" + moved.stream().map(Object::toString).collect(Collectors.joining(" AND ")) + "`를 WHERE로 옮겨, 묶기 전에 행을 거릅니다.");
+	}
+
+	private static Expression grouped(Expression condition) {
+		return condition instanceof net.sf.jsqlparser.expression.operators.conditional.OrExpression ? new ParenthesedExpressionList<>(condition) : condition;
+	}
+
+	/** 기본 키가 결과에 있으면 겹치는 행이 없다. */
+	private static void distinctKey(PlainSelect select, Map<String, TableInfo> schema, List<String> changes) {
+		TableInfo table = select.getDistinct() == null || select.getDistinct().getOnSelectItems() != null || select.getGroupBy() != null ? null : onlyTable(select, schema);
+		Set<String> selected = select.getSelectItems().stream().filter(item -> item.getExpression() instanceof Column)
+			.map(item -> QueryShapeAnalyzer.clean(((Column) item.getExpression()).getColumnName())).collect(Collectors.toSet());
+		boolean all = select.getSelectItems().size() == 1 && select.getSelectItems().getFirst().getExpression() instanceof AllColumns;
+		if (table != null && !primaryKey(table).isEmpty() && (all || selected.containsAll(primaryKey(table)))) {
+			select.setDistinct(null);
+			changes.add("결과에 기본 키가 있어 겹치는 행이 없으므로 DISTINCT를 뺍니다.");
+		}
+	}
+
+	private static void countedKey(PlainSelect select, Map<String, TableInfo> schema, List<String> changes) {
+		TableInfo table = onlyTable(select, schema);
+		if (table == null || primaryKey(table).size() != 1) {
+			return;
+		}
+		for (var item : select.getSelectItems()) {
+			if (item.getExpression() instanceof Function count && "COUNT".equalsIgnoreCase(count.getName()) && count.isDistinct() && count.getParameters().size() == 1
+					&& count.getParameters().get(0) instanceof Column column && QueryShapeAnalyzer.clean(column.getColumnName()).equals(primaryKey(table).getFirst())) {
+				changes.add("기본 키는 겹치지 않으므로 `" + count + "`에서 DISTINCT를 뺍니다.");
+				count.setDistinct(false);
+			}
+		}
+	}
+
+	/** {@code ORDER BY id + 0}은 {@code ORDER BY id}와 순서가 같지만 인덱스 순서를 쓰지 못한다. */
+	private static void sortedByPlainColumn(PlainSelect select, Map<String, TableInfo> schema, List<String> changes) {
+		TableInfo table = select.getOrderByElements() == null || select.getGroupBy() != null || select.getDistinct() != null ? null : onlyTable(select, schema);
+		if (table == null) {
+			return;
+		}
+		Condition.Columns columns = new Condition.Columns(Map.of(QueryShapeAnalyzer.clean(((Table) select.getFromItem()).getAlias() == null ? ((Table) select.getFromItem()).getName()
+				: select.getFromItem().getAlias().getName()), table));
+		for (OrderByElement order : select.getOrderByElements()) {
+			Expression sorted = Condition.plain(order.getExpression());
+			if ((sorted instanceof Addition || sorted instanceof Subtraction) && ((BinaryExpression) sorted).getRightExpression() instanceof LongValue
+					&& ((BinaryExpression) sorted).getLeftExpression() instanceof Column column && columns.isInteger(column)
+					&& select.getSelectItems().stream().noneMatch(item -> item.getAlias() != null)) {
+				changes.add("`ORDER BY " + sorted + "`는 `" + column + "` 순서와 같으므로 컬럼으로 정렬합니다.");
+				order.setExpression(column);
+			}
+		}
+	}
+
+	/** 유니크 키로 붙인 LEFT JOIN은 행을 늘리거나 줄이지 않는다. 쓰는 곳이 없으면 뺀다. PostgreSQL은 스스로 뺀다. */
+	private static void unusedJoin(PlainSelect select, Map<String, TableInfo> schema, boolean postgres, List<String> changes) {
+		if (postgres || select.getJoins() == null || select.getSelectItems().stream().anyMatch(item -> item.getExpression() instanceof AllColumns)) {
+			return;
+		}
+		for (Join join : List.copyOf(select.getJoins()).reversed()) {
+			if (!join.isLeft() || !(join.getFromItem() instanceof Table table) || !schema.containsKey(QueryShapeAnalyzer.clean(table.getName())) || join.getOnExpressions().size() != 1) {
+				continue;
+			}
+			String alias = QueryShapeAnalyzer.clean(table.getAlias() == null ? table.getName() : table.getAlias().getName());
+			Set<String> fixed = new HashSet<>();
+			for (Expression each : OrRule.split(join.getOnExpressions().iterator().next(), false)) {
+				if (each instanceof EqualsTo equality) {
+					keyColumn(equality.getLeftExpression(), equality.getRightExpression(), alias).ifPresent(fixed::add);
+					keyColumn(equality.getRightExpression(), equality.getLeftExpression(), alias).ifPresent(fixed::add);
+				}
+			}
+			boolean single = schema.get(QueryShapeAnalyzer.clean(table.getName())).indexes().stream().anyMatch(index -> index.unique() && fixed.containsAll(index.columns()));
+			List<Join> others = select.getJoins().stream().filter(other -> other != join).toList();
+			List<Join> before = select.getJoins();
+			select.setJoins(others.isEmpty() ? null : others);
+			// 별칭을 안 붙인 컬럼은 어느 테이블 것인지 이름만으로 확인할 수 없어, 이 테이블에 있는 이름이면 쓰는 것으로 본다
+			Set<String> names = schema.get(QueryShapeAnalyzer.clean(table.getName())).columns().keySet();
+			String rest = select.toString().toLowerCase().replace("`", "");
+			boolean used = rest.matches("(?s).*(?<![\\w.])" + java.util.regex.Pattern.quote(alias) + "\\..*")
+					|| names.stream().anyMatch(name -> rest.matches("(?s).*(?<![\\w.])" + java.util.regex.Pattern.quote(name) + "(?!\\w).*"));
+			if (!single || used) {
+				select.setJoins(before);
+				continue;
+			}
+			changes.add("`" + table + "`은 유니크 키로 붙여 행 수가 바뀌지 않고 쓰는 컬럼도 없으므로 LEFT JOIN을 뺍니다.");
+		}
+	}
+
+	private static Optional<String> keyColumn(Expression key, Expression value, String alias) {
+		boolean own = key instanceof Column column && column.getTable() != null && alias.equals(QueryShapeAnalyzer.clean(column.getTable().getName()));
+		boolean outside = value instanceof Column other && other.getTable() != null && !alias.equals(QueryShapeAnalyzer.clean(other.getTable().getName())) || Condition.isConstant(value);
+		return own && outside ? Optional.of(QueryShapeAnalyzer.clean(((Column) key).getColumnName())) : Optional.empty();
+	}
+
+	/** {@code SELECT COUNT(*) FROM (SELECT ... ORDER BY ...)}: 세기만 할 때는 순서가 필요 없다. */
+	private static void sortedBeforeCounting(PlainSelect select, List<String> changes) {
+		boolean counts = select.getSelectItems().size() == 1 && select.getSelectItems().getFirst().getExpression() instanceof Function count && "COUNT".equalsIgnoreCase(count.getName());
+		if (counts && select.getJoins() == null && select.getFromItem() instanceof ParenthesedSelect from && from.getSelect() instanceof PlainSelect inner && inner.getOrderByElements() != null
+				&& inner.getLimit() == null && inner.getOffset() == null && inner.getFetch() == null && inner.getDistinct() == null) {
+			inner.setOrderByElements(null);
+			changes.add("개수만 세므로 안쪽 쿼리의 ORDER BY를 뺍니다.");
+		}
+	}
+
+	/** PostgreSQL은 OFFSET 0이 있으면 바깥 조건을 서브쿼리 안으로 넣지 않는다. */
+	private static void emptyOffset(PlainSelect select, boolean postgres, List<String> changes) {
+		if (postgres && select.getFromItem() instanceof ParenthesedSelect from && from.getSelect() instanceof PlainSelect inner && inner.getOffset() != null
+				&& "0".equals(String.valueOf(inner.getOffset().getOffset())) && inner.getLimit() == null) {
+			inner.setOffset(null);
+			changes.add("서브쿼리의 OFFSET 0을 빼서, 바깥 조건이 서브쿼리 안에서 먼저 걸리게 합니다.");
+		}
+	}
+
+	private static void materialized(Select select, boolean postgres, List<String> changes) {
+		for (WithItem<?> with : postgres && select.getWithItemsList() != null ? select.getWithItemsList() : List.<WithItem<?>>of()) {
+			if (with.isMaterialized() && !functions(select.toString()).contains("random")) {
+				with.setMaterialized(false);
+				changes.add("`" + with.getAliasName() + "`의 MATERIALIZED를 빼서, 바깥 조건이 WITH 안에서 먼저 걸리게 합니다.");
+			}
+		}
+	}
+
+	/** {@code (A) UNION ALL (B) ORDER BY x LIMIT n}: 갈래마다 앞의 n행만 있으면 된다. */
+	private static void limitedUnion(Select select, List<String> changes) {
+		if (!(select instanceof SetOperationList union) || union.getLimit() == null || union.getOrderByElements() == null || union.getLimit().getOffset() != null
+				|| union.getLimit().getByExpressions() != null || !(union.getLimit().getRowCount() instanceof LongValue count) || !union.getOperations().stream().allMatch(each -> each instanceof UnionOp op && op.isAll())) {
+			return;
+		}
+		long rows = count.getValue();
+		if (union.getOffset() != null) {
+			if (!(union.getOffset().getOffset() instanceof LongValue skipped)) {
+				return;
+			}
+			rows += skipped.getValue();
+		}
+		List<PlainSelect> branches = new ArrayList<>();
+		for (Select each : union.getSelects()) {
+			PlainSelect branch = each instanceof PlainSelect plain ? plain : each instanceof ParenthesedSelect group && group.getSelect() instanceof PlainSelect inner ? inner : null;
+			if (branch == null || branch.getLimit() != null || branch.getOrderByElements() != null || branch.getFetch() != null || branch.getOffset() != null) {
+				return;
+			}
+			branches.add(branch);
+		}
+		// 정렬 컬럼이 갈래마다 같은 이름의 컬럼이어야 갈래 안에서도 같은 순서로 자를 수 있다
+		List<String> sorted = union.getOrderByElements().stream().map(order -> order.getExpression().toString()).toList();
+		boolean plain = branches.stream().allMatch(branch -> sorted.stream().allMatch(name -> branch.getSelectItems().stream()
+			.anyMatch(item -> item.getExpression() instanceof Column column && item.getAlias() == null && column.getColumnName().equals(name))));
+		if (!plain) {
+			return;
+		}
+		List<Select> limited = new ArrayList<>();
+		for (PlainSelect branch : branches) {
+			branch.setOrderByElements(union.getOrderByElements());
+			branch.setLimit(new Limit().withRowCount(new LongValue(rows)));
+			limited.add(new ParenthesedSelect().withSelect(branch));
+		}
+		union.setSelects(limited);
+		changes.add("UNION ALL의 갈래마다 앞의 " + rows + "행만 읽은 뒤 합칩니다.");
+	}
+
+	private static TableInfo onlyTable(PlainSelect select, Map<String, TableInfo> schema) {
+		return select.getJoins() == null && select.getFromItem() instanceof Table table ? schema.get(QueryShapeAnalyzer.clean(table.getName())) : null;
+	}
+
+	private static List<String> primaryKey(TableInfo table) {
+		return table.indexes().stream().filter(index -> index.name().equals("PRIMARY")).map(index -> index.columns()).findFirst().orElse(List.of());
+	}
+
+	private static List<Column> columns(Expression expression) {
+		List<Column> found = new ArrayList<>();
+		expression.accept(new ExpressionVisitorAdapter<Void>() {
+			@Override
+			public <S> Void visit(Column column, S context) {
+				found.add(column);
+				return null;
+			}
+		}, null);
+		return found;
+	}
+
+	private static Set<String> functions(Object expression) {
+		return java.util.regex.Pattern.compile("(\\w+)\\s*\\(").matcher(expression.toString().toLowerCase()).results().map(match -> match.group(1)).collect(Collectors.toSet());
+	}
+
+}

@@ -134,6 +134,9 @@ class QuerySentinelFlowTests {
 				List.of("2026-03-15"), "UNWRAP_CONDITION");
 		assertRewriteVerified("implicit cast", "SELECT id, status FROM orders WHERE order_no = ?",
 				List.of(20260012345L), "UNWRAP_CONDITION");
+		assertRewriteVerified("ignoring case", "SELECT id, name FROM users WHERE LOWER(email) = ?", List.of("user77@example.com"), "UNWRAP_CONDITION");
+		assertRewriteVerified("year and month", "SELECT COUNT(*), SUM(total_amount) FROM orders WHERE YEAR(created_at) = ? AND MONTH(created_at) = ?",
+				List.of(2026, 3), "UNWRAP_CONDITION");
 		assertRewriteVerified("deep offset",
 				"SELECT id, order_no, status FROM orders ORDER BY created_at DESC, id DESC LIMIT 20 OFFSET 150000",
 				List.of(), "DEFER_OFFSET");

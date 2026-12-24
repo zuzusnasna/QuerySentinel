@@ -33,6 +33,9 @@ class OllamaClient {
 
 	private static final Duration SHOW_TIMEOUT = Duration.ofSeconds(30);
 
+	/** 화면이 기다리므로 짧게 확인한다. */
+	private static final Duration PROBE_TIMEOUT = Duration.ofSeconds(3);
+
 	private final QsProperties.Llm settings;
 
 	private final JsonMapper json;
@@ -52,10 +55,7 @@ class OllamaClient {
 	/** @param format 답이 따라야 할 JSON 스키마 */
 	String chat(List<Message> messages, JsonNode format) {
 		URI base = localBase();
-		JsonNode model = post(base, "/api/show", Map.of("model", settings.model()), SHOW_TIMEOUT);
-		if (!model.path("remote_host").asString("").isEmpty() || !model.path("remote_model").asString("").isEmpty()) {
-			throw new LlmException("Ollama 클라우드 모델은 쿼리를 외부로 보내므로 쓸 수 없습니다: " + settings.model());
-		}
+		requireLocalModel(base, SHOW_TIMEOUT);
 		// truncate, shift: 창을 넘으면 앞부분을 몰래 버리지 말고 오류를 내게 한다
 		JsonNode answer = post(base, "/api/chat",
 				Map.of("model", settings.model(), "stream", false, "truncate", false, "shift", false, "format", format,
@@ -63,6 +63,24 @@ class OllamaClient {
 						"messages", messages),
 				Duration.ofSeconds(settings.timeoutSeconds()));
 		return answer.path("message").path("content").asString("");
+	}
+
+	/** @return 지금 물을 수 없는 이유. 물을 수 있으면 null */
+	String problem() {
+		try {
+			requireLocalModel(localBase(), PROBE_TIMEOUT);
+			return null;
+		}
+		catch (LlmException e) {
+			return e.getMessage();
+		}
+	}
+
+	private void requireLocalModel(URI base, Duration timeout) {
+		JsonNode model = post(base, "/api/show", Map.of("model", settings.model()), timeout);
+		if (!model.path("remote_host").asString("").isEmpty() || !model.path("remote_model").asString("").isEmpty()) {
+			throw new LlmException("Ollama 클라우드 모델은 쿼리를 외부로 보내므로 쓸 수 없습니다: " + settings.model());
+		}
 	}
 
 	private URI localBase() {

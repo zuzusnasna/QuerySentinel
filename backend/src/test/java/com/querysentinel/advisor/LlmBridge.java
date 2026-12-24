@@ -158,7 +158,7 @@ final class LlmBridge {
 	}
 
 	private static LlmAdvisor advisor(OllamaClient ollama) throws Exception {
-		return new LlmAdvisor(ollama, JSON, PROPERTIES);
+		return new LlmAdvisor(ollama, JSON);
 	}
 
 	private static final QsProperties PROPERTIES = new QsProperties(null, null, null, null, null, null, null, null,

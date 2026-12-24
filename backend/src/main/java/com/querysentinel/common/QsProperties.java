@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record QsProperties(String password, Target target, Sandbox sandbox, Measure measure, Judge judge, Growth growth,
 		Schedule schedule, Sso sso, Llm llm) {
 
-	/** 규칙이 고치지 못한 쿼리를 물어볼 Ollama. enabled가 거짓이면 연결하지 않는다. */
+	/** 규칙이 고치지 못한 쿼리를 물어볼 Ollama. enabled는 화면에서 켜거나 끄기 전의 값이다. */
 	public record Llm(boolean enabled, String url, String model, int timeoutSeconds) {
 	}
 

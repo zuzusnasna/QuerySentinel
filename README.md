@@ -75,9 +75,23 @@
 
 로그는 운영 DB 관리자가 `SET GLOBAL slow_query_log = 1`로 켜고 `SHOW VARIABLES LIKE 'slow_query_log_file'`의 파일에서 받습니다. 얼마나 느린 쿼리부터 남길지는 `long_query_time`(초)으로 정합니다.
 
+## 규칙이 고치는 쿼리
+
+규칙은 LLM 없이 바로 답합니다. 인덱스 추가·복구, 깊은 `OFFSET`, 반복되는 집계 서브쿼리, `OR` 나누기에 더해 아래 모양을 결과가 같은 쿼리로 바꿉니다.
+
+| 갈래 | 바꾸는 모양의 예 |
+|---|---|
+| 날짜 | `YEAR(c) = 2026 AND MONTH(c) = 3`, `DATE_FORMAT(c, '%Y-%m') = ...`, `date_trunc('month', c) = ...`, `to_char(c, ...)`, `DATEDIFF(NOW(), c) <= 7`, `c LIKE '2026-03%'`, `FROM_UNIXTIME(c)`, `CONVERT_TZ(c, ...)` |
+| 숫자 | `c * 3 > 31`, `c / 10 = 3`, `ABS(c - 100) <= 5`, `FLOOR(c)`, `CAST(c AS CHAR) = '1'`, `LPAD(c, 8, '0')`, `INET_NTOA(c)` |
+| 글자 | `LEFT(c, 2) = 'AB'`, `LOCATE('AB', c) = 1`, 대소문자를 가리지 않는 컬럼의 `LOWER(c)`, `CONCAT('ORD-', c)`, `FIND_IN_SET(c, ...)`, `HEX(c)`, `uuid::text` |
+| NULL과 조건식 | `COALESCE(c, 0) = 0`, `NULLIF(c, '')`, `IF(...) = 1`, `CASE ... END = 1`, `IS NOT DISTINCT FROM`, `REGEXP '^AB'`, `(a, b) > (1, 2)`, `(SELECT COUNT(*) ...) > 0` |
+| 구조 | 묶는 컬럼에 건 `HAVING`, 기본 키가 있는 `DISTINCT`, 쓰지 않는 `LEFT JOIN`, `UNION ALL` 바깥의 `LIMIT`, PostgreSQL의 `MATERIALIZED`와 `OFFSET 0` |
+
+`WHERE`와 `ON`에서 `AND`, `OR`로 이어진 조건만 바꿉니다. `NOT` 안이나, `TRIM(c)`처럼 바꾸면 고르는 행이 달라질 수 있는 모양은 그대로 둡니다. 모양마다 MySQL 8.4와 PostgreSQL 16에서 바꾸기 전후에 고른 행이 같은지 시험합니다(`RewriteRuleEquivalenceTests`). 새 모양은 `backend/src/test/resources/rewrite-rules-*.txt`에 한 줄씩 더합니다.
+
 ## 로컬 LLM에 묻기 (선택)
 
-규칙이 수정안을 찾지 못했거나 캐싱만 권할 때, 규칙의 수정안이 샌드박스에서 모두 효과가 없었을 때 로컬 Ollama에 한 번 더 묻습니다. 기본은 꺼져 있습니다. 모델을 받고 `.env`에 `QS_LLM_ENABLED=true`를 넣은 뒤 백엔드를 다시 켜면 됩니다.
+규칙이 수정안을 찾지 못했거나 캐싱만 권할 때, 규칙의 수정안이 샌드박스에서 모두 효과가 없었을 때 로컬 Ollama에 한 번 더 묻습니다. 기본은 꺼져 있습니다. 모델을 받은 뒤, 쿼리 화면의 수정안 구역이나 **팀** 화면에서 스위치로 켜고 끕니다. 서버 전체에 적용되고 다시 켤 필요가 없으며, 운영 권한이 있어야 바꿀 수 있습니다. 끄면 기다리던 요청은 묻지 않고 끝내고, 이미 물은 답만 마저 받습니다.
 
 ```powershell
 ollama pull qwen2.5-coder:7b
@@ -92,7 +106,7 @@ ollama pull qwen2.5-coder:7b
 
 | 환경변수 | 기본값 | |
 |---|---|---|
-| `QS_LLM_ENABLED` | `false` | 켜기 |
+| `QS_LLM_ENABLED` | `false` | 화면에서 한 번도 바꾸지 않았을 때의 값 |
 | `QS_LLM_URL` | `http://localhost:11434` | Ollama 주소. `--profile app`에서는 `http://ollama:11434` |
 | `QS_LLM_MODEL` | `qwen2.5-coder:7b` | 모델 |
 | `QS_LLM_TIMEOUT_SECONDS` | `600` | 답을 기다리는 시간 |

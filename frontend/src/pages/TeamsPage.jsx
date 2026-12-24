@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
+import LlmSwitch from '../components/LlmSwitch.jsx'
 import { formatCount } from '../format.js'
 
 const FORMS = { rename: RenameForm, connect: ConnectionForm, alert: AlertForm }
@@ -24,6 +25,10 @@ export default function TeamsPage() {
         {teams.isPending && <Loading />}
         <ErrorMessage error={teams.error} onRetry={teams.refetch} />
         {teams.data && <TeamTable teams={teams.data} />}
+      </section>
+      <section>
+        <h2>로컬 LLM</h2>
+        <LlmSwitch />
       </section>
     </>
   )

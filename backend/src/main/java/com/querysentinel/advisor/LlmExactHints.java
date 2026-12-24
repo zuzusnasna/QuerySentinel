@@ -59,7 +59,15 @@ final class LlmExactHints {
 			hints.add(sentence(where, condition instanceof OrExpression ? "(" + condition + ")" : condition.toString(), "condition"));
 			return;
 		}
-		String same = switch (where) {
+		String same = same(where);
+		if (same != null) {
+			hints.add(sentence(where, same, where instanceof LikeExpression ? "pattern" : "date"));
+		}
+	}
+
+	/** 뜻이 같은 조건. 바꿀 것이 없으면 null */
+	static String same(Expression where) {
+		return switch (where) {
 			case InExpression in -> dateList(in);
 			case LikeExpression like -> anchoredRegex(like);
 			case BinaryExpression comparison when LlmTimeHints.bare(comparison) != null -> LlmTimeHints.bare(comparison);
@@ -68,9 +76,6 @@ final class LlmExactHints {
 			case BinaryExpression comparison -> comparison.getLeftExpression() instanceof Function ? elapsed(comparison, shifted(comparison)) : shifted(comparison);
 			case null, default -> null;
 		};
-		if (same != null) {
-			hints.add(sentence(where, same, where instanceof LikeExpression ? "pattern" : "date"));
-		}
 	}
 
 	/** {@code CASE WHEN 조건 THEN a ELSE b END = a}는 조건 그 자체다. 조건이 NULL이어도 둘 다 그 행을 뺀다. */

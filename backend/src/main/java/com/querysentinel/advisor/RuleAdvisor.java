@@ -19,8 +19,10 @@ class RuleAdvisor {
 		RewriteRule.deferDeepOffset(input).ifPresent(drafts::add);
 		OrRule.advise(input).ifPresent(drafts::add);
 		SubqueryRule.joinAggregates(input).ifPresent(drafts::add);
-		if (rewrite.isEmpty()) {
-			var usages = QueryShapeAnalyzer.analyze(SelectParser.parse(input.sql()).select(), input.schema());
+		StructureRule.simplify(input).ifPresent(drafts::add);
+		var usages = QueryShapeAnalyzer.analyze(SelectParser.parse(input.sql()).select(), input.schema());
+		// 테이블이 하나면 재작성안이 인덱스까지 함께 낼 때가 있다
+		if (rewrite.map(Draft::ddl).isEmpty() || usages.size() > 1) {
 			drafts.addAll(IndexRule.addMissing(input, usages));
 		}
 		// 인덱스나 재작성으로 읽는 행을 줄일 수 있으면 그쪽이 먼저다. 캐싱은 원인을 가릴 뿐이다

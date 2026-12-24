@@ -1,228 +1,222 @@
 package com.querysentinel.advisor;
 
+import com.querysentinel.measure.PostgresSchema;
 import com.querysentinel.measure.TableInfo;
-import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.sf.jsqlparser.JSQLParserException;
+import net.sf.jsqlparser.expression.BinaryExpression;
 import net.sf.jsqlparser.expression.CastExpression;
 import net.sf.jsqlparser.expression.Expression;
-import net.sf.jsqlparser.expression.Function;
 import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.StringValue;
 import net.sf.jsqlparser.expression.operators.arithmetic.Addition;
+import net.sf.jsqlparser.expression.operators.arithmetic.Division;
+import net.sf.jsqlparser.expression.operators.arithmetic.Multiplication;
 import net.sf.jsqlparser.expression.operators.arithmetic.Subtraction;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
+import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
 import net.sf.jsqlparser.expression.operators.relational.Between;
-import net.sf.jsqlparser.expression.operators.relational.ComparisonOperator;
-import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
-import net.sf.jsqlparser.expression.operators.relational.GreaterThan;
-import net.sf.jsqlparser.expression.operators.relational.GreaterThanEquals;
 import net.sf.jsqlparser.expression.operators.relational.InExpression;
-import net.sf.jsqlparser.expression.operators.relational.MinorThan;
-import net.sf.jsqlparser.expression.operators.relational.MinorThanEquals;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.schema.Column;
+import net.sf.jsqlparser.statement.select.Join;
+import net.sf.jsqlparser.statement.select.ParenthesedSelect;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 
-/** 인덱스를 못 쓰게 만드는 WHERE 조건을 컬럼이 그대로 드러나는 조건으로 바꾼다. */
+/**
+ * 인덱스를 못 쓰게 만드는 조건을 컬럼이 그대로 드러나는 조건으로 바꾼다.
+ * WHERE와 ON에서 AND와 OR로 이어진 자리만 바꾼다. 그 자리에서는 NULL과 거짓이 같은 뜻이다.
+ */
 class ConditionRewriter {
 
 	private static final Set<String> STRING_TYPES = Set.of("char", "varchar");
 
-	private static final String NUMBER_TO_STRING = "문자열 컬럼과 숫자의 비교(암묵적 형변환)";
+	private static final List<Function<Condition, String>> COMPARISONS = Stream
+		.of(TimeConditions.RULES, NumberConditions.RULES, TextConditions.RULES, LogicConditions.RULES)
+		.flatMap(List::stream)
+		.toList();
 
-	private static final Set<String> INTEGER_TYPES = Set.of("tinyint", "smallint", "mediumint", "int", "bigint");
-
-	private final Map<String, String> columnTypes;
+	private final Condition.Columns columns;
 
 	private final List<String> changes = new ArrayList<>();
 
-	/** @param tables 이 SELECT의 FROM에 있는 테이블들 */
-	ConditionRewriter(List<TableInfo> tables) {
-		this.columnTypes = new HashMap<>();
-		tables.forEach(table -> table.columns().forEach(columnTypes::putIfAbsent));
+	/** @param tables 이 SELECT의 FROM에 있는 테이블들. 별칭 → 테이블 */
+	ConditionRewriter(Map<String, TableInfo> tables) {
+		this.columns = new Condition.Columns(tables);
 	}
 
-	/** select의 WHERE를 직접 바꾸고, 바꾼 내용을 설명 목록으로 돌려준다. */
+	/** select의 조건을 직접 바꾸고, 바꾼 내용을 설명 목록으로 돌려준다. */
 	List<String> rewrite(PlainSelect select) {
 		if (select.getWhere() != null) {
 			select.setWhere(rewrite(select.getWhere()));
+		}
+		for (Join join : select.getJoins() == null ? List.<Join>of() : select.getJoins()) {
+			if (!join.getOnExpressions().isEmpty()) {
+				join.setOnExpressions(join.getOnExpressions().stream().map(this::rewrite).toList());
+			}
 		}
 		return changes;
 	}
 
 	private Expression rewrite(Expression expression) {
-		if (expression instanceof AndExpression and) {
-			and.setLeftExpression(rewrite(and.getLeftExpression()));
-			and.setRightExpression(rewrite(and.getRightExpression()));
-			return and;
+		if (expression instanceof AndExpression) {
+			return conjunction(OrRule.split(expression, false));
 		}
-		if (expression instanceof Between between && !between.isNot() && dateColumn(between.getLeftExpression()) != null) {
-			LocalDate from = date(between.getBetweenExpressionStart());
-			LocalDate to = date(between.getBetweenExpressionEnd());
-			if (from != null && to != null) {
-				return changed(expression, "DATE() 함수", dateRange(dateColumn(between.getLeftExpression()), from,
-						to.plusDays(1)));
+		if (expression instanceof OrExpression or) {
+			or.setLeftExpression(rewrite(or.getLeftExpression()));
+			or.setRightExpression(rewrite(or.getRightExpression()));
+			return or;
+		}
+		if (expression instanceof ParenthesedExpressionList<?> group && group.size() == 1 && !(group.get(0) instanceof Column)) {
+			return new ParenthesedExpressionList<>(rewrite(group.get(0)));
+		}
+		String replaced = replacement(expression);
+		return replaced == null ? expression : changed(List.of(expression), replaced);
+	}
+
+	private Expression conjunction(List<Expression> conditions) {
+		List<Expression> result = new ArrayList<>();
+		List<Expression> left = new ArrayList<>(conditions);
+		for (TimePartPairs.Merged pair : TimePartPairs.find(conditions, columns)) {
+			if (left.containsAll(pair.parts())) {
+				left.removeAll(pair.parts());
+				result.add(changed(pair.parts(), pair.merged()));
 			}
 		}
-		if (expression instanceof ComparisonOperator comparison) {
-			return rewriteComparison(comparison);
+		Set<String> written = conditions.stream().map(Object::toString).collect(Collectors.toCollection(HashSet::new));
+		for (Expression each : left) {
+			String replaced = each instanceof AndExpression || each instanceof OrExpression || Condition.plain(each) != each ? null : replacement(each);
+			// 이미 덧붙여 둔 조건이면 다시 붙이지 않는다
+			if (replaced != null && OrRule.split(parse(replaced), false).stream().allMatch(part -> written.contains(part.toString()))) {
+				result.add(each);
+			}
+			else {
+				result.add(replaced == null ? rewrite(each) : changed(List.of(each), replaced));
+			}
 		}
-		if (expression instanceof InExpression in && !in.isNot() && in.getLeftExpression() instanceof Column column
-				&& STRING_TYPES.contains(typeOf(column)) && in.getRightExpression() instanceof ParenthesedExpressionList<?> values
-				&& values.stream().allMatch(LongValue.class::isInstance)) {
-			List<Expression> texts = values.stream().<Expression>map(value -> new StringValue(((LongValue) value).getStringValue())).toList();
-			return changed(expression, NUMBER_TO_STRING, new InExpression(column, new ParenthesedExpressionList<>(texts)));
-		}
-		return expression;
+		return result.stream().reduce(AndExpression::new).orElseThrow();
 	}
 
-	private Expression rewriteComparison(ComparisonOperator comparison) {
-		Expression left = comparison.getLeftExpression();
-		Expression right = comparison.getRightExpression();
-		if (comparison instanceof EqualsTo && !QueryShapeAnalyzer.containsColumn(left) && QueryShapeAnalyzer.containsColumn(right)) {
-			int before = changes.size();
-			Expression flipped = rewriteComparison(new EqualsTo(right, left));
-			return changes.size() == before ? comparison : flipped;
+	/** 뜻이 같고 인덱스를 쓸 수 있는 조건. 바꿀 것이 없으면 null */
+	private String replacement(Expression expression) {
+		String whole = LogicConditions.WHOLE.stream().map(rule -> rule.apply(expression, columns)).filter(Objects::nonNull).findFirst().orElse(null);
+		if (whole != null) {
+			return whole;
 		}
-
-		Column dated = dateColumn(left);
-		LocalDate day = date(right);
-		if (dated != null && day != null) {
-			return rewriteDate(comparison, dated, day);
+		if (expression instanceof Between between && !between.isNot()) {
+			Expression left = Condition.plain(between.getLeftExpression());
+			String from = compared(left, ">=", between.getBetweenExpressionStart());
+			String to = compared(left, "<=", between.getBetweenExpressionEnd());
+			return from == null || to == null ? null : from + " AND " + to;
 		}
-		if (dated != null && comparison instanceof EqualsTo && isToday(right)) {
-			return changed(comparison, "DATE() 함수",
-					parse(dated + " >= CURDATE() AND " + dated + " < CURDATE() + INTERVAL 1 DAY"));
+		if (expression instanceof InExpression in && !in.isNot() && in.getRightExpression() instanceof ParenthesedExpressionList<?> values) {
+			return listed(Condition.plain(in.getLeftExpression()), values);
 		}
-		Expression formatted = rewriteDateFormat(comparison);
-		if (formatted != null) {
-			return formatted;
-		}
-		if (left instanceof Function function && isTemporal(argument(function, "YEAR")) && right instanceof LongValue year
-				&& comparison instanceof EqualsTo && year.getValue() >= 1000 && year.getValue() <= 9998) {
-			LocalDate start = LocalDate.of((int) year.getValue(), 1, 1);
-			return changed(comparison, "YEAR() 함수", dateRange(argument(function, "YEAR"), start, start.plusYears(1)));
-		}
-		if (comparison instanceof EqualsTo && left instanceof Column column && right instanceof LongValue number
-				&& STRING_TYPES.contains(typeOf(column))) {
-			return changed(comparison, NUMBER_TO_STRING,
-					new EqualsTo(column, new StringValue(number.getStringValue())));
-		}
-		if (comparison instanceof EqualsTo && right instanceof LongValue number) {
-			return rewriteArithmetic(comparison, left, number.getValue());
-		}
-		return comparison;
-	}
-
-	/** {@code DATE_FORMAT(컬럼, '%Y-%m') = '2026-03'}처럼 하루나 한 달을 고르는 비교. 다른 꼴이면 null */
-	private Expression rewriteDateFormat(ComparisonOperator comparison) {
-		if (!(comparison instanceof EqualsTo) || !(comparison.getLeftExpression() instanceof Function function)
-				|| !"DATE_FORMAT".equalsIgnoreCase(function.getName()) || function.getParameters() == null
-				|| function.getParameters().size() != 2 || !(function.getParameters().get(0) instanceof Column column)
-				|| !isTemporal(column) || !(function.getParameters().get(1) instanceof StringValue format)
-				|| !(comparison.getRightExpression() instanceof StringValue value)) {
+		if (!(expression instanceof BinaryExpression comparison) || !Condition.FLIPPED.containsKey(comparison.getStringExpression())) {
 			return null;
 		}
-		boolean month = format.getValue().equals("%Y-%m");
-		LocalDate from = month ? date(new StringValue(value.getValue() + "-01"))
-				: format.getValue().equals("%Y-%m-%d") ? date(value) : null;
-		return from == null ? null
-				: changed(comparison, "DATE_FORMAT() 함수", dateRange(column, from, month ? from.plusMonths(1) : from.plusDays(1)));
+		boolean flipped = !QueryShapeAnalyzer.containsColumn(comparison.getLeftExpression()) && QueryShapeAnalyzer.containsColumn(comparison.getRightExpression());
+		String operator = comparison.getStringExpression();
+		return flipped ? compared(comparison.getRightExpression(), Condition.FLIPPED.get(operator), comparison.getLeftExpression())
+				: compared(comparison.getLeftExpression(), operator, comparison.getRightExpression());
 	}
 
-	private static boolean isToday(Expression expression) {
-		String text = expression.toString().toUpperCase(Locale.ROOT);
-		return text.equals("CURDATE()") || text.equals("CURRENT_DATE()") || text.equals("CURRENT_DATE");
+	/** 목록의 값마다 따로 바꾼 뒤 다시 묶는다. 하나라도 못 바꾸면 그대로 둔다. */
+	private String listed(Expression left, ParenthesedExpressionList<?> values) {
+		if (left instanceof Column && values.stream().allMatch(LongValue.class::isInstance) && STRING_TYPES.contains(columns.type(left))) {
+			return left + " IN (" + values.stream().map(value -> "'" + ((LongValue) value).getStringValue() + "'").collect(Collectors.joining(", ")) + ")";
+		}
+		List<String> each = new ArrayList<>();
+		for (Expression value : values) {
+			String replaced = compared(left, "=", value);
+			if (replaced == null) {
+				return null;
+			}
+			each.add(replaced);
+		}
+		List<Expression> parsed = each.stream().map(ConditionRewriter::parse).toList();
+		boolean equalities = parsed.stream().allMatch(one -> one instanceof BinaryExpression equality && equality.getStringExpression().equals("=")
+				&& equality.getLeftExpression().toString().equals(((BinaryExpression) parsed.getFirst()).getLeftExpression().toString()));
+		return equalities ? parsed.stream().map(one -> ((BinaryExpression) one).getRightExpression().toString()).distinct()
+			.collect(Collectors.joining(", ", ((BinaryExpression) parsed.getFirst()).getLeftExpression() + " IN (", ")"))
+				: each.size() == 1 ? each.getFirst() : "(" + String.join(" OR ", each) + ")";
 	}
 
-	private static Expression parse(String condition) {
+	/** {@code i * 2 + 1 > 20}처럼 여러 겹이면 더 바꿀 것이 없을 때까지 벗긴다. */
+	private String compared(Expression left, String operator, Expression right) {
+		String once = unwrapped(left, operator, right);
+		if (once == null || !(parse(once) instanceof BinaryExpression again) || !Condition.FLIPPED.containsKey(again.getStringExpression())) {
+			return once;
+		}
+		String more = compared(again.getLeftExpression(), again.getStringExpression(), again.getRightExpression());
+		return more == null ? once : more;
+	}
+
+	private String unwrapped(Expression left, String operator, Expression right) {
+		Condition condition = new Condition(Condition.plain(left), operator, Condition.plain(right), columns);
+		if (condition.left() instanceof Column) {
+			return condition.isEquality() && condition.right() instanceof LongValue number && STRING_TYPES.contains(columns.type(condition.left()))
+					? condition.left() + " = '" + number.getStringValue() + "'" : null;
+		}
+		return hasExpressionIndex(condition.left()) ? null
+				: COMPARISONS.stream().map(rule -> rule.apply(condition)).filter(Objects::nonNull).findFirst().orElse(null);
+	}
+
+	/** PostgreSQL에서 이 식 그대로 만든 인덱스가 있으면 지금도 인덱스를 쓴다. */
+	private boolean hasExpressionIndex(Expression left) {
+		String text = PostgresSchema.expression(left.toString());
+		return columns.tables().values().stream().filter(table -> !table.clustered()).flatMap(table -> table.indexes().stream())
+			.map(index -> index.columns().getFirst())
+			.anyMatch(first -> first.startsWith("(") && text.equals(first.substring(1, first.lastIndexOf(')'))));
+	}
+
+	static Expression parse(String condition) {
 		try {
 			return CCJSqlParserUtil.parseCondExpression(condition);
 		}
 		catch (JSQLParserException e) {
-			throw new IllegalStateException(e);
+			throw new IllegalStateException(condition, e);
 		}
 	}
 
-	private Expression rewriteDate(ComparisonOperator comparison, Column column, LocalDate day) {
-		Expression replaced = switch (comparison) {
-			case EqualsTo e -> dateRange(column, day, day.plusDays(1));
-			case GreaterThanEquals e -> new GreaterThanEquals(column, midnight(day));
-			case GreaterThan e -> new GreaterThanEquals(column, midnight(day.plusDays(1)));
-			case MinorThan e -> new MinorThan(column, midnight(day));
-			case MinorThanEquals e -> new MinorThan(column, midnight(day.plusDays(1)));
-			default -> null;
-		};
-		return replaced == null ? comparison : changed(comparison, "DATE() 함수", replaced);
-	}
-
-	private Expression rewriteArithmetic(ComparisonOperator comparison, Expression left, long value) {
-		if (left instanceof Addition add && add.getLeftExpression() instanceof Column column
-				&& add.getRightExpression() instanceof LongValue n && INTEGER_TYPES.contains(typeOf(column))) {
-			return changed(comparison, "컬럼에 대한 산술 연산",
-					new EqualsTo(column, new LongValue(Math.subtractExact(value, n.getValue()))));
-		}
-		if (left instanceof Subtraction sub && sub.getLeftExpression() instanceof Column column
-				&& sub.getRightExpression() instanceof LongValue n && INTEGER_TYPES.contains(typeOf(column))) {
-			return changed(comparison, "컬럼에 대한 산술 연산",
-					new EqualsTo(column, new LongValue(Math.addExact(value, n.getValue()))));
-		}
-		return comparison;
-	}
-
-	private Expression changed(Expression before, String cause, Expression after) {
-		changes.add(cause + " 때문에 인덱스를 쓸 수 없는 `" + before + "`를 `" + after + "`로 바꿉니다.");
+	private Expression changed(List<Expression> before, String replaced) {
+		Expression after = parse(replaced);
+		String original = before.stream().map(Object::toString).collect(Collectors.joining(" AND "));
+		boolean counted = Condition.plain(before.getFirst()) instanceof BinaryExpression both && (both.getLeftExpression() instanceof ParenthesedSelect || both.getRightExpression() instanceof ParenthesedSelect);
+		changes.add((counted ? "있는지만 보면 되는데 행을 끝까지 세는 `" : cause(Condition.plain(before.getFirst())) + " 때문에 인덱스를 쓸 수 없는 `") + original + "`를 `" + after + "`로 바꿉니다.");
 		return after;
 	}
 
-	private Column dateColumn(Expression expression) {
-		// created_at::date, CAST(created_at AS DATE)
-		if (expression instanceof CastExpression cast && cast.getLeftExpression() instanceof Column column && isTemporal(column)
-				&& cast.getColDataType() != null && cast.getColDataType().getDataType().equalsIgnoreCase("date")) {
-			return column;
-		}
-		return expression instanceof Function function && isTemporal(argument(function, "DATE"))
-				? argument(function, "DATE") : null;
-	}
-
-	private static Column argument(Function function, String name) {
-		return name.equalsIgnoreCase(function.getName()) && function.getParameters() != null
-				&& function.getParameters().size() == 1 && function.getParameters().get(0) instanceof Column column
-						? column : null;
-	}
-
-	private boolean isTemporal(Column column) {
-		return column != null && Set.of("date", "datetime", "timestamp").contains(typeOf(column));
-	}
-
-	private String typeOf(Column column) {
-		return columnTypes.getOrDefault(QueryShapeAnalyzer.clean(column.getColumnName()), "");
-	}
-
-	private static LocalDate date(Expression expression) {
-		try {
-			return expression instanceof StringValue text ? LocalDate.parse(text.getValue()) : null;
-		}
-		catch (DateTimeParseException e) {
-			return null;
-		}
-	}
-
-	private static Expression dateRange(Column column, LocalDate from, LocalDate untilExclusive) {
-		return new AndExpression(new GreaterThanEquals(column, midnight(from)),
-				new MinorThan(column, midnight(untilExclusive)));
-	}
-
-	private static StringValue midnight(LocalDate day) {
-		return new StringValue(day + " 00:00:00");
+	private String cause(Expression before) {
+		Expression left = switch (before) {
+			case InExpression in -> in.getLeftExpression();
+			case Between between -> between.getLeftExpression();
+			case BinaryExpression both when !QueryShapeAnalyzer.containsColumn(both.getLeftExpression()) -> both.getRightExpression();
+			case BinaryExpression both -> both.getLeftExpression();
+			default -> before;
+		};
+		return switch (Condition.plain(left)) {
+			case Column column when STRING_TYPES.contains(columns.type(column)) && !before.toString().contains("'") -> "문자열 컬럼과 숫자의 비교(암묵적 형변환)";
+			case Column column -> "컬럼을 바꿔 읽는 비교";
+			case net.sf.jsqlparser.expression.Function function -> function.getName().toUpperCase(Locale.ROOT) + "() 함수";
+			case CastExpression cast when cast.getColDataType() != null && "date".equalsIgnoreCase(cast.getColDataType().getDataType()) -> "DATE() 함수";
+			case CastExpression cast -> "형변환";
+			case Addition sum -> "컬럼에 대한 산술 연산";
+			case Subtraction difference -> "컬럼에 대한 산술 연산";
+			case Multiplication product -> "컬럼에 대한 산술 연산";
+			case Division division -> "컬럼에 대한 산술 연산";
+			default -> "컬럼을 감싼 식";
+		};
 	}
 
 }

@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -35,7 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
 @AutoConfigureMockMvc
 class LlmFixTests {
 
-	private static final String FILTER_AFTER_GROUPING = "SELECT user_id, COUNT(*) AS n FROM orders GROUP BY user_id HAVING user_id = 5";
+	private static final String FILTER_AFTER_GROUPING = "SELECT user_id, COUNT(*) AS n FROM orders GROUP BY user_id HAVING MAX(user_id) = 5";
 
 	private static final HttpServer OLLAMA = startOllama();
 
@@ -62,6 +63,9 @@ class LlmFixTests {
 	@Autowired
 	AccountService accounts;
 
+	@Autowired
+	JdbcClient jdbc;
+
 	@BeforeEach
 	void reset() {
 		QUESTIONS.clear();
@@ -71,6 +75,7 @@ class LlmFixTests {
 
 	@AfterEach
 	void removeQueries() throws Exception {
+		jdbc.sql("DELETE FROM service_setting").update();
 		for (JsonNode query : call(MockMvcRequestBuilders.get("/api/queries"))) {
 			call(MockMvcRequestBuilders.delete("/api/queries/" + query.get("id").asLong()));
 		}
@@ -159,6 +164,23 @@ class LlmFixTests {
 		ANSWERS.clear();
 		answers("INDEX", "CREATE INDEX again ON orders (id)");
 		assertThat(ask(id).get("message").asString()).contains("이미 있는 인덱스");
+	}
+
+	@Test
+	void switchTurnsAskingOffAndOnWithoutRestart() throws Exception {
+		answers("REWRITE", "SELECT user_id, COUNT(*) AS n FROM orders WHERE user_id = 5 GROUP BY user_id");
+		long id = measured(FILTER_AFTER_GROUPING);
+		try {
+			assertThat(send(MockMvcRequestBuilders.put("/api/llm"), Map.of("enabled", false)).get("enabled").asBoolean()).isFalse();
+			assertThat(ask(id).get("status").asString()).isEqualTo("OFF");
+			assertThat(QUESTIONS).isEmpty();
+		}
+		finally {
+			JsonNode on = send(MockMvcRequestBuilders.put("/api/llm"), Map.of("enabled", true));
+			assertThat(on.get("enabled").asBoolean()).isTrue();
+			assertThat(on.get("problem").isNull()).isTrue();
+		}
+		assertThat(ask(id).get("status").asString()).isEqualTo("DONE");
 	}
 
 	private void answers(String type, String statement) {

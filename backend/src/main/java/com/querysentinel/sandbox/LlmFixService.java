@@ -1,13 +1,13 @@
 package com.querysentinel.sandbox;
 
 import com.querysentinel.advisor.LlmAttempt;
+import com.querysentinel.advisor.LlmSwitch;
 import com.querysentinel.advisor.LlmException;
 import com.querysentinel.advisor.Suggestion;
 import com.querysentinel.advisor.SuggestionService;
 import com.querysentinel.common.ApiException;
 import com.querysentinel.common.AppInstance;
 import com.querysentinel.common.DatabaseUnavailableException;
-import com.querysentinel.common.QsProperties;
 import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.MeasurementRepository;
 import com.querysentinel.query.QueryService;
@@ -64,27 +64,27 @@ public class LlmFixService {
 
 	private final JdbcClient jdbc;
 
-	private final boolean enabled;
+	private final LlmSwitch llm;
 
 	/** CPU로 추론하면 PC 전체가 느려지므로 한 번에 하나만 묻는다. */
 	private final ExecutorService worker = Executors.newSingleThreadExecutor(Thread.ofVirtual().factory());
 
 	LlmFixService(SuggestionService suggestions, VerificationService verifications,
 			MeasurementRepository measurements, QueryService queries,
-			AppInstance instance, JdbcClient jdbc, QsProperties properties) {
+			AppInstance instance, JdbcClient jdbc, LlmSwitch llm) {
 		this.suggestions = suggestions;
 		this.verifications = verifications;
 		this.measurements = measurements;
 		this.queries = queries;
 		this.instance = instance;
 		this.jdbc = jdbc;
-		this.enabled = properties.llm().enabled();
+		this.llm = llm;
 	}
 
 	/** 규칙이 아무것도 못 찾았거나 캐싱만 권할 때, 규칙의 수정안이 실측에서 모두 효과가 없었을 때 묻는다. 답은 기다리지 않는다. */
 	void askIfNeeded(long teamId, long queryId, List<Suggestion> fromRules) {
 		List<Suggestion> fixes = fromRules.stream().filter(each -> each.getType() != Suggestion.Type.CACHE).toList();
-		if (!enabled || !fixes.stream().allMatch(this::isProvenUseless)) {
+		if (!llm.isOn() || !fixes.stream().allMatch(this::isProvenUseless)) {
 			jdbc.sql("DELETE FROM llm_request WHERE query_id = ? AND NOT " + IN_PROGRESS).param(queryId).update();
 			return;
 		}
@@ -102,7 +102,7 @@ public class LlmFixService {
 	/** 규칙의 수정안을 검증했는데 효과가 없으면 LLM에 묻는다. */
 	@EventListener
 	void askWhenRulesFail(VerificationService.Finished finished) {
-		if (!enabled) {
+		if (!llm.isOn()) {
 			return;
 		}
 		List<Suggestion> current = suggestions.findShown(finished.teamId(), finished.queryId())
@@ -124,7 +124,7 @@ public class LlmFixService {
 
 	State state(long teamId, long queryId) {
 		queries.get(teamId, queryId);
-		if (!enabled) {
+		if (!llm.isOn()) {
 			return new State(Status.OFF, null);
 		}
 		return jdbc.sql("SELECT status, message FROM llm_request WHERE query_id = ?")
@@ -180,6 +180,10 @@ public class LlmFixService {
 	private String askUntilProven(long teamId, long queryId, Set<Long> failedRules) throws InterruptedException {
 		List<LlmAttempt> attempts = new ArrayList<>();
 		while (true) {
+			// 기다리던 요청도 여기서 끝난다. 이미 물은 답은 끝까지 받는다
+			if (!llm.isOn()) {
+				return "로컬 LLM을 꺼서 더 묻지 않았습니다.";
+			}
 			SuggestionService.LlmFix fix = suggestions.askLlm(teamId, queryId, attempts, failedRules);
 			if (fix.finished()) {
 				return fix.message();

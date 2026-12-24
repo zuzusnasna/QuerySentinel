@@ -279,7 +279,7 @@ class LlmAdvisorTests {
 				return JSON.writeValueAsString(Map.of("type", reply[0].startsWith("CREATE") ? "INDEX" : "REWRITE", "statement", reply[0]));
 			}
 		};
-		LlmAdvisor advisor = new LlmAdvisor(fake, JSON, properties);
+		LlmAdvisor advisor = new LlmAdvisor(fake, JSON);
 		String sql = "SELECT `id` FROM orders WHERE code LIKE 'AB%'";
 		assertThat(advisor.ask(sql, schema, measured(1000, 5), List.of()).draft().ddl()).endsWith("ON `orders` (`code` text_pattern_ops)");
 		assertThat(asked.getFirst()).contains("PostgreSQL", "SELECT \"id\" FROM orders", "paid BOOLEAN").doesNotContain("SELECT `id`");
@@ -310,7 +310,7 @@ class LlmAdvisorTests {
 				return "{}";
 			}
 		};
-		new LlmAdvisor(fake, JSON, properties).ask("SELECT id, extra_7 FROM orders WHERE user_id = 1",
+		new LlmAdvisor(fake, JSON).ask("SELECT id, extra_7 FROM orders WHERE user_id = 1",
 				Map.of("orders", new TableInfo("orders", 1000, columns, List.of())), measured(1000, 5), List.of());
 		assertThat(asked.getFirst()).contains("user_id BIGINT", "extra_7 VARCHAR", "299 columns").doesNotContain("extra_8");
 	}
@@ -366,7 +366,7 @@ class LlmAdvisorTests {
 				return JSON.writeValueAsString(Map.of("type", type, "statement", statement));
 			}
 		};
-		return new LlmAdvisor(fake, JSON, properties).ask("SELECT id FROM orders WHERE user_id = 1", SCHEMA, current, attempts);
+		return new LlmAdvisor(fake, JSON).ask("SELECT id FROM orders WHERE user_id = 1", SCHEMA, current, attempts);
 	}
 
 	private static Measurement measured(long examined, long returned) {

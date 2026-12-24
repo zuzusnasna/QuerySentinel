@@ -9,6 +9,7 @@ import { isInProgress } from '../api/verification.js'
 import CodeBlock from '../components/CodeBlock.jsx'
 import CopyButton from '../components/CopyButton.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
+import LlmSwitch from '../components/LlmSwitch.jsx'
 import MuteControl from '../components/MuteControl.jsx'
 import PlanComparison from '../components/PlanComparison.jsx'
 import PlanTable from '../components/PlanTable.jsx'
@@ -162,6 +163,7 @@ function Suggestions({ id, suggestions }) {
           {generate.isPending ? '분석 중' : suggestions.data?.length ? '다시 분석' : '수정안 만들기'}
         </button>}
       </div>
+      <LlmSwitch />
       <ErrorMessage error={generate.error ?? suggestions.error ?? llm.error} />
       <div role="status">
         {asking && <p className="muted">규칙으로 고치지 못해 로컬 LLM에 묻고 있습니다. 받은 답은 샌드박스에서 측정하고, 효과가 없으면 최대 3번까지 묻습니다. 몇 분 걸릴 수 있습니다.</p>}

@@ -70,7 +70,8 @@ final class LlmPostgresHints {
 		}
 	}
 
-	private static String same(Expression where, Map<String, TableInfo> schema) {
+	/** 뜻이 같은 조건. 바꿀 것이 없으면 null */
+	static String same(Expression where, Map<String, TableInfo> schema) {
 		if (where instanceof Between between && !between.isNot()) {
 			Period from = period(between.getLeftExpression(), between.getBetweenExpressionStart(), schema);
 			Period to = period(between.getLeftExpression(), between.getBetweenExpressionEnd(), schema);

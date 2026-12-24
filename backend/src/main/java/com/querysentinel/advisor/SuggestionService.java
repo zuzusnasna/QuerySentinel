@@ -47,13 +47,15 @@ public class SuggestionService {
 
 	private final LlmAdvisor llm;
 
+	private final LlmSwitch llmSwitch;
+
 	private final TransactionTemplate transactions;
 
 	private final int timeoutSeconds;
 
 	SuggestionService(QueryService queries, MeasurementRepository measurements, SuggestionRepository suggestions,
 			SchemaReader schemaReader, RuleAdvisor advisor, SuggestionGuard guard, TeamDatabases databases,
-			LlmAdvisor llm, TransactionTemplate transactions, QsProperties properties) {
+			LlmAdvisor llm, LlmSwitch llmSwitch, TransactionTemplate transactions, QsProperties properties) {
 		this.queries = queries;
 		this.measurements = measurements;
 		this.suggestions = suggestions;
@@ -62,6 +64,7 @@ public class SuggestionService {
 		this.guard = guard;
 		this.databases = databases;
 		this.llm = llm;
+		this.llmSwitch = llmSwitch;
 		this.transactions = transactions;
 		this.timeoutSeconds = properties.measure().timeoutSeconds();
 	}
@@ -96,7 +99,7 @@ public class SuggestionService {
 			.map(draft -> databases.engine(teamId) == Engine.POSTGRES ? forPostgres(draft, sql, analysis.schema()) : draft)
 			.toList();
 		// LLM에 다시 물을 때는 새 답이 올 때까지 이전 답을 남긴다
-		boolean asksLlm = llm.isEnabled() && drafts.stream().allMatch(draft -> draft.type() == Suggestion.Type.CACHE);
+		boolean asksLlm = llmSwitch.isOn() && drafts.stream().allMatch(draft -> draft.type() == Suggestion.Type.CACHE);
 		List<Suggestion> previous = suggestions.findByQueryIdAndSupersededFalseOrderById(queryId);
 		previous.stream()
 			.filter(suggestion -> drafts.stream().noneMatch(suggestion::isSameFix))
