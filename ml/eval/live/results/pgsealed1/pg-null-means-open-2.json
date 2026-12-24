@@ -1,0 +1,87 @@
+{
+ "id": "pg-null-means-open-2",
+ "kind": "pg-null-means-open",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 8.799,
+  "min_ms": 8.107,
+  "max_ms": 10.719,
+  "examined": 199998,
+  "reads": 199998,
+  "rows": 250,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "trips",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 104,
+    "filtered": 0.13,
+    "extra": "Using where; Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Finalize GroupAggregate  (cost=6211.73..6237.97 rows=221 width=16) (actual time=6.534..8.688 rows=250 loops=1)\n  Group Key: driver_id\n  Buffers: shared hit=4281\n  ->  Gather Merge  (cost=6211.73..6234.83 rows=186 width=16) (actual time=6.526..8.651 rows=252 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=4281\n        ->  Partial GroupAggregate  (cost=5211.71..5213.33 rows=93 width=16) (actual time=4.428..4.446 rows=84 loops=3)\n              Group Key: driver_id\n              Buffers: shared hit=4281\n              ->  Sort  (cost=5211.71..5211.94 rows=93 width=8) (actual time=4.422..4.426 rows=84 loops=3)\n                    Sort Key: driver_id\n                    Sort Method: quicksort  Memory: 25kB\n                    Buffers: shared hit=4281\n                    Worker 0:  Sort Method: quicksort  Memory: 25kB\n                    Worker 1:  Sort Method: quicksort  Memory: 25kB\n                    ->  Parallel Seq Scan on trips  (cost=0.00..5208.67 rows=93 width=8) (actual time=0.053..4.365 rows=84 loops=3)\n                          Filter: ((ended_at IS NULL) AND ((status)::text = 'late'::text))\n                          Rows Removed by Filter: 66582\n                          Buffers: shared hit=4167\nPlanning Time: 0.097 ms\nExecution Time: 8.727 ms",
+  "result": [
+   250,
+   "3056ba93787f3a23",
+   "d5ba2ccf4a494821"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at TIMESTAMP,\n  ended_at TIMESTAMP,\n  distance_km NUMERIC,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=200000\n\n## Slow query\nSELECT driver_id, count(*) AS n FROM trips WHERE ended_at IS NULL AND status = 'late' GROUP BY driver_id\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | ALL | NULL | NULL | 104 | 0.13 | Using where; Using filesort\n\n## Diagnosis hints\n- Columns of trips (trips) in this query: compared with = or IN: ended_at, status; GROUP BY: driver_id. No existing index has them all. An index on trips should start with the = / IN / join columns and then have the range column or the GROUP BY columns. Put ended_at, status first and driver_id after it.\n- trips: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_trips_ended_status_driver ON trips (ended_at, status, driver_id)\", \"rationale\": \"ended_at, status로 거른 뒤 driver_id로 그룹화하므로 (ended_at, status, driver_id) 복합 인덱스가 있으면 정렬 없이 그룹화 가능합니다.\", \"expected_improvement\": \"104건에서 driver_id별로 그룹화하는 데 걸리는 시간이 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=104, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_trips_ended_at_status_driver_id\" ON \"trips\" (\"ended_at\", \"status\", \"driver_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.1,
+   "tokens": 4302,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.132,
+    "min_ms": 0.128,
+    "max_ms": 0.394,
+    "examined": 253,
+    "reads": 253,
+    "rows": 250,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "trips",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_trips_ended_at_status_driver_id",
+      "rows": 284,
+      "filtered": 100.0,
+      "extra": "Using index; Using temporary",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "HashAggregate  (cost=15.52..18.31 rows=279 width=16) (actual time=0.061..0.078 rows=250 loops=1)\n  Group Key: driver_id\n  Batches: 1  Memory Usage: 45kB\n  Buffers: shared hit=6\n  ->  Index Only Scan using idx_trips_ended_at_status_driver_id on trips  (cost=0.42..14.10 rows=284 width=8) (actual time=0.015..0.033 rows=253 loops=1)\n        Index Cond: ((ended_at IS NULL) AND (status = 'late'::text))\n        Heap Fetches: 0\n        Buffers: shared hit=6\nPlanning Time: 0.049 ms\nExecution Time: 0.096 ms",
+    "result": [
+     250,
+     "3056ba93787f3a23",
+     "9cf9a38d2e65d1a6"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

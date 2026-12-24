@@ -1,0 +1,111 @@
+{
+ "id": "pg-exists-child-1",
+ "kind": "pg-exists-child",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 63.876,
+  "min_ms": 61.969,
+  "max_ms": 89.006,
+  "examined": 300025,
+  "reads": 300025,
+  "rows": 16,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 300000,
+    "filtered": 100.0,
+    "extra": "Using temporary",
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "range",
+    "possibleKeys": null,
+    "key": "idx_visits_patient",
+    "rows": 26,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": false
+   }
+  ],
+  "tree": "Hash Join  (cost=6354.49..9001.94 rows=15 width=16) (actual time=64.730..90.969 rows=16 loops=1)\n  Hash Cond: (p.visit_id = v.id)\n  Buffers: shared hit=2528\n  ->  HashAggregate  (cost=6250.00..7653.09 rows=140309 width=8) (actual time=62.775..84.131 rows=174728 loops=1)\n        Group Key: p.visit_id\n        Batches: 1  Memory Usage: 13329kB\n        Buffers: shared hit=2500\n        ->  Seq Scan on prescriptions p  (cost=0.00..5500.00 rows=300000 width=8) (actual time=0.006..11.587 rows=300000 loops=1)\n              Buffers: shared hit=2500\n  ->  Hash  (cost=104.16..104.16 rows=26 width=16) (actual time=0.079..0.081 rows=25 loops=1)\n        Buckets: 1024  Batches: 1  Memory Usage: 10kB\n        Buffers: shared hit=28\n        ->  Bitmap Heap Scan on visits v  (cost=4.69..104.16 rows=26 width=16) (actual time=0.030..0.076 rows=25 loops=1)\n              Recheck Cond: ((patient_id >= 5000) AND (patient_id <= 5005))\n              Heap Blocks: exact=25\n              Buffers: shared hit=28\n              ->  Bitmap Index Scan on idx_visits_patient  (cost=0.00..4.68 rows=26 width=0) (actual time=0.017..0.017 rows=25 loops=1)\n                    Index Cond: ((patient_id >= 5000) AND (patient_id <= 5005))\n                    Buffers: shared hit=3\nPlanning:\n  Buffers: shared hit=8\nPlanning Time: 0.171 ms\nExecution Time: 93.444 ms",
+  "result": [
+   16,
+   "a1593e827235dc6d",
+   "f88491fe35957fa7"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at TIMESTAMP,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at TIMESTAMP,\n  fee NUMERIC,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"prescriptions.drug_code\"],[\"prescriptions.id\"],[\"visits.doctor_id\"],[\"visits.patient_id\"],[\"visits.visited_at\",\"visits.doctor_id\"],[\"visits.id\"]]\n\n## Row counts\nprescriptions=300000, visits=250000\n\n## Slow query\nSELECT v.id, v.visited_at FROM visits v WHERE v.patient_id BETWEEN 5000 AND 5005 AND EXISTS (SELECT 1 FROM prescriptions p WHERE p.visit_id = v.id)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 300000 | 100.0 | Using temporary\nSIMPLE | v | range | NULL | idx_visits_patient | 26 | 100.0 | NULL\n\n## Diagnosis hints\n- p (prescriptions) is only joined on visit_id in this query, and no index starts with it. Add an index on prescriptions (visit_id); do not put columns of the other tables in it.\n- p: full table scan and no candidate index.\n- Temporary table: grouping is cheap once few rows are left. WHERE has only a range condition, so the index must start with that range column; an index starting with the grouping column still reads the whole table.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_prescriptions_visit ON prescriptions (visit_id)\", \"rationale\": \"prescriptions 테이블에서 visit_id로 조인하는 경우 visit_id로 인덱스를 추가하면 효율적입니다.\", \"expected_improvement\": \"p 테이블의 전체 스캔이 사라지고 visit_id 인덱스를 사용해 적은 행 수로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=300000\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_prescriptions_visit_id\" ON \"prescriptions\" (\"visit_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 30.0,
+   "tokens": 4417,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.239,
+    "min_ms": 0.217,
+    "max_ms": 0.266,
+    "examined": 50,
+    "reads": 50,
+    "rows": 16,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_visits_patient",
+      "rows": 26,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_prescriptions_visit_id",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Nested Loop Semi Join  (cost=5.11..176.23 rows=15 width=16) (actual time=0.028..0.113 rows=16 loops=1)\n  Buffers: shared hit=104\n  ->  Bitmap Heap Scan on visits v  (cost=4.69..104.16 rows=26 width=16) (actual time=0.015..0.046 rows=25 loops=1)\n        Recheck Cond: ((patient_id >= 5000) AND (patient_id <= 5005))\n        Heap Blocks: exact=25\n        Buffers: shared hit=28\n        ->  Bitmap Index Scan on idx_visits_patient  (cost=0.00..4.68 rows=26 width=0) (actual time=0.009..0.009 rows=25 loops=1)\n              Index Cond: ((patient_id >= 5000) AND (patient_id <= 5005))\n              Buffers: shared hit=3\n  ->  Index Only Scan using idx_prescriptions_visit_id on prescriptions p  (cost=0.42..4.46 rows=2 width=8) (actual time=0.002..0.002 rows=1 loops=25)\n        Index Cond: (visit_id = v.id)\n        Heap Fetches: 0\n        Buffers: shared hit=76\nPlanning:\n  Buffers: shared hit=16\nPlanning Time: 0.176 ms\nExecution Time: 0.129 ms",
+    "result": [
+     16,
+     "a1593e827235dc6d",
+     "f03fb78b6b9940bc"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

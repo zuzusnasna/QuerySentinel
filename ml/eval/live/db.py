@@ -60,6 +60,14 @@ class Session:
         self.p.wait(timeout=30)
 
 
+def connect(domain):
+    """pg_로 시작하는 도메인은 PostgreSQL이다."""
+    if domain.startswith("pg_"):
+        from pg import PgSession
+        return PgSession("live_" + domain)
+    return Session("live_" + domain)
+
+
 def fingerprint(rows):
     """(행 수, 순서 무관 해시, 순서 포함 해시)"""
     each = [hashlib.sha256("\x1f".join(r).encode()).hexdigest() for r in rows]
@@ -73,6 +81,8 @@ def handler_reads(s):
 
 def measure(s, sql, samples=5):
     """시간은 performance_schema의 값(ms) 중 최솟값과 중앙값, 읽은 행은 Handler_read 합계(임시 테이블 포함)"""
+    if not isinstance(s, Session):
+        return s.measure(sql, samples)
     rows = s.run(sql)
     # FLUSH STATUS는 동시에 재는 다른 연결의 값까지 지우므로 차이로 센다. 상태를 읽는 것 자체가 늘리는 양은 뺀다
     first = handler_reads(s)
@@ -91,6 +101,8 @@ def measure(s, sql, samples=5):
 
 
 def explain(s, sql):
+    if not isinstance(s, Session):
+        return s.measure(sql, 1)["plan"]
     null = lambda v: None if v == "NULL" else v  # noqa: E731
     return [{"selectType": r["select_type"], "table": null(r["table"]), "accessType": null(r["type"]), "possibleKeys": null(r["possible_keys"]),
              "key": null(r["key"]), "rows": None if r["rows"] == "NULL" else int(r["rows"]),
@@ -104,6 +116,8 @@ def tables_of(sql, names):
 
 def read_tables(s, schema, names):
     """백엔드 SchemaReader가 읽는 것과 같은 정보"""
+    if not isinstance(s, Session):
+        return s.tables("SELECT 1 FROM " + ", ".join(names))
     out = []
     for t in names:
         rows = s.run(f"SELECT TABLE_ROWS FROM information_schema.TABLES WHERE TABLE_SCHEMA='{schema}' AND TABLE_NAME='{t}'")[0][0]

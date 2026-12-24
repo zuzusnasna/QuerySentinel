@@ -1,0 +1,87 @@
+{
+ "id": "pg-not-distinct-from-2",
+ "kind": "pg-not-distinct-from",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 9.229,
+  "min_ms": 8.99,
+  "max_ms": 9.254000000000001,
+  "examined": 249999,
+  "reads": 249999,
+  "rows": 4,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "visits",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 2,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..8854.58 rows=5 width=22) (actual time=2.221..8.718 rows=4 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=6552\n  ->  Parallel Seq Scan on visits  (cost=0.00..7854.08 rows=2 width=22) (actual time=2.377..5.189 rows=1 loops=3)\n        Filter: (NOT (patient_id IS DISTINCT FROM 5150))\n        Rows Removed by Filter: 83332\n        Buffers: shared hit=6552\nPlanning Time: 0.063 ms\nExecution Time: 8.737 ms",
+  "result": [
+   4,
+   "f54915fd489dcda9",
+   "4d86fdd610163ccf"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at TIMESTAMP,\n  fee NUMERIC,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=250000\n\n## Slow query\nSELECT id, visited_at, fee FROM visits WHERE patient_id IS NOT DISTINCT FROM 5150\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | visits | ALL | NULL | NULL | 2 | 0.0 | Using where\n\n## Diagnosis hints\n- visits: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, visited_at, fee FROM visits WHERE patient_id = 5150\", \"rationale\": \"IS NOT DISTINCT FROM은 NULL을 포함하는 비교이므로, NULL이 아닌 경우와 NULL인 경우를 나눠서 쿼리를 재구성합니다.\", \"expected_improvement\": \"NULL을 제외한 1건과 NULL을 포함한 1건으로 분리되어 인덱스를 사용할 수 있습니다.\", \"evidence\": \"type=ALL, rows=2, filtered=0.0\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, visited_at, fee FROM visits WHERE patient_id = 5150",
+    "rejected": null
+   },
+   "seconds": 25.4,
+   "tokens": 4190,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.063,
+    "min_ms": 0.053000000000000005,
+    "max_ms": 0.08399999999999999,
+    "examined": 4,
+    "reads": 4,
+    "rows": 4,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "visits",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_visits_patient",
+      "rows": 5,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on visits  (cost=4.46..24.11 rows=5 width=22) (actual time=0.017..0.021 rows=4 loops=1)\n  Recheck Cond: (patient_id = 5150)\n  Heap Blocks: exact=4\n  Buffers: shared hit=7\n  ->  Bitmap Index Scan on idx_visits_patient  (cost=0.00..4.46 rows=5 width=0) (actual time=0.011..0.011 rows=4 loops=1)\n        Index Cond: (patient_id = 5150)\n        Buffers: shared hit=3\nPlanning Time: 0.041 ms\nExecution Time: 0.033 ms",
+    "result": [
+     4,
+     "f54915fd489dcda9",
+     "4d86fdd610163ccf"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

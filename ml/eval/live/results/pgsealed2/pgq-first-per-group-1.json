@@ -1,0 +1,148 @@
+{
+ "id": "pgq-first-per-group-1",
+ "kind": "pgq-first-per-group",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 10.721,
+  "min_ms": 9.001000000000001,
+  "max_ms": 12.965000000000002,
+  "examined": 300000,
+  "reads": 300000,
+  "rows": 1,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "prescriptions",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 4,
+    "filtered": 0.0,
+    "extra": "Using where; Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Subquery Scan on x  (cost=5927.15..5927.36 rows=1 width=16) (actual time=7.426..9.176 rows=1 loops=1)\n  Filter: (x.rn = 1)\n  Buffers: shared hit=2500\n  ->  WindowAgg  (cost=5927.15..5927.28 rows=6 width=40) (actual time=7.425..9.172 rows=1 loops=1)\n        Run Condition: (row_number() OVER (?) <= 1)\n        Buffers: shared hit=2500\n        ->  Sort  (cost=5927.15..5927.16 rows=6 width=32) (actual time=7.416..9.162 rows=3 loops=1)\n              Sort Key: prescriptions.visit_id, prescriptions.issued_at DESC, prescriptions.id DESC\n              Sort Method: quicksort  Memory: 25kB\n              Buffers: shared hit=2500\n              ->  Gather  (cost=1000.00..5927.07 rows=6 width=32) (actual time=4.899..9.148 rows=3 loops=1)\n                    Workers Planned: 1\n                    Workers Launched: 1\n                    Buffers: shared hit=2500\n                    ->  Parallel Seq Scan on prescriptions  (cost=0.00..4926.47 rows=4 width=32) (actual time=2.646..5.927 rows=2 loops=2)\n                          Filter: (visit_id = ANY ('{90200,15000,210777}'::bigint[]))\n                          Rows Removed by Filter: 149998\n                          Buffers: shared hit=2500\nPlanning Time: 0.105 ms\nExecution Time: 9.203 ms",
+  "result": [
+   1,
+   "c321d9a611118c43",
+   "c321d9a611118c43"
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at TIMESTAMP,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"drug_code\"],[\"id\"]]\n\n## Row counts\nprescriptions=300000\n\n## Slow query\nSELECT visit_id, drug_code, days FROM (SELECT visit_id, drug_code, days, row_number() OVER (PARTITION BY visit_id ORDER BY issued_at DESC, id DESC) AS rn FROM prescriptions WHERE visit_id IN (90200, 15000, 210777)) x WHERE rn = 1\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | prescriptions | ALL | NULL | NULL | 4 | 0.0 | Using where; Using filesort\n\n## Diagnosis hints\n- ROW_NUMBER() sorts and numbers every row although only the first row of each group is kept. If the window is ordered by the unique id, REWRITE: join the table with (SELECT group_column, MAX(id) AS id ... GROUP BY group_column) on id, or MIN(id) for ascending order.\n- prescriptions: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT p.visit_id, p.drug_code, p.days FROM prescriptions p JOIN (SELECT visit_id, MAX(id) AS id FROM prescriptions WHERE visit_id IN (90200, 15000, 210777) GROUP BY visit_id) g ON p.visit_id = g.visit_id AND p.id = g.id\", \"rationale\": \"ROW_NUMBER()는 모든 행을 정렬하고 번호를 매기는 반면, 각 그룹의 첫 번째 행만 필요합니다. visit_id와 id를 기준으로 최대 id를 찾은 후 조인하여 정렬을 피합니다.\", \"expected_improvement\": \"정렬이 사라지고 3개의 visit_id에 대한 최신 행만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=4, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT p.visit_id, p.drug_code, p.days FROM prescriptions p JOIN (SELECT visit_id, MAX(id) AS id FROM prescriptions WHERE visit_id IN (90200, 15000, 210777) GROUP BY visit_id) g ON p.visit_id = g.visit_id AND p.id = g.id",
+    "rejected": null
+   },
+   "seconds": 39.2,
+   "tokens": 4284,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 9.644,
+    "min_ms": 9.068999999999999,
+    "max_ms": 10.111,
+    "examined": 300001,
+    "reads": 300001,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "prescriptions",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 4,
+      "filtered": 0.0,
+      "extra": "Using where; Using filesort",
+      "derived": false,
+      "fullTableScan": true
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "const",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Nested Loop  (cost=5926.94..5977.84 rows=1 width=16) (actual time=8.060..9.806 rows=1 loops=1)\n  Buffers: shared hit=2561\n  ->  Finalize GroupAggregate  (cost=5926.52..5927.12 rows=6 width=16) (actual time=8.039..9.784 rows=1 loops=1)\n        Group Key: prescriptions.visit_id\n        Buffers: shared hit=2557\n        ->  Gather Merge  (cost=5926.52..5927.04 rows=4 width=16) (actual time=8.034..9.779 rows=2 loops=1)\n              Workers Planned: 1\n              Workers Launched: 1\n              Buffers: shared hit=2557\n              ->  Partial GroupAggregate  (cost=4926.51..4926.58 rows=4 width=16) (actual time=6.725..6.726 rows=1 loops=2)\n                    Group Key: prescriptions.visit_id\n                    Buffers: shared hit=2557\n                    ->  Sort  (cost=4926.51..4926.52 rows=4 width=16) (actual time=6.720..6.721 rows=2 loops=2)\n                          Sort Key: prescriptions.visit_id\n                          Sort Method: quicksort  Memory: 25kB\n                          Buffers: shared hit=2557\n                          Worker 0:  Sort Method: quicksort  Memory: 25kB\n                          ->  Parallel Seq Scan on prescriptions  (cost=0.00..4926.47 rows=4 width=16) (actual time=3.006..6.686 rows=2 loops=2)\n                                Filter: (visit_id = ANY ('{90200,15000,210777}'::bigint[]))\n                                Rows Removed by Filter: 149998\n                                Buffers: shared hit=2500\n  ->  Index Scan using prescriptions_pkey on prescriptions p  (cost=0.42..8.44 rows=1 width=24) (actual time=0.017..0.017 rows=1 loops=1)\n        Index Cond: (id = (max(prescriptions.id)))\n        Filter: (prescriptions.visit_id = visit_id)\n        Buffers: shared hit=4\nPlanning Time: 0.126 ms\nExecution Time: 9.833 ms",
+    "result": [
+     1,
+     "c321d9a611118c43",
+     "c321d9a611118c43"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 1 -> 1. Rows read: 300000 -> 300001. Time: 10.7 ms -> 9.6 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | prescriptions | ALL | NULL | NULL | 4 | 0.0 | Using where; Using filesort\nSIMPLE | p | const | NULL | PRIMARY | 1 | 100.0 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_prescriptions_visit_id ON prescriptions (visit_id, issued_at, id DESC)\", \"rationale\": \"visit_id로 거른 뒤 issued_at과 id로 정렬하므로 (visit_id, issued_at, id DESC) 복합 인덱스가 있으면 정렬 없이 상위 1건만 읽습니다.\", \"expected_improvement\": \"5.2만 건 정렬이 사라지고 1건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=4, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_prescriptions_visit_id_issued_at_id\" ON \"prescriptions\" (\"visit_id\", \"issued_at\", \"id\" DESC)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.8,
+   "tokens": 4688,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.10900000000000001,
+    "min_ms": 0.101,
+    "max_ms": 0.131,
+    "examined": 3,
+    "reads": 3,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "prescriptions",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_prescriptions_visit_id_issued_at_id",
+      "rows": 6,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Subquery Scan on x  (cost=36.59..36.80 rows=1 width=16) (actual time=0.026..0.028 rows=1 loops=1)\n  Filter: (x.rn = 1)\n  Buffers: shared hit=12\n  ->  WindowAgg  (cost=36.59..36.73 rows=6 width=40) (actual time=0.026..0.028 rows=1 loops=1)\n        Run Condition: (row_number() OVER (?) <= 1)\n        Buffers: shared hit=12\n        ->  Sort  (cost=36.59..36.61 rows=6 width=32) (actual time=0.024..0.024 rows=3 loops=1)\n              Sort Key: prescriptions.visit_id, prescriptions.issued_at DESC, prescriptions.id DESC\n              Sort Method: quicksort  Memory: 25kB\n              Buffers: shared hit=12\n              ->  Bitmap Heap Scan on prescriptions  (cost=13.31..36.51 rows=6 width=32) (actual time=0.018..0.020 rows=3 loops=1)\n                    Recheck Cond: (visit_id = ANY ('{90200,15000,210777}'::bigint[]))\n                    Heap Blocks: exact=3\n                    Buffers: shared hit=12\n                    ->  Bitmap Index Scan on idx_prescriptions_visit_id_issued_at_id  (cost=0.00..13.31 rows=6 width=0) (actual time=0.014..0.014 rows=3 loops=1)\n                          Index Cond: (visit_id = ANY ('{90200,15000,210777}'::bigint[]))\n                          Buffers: shared hit=9\nPlanning Time: 0.061 ms\nExecution Time: 0.040 ms",
+    "result": [
+     1,
+     "c321d9a611118c43",
+     "c321d9a611118c43"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

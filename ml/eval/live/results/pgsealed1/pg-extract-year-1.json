@@ -1,0 +1,87 @@
+{
+ "id": "pg-extract-year-1",
+ "kind": "pg-extract-year",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 5.337000000000001,
+  "min_ms": 4.968,
+  "max_ms": 8.922,
+  "examined": 60000,
+  "reads": 60000,
+  "rows": 717,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "patients",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 300,
+    "filtered": 1.2,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on patients  (cost=0.00..1519.00 rows=300 width=26) (actual time=0.034..5.333 rows=717 loops=1)\n  Filter: (EXTRACT(year FROM birth_on) = '1961'::numeric)\n  Rows Removed by Filter: 59283\n  Buffers: shared hit=619\nPlanning Time: 0.071 ms\nExecution Time: 5.371 ms",
+  "result": [
+   717,
+   "0a2c4d91fbdcd01b",
+   "6905ee5bb8098935"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\n\n## Existing indexes (column lists)\n[[\"birth_on\"],[\"id\"],[\"chart_no\"]]\n\n## Row counts\npatients=60000\n\n## Slow query\nSELECT id, name, region FROM patients WHERE extract(year FROM birth_on) = 1961\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | patients | ALL | NULL | NULL | 300 | 1.2 | Using where\n\n## Diagnosis hints\n- The condition EXTRACT(year FROM birth_on) = 1961 is exactly the same as birth_on >= '1961-01-01' AND birth_on < '1962-01-01'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression EXTRACT(year FROM birth_on) hides column patients.birth_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- patients: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name, region FROM patients WHERE birth_on >= '1961-01-01' AND birth_on < '1962-01-01'\", \"rationale\": \"EXTRACT 함수로 인덱스를 사용하지 못하므로, 범위 조건으로 바꾸어 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"idx_patients_birth 인덱스를 사용해 300건에서 해당 연도의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=300, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, name, region FROM patients WHERE birth_on >= '1961-01-01' AND birth_on < '1962-01-01'",
+    "rejected": null
+   },
+   "seconds": 31.6,
+   "tokens": 4293,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.539,
+    "min_ms": 0.362,
+    "max_ms": 0.645,
+    "examined": 717,
+    "reads": 717,
+    "rows": 717,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "patients",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_patients_birth",
+      "rows": 706,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on patients  (cost=15.53..675.07 rows=706 width=26) (actual time=0.074..0.337 rows=717 loops=1)\n  Recheck Cond: ((birth_on >= '1961-01-01'::date) AND (birth_on < '1962-01-01'::date))\n  Heap Blocks: exact=426\n  Buffers: shared hit=429\n  ->  Bitmap Index Scan on idx_patients_birth  (cost=0.00..15.35 rows=706 width=0) (actual time=0.040..0.040 rows=717 loops=1)\n        Index Cond: ((birth_on >= '1961-01-01'::date) AND (birth_on < '1962-01-01'::date))\n        Buffers: shared hit=3\nPlanning Time: 0.039 ms\nExecution Time: 0.366 ms",
+    "result": [
+     717,
+     "0a2c4d91fbdcd01b",
+     "6905ee5bb8098935"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

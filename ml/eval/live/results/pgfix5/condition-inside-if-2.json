@@ -1,0 +1,81 @@
+{
+ "id": "condition-inside-if-2",
+ "kind": "condition-inside-if",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 34.93,
+  "min_ms": 34.03,
+  "max_ms": 41.36,
+  "reads": 250003,
+  "examined": 250000,
+  "rows": 8,
+  "result": [
+   8,
+   "d1eee80a5b6c0eea",
+   "1068fc1cc0eaa2f1"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 246991,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at DATETIME,\n  fee DECIMAL,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=246991\n\n## Slow query\nSELECT v.id, v.fee, v.outcome FROM visits v WHERE CASE WHEN v.patient_id = 9090 THEN 'mine' ELSE 'other' END = 'mine'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | ALL | NULL | NULL | 246991 | 100.0 | Using where\n\n## Diagnosis hints\n- The condition CASE WHEN v.patient_id = 9090 THEN 'mine' ELSE 'other' END = 'mine' is exactly the same as v.patient_id = 9090. REWRITE it to that, copied as it is, and keep everything else; do not work out the condition yourself.\n- The expression CASE WHEN v.patient_id = 9090 THEN 'mine' ELSE 'other' END hides column v.patient_id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- v: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT v.id, v.fee, v.outcome FROM visits v WHERE v.patient_id = 9090\", \"rationale\": \"CASE WHEN 조건은 이미 v.patient_id = 9090과 동일하므로 그대로 사용합니다. 인덱스를 추가하거나 재작성할 필요가 없습니다.\", \"expected_improvement\": \"v.patient_id 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL, rows=246991\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT v.id, v.fee, v.outcome FROM visits v WHERE v.patient_id = 9090",
+    "rejected": null
+   },
+   "seconds": 31.1,
+   "tokens": 4336,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.18,
+    "min_ms": 0.15,
+    "max_ms": 0.19,
+    "reads": 9,
+    "examined": 8,
+    "rows": 8,
+    "result": [
+     8,
+     "d1eee80a5b6c0eea",
+     "1068fc1cc0eaa2f1"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "ref",
+      "possibleKeys": "idx_visits_patient",
+      "key": "idx_visits_patient",
+      "rows": 8,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

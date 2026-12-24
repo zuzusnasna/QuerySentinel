@@ -1,0 +1,46 @@
+{
+ "id": "pg-export-all-1",
+ "kind": "pg-export-all",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 16.687,
+  "min_ms": 16.226000000000003,
+  "max_ms": 17.044999999999998,
+  "examined": 200000,
+  "reads": 200000,
+  "rows": 199614,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 199620,
+    "filtered": 99.81,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on orders  (cost=0.00..6393.00 rows=199553 width=102) (actual time=0.009..18.923 rows=199614 loops=1)\n  Filter: ((status)::text <> 'hold'::text)\n  Rows Removed by Filter: 386\n  Buffers: shared hit=3893\nPlanning Time: 0.057 ms\nExecution Time: 24.117 ms",
+  "result": [
+   199614,
+   "1b6984d0906d8092",
+   "2ccd4184c74ee585"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "answer": {
+    "message": "읽은 200,000행 중 199,614행이 그대로 결과에 나갑니다. 인덱스나 재작성으로는 줄일 수 없으니, 필요한 행만 가져오도록 조건이나 LIMIT을 검토하세요."
+   },
+   "raw": "",
+   "seconds": 0,
+   "outcome": "NOT_ASKED"
+  }
+ ]
+}

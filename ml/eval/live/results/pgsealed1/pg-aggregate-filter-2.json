@@ -1,0 +1,87 @@
+{
+ "id": "pg-aggregate-filter-2",
+ "kind": "pg-aggregate-filter",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 6.214,
+  "min_ms": 6.043,
+  "max_ms": 7.494999999999999,
+  "examined": 120000,
+  "reads": 120000,
+  "rows": 1,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "r",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 3,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Aggregate  (cost=4755.02..4755.03 rows=1 width=16) (actual time=6.237..6.239 rows=1 loops=1)\n  Buffers: shared hit=3255\n  ->  Seq Scan on reviews r  (cost=0.00..4755.00 rows=3 width=2) (actual time=5.131..6.228 rows=1 loops=1)\n        Filter: (customer_id = 20417)\n        Rows Removed by Filter: 119999\n        Buffers: shared hit=3255\nPlanning Time: 0.072 ms\nExecution Time: 6.266 ms",
+  "result": [
+   1,
+   "c2a68d89b3a00e06",
+   "c2a68d89b3a00e06"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating SMALLINT,\n  body VARCHAR,\n  helpful INT,\n  created_at TIMESTAMP,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"product_id\"],[\"id\"]]\n\n## Row counts\nreviews=120000\n\n## Slow query\nSELECT count(*) FILTER (WHERE r.rating = 1) AS bad, count(*) AS total FROM reviews r WHERE r.customer_id = 20417\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | r | ALL | NULL | NULL | 3 | 0.0 | Using where\n\n## Diagnosis hints\n- r: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_customer_rating ON reviews (customer_id, rating)\", \"rationale\": \"customer_id와 rating을 함께 사용하는 조건이므로 (customer_id, rating) 복합 인덱스가 있으면 필터링이 가능합니다.\", \"expected_improvement\": \"전체 스캔 대신 customer_id와 rating 인덱스를 사용해 필터링이 가능해집니다.\", \"evidence\": \"type=ALL, rows=3, filtered=0.0\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_reviews_customer_id_rating\" ON \"reviews\" (\"customer_id\", \"rating\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 23.4,
+   "tokens": 4155,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.06,
+    "min_ms": 0.056999999999999995,
+    "max_ms": 0.068,
+    "examined": 1,
+    "reads": 1,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "r",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_reviews_customer_id_rating",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Aggregate  (cost=4.49..4.50 rows=1 width=16) (actual time=0.011..0.012 rows=1 loops=1)\n  Buffers: shared hit=4\n  ->  Index Only Scan using idx_reviews_customer_id_rating on reviews r  (cost=0.42..4.47 rows=3 width=2) (actual time=0.009..0.009 rows=1 loops=1)\n        Index Cond: (customer_id = 20417)\n        Heap Fetches: 0\n        Buffers: shared hit=4\nPlanning Time: 0.035 ms\nExecution Time: 0.020 ms",
+    "result": [
+     1,
+     "c2a68d89b3a00e06",
+     "c2a68d89b3a00e06"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

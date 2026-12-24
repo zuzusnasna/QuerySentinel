@@ -1,0 +1,87 @@
+{
+ "id": "pgq-nulls-last-top-2",
+ "kind": "pgq-nulls-last-top",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 14.959,
+  "min_ms": 13.693,
+  "max_ms": 17.962999999999997,
+  "examined": 150000,
+  "reads": 150000,
+  "rows": 25,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "shipments",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 88235,
+    "filtered": 100.0,
+    "extra": "Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Limit  (cost=5802.29..5805.17 rows=25 width=27) (actual time=14.167..16.133 rows=25 loops=1)\n  Buffers: shared hit=1486\n  ->  Gather Merge  (cost=5802.29..15949.32 rows=88235 width=27) (actual time=14.164..16.128 rows=25 loops=1)\n        Workers Planned: 1\n        Workers Launched: 1\n        Buffers: shared hit=1486\n        ->  Sort  (cost=4802.28..5022.87 rows=88235 width=27) (actual time=12.855..12.857 rows=22 loops=2)\n              Sort Key: delivered_at DESC NULLS LAST\n              Sort Method: top-N heapsort  Memory: 28kB\n              Buffers: shared hit=1486\n              Worker 0:  Sort Method: top-N heapsort  Memory: 27kB\n              ->  Parallel Seq Scan on shipments  (cost=0.00..2312.35 rows=88235 width=27) (actual time=0.011..5.330 rows=75000 loops=2)\n                    Buffers: shared hit=1430\nPlanning Time: 0.097 ms\nExecution Time: 16.161 ms",
+  "result": [
+   25,
+   "77901b454ab82e1e",
+   "3b4b49ff17805888"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE shipments (\n  id BIGINT,\n  order_ref BIGINT,\n  carrier VARCHAR,\n  tracking_no VARCHAR,\n  status VARCHAR,\n  promised_on DATE,\n  delivered_at TIMESTAMP,\n  KEY idx_shipments_promised (promised_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_shipments_tracking (tracking_no)\n);\n\n## Existing indexes (column lists)\n[[\"promised_on\"],[\"id\"],[\"tracking_no\"]]\n\n## Row counts\nshipments=150000\n\n## Slow query\nSELECT id, tracking_no, delivered_at FROM shipments ORDER BY delivered_at DESC NULLS LAST LIMIT 25\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | shipments | ALL | NULL | NULL | 88235 | 100.0 | Using filesort\n\n## Diagnosis hints\n- shipments: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_shipments_delivered ON shipments (delivered_at DESC NULLS LAST)\", \"rationale\": \"delivered_at로 정렬하므로 delivered_at 컬럼을 포함한 인덱스가 필요합니다. delivered_at이 가장 마지막에 오도록 하여 filesort를 피합니다.\", \"expected_improvement\": \"전체 스캔 대신 delivered_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=88235, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_shipments_delivered_at\" ON \"shipments\" (\"delivered_at\" DESC NULLS LAST)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.2,
+   "tokens": 4191,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.061,
+    "min_ms": 0.059,
+    "max_ms": 0.08,
+    "examined": 25,
+    "reads": 25,
+    "rows": 25,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "shipments",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_shipments_delivered_at",
+      "rows": 150000,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=0.42..1.98 rows=25 width=27) (actual time=0.008..0.027 rows=25 loops=1)\n  Buffers: shared hit=28\n  ->  Index Scan using idx_shipments_delivered_at on shipments  (cost=0.42..9342.27 rows=150000 width=27) (actual time=0.008..0.025 rows=25 loops=1)\n        Buffers: shared hit=28\nPlanning Time: 0.029 ms\nExecution Time: 0.033 ms",
+    "result": [
+     25,
+     "77901b454ab82e1e",
+     "3b4b49ff17805888"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

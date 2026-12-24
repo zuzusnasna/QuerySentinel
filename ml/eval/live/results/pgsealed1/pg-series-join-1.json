@@ -1,0 +1,87 @@
+{
+ "id": "pg-series-join-1",
+ "kind": "pg-series-join",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 240.125,
+  "min_ms": 227.377,
+  "max_ms": 250.821,
+  "examined": 400000,
+  "reads": 400000,
+  "rows": 5,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "e",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 400000,
+    "filtered": 100.0,
+    "extra": "Using temporary; Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Sort  (cost=8232956.87..8232957.37 rows=200 width=16) (actual time=325.858..325.861 rows=5 loops=1)\n  Sort Key: d.day\n  Sort Method: quicksort  Memory: 25kB\n  Buffers: shared hit=5715, temp read=5080 written=1270\n  ->  HashAggregate  (cost=8232947.22..8232949.22 rows=200 width=16) (actual time=325.849..325.852 rows=5 loops=1)\n        Group Key: d.day\n        Batches: 1  Memory Usage: 40kB\n        Buffers: shared hit=5715, temp read=5080 written=1270\n        ->  Nested Loop Left Join  (cost=0.00..8010725.00 rows=44444444 width=16) (actual time=50.056..325.431 rows=5760 loops=1)\n              Join Filter: ((e.created_at >= d.day) AND (e.created_at < (d.day + '1 day'::interval)))\n              Rows Removed by Join Filter: 1994240\n              Buffers: shared hit=5715, temp read=5080 written=1270\n              ->  Function Scan on generate_series d  (cost=0.00..10.00 rows=1000 width=8) (actual time=37.577..37.586 rows=5 loops=1)\n              ->  Materialize  (cost=0.00..11715.00 rows=400000 width=16) (actual time=0.008..28.429 rows=400000 loops=5)\n                    Buffers: shared hit=5715, temp read=5080 written=1270\n                    ->  Seq Scan on ticket_events e  (cost=0.00..9715.00 rows=400000 width=16) (actual time=0.021..20.206 rows=400000 loops=1)\n                          Buffers: shared hit=5715\nPlanning Time: 0.106 ms\nJIT:\n  Functions: 15\n  Options: Inlining true, Optimization true, Expressions true, Deforming true\n  Timing: Generation 0.399 ms (Deform 0.155 ms), Inlining 3.872 ms, Optimization 19.793 ms, Emission 13.936 ms, Total 38.001 ms\nExecution Time: 327.727 ms",
+  "result": [
+   5,
+   "d3eb5521828d46e5",
+   "fb67668a974f9b5c"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at TIMESTAMP,\n  payload JSONB,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"actor_id\"],[\"id\"]]\n\n## Row counts\nticket_events=400000\n\n## Slow query\nSELECT d.day, count(e.id) AS n FROM generate_series(timestamptz '2026-03-01', timestamptz '2026-03-05', interval '1 day') AS d(day) LEFT JOIN ticket_events e ON e.created_at >= d.day AND e.created_at < d.day + interval '1 day' GROUP BY d.day ORDER BY d.day\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | e | ALL | NULL | NULL | 400000 | 100.0 | Using temporary; Using filesort\n\n## Diagnosis hints\n- e: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_day ON ticket_events (created_at, actor_id)\", \"rationale\": \"created_at로 그룹화하므로 created_at과 actor_id를 포함한 복합 인덱스가 있으면 정렬 없이 그룹화 가능합니다.\", \"expected_improvement\": \"40만 건 전체 스캔 대신 created_at과 actor_id 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=400000, Extra=Using temporary; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_ticket_events_created_at_actor_id\" ON \"ticket_events\" (\"created_at\", \"actor_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.4,
+   "tokens": 4254,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 33.665,
+    "min_ms": 33.255,
+    "max_ms": 34.368,
+    "examined": 5760,
+    "reads": 5760,
+    "rows": 5,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "e",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_ticket_events_created_at_actor_id",
+      "rows": 44444,
+      "filtered": 100.0,
+      "extra": "Using temporary; Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Sort  (cost=1585010.87..1585011.37 rows=200 width=16) (actual time=34.377..34.378 rows=5 loops=1)\n  Sort Key: d.day\n  Sort Method: quicksort  Memory: 25kB\n  Buffers: shared hit=125\n  ->  HashAggregate  (cost=1585001.22..1585003.22 rows=200 width=16) (actual time=34.369..34.372 rows=5 loops=1)\n        Group Key: d.day\n        Batches: 1  Memory Usage: 40kB\n        Buffers: shared hit=125\n        ->  Nested Loop Left Join  (cost=0.43..1362779.00 rows=44444444 width=16) (actual time=33.261..34.014 rows=5760 loops=1)\n              Buffers: shared hit=125\n              ->  Function Scan on generate_series d  (cost=0.00..10.00 rows=1000 width=8) (actual time=33.219..33.220 rows=5 loops=1)\n              ->  Index Scan using idx_ticket_events_created_at_actor_id on ticket_events e  (cost=0.42..918.33 rows=44444 width=16) (actual time=0.008..0.100 rows=1152 loops=5)\n                    Index Cond: ((created_at >= d.day) AND (created_at < (d.day + '1 day'::interval)))\n                    Buffers: shared hit=125\nPlanning Time: 0.141 ms\nJIT:\n  Functions: 14\n  Options: Inlining true, Optimization true, Expressions true, Deforming true\n  Timing: Generation 0.325 ms (Deform 0.092 ms), Inlining 4.917 ms, Optimization 16.267 ms, Emission 12.012 ms, Total 33.521 ms\nExecution Time: 34.779 ms",
+    "result": [
+     5,
+     "d3eb5521828d46e5",
+     "fb67668a974f9b5c"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

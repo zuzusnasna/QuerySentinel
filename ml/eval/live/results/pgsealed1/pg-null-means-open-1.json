@@ -1,0 +1,87 @@
+{
+ "id": "pg-null-means-open-1",
+ "kind": "pg-null-means-open",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 8.41,
+  "min_ms": 8.116,
+  "max_ms": 9.905,
+  "examined": 199998,
+  "reads": 199998,
+  "rows": 1021,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "trips",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1100,
+    "filtered": 0.51,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..6099.03 rows=987 width=89) (actual time=0.207..8.105 rows=1021 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=4167\n  ->  Parallel Seq Scan on trips  (cost=0.00..5000.33 rows=411 width=89) (actual time=0.023..4.249 rows=340 loops=3)\n        Filter: (ended_at IS NULL)\n        Rows Removed by Filter: 66326\n        Buffers: shared hit=4167\nPlanning Time: 0.064 ms\nExecution Time: 8.163 ms",
+  "result": [
+   1021,
+   "b4f1fa110e1c2195",
+   "9dc3618620939e39"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at TIMESTAMP,\n  ended_at TIMESTAMP,\n  distance_km NUMERIC,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=200000\n\n## Slow query\nSELECT id, vehicle_id, started_at, remark FROM trips WHERE ended_at IS NULL\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | ALL | NULL | NULL | 1100 | 0.51 | Using where\n\n## Diagnosis hints\n- trips: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_trips_ended_at ON trips (ended_at)\", \"rationale\": \"ended_at이 NULL인 행을 찾으므로 ended_at 컬럼에 인덱스를 추가하면 전체 테이블을 스캔하지 않습니다.\", \"expected_improvement\": \"rows가 1100에서 해당 ended_at이 NULL인 행 수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=1100\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_trips_ended_at\" ON \"trips\" (\"ended_at\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 24.1,
+   "tokens": 4196,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.6950000000000001,
+    "min_ms": 0.624,
+    "max_ms": 0.899,
+    "examined": 1021,
+    "reads": 1021,
+    "rows": 1021,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "trips",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_trips_ended_at",
+      "rows": 887,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_trips_ended_at on trips  (cost=0.42..49.94 rows=887 width=89) (actual time=0.010..0.571 rows=1021 loops=1)\n  Index Cond: (ended_at IS NULL)\n  Buffers: shared hit=932\nPlanning Time: 0.034 ms\nExecution Time: 0.607 ms",
+    "result": [
+     1021,
+     "b4f1fa110e1c2195",
+     "9dc3618620939e39"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

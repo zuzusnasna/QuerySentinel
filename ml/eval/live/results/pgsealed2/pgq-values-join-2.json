@@ -1,0 +1,87 @@
+{
+ "id": "pgq-values-join-2",
+ "kind": "pgq-values-join",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 9.522,
+  "min_ms": 8.995000000000001,
+  "max_ms": 10.376000000000001,
+  "examined": 100000,
+  "reads": 100000,
+  "rows": 65,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "s",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 100000,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Hash Join  (cost=0.07..4780.67 rows=60 width=19) (actual time=0.597..12.944 rows=65 loops=1)\n  Hash Cond: (s.vehicle_id = wanted.vid)\n  Buffers: shared hit=3405\n  ->  Seq Scan on service_logs s  (cost=0.00..4405.00 rows=100000 width=27) (actual time=0.012..5.004 rows=100000 loops=1)\n        Buffers: shared hit=3405\n  ->  Hash  (cost=0.03..0.03 rows=3 width=4) (actual time=0.007..0.009 rows=3 loops=1)\n        Buckets: 1024  Batches: 1  Memory Usage: 9kB\n        ->  Function Scan on unnest wanted  (cost=0.00..0.03 rows=3 width=4) (actual time=0.004..0.005 rows=3 loops=1)\nPlanning Time: 0.161 ms\nExecution Time: 12.975 ms",
+  "result": [
+   65,
+   "04104d37aba67213",
+   "9e05107d321e290e"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost NUMERIC,\n  serviced_on DATE,\n  next_due_on DATE,\n  note VARCHAR,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"next_due_on\"],[\"kind\"],[\"id\"]]\n\n## Row counts\nservice_logs=100000\n\n## Slow query\nSELECT s.id, s.kind, s.cost FROM service_logs s JOIN unnest(ARRAY[11, 1200, 4800]) AS wanted(vid) ON wanted.vid = s.vehicle_id\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | s | ALL | NULL | NULL | 100000 | 100.0 | NULL\n\n## Diagnosis hints\n- s (service_logs) is only joined on vehicle_id in this query, and no index starts with it. Add an index on service_logs (vehicle_id); do not put columns of the other tables in it.\n- s: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_service_vehicle ON service_logs (vehicle_id)\", \"rationale\": \"vehicle_id로 조인하는 컬럼이지만 인덱스가 없어 전체 테이블을 스캔합니다. vehicle_id로 인덱스를 추가하면 조인 효율이 향상됩니다.\", \"expected_improvement\": \"rows가 10만에서 해당 vehicle_id의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=100000\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_service_logs_vehicle_id\" ON \"service_logs\" (\"vehicle_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.6,
+   "tokens": 4233,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.181,
+    "min_ms": 0.136,
+    "max_ms": 0.268,
+    "examined": 66,
+    "reads": 66,
+    "rows": 65,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "s",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_service_logs_vehicle_id",
+      "rows": 20,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Nested Loop  (cost=4.45..240.93 rows=60 width=19) (actual time=0.013..0.062 rows=65 loops=1)\n  Buffers: shared hit=71\n  ->  Function Scan on unnest wanted  (cost=0.00..0.03 rows=3 width=4) (actual time=0.002..0.003 rows=3 loops=1)\n  ->  Bitmap Heap Scan on service_logs s  (cost=4.45..80.10 rows=20 width=27) (actual time=0.006..0.017 rows=22 loops=3)\n        Recheck Cond: (vehicle_id = wanted.vid)\n        Heap Blocks: exact=65\n        Buffers: shared hit=71\n        ->  Bitmap Index Scan on idx_service_logs_vehicle_id  (cost=0.00..4.44 rows=20 width=0) (actual time=0.003..0.003 rows=22 loops=3)\n              Index Cond: (vehicle_id = wanted.vid)\n              Buffers: shared hit=6\nPlanning Time: 0.059 ms\nExecution Time: 0.072 ms",
+    "result": [
+     65,
+     "04104d37aba67213",
+     "88a0f1e29135b822"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

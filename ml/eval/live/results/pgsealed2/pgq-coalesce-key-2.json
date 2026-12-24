@@ -1,0 +1,87 @@
+{
+ "id": "pgq-coalesce-key-2",
+ "kind": "pgq-coalesce-key",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 10.517000000000001,
+  "min_ms": 10.402,
+  "max_ms": 11.844,
+  "examined": 249999,
+  "reads": 249999,
+  "rows": 6,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "visits",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1042,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..9056.08 rows=2500 width=22) (actual time=1.869..9.994 rows=6 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=6504\n  ->  Parallel Seq Scan on visits  (cost=0.00..7806.08 rows=1042 width=22) (actual time=1.796..6.018 rows=2 loops=3)\n        Filter: (COALESCE(patient_id, '-1'::bigint) = ANY ('{5150,777}'::bigint[]))\n        Rows Removed by Filter: 83331\n        Buffers: shared hit=6504\nPlanning Time: 0.073 ms\nExecution Time: 10.012 ms",
+  "result": [
+   6,
+   "00f1ae18bb2081ff",
+   "cdd07de5c1b7fdfd"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at TIMESTAMP,\n  fee NUMERIC,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=250000\n\n## Slow query\nSELECT id, visited_at, fee FROM visits WHERE COALESCE(patient_id, -1) IN (5150, 777)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | visits | ALL | NULL | NULL | 1042 | 0.0 | Using where\n\n## Diagnosis hints\n- The expression COALESCE(patient_id, -1) hides column visits.patient_id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. Check whether rows where patient_id is NULL match through the default value; a bare comparison excludes them.\n- visits: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, visited_at, fee FROM visits WHERE patient_id IN (5150, 777) OR patient_id IS NULL\", \"rationale\": \"COALESCE() 함수로 인해 인덱스를 사용하지 못합니다. patient_id가 NULL인 경우를 포함하여 IN 조건으로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 idx_visits_patient 인덱스를 사용해 1042에서 해당 patient_id의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=1042, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, visited_at, fee FROM visits WHERE patient_id IN (5150, 777) OR patient_id IS NULL",
+    "rejected": null
+   },
+   "seconds": 32.8,
+   "tokens": 4289,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.088,
+    "min_ms": 0.057,
+    "max_ms": 0.099,
+    "examined": 6,
+    "reads": 6,
+    "rows": 6,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "visits",
+      "accessType": "index_merge",
+      "possibleKeys": null,
+      "key": "idx_visits_patient,idx_visits_patient",
+      "rows": 10,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on visits  (cost=13.35..52.30 rows=10 width=22) (actual time=0.013..0.017 rows=6 loops=1)\n  Recheck Cond: ((patient_id = ANY ('{5150,777}'::bigint[])) OR (patient_id IS NULL))\n  Heap Blocks: exact=6\n  Buffers: shared hit=15\n  ->  BitmapOr  (cost=13.35..13.35 rows=10 width=0) (actual time=0.010..0.010 rows=0 loops=1)\n        Buffers: shared hit=9\n        ->  Bitmap Index Scan on idx_visits_patient  (cost=0.00..8.91 rows=10 width=0) (actual time=0.008..0.008 rows=6 loops=1)\n              Index Cond: (patient_id = ANY ('{5150,777}'::bigint[]))\n              Buffers: shared hit=6\n        ->  Bitmap Index Scan on idx_visits_patient  (cost=0.00..4.43 rows=1 width=0) (actual time=0.001..0.001 rows=0 loops=1)\n              Index Cond: (patient_id IS NULL)\n              Buffers: shared hit=3\nPlanning Time: 0.033 ms\nExecution Time: 0.024 ms",
+    "result": [
+     6,
+     "00f1ae18bb2081ff",
+     "cdd07de5c1b7fdfd"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

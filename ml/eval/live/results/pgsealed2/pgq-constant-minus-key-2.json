@@ -1,0 +1,87 @@
+{
+ "id": "pgq-constant-minus-key-2",
+ "kind": "pgq-constant-minus-key",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 6.23,
+  "min_ms": 5.731,
+  "max_ms": 7.347,
+  "examined": 60000,
+  "reads": 60000,
+  "rows": 30,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "articles",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 300,
+    "filtered": 0.05,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on articles  (cost=0.00..4471.00 rows=300 width=19) (actual time=0.072..6.090 rows=30 loops=1)\n  Filter: ((workspace_id * 2) = 680)\n  Rows Removed by Filter: 59970\n  Buffers: shared hit=3571\nPlanning Time: 0.066 ms\nExecution Time: 6.113 ms",
+  "result": [
+   30,
+   "29483551e2796411",
+   "f3c5c281835dad67"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE articles (\n  id BIGINT,\n  workspace_id BIGINT,\n  title VARCHAR,\n  body VARCHAR,\n  views INT,\n  lang CHAR,\n  published_at TIMESTAMP,\n  PRIMARY KEY (id),\n  KEY idx_articles_published (published_at),\n  KEY idx_articles_workspace (workspace_id)\n);\n\n## Existing indexes (column lists)\n[[\"id\"],[\"published_at\"],[\"workspace_id\"]]\n\n## Row counts\narticles=60000\n\n## Slow query\nSELECT id, title FROM articles WHERE workspace_id * 2 = 680\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | articles | ALL | NULL | NULL | 300 | 0.05 | Using where\n\n## Diagnosis hints\n- The expression workspace_id * 2 hides column articles.workspace_id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- articles: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, title FROM articles WHERE workspace_id = 340\", \"rationale\": \"workspace_id에 이미 인덱스가 있지만 workspace_id * 2로 감싸서 사용하지 못하므로 workspace_id를 340으로 바냅니다.\", \"expected_improvement\": \"전체 스캔 대신 workspace_id 인덱스를 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=300, filtered=0.05 (idx_articles_workspace가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, title FROM articles WHERE workspace_id = 340",
+    "rejected": null
+   },
+   "seconds": 26.1,
+   "tokens": 4213,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.09,
+    "min_ms": 0.063,
+    "max_ms": 0.103,
+    "examined": 30,
+    "reads": 30,
+    "rows": 30,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "articles",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_articles_workspace",
+      "rows": 29,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on articles  (cost=4.51..113.04 rows=29 width=19) (actual time=0.012..0.026 rows=30 loops=1)\n  Recheck Cond: (workspace_id = 340)\n  Heap Blocks: exact=30\n  Buffers: shared hit=32\n  ->  Bitmap Index Scan on idx_articles_workspace  (cost=0.00..4.51 rows=29 width=0) (actual time=0.006..0.006 rows=30 loops=1)\n        Index Cond: (workspace_id = 340)\n        Buffers: shared hit=2\nPlanning Time: 0.026 ms\nExecution Time: 0.034 ms",
+    "result": [
+     30,
+     "29483551e2796411",
+     "f3c5c281835dad67"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

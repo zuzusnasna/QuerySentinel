@@ -39,11 +39,12 @@ final class IndexDdl {
 		if (table == null || !last.find() || !Set.of("varchar", "char").contains(table.columns().getOrDefault(last.group(1), ""))) {
 			return ddl;
 		}
-		boolean like = Pattern.compile("(?<![\\w$])`?" + Pattern.quote(last.group(1)) + "`?\\s+LIKE\\b", Pattern.CASE_INSENSITIVE)
-			.matcher(sql)
-			.find();
 		String type = table.columns().get(last.group(1)).equals("char") ? "bpchar" : "text";
-		return like ? ddl.substring(0, last.end(1) + 1) + " " + type + "_pattern_ops)" : ddl;
+		return isLiked(last.group(1), sql) ? ddl.substring(0, last.end(1) + 1) + " " + type + "_pattern_ops)" : ddl;
+	}
+
+	static boolean isLiked(String column, String sql) {
+		return Pattern.compile("(?<![\\w$])`?" + Pattern.quote(column) + "`?\\s+LIKE\\b", Pattern.CASE_INSENSITIVE).matcher(sql).find();
 	}
 
 	static String recreate(IndexInfo index) {

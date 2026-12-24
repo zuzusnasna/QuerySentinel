@@ -1,0 +1,81 @@
+{
+ "id": "condition-inside-if-1",
+ "kind": "condition-inside-if",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 31.11,
+  "min_ms": 27.4,
+  "max_ms": 33.62,
+  "reads": 200003,
+  "examined": 200000,
+  "rows": 5,
+  "result": [
+   5,
+   "9bb8902f469093ae",
+   "be01d6e1a703fba9"
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 198671,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total DECIMAL,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at DATETIME,\n  shipped_at DATETIME,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=198671\n\n## Slow query\nSELECT id, order_no, status, total FROM orders WHERE IF(customer_id = 4321, 1, 0) = 1\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 198671 | 100.0 | Using where\n\n## Diagnosis hints\n- The expression IF(customer_id = 4321, 1, 0) hides column orders.customer_id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, status, total FROM orders WHERE customer_id = 4321\", \"rationale\": \"IF() 함수로 인해 customer_id 컬럼이 인덱스를 사용하지 못합니다. customer_id가 4321인 경우만 조회하므로 해당 조건을 그대로 사용합니다.\", \"expected_improvement\": \"customer_id=4321인 행만 읽도록 하여 전체 스캔 대신 인덱스를 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=198671, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, status, total FROM orders WHERE customer_id = 4321",
+    "rejected": null
+   },
+   "seconds": 28.7,
+   "tokens": 4248,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.25,
+    "min_ms": 0.19,
+    "max_ms": 0.39,
+    "reads": 6,
+    "examined": 5,
+    "rows": 5,
+    "result": [
+     5,
+     "9bb8902f469093ae",
+     "be01d6e1a703fba9"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": "idx_orders_customer",
+      "key": "idx_orders_customer",
+      "rows": 5,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

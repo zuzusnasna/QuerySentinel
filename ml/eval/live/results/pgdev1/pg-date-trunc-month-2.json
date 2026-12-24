@@ -1,0 +1,87 @@
+{
+ "id": "pg-date-trunc-month-2",
+ "kind": "pg-date-trunc-month",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 11.529,
+  "min_ms": 11.027,
+  "max_ms": 14.347,
+  "examined": 120000,
+  "reads": 120000,
+  "rows": 1341,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "invoices",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 149,
+    "filtered": 1.12,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on invoices  (cost=0.00..4729.00 rows=150 width=26) (actual time=0.020..10.559 rows=1341 loops=1)\n  Filter: (((status)::text = 'due'::text) AND (date_trunc('month'::text, (issued_on)::timestamp with time zone) = '2026-03-01'::date))\n  Rows Removed by Filter: 118659\n  Buffers: shared hit=2329\nPlanning Time: 0.069 ms\nExecution Time: 10.614 ms",
+  "result": [
+   1341,
+   "c4a4bc2ba963cfad",
+   "a0cffe14830ac740"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE invoices (\n  id BIGINT,\n  workspace_id BIGINT,\n  invoice_no VARCHAR,\n  amount NUMERIC,\n  issued_on DATE,\n  paid_at TIMESTAMP,\n  status VARCHAR,\n  memo VARCHAR,\n  KEY idx_invoices_issued (issued_on),\n  KEY idx_invoices_workspace_issued (workspace_id, issued_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_invoices_no (invoice_no)\n);\n\n## Existing indexes (column lists)\n[[\"issued_on\"],[\"workspace_id\",\"issued_on\"],[\"id\"],[\"invoice_no\"]]\n\n## Row counts\ninvoices=120000\n\n## Slow query\nSELECT id, invoice_no, amount FROM invoices WHERE date_trunc('month', issued_on) = date '2026-03-01' AND status = 'due'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | invoices | ALL | NULL | NULL | 149 | 1.12 | Using where\n\n## Diagnosis hints\n- The condition date_trunc('month', issued_on) = DATE '2026-03-01' is exactly the same as issued_on >= '2026-03-01' AND issued_on < '2026-04-01'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression date_trunc('month', issued_on) hides column invoices.issued_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- invoices: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, invoice_no, amount FROM invoices WHERE issued_on >= '2026-03-01' AND issued_on < '2026-04-01' AND status = 'due'\", \"rationale\": \"date_trunc('month', issued_on)는 인덱스를 사용하지 못하므로 issued_on의 범위 조건으로 바꾸어 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"idx_invoices_issued 인덱스를 사용해 149행에서 해당 월의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=149\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, invoice_no, amount FROM invoices WHERE issued_on >= '2026-03-01' AND issued_on < '2026-04-01' AND status = 'due'",
+    "rejected": null
+   },
+   "seconds": 35.1,
+   "tokens": 4359,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 2.3770000000000002,
+    "min_ms": 2.3169999999999997,
+    "max_ms": 2.9219999999999997,
+    "examined": 5322,
+    "reads": 5322,
+    "rows": 1341,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "invoices",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_invoices_issued",
+      "rows": 1345,
+      "filtered": 25.2,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on invoices  (cost=74.40..2497.50 rows=1345 width=26) (actual time=0.446..2.371 rows=1341 loops=1)\n  Recheck Cond: ((issued_on >= '2026-03-01'::date) AND (issued_on < '2026-04-01'::date))\n  Filter: ((status)::text = 'due'::text)\n  Rows Removed by Filter: 3981\n  Heap Blocks: exact=2098\n  Buffers: shared hit=2104\n  ->  Bitmap Index Scan on idx_invoices_issued  (cost=0.00..74.06 rows=5377 width=0) (actual time=0.237..0.238 rows=5322 loops=1)\n        Index Cond: ((issued_on >= '2026-03-01'::date) AND (issued_on < '2026-04-01'::date))\n        Buffers: shared hit=6\nPlanning Time: 0.051 ms\nExecution Time: 2.429 ms",
+    "result": [
+     1341,
+     "c4a4bc2ba963cfad",
+     "a0cffe14830ac740"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

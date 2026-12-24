@@ -1,0 +1,87 @@
+{
+ "id": "pg-materialized-cte-1",
+ "kind": "pg-materialized-cte",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 41.346000000000004,
+  "min_ms": 37.704,
+  "max_ms": 49.96,
+  "examined": 200000,
+  "reads": 200000,
+  "rows": 5,
+  "plan": [
+   {
+    "selectType": "CTE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 200000,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "CTE Scan on recent  (cost=5893.00..10393.00 rows=4 width=82) (actual time=3.632..40.364 rows=5 loops=1)\n  Filter: (customer_id = 4321)\n  Rows Removed by Filter: 199995\n  Buffers: shared hit=3893\n  CTE recent\n    ->  Seq Scan on orders  (cost=0.00..5893.00 rows=200000 width=29) (actual time=0.010..13.953 rows=200000 loops=1)\n          Buffers: shared hit=3893\nPlanning Time: 0.071 ms\nExecution Time: 42.007 ms",
+  "result": [
+   5,
+   "7ce3f05aca652d5c",
+   "7048e3258bd09b05"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nWITH recent AS MATERIALIZED (SELECT id, order_no, customer_id, total FROM orders) SELECT id, order_no, total FROM recent WHERE customer_id = 4321\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nCTE | orders | ALL | NULL | NULL | 200000 | 100.0 | NULL\n\n## Diagnosis hints\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"WITH recent AS MATERIALIZED (SELECT id, order_no, customer_id, total FROM orders WHERE customer_id = 4321) SELECT id, order_no, total FROM recent\", \"rationale\": \"CTE에서 전체 테이블을 스캔하므로 customer_id로 필터링된 결과를 미리 CTE에 저장합니다.\", \"expected_improvement\": \"CTE에서 필터링된 결과를 미리 저장하므로 전체 테이블 스캔이 줄어듭니다.\", \"evidence\": \"type=ALL, rows=200000\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "WITH recent AS MATERIALIZED (SELECT id, order_no, customer_id, total FROM orders WHERE customer_id = 4321) SELECT id, order_no, total FROM recent",
+    "rejected": null
+   },
+   "seconds": 27.8,
+   "tokens": 4201,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.067,
+    "min_ms": 0.06,
+    "max_ms": 0.089,
+    "examined": 5,
+    "reads": 5,
+    "rows": 5,
+    "plan": [
+     {
+      "selectType": "CTE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "CTE Scan on recent  (cost=20.12..20.20 rows=4 width=82) (actual time=0.011..0.016 rows=5 loops=1)\n  Buffers: shared hit=8\n  CTE recent\n    ->  Bitmap Heap Scan on orders  (cost=4.45..20.12 rows=4 width=29) (actual time=0.010..0.014 rows=5 loops=1)\n          Recheck Cond: (customer_id = 4321)\n          Heap Blocks: exact=5\n          Buffers: shared hit=8\n          ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..4.45 rows=4 width=0) (actual time=0.006..0.006 rows=5 loops=1)\n                Index Cond: (customer_id = 4321)\n                Buffers: shared hit=3\nPlanning Time: 0.038 ms\nExecution Time: 0.025 ms",
+    "result": [
+     5,
+     "7ce3f05aca652d5c",
+     "7048e3258bd09b05"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

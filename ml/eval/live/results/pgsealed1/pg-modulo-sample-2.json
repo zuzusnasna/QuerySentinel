@@ -1,0 +1,50 @@
+{
+ "id": "pg-modulo-sample-2",
+ "kind": "pg-modulo-sample",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 9.610999999999999,
+  "min_ms": 8.788,
+  "max_ms": 27.724,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 28572,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 417,
+    "filtered": 14.29,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..6243.00 rows=1000 width=80) (actual time=0.211..8.720 rows=28572 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3893\n  ->  Parallel Seq Scan on orders  (cost=0.00..5143.00 rows=417 width=80) (actual time=0.013..4.371 rows=9524 loops=3)\n        Filter: (mod(id, '7'::bigint) = 3)\n        Rows Removed by Filter: 57143\n        Buffers: shared hit=3893\nPlanning Time: 0.074 ms\nExecution Time: 9.594 ms",
+  "result": [
+   28572,
+   "af9068cdfd72bcdc",
+   "a57c0db18e818550"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT id, order_no, memo FROM orders WHERE mod(id, 7) = 3\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 417 | 14.29 | Using where\n\n## Diagnosis hints\n- The expression mod(id, 7) matches values scattered over the whole column orders.id, so neither an index nor a rewrite can find them; recommend caching.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"id에 대한 모듈러 연산은 흩어져 있는 값이므로 인덱스나 재작성으로 찾을 수 없습니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, rows=417\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 23.8,
+   "tokens": 4213,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

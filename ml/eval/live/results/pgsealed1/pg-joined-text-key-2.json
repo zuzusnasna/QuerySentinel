@@ -1,0 +1,111 @@
+{
+ "id": "pg-joined-text-key-2",
+ "kind": "pg-joined-text-key",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 9.346,
+  "min_ms": 9.231,
+  "max_ms": 9.639,
+  "examined": 122000,
+  "reads": 122000,
+  "rows": 1,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "w",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 2000,
+    "filtered": 100.0,
+    "extra": "Using temporary",
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "i",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 600,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Hash Join  (cost=4142.18..4189.10 rows=600 width=20) (actual time=9.140..9.189 rows=1 loops=1)\n  Hash Cond: (w.id = i.workspace_id)\n  Buffers: shared hit=2344\n  ->  Seq Scan on workspaces w  (cost=0.00..35.00 rows=2000 width=20) (actual time=0.007..0.085 rows=2000 loops=1)\n        Buffers: shared hit=15\n  ->  Hash  (cost=4135.69..4135.69 rows=519 width=8) (actual time=8.997..8.998 rows=1 loops=1)\n        Buckets: 1024  Batches: 1  Memory Usage: 9kB\n        Buffers: shared hit=2329\n        ->  HashAggregate  (cost=4130.50..4135.69 rows=519 width=8) (actual time=8.988..8.991 rows=1 loops=1)\n              Group Key: i.workspace_id\n              Batches: 1  Memory Usage: 49kB\n              Buffers: shared hit=2329\n              ->  Seq Scan on invoices i  (cost=0.00..4129.00 rows=600 width=8) (actual time=0.108..8.978 rows=1 loops=1)\n                    Filter: (('NO:'::text || (invoice_no)::text) = 'NO:INV00001234'::text)\n                    Rows Removed by Filter: 119999\n                    Buffers: shared hit=2329\nPlanning:\n  Buffers: shared hit=14\nPlanning Time: 0.198 ms\nExecution Time: 9.221 ms",
+  "result": [
+   1,
+   "12068f96b57fced9",
+   "12068f96b57fced9"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE invoices (\n  id BIGINT,\n  workspace_id BIGINT,\n  invoice_no VARCHAR,\n  amount NUMERIC,\n  issued_on DATE,\n  paid_at TIMESTAMP,\n  status VARCHAR,\n  memo VARCHAR,\n  KEY idx_invoices_issued (issued_on),\n  KEY idx_invoices_workspace_issued (workspace_id, issued_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_invoices_no (invoice_no)\n);\nCREATE TABLE workspaces (\n  id BIGINT,\n  slug VARCHAR,\n  plan VARCHAR,\n  created_at TIMESTAMP,\n  UNIQUE KEY uq_workspaces_slug (slug),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"invoices.issued_on\"],[\"invoices.workspace_id\",\"invoices.issued_on\"],[\"invoices.id\"],[\"invoices.invoice_no\"],[\"workspaces.slug\"],[\"workspaces.id\"]]\n\n## Row counts\ninvoices=120000, workspaces=2000\n\n## Slow query\nSELECT id, plan, created_at FROM workspaces w WHERE EXISTS (SELECT 1 FROM invoices i WHERE i.workspace_id = w.id AND 'NO:' || i.invoice_no = 'NO:INV00001234')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | w | ALL | NULL | NULL | 2000 | 100.0 | Using temporary\nSIMPLE | i | ALL | NULL | NULL | 600 | 0.0 | Using where\n\n## Diagnosis hints\n- The expression 'NO:' || i.invoice_no hides column i.invoice_no from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- w: full table scan and no candidate index.\n- Temporary table: an index on the grouping column avoids it.\n- i: candidate index idx_invoices_workspace_issued exists, but the planner reads the whole table because too many rows match that column alone. An index with more of the condition columns, or with every column the query uses, is needed.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, plan, created_at FROM workspaces w WHERE EXISTS (SELECT 1 FROM invoices i WHERE i.workspace_id = w.id AND i.invoice_no = 'INV00001234')\", \"rationale\": \"invoice_no에 함수를 적용하여 인덱스를 사용하지 못합니다. invoice_no를 직접 비교하는 쿼리로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"idx_invoices_workspace_issued 인덱스를 사용해 전체 테이블 스캔 대신 적은 수의 행만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=600, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, plan, created_at FROM workspaces w WHERE EXISTS (SELECT 1 FROM invoices i WHERE i.workspace_id = w.id AND i.invoice_no = 'INV00001234')",
+    "rejected": null
+   },
+   "seconds": 37.7,
+   "tokens": 4432,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.179,
+    "min_ms": 0.16,
+    "max_ms": 0.27699999999999997,
+    "examined": 2,
+    "reads": 2,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "i",
+      "accessType": "const",
+      "possibleKeys": null,
+      "key": "uq_invoices_no",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "w",
+      "accessType": "eq_ref",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Nested Loop  (cost=0.70..16.74 rows=1 width=20) (actual time=0.011..0.012 rows=1 loops=1)\n  Buffers: shared hit=7\n  ->  Index Scan using uq_invoices_no on invoices i  (cost=0.42..8.44 rows=1 width=8) (actual time=0.007..0.008 rows=1 loops=1)\n        Index Cond: ((invoice_no)::text = 'INV00001234'::text)\n        Buffers: shared hit=4\n  ->  Index Scan using workspaces_pkey on workspaces w  (cost=0.28..8.29 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=1)\n        Index Cond: (id = i.workspace_id)\n        Buffers: shared hit=3\nPlanning:\n  Buffers: shared hit=14\nPlanning Time: 0.111 ms\nExecution Time: 0.021 ms",
+    "result": [
+     1,
+     "12068f96b57fced9",
+     "12068f96b57fced9"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -2,11 +2,13 @@ package com.querysentinel.advisor;
 
 import com.querysentinel.advisor.Suggestion.Type;
 import com.querysentinel.common.DdlSyntax;
+import com.querysentinel.common.Engine;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.measure.IndexInfo;
 import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.PlanRow;
 import com.querysentinel.measure.TableInfo;
+import com.querysentinel.query.InvalidSqlException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -35,6 +37,14 @@ class LlmAdvisor {
 	private static final int MAX_TEXT = 500;
 
 	private static final int WIDE_TABLE = 25;
+
+	/** PostgresSchema가 규칙에 맞춰 바꾼 이름을 되돌린다. */
+	private static final Map<String, String> POSTGRES_TYPES = Map.of("tinyint", "boolean", "json", "jsonb", "decimal", "numeric");
+
+	private static final String POSTGRES = "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n";
+
+	/** 결과에 영향이 없고 안전장치가 받지 않는 꾸밈 */
+	private static final Pattern INDEX_OPTIONS = DdlSyntax.compile("(?<=INDEX)\\s+CONCURRENTLY\\b|(?<=INDEX)\\s+IF\\s+NOT\\s+EXISTS\\b|\\s+USING\\s+btree\\b");
 
 	/** 돌려주는 행보다 이만큼 많이 읽으면, 고칠 방법이 없다는 답을 받아들이지 않고 다시 묻는다. */
 	private static final int WASTEFUL_RATIO = 10;
@@ -128,6 +138,13 @@ class LlmAdvisor {
 			answer = json.readTree(content);
 			type = Type.valueOf(answer.path("type").asString(""));
 			statement = answer.path("statement").asString("").strip().replaceFirst("\\s*;$", "");
+			if (LlmHints.isPostgres(schema)) {
+				statement = Engine.POSTGRES.read(statement.replace('`', '"'));
+				statement = type == Type.INDEX ? INDEX_OPTIONS.matcher(statement).replaceAll("") : statement;
+			}
+		}
+		catch (InvalidSqlException e) {
+			return unusable(e.getMessage(), content);
 		}
 		catch (JacksonException | IllegalArgumentException e) {
 			return unusable("LLM의 답이 정해진 형식이 아닙니다.", content);
@@ -154,9 +171,12 @@ class LlmAdvisor {
 							+ (known.isEmpty() || table.indexes().stream().anyMatch(index -> index.startsWith(known)) ? ""
 									: " 이 컬럼을 빼면 " + IndexDdl.create(table, known) + "입니다."), content);
 				}
-				return table.indexes().stream().anyMatch(index -> index.startsWith(columns))
+				String created = IndexDdl.create(table, columns);
+				String ddl = LlmHints.isPostgres(schema) ? IndexDdl.forPostgresLike(created, sql, table) : created;
+				// 앞부분 검색용 연산자 클래스를 붙인 인덱스는 같은 컬럼의 보통 인덱스와 다르다
+				return ddl.equals(created) && table.indexes().stream().anyMatch(index -> index.startsWith(columns))
 						? unusable("로컬 LLM이 이미 있는 인덱스를 제안해 쓰지 않았습니다.", content)
-						: new Answer(draft(type, IndexDdl.create(table, columns), null, answer), null, content, false);
+						: new Answer(draft(type, ddl, null, answer), null, content, false);
 			}
 		}
 		// 허용하지 않는 문장은 그대로 저장해, 안전장치가 거부한 이유를 보여준다
@@ -178,12 +198,16 @@ class LlmAdvisor {
 
 	/** IndexInfo와 같은 모양(소문자, 뒤에 " DESC")으로 읽는다. */
 	private static List<String> columns(String list) {
-		return Pattern.compile("[(,]\\s*`?([\\w$]+)`?\\s*(\\(\\s*\\d+\\s*\\))?\\s*(ASC|DESC)?", Pattern.CASE_INSENSITIVE)
+		return Pattern.compile("[(,]\\s*`?([\\w$]+)`?\\s*(\\(\\s*\\d+\\s*\\))?\\s*(ASC|DESC)?\\s*(?:NULLS\\s+(FIRST|LAST))?", Pattern.CASE_INSENSITIVE)
 			.matcher(list)
 			.results()
-			.map(column -> column.group(1).toLowerCase(Locale.ROOT)
-					+ (column.group(2) == null ? "" : column.group(2).replaceAll("\\s", ""))
-					+ ("DESC".equalsIgnoreCase(column.group(3)) ? " DESC" : ""))
+			.map(column -> {
+				boolean descending = "DESC".equalsIgnoreCase(column.group(3));
+				// PostgreSQL은 오름차순이면 NULL을 뒤에, 내림차순이면 앞에 둔다. 그와 다를 때만 적는다
+				String nulls = (descending ? "LAST" : "FIRST").equalsIgnoreCase(column.group(4)) ? " NULLS " + column.group(4).toUpperCase(Locale.ROOT) : "";
+				return column.group(1).toLowerCase(Locale.ROOT) + (column.group(2) == null ? "" : column.group(2).replaceAll("\\s", ""))
+						+ (descending ? " DESC" : "") + nulls;
+			})
 			.toList();
 	}
 
@@ -209,11 +233,12 @@ class LlmAdvisor {
 			.map(index -> index.columns().stream().map(column -> many ? index.table() + "." + column : column).toList())
 			.toList();
 		String hints = LlmHints.diagnose(sql, schema, plan).stream().map(hint -> "- " + hint + "\n").collect(Collectors.joining());
-		return "## Schema\n" + schema.values().stream().map(table -> createTable(table, sql)).collect(Collectors.joining("\n"))
+		boolean postgres = LlmHints.isPostgres(schema);
+		return (postgres ? POSTGRES : "") + "## Schema\n" + schema.values().stream().map(table -> createTable(table, sql)).collect(Collectors.joining("\n"))
 				+ "\n\n## Existing indexes (column lists)\n" + json.writeValueAsString(indexes)
 				+ "\n\n## Row counts\n" + schema.values().stream()
 					.map(table -> table.name() + "=" + table.estimatedRows()).collect(Collectors.joining(", "))
-				+ "\n\n## Slow query\n" + sql
+				+ "\n\n## Slow query\n" + (postgres ? Engine.POSTGRES.write(sql) : sql)
 				+ "\n\n## EXPLAIN\n" + planTable(plan) + "\n"
 				+ (hints.isEmpty() ? "" : "\n## Diagnosis hints\n" + hints);
 	}
@@ -228,7 +253,7 @@ class LlmAdvisor {
 		List<String> lines = new ArrayList<>();
 		table.columns().forEach((column, type) -> {
 			if (!wide || used.contains(column)) {
-				lines.add("  " + column + " " + type.toUpperCase(Locale.ROOT));
+				lines.add("  " + column + " " + (table.clustered() ? type : POSTGRES_TYPES.getOrDefault(type, type)).toUpperCase(Locale.ROOT));
 			}
 		});
 		int omitted = table.columns().size() - lines.size();

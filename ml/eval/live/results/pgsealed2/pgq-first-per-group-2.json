@@ -1,0 +1,87 @@
+{
+ "id": "pgq-first-per-group-2",
+ "kind": "pgq-first-per-group",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 6.8580000000000005,
+  "min_ms": 6.6690000000000005,
+  "max_ms": 7.473999999999999,
+  "examined": 120000,
+  "reads": 120000,
+  "rows": 9,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "reviews",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 5,
+    "filtered": 0.01,
+    "extra": "Using where; Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Subquery Scan on best  (cost=5005.10..5007.12 rows=14 width=14) (actual time=4.784..6.575 rows=9 loops=1)\n  Buffers: shared hit=3383\n  ->  WindowAgg  (cost=5005.10..5006.98 rows=14 width=22) (actual time=4.782..6.572 rows=9 loops=1)\n        Run Condition: (rank() OVER (?) <= 2)\n        Buffers: shared hit=3383\n        ->  Gather Merge  (cost=5005.10..5006.73 rows=14 width=14) (actual time=4.774..6.558 rows=11 loops=1)\n              Workers Planned: 2\n              Workers Launched: 2\n              Buffers: shared hit=3383\n              ->  Sort  (cost=4005.08..4005.09 rows=6 width=14) (actual time=3.083..3.083 rows=4 loops=3)\n                    Sort Key: reviews.customer_id, reviews.helpful DESC\n                    Sort Method: quicksort  Memory: 25kB\n                    Buffers: shared hit=3383\n                    Worker 0:  Sort Method: quicksort  Memory: 25kB\n                    Worker 1:  Sort Method: quicksort  Memory: 25kB\n                    ->  Parallel Seq Scan on reviews  (cost=0.00..4005.00 rows=6 width=14) (actual time=1.161..3.040 rows=4 loops=3)\n                          Filter: ((customer_id >= 500) AND (customer_id <= 505))\n                          Rows Removed by Filter: 39996\n                          Buffers: shared hit=3255\nPlanning Time: 0.093 ms\nExecution Time: 6.604 ms",
+  "result": [
+   9,
+   "88e94730539a7da9",
+   "f4224eb2cdde0c24"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating SMALLINT,\n  body VARCHAR,\n  helpful INT,\n  created_at TIMESTAMP,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"product_id\"],[\"id\"]]\n\n## Row counts\nreviews=120000\n\n## Slow query\nSELECT customer_id, rating, helpful FROM (SELECT customer_id, rating, helpful, rank() OVER (PARTITION BY customer_id ORDER BY helpful DESC) AS place FROM reviews WHERE customer_id BETWEEN 500 AND 505) best WHERE place <= 2\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | reviews | ALL | NULL | NULL | 5 | 0.01 | Using where; Using filesort\n\n## Diagnosis hints\n- reviews: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_customer_helpful ON reviews (customer_id, helpful DESC)\", \"rationale\": \"customer_id와 함께 helpful을 내림차순으로 정렬하므로 (customer_id, helpful DESC) 복합 인덱스가 있으면 정렬 없이 상위 2건만 읽습니다.\", \"expected_improvement\": \"5건 정렬이 사라지고 2건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=5, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_reviews_customer_id_helpful\" ON \"reviews\" (\"customer_id\", \"helpful\" DESC)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 26.9,
+   "tokens": 4203,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.119,
+    "min_ms": 0.11599999999999999,
+    "max_ms": 0.14100000000000001,
+    "examined": 11,
+    "reads": 11,
+    "rows": 9,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "reviews",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_reviews_customer_id_helpful",
+      "rows": 14,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Subquery Scan on best  (cost=58.28..58.70 rows=14 width=14) (actual time=0.028..0.034 rows=9 loops=1)\n  Buffers: shared hit=14\n  ->  WindowAgg  (cost=58.28..58.56 rows=14 width=22) (actual time=0.028..0.033 rows=9 loops=1)\n        Run Condition: (rank() OVER (?) <= 2)\n        Buffers: shared hit=14\n        ->  Sort  (cost=58.28..58.32 rows=14 width=14) (actual time=0.025..0.026 rows=11 loops=1)\n              Sort Key: reviews.customer_id, reviews.helpful DESC\n              Sort Method: quicksort  Memory: 25kB\n              Buffers: shared hit=14\n              ->  Bitmap Heap Scan on reviews  (cost=4.56..58.02 rows=14 width=14) (actual time=0.009..0.022 rows=11 loops=1)\n                    Recheck Cond: ((customer_id >= 500) AND (customer_id <= 505))\n                    Heap Blocks: exact=11\n                    Buffers: shared hit=14\n                    ->  Bitmap Index Scan on idx_reviews_customer_id_helpful  (cost=0.00..4.56 rows=14 width=0) (actual time=0.004..0.004 rows=11 loops=1)\n                          Index Cond: ((customer_id >= 500) AND (customer_id <= 505))\n                          Buffers: shared hit=3\nPlanning:\n  Buffers: shared hit=8\nPlanning Time: 0.077 ms\nExecution Time: 0.047 ms",
+    "result": [
+     9,
+     "88e94730539a7da9",
+     "f4224eb2cdde0c24"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

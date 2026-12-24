@@ -1,0 +1,87 @@
+{
+ "id": "pgq-case-as-filter-2",
+ "kind": "pgq-case-as-filter",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 8.136,
+  "min_ms": 7.484,
+  "max_ms": 8.818,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 50,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "trips",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 417,
+    "filtered": 0.03,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..6517.00 rows=1000 width=21) (actual time=0.242..7.968 rows=50 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=4167\n  ->  Parallel Seq Scan on trips  (cost=0.00..5417.00 rows=417 width=21) (actual time=0.220..4.484 rows=17 loops=3)\n        Filter: (CASE WHEN (vehicle_id = 77) THEN 'mine'::text ELSE 'other'::text END = 'mine'::text)\n        Rows Removed by Filter: 66650\n        Buffers: shared hit=4167\nPlanning Time: 0.060 ms\nExecution Time: 7.990 ms",
+  "result": [
+   50,
+   "f3ca397e2261f6ce",
+   "cb2128381757b32c"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at TIMESTAMP,\n  ended_at TIMESTAMP,\n  distance_km NUMERIC,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=200000\n\n## Slow query\nSELECT id, started_at, status FROM trips WHERE (CASE WHEN vehicle_id = 77 THEN 'mine' ELSE 'other' END) = 'mine'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | ALL | NULL | NULL | 417 | 0.03 | Using where\n\n## Diagnosis hints\n- The condition (CASE WHEN vehicle_id = 77 THEN 'mine' ELSE 'other' END) = 'mine' is exactly the same as vehicle_id = 77. REWRITE it to that, copied as it is, and keep everything else; do not work out the condition yourself.\n- The expression (CASE WHEN vehicle_id = 77 THEN 'mine' ELSE 'other' END) hides column trips.vehicle_id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- trips: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, started_at, status FROM trips WHERE vehicle_id = 77\", \"rationale\": \"CASE WHEN 조건은 vehicle_id = 77과 동일하므로 그대로 사용합니다. 인덱스를 사용할 수 있도록 vehicle_id를 기준으로 재작성합니다.\", \"expected_improvement\": \"vehicle_id=77에 해당하는 행만 읽도록 인덱스를 사용할 수 있습니다.\", \"evidence\": \"type=ALL, key=NULL, rows=417\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, started_at, status FROM trips WHERE vehicle_id = 77",
+    "rejected": null
+   },
+   "seconds": 29.2,
+   "tokens": 4349,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.105,
+    "min_ms": 0.096,
+    "max_ms": 0.14,
+    "examined": 50,
+    "reads": 50,
+    "rows": 50,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "trips",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_trips_vehicle",
+      "rows": 41,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on trips  (cost=4.61..156.92 rows=41 width=21) (actual time=0.015..0.046 rows=50 loops=1)\n  Recheck Cond: (vehicle_id = 77)\n  Heap Blocks: exact=50\n  Buffers: shared hit=52\n  ->  Bitmap Index Scan on idx_trips_vehicle  (cost=0.00..4.60 rows=41 width=0) (actual time=0.007..0.007 rows=50 loops=1)\n        Index Cond: (vehicle_id = 77)\n        Buffers: shared hit=2\nPlanning Time: 0.029 ms\nExecution Time: 0.055 ms",
+    "result": [
+     50,
+     "f3ca397e2261f6ce",
+     "cb2128381757b32c"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

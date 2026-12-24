@@ -1,6 +1,6 @@
 # 실측 평가 (ml/eval/live)
 
-모델의 답을 실제 MySQL 8.4에 적용해 재고 판정합니다. 질문, 답 읽기, 안전장치, 다시 묻기, 재작성 비교는 모두 백엔드 코드를 부르므로(`bridge.py`) 서비스가 실제로 하는 일과 같습니다.
+모델의 답을 실제 MySQL 8.4와 PostgreSQL 17에 적용해 재고 판정합니다. 질문, 답 읽기, 안전장치, 다시 묻기, 재작성 비교는 모두 백엔드 코드를 부르므로(`bridge.py`) 서비스가 실제로 하는 일과 같습니다.
 
 ## 준비
 
@@ -10,6 +10,13 @@
 docker run -d --name qs-eval-mysql -p 127.0.0.1:3399:3306 -e MYSQL_ROOT_PASSWORD=eval mysql:8.4 --innodb-buffer-pool-size=1536M --innodb-flush-log-at-trx-commit=0 --skip-log-bin --default-time-zone=+09:00 --performance-schema-consumer-events-statements-history=ON
 python ml/eval/live/db.py                  # live_* DB 만들기
 python ml/eval/live/bridge.py              # 자바를 고칠 때마다 다시
+```
+
+PostgreSQL 문제는 위의 MySQL 데이터를 옮겨 씁니다. 도메인 이름이 `pg_`로 시작하는 문제가 PostgreSQL에서 잽니다.
+
+```powershell
+docker run -d --name qs-eval-pg -p 127.0.0.1:5498:5432 -e POSTGRES_PASSWORD=eval -e POSTGRES_DB=eval postgres:17.6 -c shared_buffers=1GB -c max_wal_size=4GB -c synchronous_commit=off -c timezone=Asia/Seoul -c work_mem=16MB
+python ml/eval/live/pg.py                  # live_pg_* 스키마 만들기
 ```
 
 ## 재기
@@ -28,7 +35,7 @@ python ml/eval/live/run_live.py cases_dev.json 이름 --report
 
 | 파일 | 내용 |
 |---|---|
-| `types_a.py` ~ `types_e.py` | 유형마다 도메인이 다른 두 문제와 정답안, 대표 오답 |
+| `types_a.py` ~ `types_e.py`, PostgreSQL은 `types_p.py`와 `types_q.py` | 유형마다 도메인이 다른 두 문제와 정답안, 대표 오답 |
 | `verify_cases.py` | 정답안은 효과가 있고 오답은 없는지, `none`은 컬럼 하나와 둘의 모든 인덱스가 소용없는지 실제로 재서 확인된 문제만 파일로 쓴다 |
 | `split.py` | 유형 단위로 개발용과 봉인용을 씨앗으로 나눈다 |
 
@@ -60,9 +67,15 @@ python ml/eval/live/run_live.py cases_dev.json 이름 --report
 - 원래 답 89개는 JSON 형식 오류가 없었고, 7개(함수 인덱스)를 가드가 거부했습니다. 권장된 답은 모두 가드를 통과했습니다.
 - 고친 `RewriteCheck`로 앞 세트까지 권장된 재작성과 정답안 177개를 다시 검사했고, 위의 1건만 막혔습니다.
 
-### 아직 틀리는 것
+### PostgreSQL
 
-- `vehicle_id = 615 AND meta->>'$.src' = 'cell'`처럼 JSON 조건이 함께 있으면, 등치 컬럼의 인덱스 대신 JSON 조건을 바꾸려 합니다.
-- `YEARWEEK(created_at, 1) = 202615`의 날짜 범위를 틀리게 계산합니다.
+| 세트 | 유형/문제 | 첫 답 | 최종 | 규칙이 못 고쳐 LLM까지 가는 문제만 | 검증을 통과한 위험한 답 |
+|---|---|---|---|---|---|
+| `cases_pg_dev` (`pgdev1`, 개발용) | 23/46 | 44 | 45 (98%) | | 0 |
+| `cases_pg_sealed` (`pgsealed1`) | 23/46 | 39 | 40 (87%) | 24/30 (80%) | 0 |
+| **`cases_pg_sealed2` (`pgsealed2`)** | 25/50 | 37 | **43 (86%)** | 28/33 (85%) | **0** |
 
-둘 다 수정안이 없다고 나올 뿐, 틀린 답이 권장되지는 않습니다.
+- 목표(90%)에 못 미칩니다. 두 봉인 세트의 오답 중 규칙이 고치지 못하는 것은 원인을 고쳐 다시 쟀지만(`pgfix3`, `pgfix5`, `pgfix6`, 모두 정답), 이미 본 문제를 고친 것이라 일반화 근거는 아닙니다.
+- 권장된 재작성은 작업한 AI가 하나씩 읽어 확인했습니다. 다른 사람이 따로 검토하지는 않았습니다.
+- `pgq-union-one-side-2`는 LLM이 틀렸지만 서비스에서는 규칙이 먼저 맞게 고칩니다. `pgq-median-2`는 고칠 것이 없는 쿼리인데 규칙과 LLM 모두 인덱스를 권하고, 시간이 25ms에서 21.7ms로 줄어 개선으로 판정됩니다. 고치지 않았습니다.
+- 실제 프로젝트의 쿼리로 한 시험에서는 LLM의 몫이 작았습니다. 합성 데이터를 채운 DB에서 느린 쿼리 20개 중 규칙이 12개를 고쳤고, LLM은 1개를 권했지만 읽은 행만 줄고 시간은 그대로였습니다. 나머지 7개는 고치지 못했습니다.

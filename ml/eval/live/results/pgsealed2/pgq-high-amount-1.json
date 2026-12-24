@@ -1,0 +1,127 @@
+{
+ "id": "pgq-high-amount-1",
+ "kind": "pgq-high-amount",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 31.501,
+  "min_ms": 29.786,
+  "max_ms": 32.216,
+  "examined": 400001,
+  "reads": 400001,
+  "rows": 203,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "trips",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 66667,
+    "filtered": 0.1,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "trips_1",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 83333,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on trips  (cost=6208.89..12875.89 rows=66667 width=22) (actual time=10.820..32.562 rows=203 loops=1)\n  Filter: (distance_km >= (InitPlan 1).col1)\n  Rows Removed by Filter: 199797\n  Buffers: shared hit=8334\n  InitPlan 1\n    ->  Finalize Aggregate  (cost=6208.88..6208.89 rows=1 width=32) (actual time=10.618..10.726 rows=1 loops=1)\n          Buffers: shared hit=4167\n          ->  Gather  (cost=6208.67..6208.88 rows=2 width=32) (actual time=10.497..10.715 rows=3 loops=1)\n                Workers Planned: 2\n                Workers Launched: 2\n                Buffers: shared hit=4167\n                ->  Partial Aggregate  (cost=5208.67..5208.68 rows=1 width=32) (actual time=8.829..8.831 rows=1 loops=3)\n                      Buffers: shared hit=4167\n                      ->  Parallel Seq Scan on trips trips_1  (cost=0.00..5000.33 rows=83333 width=6) (actual time=0.009..3.248 rows=66667 loops=3)\n                            Buffers: shared hit=4167\nPlanning Time: 0.093 ms\nExecution Time: 32.605 ms",
+  "result": [
+   203,
+   "c8c71f5074e07198",
+   "236ccc725104b360"
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at TIMESTAMP,\n  ended_at TIMESTAMP,\n  distance_km NUMERIC,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=200000\n\n## Slow query\nSELECT id, vehicle_id, distance_km FROM trips WHERE distance_km >= (SELECT 0.999 * max(distance_km) FROM trips)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | ALL | NULL | NULL | 66667 | 0.1 | Using where\nSUBQUERY | trips_1 | ALL | NULL | NULL | 83333 | 100.0 | NULL\n\n## Diagnosis hints\n- trips: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, vehicle_id, distance_km FROM trips WHERE distance_km >= (SELECT 0.999 * MAX(distance_km) FROM trips WITH (INDEX idx_trips_distance))\", \"rationale\": \"distance_km에 대한 최대값을 계산하는 서브쿼리가 전체 테이블을 스캔합니다. 인덱스를 사용하도록 서브쿼리를 수정합니다.\", \"expected_improvement\": \"idx_trips_distance 인덱스를 사용해 서브쿼리의 전체 스캔을 줄입니다.\", \"evidence\": \"select_type=SUBQUERY, type=ALL, rows=83333\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, vehicle_id, distance_km FROM trips WHERE distance_km >= (SELECT 0.999 * MAX(distance_km) FROM trips WITH (INDEX idx_trips_distance))",
+    "rejected": "SQL을 해석할 수 없습니다. 문법을 확인하세요."
+   },
+   "seconds": 32.0,
+   "tokens": 4237,
+   "outcome": "REJECTED",
+   "problem": "SQL을 해석할 수 없습니다. 문법을 확인하세요."
+  },
+  {
+   "question": "That answer cannot be used: SQL을 해석할 수 없습니다. 문법을 확인하세요.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_trips_distance ON trips (distance_km)\", \"rationale\": \"distance_km에 대한 최대값을 계산하는 서브쿼리가 전체 테이블을 스캔합니다. distance_km 컬럼에 대한 인덱스를 추가하면 서브쿼리의 전체 스캔을 줄일 수 있습니다.\", \"expected_improvement\": \"idx_trips_distance 인덱스를 사용해 서브쿼리의 전체 스캔을 줄입니다.\", \"evidence\": \"select_type=SUBQUERY, type=ALL, rows=83333\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_trips_distance_km\" ON \"trips\" (\"distance_km\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.8,
+   "tokens": 4460,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.299,
+    "min_ms": 0.28700000000000003,
+    "max_ms": 0.345,
+    "examined": 204,
+    "reads": 204,
+    "rows": 203,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "trips",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_trips_distance_km",
+      "rows": 66667,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "trips_1",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_trips_distance_km",
+      "rows": 200000,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on trips  (cost=1257.55..6257.89 rows=66667 width=22) (actual time=0.037..0.191 rows=203 loops=1)\n  Recheck Cond: (distance_km >= (InitPlan 2).col1)\n  Heap Blocks: exact=199\n  Buffers: shared hit=207\n  InitPlan 2\n    ->  Result  (cost=0.45..0.46 rows=1 width=32) (actual time=0.010..0.011 rows=1 loops=1)\n          Buffers: shared hit=4\n          InitPlan 1\n            ->  Limit  (cost=0.42..0.45 rows=1 width=6) (actual time=0.009..0.009 rows=1 loops=1)\n                  Buffers: shared hit=4\n                  ->  Index Only Scan Backward using idx_trips_distance_km on trips trips_1  (cost=0.42..5208.42 rows=200000 width=6) (actual time=0.008..0.008 rows=1 loops=1)\n                        Heap Fetches: 0\n                        Buffers: shared hit=4\n  ->  Bitmap Index Scan on idx_trips_distance_km  (cost=0.00..1240.42 rows=66667 width=0) (actual time=0.022..0.022 rows=203 loops=1)\n        Index Cond: (distance_km >= (InitPlan 2).col1)\n        Buffers: shared hit=8\nPlanning Time: 0.053 ms\nExecution Time: 0.207 ms",
+    "result": [
+     203,
+     "c8c71f5074e07198",
+     "236ccc725104b360"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

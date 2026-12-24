@@ -1,0 +1,87 @@
+{
+ "id": "pgq-to-char-from-2",
+ "kind": "pgq-to-char-from",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 31.058,
+  "min_ms": 28.09,
+  "max_ms": 32.949000000000005,
+  "examined": 120000,
+  "reads": 120000,
+  "rows": 10296,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "invoices",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 353,
+    "filtered": 8.58,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..5153.71 rows=600 width=20) (actual time=0.295..28.387 rows=10296 loops=1)\n  Workers Planned: 1\n  Workers Launched: 1\n  Buffers: shared hit=2329\n  ->  Parallel Seq Scan on invoices  (cost=0.00..4093.71 rows=353 width=20) (actual time=0.075..24.161 rows=5148 loops=2)\n        Filter: ((to_char((issued_on)::timestamp with time zone, 'YYYY-MM'::text) >= '2026-02'::text) AND (to_char((issued_on)::timestamp with time zone, 'YYYY-MM'::text) <= '2026-03'::text))\n        Rows Removed by Filter: 54852\n        Buffers: shared hit=2329\nPlanning Time: 0.080 ms\nExecution Time: 28.696 ms",
+  "result": [
+   10296,
+   "6244060003fb6222",
+   "24322113404a5d5f"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE invoices (\n  id BIGINT,\n  workspace_id BIGINT,\n  invoice_no VARCHAR,\n  amount NUMERIC,\n  issued_on DATE,\n  paid_at TIMESTAMP,\n  status VARCHAR,\n  memo VARCHAR,\n  KEY idx_invoices_issued (issued_on),\n  KEY idx_invoices_workspace_issued (workspace_id, issued_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_invoices_no (invoice_no)\n);\n\n## Existing indexes (column lists)\n[[\"issued_on\"],[\"workspace_id\",\"issued_on\"],[\"id\"],[\"invoice_no\"]]\n\n## Row counts\ninvoices=120000\n\n## Slow query\nSELECT id, invoice_no FROM invoices WHERE to_char(issued_on, 'YYYY-MM') BETWEEN '2026-02' AND '2026-03'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | invoices | ALL | NULL | NULL | 353 | 8.58 | Using where\n\n## Diagnosis hints\n- The condition to_char(issued_on, 'YYYY-MM') BETWEEN '2026-02' AND '2026-03' is exactly the same as issued_on >= '2026-02-01' AND issued_on < '2026-04-01'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression to_char(issued_on, 'YYYY-MM') hides column invoices.issued_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- invoices: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, invoice_no FROM invoices WHERE issued_on >= '2026-02-01' AND issued_on < '2026-04-01'\", \"rationale\": \"to_char() 함수로 인덱스를 사용할 수 없으므로, 날짜 범위 조건으로 바꾸어 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"idx_invoices_issued 인덱스를 사용해 353에서 12만 건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=353\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, invoice_no FROM invoices WHERE issued_on >= '2026-02-01' AND issued_on < '2026-04-01'",
+    "rejected": null
+   },
+   "seconds": 35.2,
+   "tokens": 4366,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 3.311,
+    "min_ms": 3.204,
+    "max_ms": 3.499,
+    "examined": 10296,
+    "reads": 10296,
+    "rows": 10296,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "invoices",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_invoices_issued",
+      "rows": 10233,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on invoices  (cost=141.18..2623.68 rows=10233 width=20) (actual time=0.639..3.500 rows=10296 loops=1)\n  Recheck Cond: ((issued_on >= '2026-02-01'::date) AND (issued_on < '2026-04-01'::date))\n  Heap Blocks: exact=2304\n  Buffers: shared hit=2315\n  ->  Bitmap Index Scan on idx_invoices_issued  (cost=0.00..138.62 rows=10233 width=0) (actual time=0.414..0.415 rows=10296 loops=1)\n        Index Cond: ((issued_on >= '2026-02-01'::date) AND (issued_on < '2026-04-01'::date))\n        Buffers: shared hit=11\nPlanning Time: 0.067 ms\nExecution Time: 3.855 ms",
+    "result": [
+     10296,
+     "6244060003fb6222",
+     "24322113404a5d5f"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

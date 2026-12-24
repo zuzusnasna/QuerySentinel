@@ -1,0 +1,111 @@
+{
+ "id": "pgq-left-join-count-1",
+ "kind": "pgq-left-join-count",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 22.327,
+  "min_ms": 20.755,
+  "max_ms": 25.589000000000002,
+  "examined": 400087,
+  "reads": 400087,
+  "rows": 87,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "e",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 400000,
+    "filtered": 100.0,
+    "extra": "Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ref",
+    "possibleKeys": null,
+    "key": "idx_tickets_workspace_state",
+    "rows": 92,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": false
+   }
+  ],
+  "tree": "GroupAggregate  (cost=11093.37..11095.65 rows=91 width=48) (actual time=35.022..35.056 rows=87 loops=1)\n  Group Key: t.id\n  Buffers: shared hit=5802\n  ->  Sort  (cost=11093.37..11093.83 rows=182 width=48) (actual time=35.013..35.027 rows=179 loops=1)\n        Sort Key: t.id\n        Sort Method: quicksort  Memory: 36kB\n        Buffers: shared hit=5802\n        ->  Hash Right Join  (cost=321.52..11086.54 rows=182 width=48) (actual time=0.219..34.971 rows=179 loops=1)\n              Hash Cond: (e.ticket_id = t.id)\n              Buffers: shared hit=5802\n              ->  Seq Scan on ticket_events e  (cost=0.00..9715.00 rows=400000 width=16) (actual time=0.005..15.464 rows=400000 loops=1)\n                    Buffers: shared hit=5715\n              ->  Hash  (cost=320.38..320.38 rows=91 width=40) (actual time=0.165..0.169 rows=87 loops=1)\n                    Buckets: 1024  Batches: 1  Memory Usage: 15kB\n                    Buffers: shared hit=87\n                    ->  Bitmap Heap Scan on tickets t  (cost=5.00..320.38 rows=91 width=40) (actual time=0.024..0.154 rows=87 loops=1)\n                          Recheck Cond: (workspace_id = 341)\n                          Heap Blocks: exact=85\n                          Buffers: shared hit=87\n                          ->  Bitmap Index Scan on idx_tickets_workspace_state  (cost=0.00..4.98 rows=91 width=0) (actual time=0.010..0.010 rows=87 loops=1)\n                                Index Cond: (workspace_id = 341)\n                                Buffers: shared hit=2\nPlanning:\n  Buffers: shared hit=11\nPlanning Time: 0.246 ms\nExecution Time: 35.096 ms",
+  "result": [
+   87,
+   "851084d20aeb84b1",
+   "d7a3ba9df945883b"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at TIMESTAMP,\n  payload JSONB,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority SMALLINT,\n  opened_at TIMESTAMP,\n  closed_at TIMESTAMP,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"ticket_events.actor_id\"],[\"ticket_events.id\"],[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"]]\n\n## Row counts\nticket_events=400000, tickets=200000\n\n## Slow query\nSELECT t.id, t.subject, count(e.id) AS events FROM tickets t LEFT JOIN ticket_events e ON e.ticket_id = t.id WHERE t.workspace_id = 341 GROUP BY t.id, t.subject\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | e | ALL | NULL | NULL | 400000 | 100.0 | Using filesort\nSIMPLE | t | ref | NULL | idx_tickets_workspace_state | 92 | 100.0 | NULL\n\n## Diagnosis hints\n- e (ticket_events) is only joined on ticket_id in this query, and no index starts with it. Add an index on ticket_events (ticket_id); do not put columns of the other tables in it.\n- e: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_ticket_id ON ticket_events (ticket_id)\", \"rationale\": \"ticket_events 테이블은 ticket_id로만 조인되므로 ticket_id로 시작하는 인덱스가 필요합니다. 다른 테이블의 컬럼은 포함하지 않습니다.\", \"expected_improvement\": \"ticket_events 테이블의 전체 스캔이 사라지고 filesort가 없어집니다.\", \"evidence\": \"type=ALL, key=NULL, rows=400000, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_ticket_events_ticket_id\" ON \"ticket_events\" (\"ticket_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 31.8,
+   "tokens": 4378,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.623,
+    "min_ms": 0.582,
+    "max_ms": 0.7629999999999999,
+    "examined": 261,
+    "reads": 261,
+    "rows": 87,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_tickets_workspace_state",
+      "rows": 91,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "e",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_ticket_events_ticket_id",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "GroupAggregate  (cost=1789.16..1791.44 rows=91 width=48) (actual time=0.403..0.431 rows=87 loops=1)\n  Group Key: t.id\n  Buffers: shared hit=514\n  ->  Sort  (cost=1789.16..1789.62 rows=182 width=48) (actual time=0.400..0.406 rows=179 loops=1)\n        Sort Key: t.id\n        Sort Method: quicksort  Memory: 36kB\n        Buffers: shared hit=514\n        ->  Nested Loop Left Join  (cost=5.42..1782.33 rows=182 width=48) (actual time=0.019..0.377 rows=179 loops=1)\n              Buffers: shared hit=514\n              ->  Bitmap Heap Scan on tickets t  (cost=5.00..320.38 rows=91 width=40) (actual time=0.014..0.086 rows=87 loops=1)\n                    Recheck Cond: (workspace_id = 341)\n                    Heap Blocks: exact=85\n                    Buffers: shared hit=87\n                    ->  Bitmap Index Scan on idx_tickets_workspace_state  (cost=0.00..4.98 rows=91 width=0) (actual time=0.006..0.006 rows=87 loops=1)\n                          Index Cond: (workspace_id = 341)\n                          Buffers: shared hit=2\n              ->  Index Scan using idx_ticket_events_ticket_id on ticket_events e  (cost=0.42..16.04 rows=3 width=16) (actual time=0.002..0.003 rows=2 loops=87)\n                    Index Cond: (ticket_id = t.id)\n                    Buffers: shared hit=427\nPlanning:\n  Buffers: shared hit=19\nPlanning Time: 0.133 ms\nExecution Time: 0.448 ms",
+    "result": [
+     87,
+     "851084d20aeb84b1",
+     "d7a3ba9df945883b"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

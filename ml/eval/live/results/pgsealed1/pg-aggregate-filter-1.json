@@ -1,0 +1,87 @@
+{
+ "id": "pg-aggregate-filter-1",
+ "kind": "pg-aggregate-filter",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 10.569,
+  "min_ms": 9.963999999999999,
+  "max_ms": 14.974,
+  "examined": 400002,
+  "reads": 400002,
+  "rows": 1,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 33,
+    "filtered": 0.02,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Finalize Aggregate  (cost=9150.80..9150.81 rows=1 width=40) (actual time=9.243..11.253 rows=1 loops=1)\n  Buffers: shared hit=6067\n  ->  Gather  (cost=9150.58..9150.79 rows=2 width=40) (actual time=9.082..11.240 rows=3 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=6067\n        ->  Partial Aggregate  (cost=8150.58..8150.59 rows=1 width=40) (actual time=7.150..7.151 rows=1 loops=3)\n              Buffers: shared hit=6067\n              ->  Parallel Seq Scan on pings  (cost=0.00..8150.33 rows=33 width=7) (actual time=0.255..7.132 rows=26 loops=3)\n                    Filter: (vehicle_id = 77)\n                    Rows Removed by Filter: 133308\n                    Buffers: shared hit=6067\nPlanning Time: 0.084 ms\nExecution Time: 11.336 ms",
+  "result": [
+   1,
+   "2a3c3b66add6aa9d",
+   "2a3c3b66add6aa9d"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at TIMESTAMP,\n  speed SMALLINT,\n  fuel_pct SMALLINT,\n  event_type VARCHAR,\n  meta JSONB,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=400000\n\n## Slow query\nSELECT count(*) FILTER (WHERE event_type = 'stop') AS stops, avg(speed) AS avg_speed FROM pings WHERE vehicle_id = 77\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | ALL | NULL | NULL | 33 | 0.02 | Using where\n\n## Diagnosis hints\n- pings: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle_event ON pings (vehicle_id, event_type)\", \"rationale\": \"vehicle_id와 event_type을 포함한 복합 인덱스가 있으면 WHERE절과 GROUP BY절을 모두 인덱스에서 처리할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 idx_pings_vehicle_event 인덱스를 사용해 33에서 적은 수의 행만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=33, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_pings_vehicle_id_event_type\" ON \"pings\" (\"vehicle_id\", \"event_type\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.5,
+   "tokens": 4169,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.15,
+    "min_ms": 0.142,
+    "max_ms": 0.186,
+    "examined": 77,
+    "reads": 77,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_pings_vehicle_id_event_type",
+      "rows": 80,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Aggregate  (cost=299.09..299.10 rows=1 width=40) (actual time=0.094..0.094 rows=1 loops=1)\n  Buffers: shared hit=80\n  ->  Bitmap Heap Scan on pings  (cost=5.04..298.48 rows=80 width=7) (actual time=0.016..0.085 rows=77 loops=1)\n        Recheck Cond: (vehicle_id = 77)\n        Heap Blocks: exact=77\n        Buffers: shared hit=80\n        ->  Bitmap Index Scan on idx_pings_vehicle_id_event_type  (cost=0.00..5.02 rows=80 width=0) (actual time=0.008..0.008 rows=77 loops=1)\n              Index Cond: (vehicle_id = 77)\n              Buffers: shared hit=3\nPlanning Time: 0.035 ms\nExecution Time: 0.105 ms",
+    "result": [
+     1,
+     "2a3c3b66add6aa9d",
+     "2a3c3b66add6aa9d"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

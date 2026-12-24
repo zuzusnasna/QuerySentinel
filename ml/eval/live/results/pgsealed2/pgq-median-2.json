@@ -1,0 +1,185 @@
+{
+ "id": "pgq-median-2",
+ "kind": "pgq-median",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 27.526,
+  "min_ms": 24.965,
+  "max_ms": 30.752000000000002,
+  "examined": 249999,
+  "reads": 249999,
+  "rows": 5,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "visits",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 104167,
+    "filtered": 100.0,
+    "extra": "Using temporary; Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Finalize GroupAggregate  (cost=9587.49..9588.89 rows=5 width=77) (actual time=24.779..27.227 rows=5 loops=1)\n  Group Key: dept\n  Buffers: shared hit=6520\n  ->  Gather Merge  (cost=9587.49..9588.66 rows=10 width=77) (actual time=24.762..27.191 rows=15 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=6520\n        ->  Sort  (cost=8587.47..8587.48 rows=5 width=77) (actual time=22.747..22.748 rows=5 loops=3)\n              Sort Key: dept\n              Sort Method: quicksort  Memory: 25kB\n              Buffers: shared hit=6520\n              Worker 0:  Sort Method: quicksort  Memory: 25kB\n              Worker 1:  Sort Method: quicksort  Memory: 25kB\n              ->  Partial HashAggregate  (cost=8587.34..8587.41 rows=5 width=77) (actual time=22.714..22.717 rows=5 loops=3)\n                    Group Key: dept\n                    Batches: 1  Memory Usage: 24kB\n                    Buffers: shared hit=6504\n                    Worker 0:  Batches: 1  Memory Usage: 24kB\n                    Worker 1:  Batches: 1  Memory Usage: 24kB\n                    ->  Parallel Seq Scan on visits  (cost=0.00..7545.67 rows=104167 width=11) (actual time=0.009..4.774 rows=83333 loops=3)\n                          Buffers: shared hit=6504\nPlanning Time: 0.082 ms\nExecution Time: 27.262 ms",
+  "result": [
+   5,
+   "e41de7dd2e787253",
+   "1b00fd2ce89645bb"
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at TIMESTAMP,\n  fee NUMERIC,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=250000\n\n## Slow query\nSELECT dept, avg(fee) AS fee, stddev(fee) AS spread, count(*) AS n FROM visits GROUP BY dept\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | visits | ALL | NULL | NULL | 104167 | 100.0 | Using temporary; Using filesort\n\n## Diagnosis hints\n- visits: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_visits_dept ON visits (dept)\", \"rationale\": \"dept으로 그룹화하므로 dept 컬럼에 인덱스를 추가하면 filesort와 temporary table을 피할 수 있습니다.\", \"expected_improvement\": \"full table scan 대신 dept 인덱스를 사용해 정렬과 임시 테이블을 사용하지 않도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=104167, Extra=Using temporary; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_visits_dept\" ON \"visits\" (\"dept\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 26.6,
+   "tokens": 4240,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": "옵티마이저가 새 인덱스를 쓰지 않았습니다. 시간 차이가 있어도 측정 오차입니다.",
+   "after": {
+    "ms": 22.486,
+    "min_ms": 21.994999999999997,
+    "max_ms": 23.203,
+    "examined": 249999,
+    "reads": 249999,
+    "rows": 5,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "visits",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 104167,
+      "filtered": 100.0,
+      "extra": "Using temporary; Using filesort",
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Finalize GroupAggregate  (cost=9587.49..9588.89 rows=5 width=78) (actual time=24.795..27.143 rows=5 loops=1)\n  Group Key: dept\n  Buffers: shared hit=6520\n  ->  Gather Merge  (cost=9587.49..9588.66 rows=10 width=78) (actual time=24.782..27.113 rows=15 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=6520\n        ->  Sort  (cost=8587.47..8587.48 rows=5 width=78) (actual time=22.992..22.993 rows=5 loops=3)\n              Sort Key: dept\n              Sort Method: quicksort  Memory: 25kB\n              Buffers: shared hit=6520\n              Worker 0:  Sort Method: quicksort  Memory: 25kB\n              Worker 1:  Sort Method: quicksort  Memory: 25kB\n              ->  Partial HashAggregate  (cost=8587.34..8587.41 rows=5 width=78) (actual time=22.972..22.974 rows=5 loops=3)\n                    Group Key: dept\n                    Batches: 1  Memory Usage: 24kB\n                    Buffers: shared hit=6504\n                    Worker 0:  Batches: 1  Memory Usage: 24kB\n                    Worker 1:  Batches: 1  Memory Usage: 24kB\n                    ->  Parallel Seq Scan on visits  (cost=0.00..7545.67 rows=104167 width=12) (actual time=0.007..4.657 rows=83333 loops=3)\n                          Buffers: shared hit=6504\nPlanning Time: 0.086 ms\nExecution Time: 27.176 ms",
+    "result": [
+     5,
+     "e41de7dd2e787253",
+     "1b00fd2ce89645bb"
+    ],
+    "used": false,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 옵티마이저가 새 인덱스를 쓰지 않았습니다. 시간 차이가 있어도 측정 오차입니다.\nRows returned: 5 -> 5. Rows read: 249999 -> 249999. Time: 27.5 ms -> 22.5 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | visits | ALL | NULL | NULL | 104167 | 100.0 | Using temporary; Using filesort\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT dept, avg(fee) AS fee, stddev(fee) AS spread, count(*) AS n FROM visits GROUP BY dept ORDER BY dept\", \"rationale\": \"GROUP BY와 ORDER BY가 동일한 컬럼을 사용하므로 ORDER BY를 추가하면 옵티마이저가 dept 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"full table scan 대신 dept 인덱스를 사용해 정렬과 임시 테이블을 사용하지 않도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=104167, Extra=Using temporary; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT dept, avg(fee) AS fee, stddev(fee) AS spread, count(*) AS n FROM visits GROUP BY dept ORDER BY dept",
+    "rejected": null
+   },
+   "seconds": 30.8,
+   "tokens": 4573,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 27.951,
+    "min_ms": 26.322,
+    "max_ms": 32.333999999999996,
+    "examined": 249999,
+    "reads": 249999,
+    "rows": 5,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "visits",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 104167,
+      "filtered": 100.0,
+      "extra": "Using temporary; Using filesort",
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Finalize GroupAggregate  (cost=9587.49..9588.89 rows=5 width=78) (actual time=32.596..34.963 rows=5 loops=1)\n  Group Key: dept\n  Buffers: shared hit=6520\n  ->  Gather Merge  (cost=9587.49..9588.66 rows=10 width=78) (actual time=32.580..34.938 rows=15 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=6520\n        ->  Sort  (cost=8587.47..8587.48 rows=5 width=78) (actual time=30.478..30.480 rows=5 loops=3)\n              Sort Key: dept\n              Sort Method: quicksort  Memory: 25kB\n              Buffers: shared hit=6520\n              Worker 0:  Sort Method: quicksort  Memory: 25kB\n              Worker 1:  Sort Method: quicksort  Memory: 25kB\n              ->  Partial HashAggregate  (cost=8587.34..8587.41 rows=5 width=78) (actual time=30.452..30.455 rows=5 loops=3)\n                    Group Key: dept\n                    Batches: 1  Memory Usage: 24kB\n                    Buffers: shared hit=6504\n                    Worker 0:  Batches: 1  Memory Usage: 24kB\n                    Worker 1:  Batches: 1  Memory Usage: 24kB\n                    ->  Parallel Seq Scan on visits  (cost=0.00..7545.67 rows=104167 width=12) (actual time=0.010..6.013 rows=83333 loops=3)\n                          Buffers: shared hit=6504\nPlanning Time: 0.085 ms\nExecution Time: 35.004 ms",
+    "result": [
+     5,
+     "e41de7dd2e787253",
+     "1b00fd2ce89645bb"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 5 -> 5. Rows read: 249999 -> 249999. Time: 27.5 ms -> 28.0 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | visits | ALL | NULL | NULL | 104167 | 100.0 | Using temporary; Using filesort\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_visits_dept_fee ON visits (dept, fee)\", \"rationale\": \"dept과 fee로 그룹화하므로 dept와 fee 컬럼에 인덱스를 추가하면 filesort와 temporary table을 피할 수 있습니다.\", \"expected_improvement\": \"full table scan 대신 dept와 fee 인덱스를 사용해 정렬과 임시 테이블을 사용하지 않도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=104167, Extra=Using temporary; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_visits_dept_fee\" ON \"visits\" (\"dept\", \"fee\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.3,
+   "tokens": 4910,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 21.735,
+    "min_ms": 21.105999999999998,
+    "max_ms": 24.132,
+    "examined": 249999,
+    "reads": 249999,
+    "rows": 5,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "visits",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_visits_dept_fee",
+      "rows": 104167,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Finalize GroupAggregate  (cost=1000.44..8199.23 rows=5 width=77) (actual time=24.053..25.977 rows=5 loops=1)\n  Group Key: dept\n  Buffers: shared hit=963\n  ->  Gather Merge  (cost=1000.44..8199.01 rows=10 width=77) (actual time=23.974..25.951 rows=12 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=963\n        ->  Partial GroupAggregate  (cost=0.42..7197.83 rows=5 width=77) (actual time=3.025..15.848 rows=4 loops=3)\n              Group Key: dept\n              Buffers: shared hit=963\n              ->  Parallel Index Only Scan using idx_visits_dept_fee on visits  (cost=0.42..6156.09 rows=104167 width=11) (actual time=0.023..5.973 rows=83333 loops=3)\n                    Heap Fetches: 0\n                    Buffers: shared hit=963\nPlanning Time: 0.092 ms\nExecution Time: 26.010 ms",
+    "result": [
+     5,
+     "e41de7dd2e787253",
+     "1b00fd2ce89645bb"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

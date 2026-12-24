@@ -1,0 +1,87 @@
+{
+ "id": "pg-jsonb-after-equality-2",
+ "kind": "pg-jsonb-after-equality",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 29.413,
+  "min_ms": 27.358,
+  "max_ms": 32.473000000000006,
+  "examined": 399999,
+  "reads": 399999,
+  "rows": 0,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "e",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..9215.10 rows=1 width=23) (actual time=25.670..27.957 rows=0 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=5715\n  ->  Parallel Seq Scan on ticket_events e  (cost=0.00..8215.00 rows=1 width=23) (actual time=23.917..23.918 rows=0 loops=3)\n        Filter: ((payload @> '{\"source\": \"api\"}'::jsonb) AND (ticket_id = 77123))\n        Rows Removed by Filter: 133333\n        Buffers: shared hit=5715\nPlanning Time: 0.077 ms\nExecution Time: 27.974 ms",
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at TIMESTAMP,\n  payload JSONB,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"actor_id\"],[\"id\"]]\n\n## Row counts\nticket_events=400000\n\n## Slow query\nSELECT e.id, e.kind, e.created_at FROM ticket_events e WHERE e.ticket_id = 77123 AND e.payload @> '{\"source\": \"api\"}'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | e | ALL | NULL | NULL | 1 | 0.0 | Using where\n\n## Diagnosis hints\n- An index cannot search the regular expression or the value inside the JSON document, and rewriting that condition does not change this. Keep the query as it is and add an index on ticket_events (ticket_id) only; the database checks the other condition on the few rows it finds.\n- e: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_ticket ON ticket_events (ticket_id)\", \"rationale\": \"ticket_id로 거르는 데 사용할 인덱스가 없어 전체 테이블을 스캔합니다. payload의 JSONB 조건은 인덱스로 검색할 수 없으므로 ticket_id만 포함한 인덱스를 추가합니다.\", \"expected_improvement\": \"rows가 1에서 해당 ticket_id의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=1\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_ticket_events_ticket_id\" ON \"ticket_events\" (\"ticket_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 26.1,
+   "tokens": 4213,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.07100000000000001,
+    "min_ms": 0.069,
+    "max_ms": 0.091,
+    "examined": 3,
+    "reads": 3,
+    "rows": 0,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "e",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_ticket_events_ticket_id",
+      "rows": 1,
+      "filtered": 0.0,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on ticket_events e  (cost=4.45..16.28 rows=1 width=23) (actual time=0.016..0.016 rows=0 loops=1)\n  Recheck Cond: (ticket_id = 77123)\n  Filter: (payload @> '{\"source\": \"api\"}'::jsonb)\n  Rows Removed by Filter: 3\n  Heap Blocks: exact=3\n  Buffers: shared hit=6\n  ->  Bitmap Index Scan on idx_ticket_events_ticket_id  (cost=0.00..4.45 rows=3 width=0) (actual time=0.008..0.008 rows=3 loops=1)\n        Index Cond: (ticket_id = 77123)\n        Buffers: shared hit=3\nPlanning Time: 0.076 ms\nExecution Time: 0.023 ms",
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

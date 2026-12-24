@@ -8,7 +8,7 @@ public final class DdlSyntax {
 
 	public static final String NAME = "(?:`[A-Za-z0-9_$]+`|[A-Za-z0-9_$]+)";
 
-	private static final String COLUMN = NAME + "(?:\\s*\\(\\s*\\d+\\s*\\))?(?:\\s+(?:text|bpchar)_pattern_ops)?(?:\\s+(?:ASC|DESC))?";
+	private static final String COLUMN = NAME + "(?:\\s*\\(\\s*\\d+\\s*\\))?(?:\\s+(?:text|bpchar)_pattern_ops)?(?:\\s+(?:ASC|DESC))?(?:\\s+NULLS\\s+(?:FIRST|LAST))?";
 
 	/** 괄호로 묶은 인덱스 컬럼 목록 */
 	public static final String COLUMNS = "\\(\\s*" + COLUMN + "(?:\\s*,\\s*" + COLUMN + ")*\\s*\\)";

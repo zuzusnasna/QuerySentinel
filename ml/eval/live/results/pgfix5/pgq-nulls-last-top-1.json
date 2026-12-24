@@ -1,0 +1,87 @@
+{
+ "id": "pgq-nulls-last-top-1",
+ "kind": "pgq-nulls-last-top",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 16.357000000000003,
+  "min_ms": 14.109,
+  "max_ms": 16.932000000000002,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 10,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 83333,
+    "filtered": 100.0,
+    "extra": "Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Limit  (cost=6768.15..6769.32 rows=10 width=48) (actual time=14.203..16.096 rows=10 loops=1)\n  Buffers: shared hit=3246\n  ->  Gather Merge  (cost=6768.15..26213.88 rows=166666 width=48) (actual time=14.201..16.092 rows=10 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=3246\n        ->  Sort  (cost=5768.13..5976.46 rows=83333 width=48) (actual time=12.453..12.454 rows=7 loops=3)\n              Sort Key: closed_at DESC NULLS LAST\n              Sort Method: top-N heapsort  Memory: 26kB\n              Buffers: shared hit=3246\n              Worker 0:  Sort Method: top-N heapsort  Memory: 26kB\n              Worker 1:  Sort Method: top-N heapsort  Memory: 26kB\n              ->  Parallel Seq Scan on tickets  (cost=0.00..3967.33 rows=83333 width=48) (actual time=0.008..6.325 rows=66667 loops=3)\n                    Buffers: shared hit=3134\nPlanning Time: 0.068 ms\nExecution Time: 16.118 ms",
+  "result": [
+   10,
+   "b4d383c04d5a3487",
+   "947aaea8605faec7"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority SMALLINT,\n  opened_at TIMESTAMP,\n  closed_at TIMESTAMP,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=200000\n\n## Slow query\nSELECT id, subject, closed_at FROM tickets ORDER BY closed_at DESC NULLS LAST LIMIT 10\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | tickets | ALL | NULL | NULL | 83333 | 100.0 | Using filesort\n\n## Diagnosis hints\n- tickets: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_closed_at ON tickets (closed_at DESC NULLS LAST)\", \"rationale\": \"closed_at로 정렬하므로 closed_at 컬럼을 포함한 인덱스가 필요합니다. DESC와 NULLS LAST 옵션을 포함해야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 closed_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=83333, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_tickets_closed_at\" ON \"tickets\" (\"closed_at\" DESC NULLS LAST)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.0,
+   "tokens": 4207,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.04,
+    "min_ms": 0.04,
+    "max_ms": 0.044,
+    "examined": 10,
+    "reads": 10,
+    "rows": 10,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_tickets_closed_at",
+      "rows": 200000,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=0.42..0.81 rows=10 width=48) (actual time=0.011..0.017 rows=10 loops=1)\n  Buffers: shared hit=11\n  ->  Index Scan using idx_tickets_closed_at on tickets  (cost=0.42..7845.85 rows=200000 width=48) (actual time=0.011..0.016 rows=10 loops=1)\n        Buffers: shared hit=11\nPlanning Time: 0.028 ms\nExecution Time: 0.025 ms",
+    "result": [
+     10,
+     "b4d383c04d5a3487",
+     "947aaea8605faec7"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

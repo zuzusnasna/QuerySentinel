@@ -54,6 +54,9 @@ final class LlmShapeHints {
 		if (select instanceof PlainSelect plain) {
 			conditions(plain.getWhere(), hints);
 			LlmExactHints.add(plain.getWhere(), hints);
+			if (LlmHints.isPostgres(schema)) {
+				LlmPostgresHints.add(plain.getWhere(), schema, hints);
+			}
 			partitionFilter(plain, hints);
 			firstRows(plain, hints);
 		}

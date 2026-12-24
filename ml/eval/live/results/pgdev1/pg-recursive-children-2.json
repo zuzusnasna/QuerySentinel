@@ -1,0 +1,111 @@
+{
+ "id": "pg-recursive-children-2",
+ "kind": "pg-recursive-children",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 14.413,
+  "min_ms": 12.74,
+  "max_ms": 15.530000000000001,
+  "examined": 180001,
+  "reads": 180001,
+  "rows": 1,
+  "plan": [
+   {
+    "selectType": "CTE",
+    "table": "customers",
+    "accessType": "const",
+    "possibleKeys": null,
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": false
+   },
+   {
+    "selectType": "CTE",
+    "table": "c",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 60000,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Aggregate  (cost=16433.21..16433.22 rows=1 width=8) (actual time=20.872..20.875 rows=1 loops=1)\n  Buffers: shared hit=2454\n  CTE chain\n    ->  Recursive Union  (cost=0.29..16432.07 rows=51 width=26) (actual time=0.022..20.861 rows=6 loops=1)\n          Buffers: shared hit=2454\n          ->  Index Scan using customers_pkey on customers  (cost=0.29..8.31 rows=1 width=26) (actual time=0.021..0.023 rows=1 loops=1)\n                Index Cond: (id = 15)\n                Buffers: shared hit=3\n          ->  Hash Join  (cost=0.26..1642.33 rows=5 width=26) (actual time=1.125..5.197 rows=1 loops=4)\n                Hash Cond: (c.referrer_id = chain_1.id)\n                Buffers: shared hit=2451\n                ->  Seq Scan on customers c  (cost=0.00..1417.00 rows=60000 width=30) (actual time=0.003..2.435 rows=60000 loops=3)\n                      Buffers: shared hit=2451\n                ->  Hash  (cost=0.22..0.22 rows=3 width=12) (actual time=0.004..0.004 rows=1 loops=4)\n                      Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                      ->  WorkTable Scan on chain chain_1  (cost=0.00..0.22 rows=3 width=12) (actual time=0.002..0.002 rows=1 loops=4)\n                            Filter: (depth < 3)\n                            Rows Removed by Filter: 0\n  ->  CTE Scan on chain  (cost=0.00..1.02 rows=51 width=0) (actual time=0.023..20.865 rows=6 loops=1)\n        Buffers: shared hit=2454\nPlanning Time: 0.131 ms\nExecution Time: 20.914 ms",
+  "result": [
+   1,
+   "9278b4481de64041",
+   "9278b4481de64041"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at TIMESTAMP,\n  referrer_id BIGINT,\n  PRIMARY KEY (id),\n  KEY idx_customers_signup (signup_at),\n  UNIQUE KEY uq_customers_email (email)\n);\n\n## Existing indexes (column lists)\n[[\"id\"],[\"signup_at\"],[\"email\"]]\n\n## Row counts\ncustomers=60000\n\n## Slow query\nWITH RECURSIVE chain AS (SELECT id, name, 0 AS depth FROM customers WHERE id = 15 UNION ALL SELECT c.id, c.name, chain.depth + 1 FROM customers c JOIN chain ON c.referrer_id = chain.id WHERE chain.depth < 3) SELECT count(*) FROM chain\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nCTE | customers | const | NULL | PRIMARY | 1 | 100.0 | NULL\nCTE | c | ALL | NULL | NULL | 60000 | 100.0 | NULL\n\n## Diagnosis hints\n- c (customers) is only joined on referrer_id in this query, and no index starts with it. Add an index on customers (referrer_id); do not put columns of the other tables in it.\n- c: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_customers_referrer ON customers (referrer_id)\", \"rationale\": \"c 테이블은 referrer_id로 조인되지만 인덱스가 없어 전체 테이블을 스캔합니다. referrer_id로 시작하는 인덱스를 추가하면 조인 효율이 향상됩니다.\", \"expected_improvement\": \"rows가 6만에서 1000 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=60000\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_customers_referrer_id\" ON \"customers\" (\"referrer_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.3,
+   "tokens": 4272,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.14500000000000002,
+    "min_ms": 0.136,
+    "max_ms": 0.148,
+    "examined": 6,
+    "reads": 6,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "CTE",
+      "table": "customers",
+      "accessType": "const",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "CTE",
+      "table": "c",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_customers_referrer_id",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Aggregate  (cost=373.95..373.96 rows=1 width=8) (actual time=0.039..0.040 rows=1 loops=1)\n  Buffers: shared hit=18\n  CTE chain\n    ->  Recursive Union  (cost=0.29..372.80 rows=51 width=26) (actual time=0.010..0.036 rows=6 loops=1)\n          Buffers: shared hit=18\n          ->  Index Scan using customers_pkey on customers  (cost=0.29..8.31 rows=1 width=26) (actual time=0.009..0.010 rows=1 loops=1)\n                Index Cond: (id = 15)\n                Buffers: shared hit=3\n          ->  Nested Loop  (cost=4.31..36.40 rows=5 width=26) (actual time=0.004..0.006 rows=1 loops=4)\n                Buffers: shared hit=15\n                ->  WorkTable Scan on chain chain_1  (cost=0.00..0.22 rows=3 width=12) (actual time=0.000..0.000 rows=1 loops=4)\n                      Filter: (depth < 3)\n                      Rows Removed by Filter: 0\n                ->  Bitmap Heap Scan on customers c  (cost=4.31..12.03 rows=2 width=30) (actual time=0.003..0.004 rows=1 loops=5)\n                      Recheck Cond: (referrer_id = chain_1.id)\n                      Heap Blocks: exact=5\n                      Buffers: shared hit=15\n                      ->  Bitmap Index Scan on idx_customers_referrer_id  (cost=0.00..4.30 rows=2 width=0) (actual time=0.002..0.002 rows=1 loops=5)\n                            Index Cond: (referrer_id = chain_1.id)\n                            Buffers: shared hit=10\n  ->  CTE Scan on chain  (cost=0.00..1.02 rows=51 width=0) (actual time=0.010..0.037 rows=6 loops=1)\n        Buffers: shared hit=18\nPlanning Time: 0.084 ms\nExecution Time: 0.055 ms",
+    "result": [
+     1,
+     "9278b4481de64041",
+     "9278b4481de64041"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -23,6 +23,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -105,6 +106,10 @@ class LlmAdvisorTests {
 			SELECT id FROM orders WHERE UNIX_TIMESTAMP(paid_at) BETWEEN 1700000000 AND 1700003600 | same as paid_at >= FROM_UNIXTIME(1700000000) AND paid_at <= FROM_UNIXTIME(1700003600)
 			SELECT id FROM orders WHERE TO_DAYS(NOW()) - TO_DAYS(paid_at) <= 1            | same as paid_at >= DATE(NOW()) - INTERVAL 1 DAY
 			SELECT id FROM orders WHERE TO_DAYS(paid_at) = TO_DAYS('2026-05-05')          | same as paid_at >= DATE('2026-05-05') AND paid_at < DATE('2026-05-05') + INTERVAL 1 DAY
+			SELECT id FROM orders WHERE YEARWEEK(paid_at, 1) = 202615 | same as paid_at >= '2026-04-06' AND paid_at < '2026-04-13'
+			SELECT id FROM orders WHERE YEARWEEK(paid_at) = 202615    | same as paid_at >= '2026-04-12' AND paid_at < '2026-04-19'
+			SELECT id FROM orders WHERE YEARWEEK(paid_at, 3) = 202553 | (>= start AND < end)
+			SELECT id FROM orders WHERE user_id = 3 AND meta->>'$.src' = 'a' | add an index on orders (user_id) only
 			SELECT id FROM orders WHERE status REGEXP '^AB-1'                             | same as status LIKE 'AB-1%'
 			SELECT id FROM orders WHERE user_id = 3 AND kind                              | compared with = or IN: user_id; range: kind
 			SELECT id FROM orders WHERE user_id IN (SELECT id FROM users WHERE name = 'a') | Add an index on orders (user_id)
@@ -150,6 +155,146 @@ class LlmAdvisorTests {
 						new IndexInfo("orders", "idx_amount", false, List.of("amount", "paid_at")))));
 		PlanRow scan = new PlanRow("SIMPLE", "orders", "ALL", null, null, 100_000L, 100.0, "Using filesort");
 		assertThat(String.join("\n", LlmHints.diagnose(sql, schema, List.of(scan)))).contains(expected);
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			date_trunc('day', paid_at) = '2026-05-17'                     | paid_at >= '2026-05-17' AND paid_at < '2026-05-18'
+			date_trunc('month', paid_at) >= timestamptz '2026-05-01'      | paid_at >= '2026-05-01'
+			date_trunc('month', paid_at) <= '2026-05-01'                  | paid_at < '2026-06-01'
+			date_trunc('week', paid_at) = '2026-05-18'                    | paid_at >= '2026-05-18' AND paid_at < '2026-05-25'
+			date_trunc('hour', paid_at) = '2026-05-17 10:00:00'           | paid_at >= '2026-05-17 10:00:00' AND paid_at < '2026-05-17 11:00:00'
+			date_trunc('month', paid_at) = date_trunc('month', now())     | paid_at >= date_trunc('month', now()) AND paid_at < date_trunc('month', now()) + INTERVAL '1 month'
+			paid_at::date = CURRENT_DATE                                  | paid_at >= CURRENT_DATE AND paid_at < CURRENT_DATE + INTERVAL '1 day'
+			paid_at::date BETWEEN '2026-02-14' AND '2026-02-16'           | paid_at >= '2026-02-14' AND paid_at < '2026-02-17'
+			to_char(paid_at, 'YYYY-MM-DD') = '2026-04-15'                 | paid_at >= '2026-04-15' AND paid_at < '2026-04-16'
+			to_char(paid_at, 'YYYYMM') = '202603'                         | paid_at >= '2026-03-01' AND paid_at < '2026-04-01'
+			to_char(paid_at, 'YYYY-MM-DD HH24') = '2026-04-15 09'         | paid_at >= '2026-04-15 09:00:00' AND paid_at < '2026-04-15 10:00:00'
+			extract(year FROM paid_at) = 1961                             | paid_at >= '1961-01-01' AND paid_at < '1962-01-01'
+			date_part('year', born_on) = 1961                             | born_on >= '1961-01-01' AND born_on < '1962-01-01'
+			paid_at + INTERVAL '7 days' > '2026-12-19'                    | paid_at > '2026-12-12'
+			born_on + 30 > date '2026-12-28'                              | born_on > '2026-11-28'
+			born_on - 5 <= '2024-02-27'                                   | born_on <= '2024-03-03'
+			born_on + INTERVAL '36 hours' > '2026-12-28'                  | born_on > TIMESTAMP '2026-12-28' - INTERVAL '36 hours'
+			extract(epoch FROM (timestamp '2026-12-13 08:00:00' - paid_at)) < 7200 | paid_at > '2026-12-13 06:00:00'
+			now() - paid_at < INTERVAL '2 hours'                          | paid_at > now() - INTERVAL '2 hours'
+			paid_at - now() >= INTERVAL '2 hours'                         | paid_at >= now() + INTERVAL '2 hours'
+			extract(epoch FROM (now() - paid_at)) / 3600 <= 12            | paid_at >= now() - INTERVAL '43200 seconds'
+			CURRENT_DATE - born_on < 7                                    | born_on > CURRENT_DATE - 7
+			id::text = '43210'                                            | id = 43210
+			""")
+	void postgresConditionIsGivenInExactForm(String condition, String same) {
+		assertThat(postgresHints(condition)).containsIgnoringCase("is exactly the same as " + same + ". REWRITE");
+	}
+
+	/** 뜻이 달라질 수 있으면 바꾸는 방법을 알려 주지 않는다. */
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			date_trunc('month', paid_at) = '2026-05-17'
+			date_trunc('week', paid_at) = '2026-05-17'
+			to_char(paid_at, 'YYYY-MM') = '2026-5'
+			to_char(paid_at, 'MM-DD') = '05-05'
+			paid_at + INTERVAL '1 month' > '2026-12-19'
+			extract(epoch FROM (now() - paid_at)) / 3600 = 12.5
+			id::text = '043210'
+			status::text = '43210'
+			lower(status) = 'open'
+			""")
+	void postgresConditionThatIsNotTheSameHasNoExactForm(String condition) {
+		assertThat(postgresHints(condition)).doesNotContain("is exactly the same as");
+	}
+
+	@Test
+	void postgresPrefixSearchNeedsPatternIndexEvenWithOrdinaryOne() {
+		Map<String, TableInfo> schema = Map.of("orders", new TableInfo("orders", 100_000, Map.of("id", "bigint", "code", "varchar"),
+				List.of(new IndexInfo("orders", "idx_code", false, List.of("code"))), Map.of(), false));
+		String hints = String.join("\n", LlmHints.diagnose("SELECT id FROM orders WHERE code LIKE 'AB%'", schema, List.of(new PlanRow("SIMPLE", "orders", "ALL", null, null, 100_000L, 1.0, null))));
+		assertThat(hints).contains("CREATE INDEX on orders (code) with that column alone").doesNotContain("idx_code exists");
+	}
+
+	/** 해마다 되풀이되는 월, 일은 한 구간으로 바꿀 수 없다. */
+	@Test
+	void postgresRepeatedDatePartIsNotRewritten() {
+		assertThat(postgresHints("to_char(born_on, 'MM-DD') = '05-05'")).contains("scattered").doesNotContain("REWRITE");
+		assertThat(postgresHints("extract(hour FROM paid_at) = 3")).contains("scattered").doesNotContain("REWRITE");
+		assertThat(postgresHints("extract(year FROM paid_at) = 2026")).doesNotContain("scattered");
+	}
+
+	/** 바깥 컬럼에 계산을 한 값과 비교해도 안쪽 컬럼의 인덱스로 찾을 수 있다. */
+	@Test
+	void columnComparedWithCalculatedOuterColumnNeedsIndex() {
+		Map<String, TableInfo> schema = Map.of("orders", new TableInfo("orders", 100_000, Map.of("id", "bigint"), List.of(), Map.of(), false),
+				"shipments", new TableInfo("shipments", 100_000, Map.of("order_ref", "bigint"), List.of(), Map.of(), false));
+		assertThat(String.join("\n", LlmHints.diagnose("SELECT o.id FROM orders o WHERE NOT EXISTS (SELECT 1 FROM shipments s WHERE s.order_ref = o.id + 500000)", schema,
+				List.of(new PlanRow("SIMPLE", "s", "ALL", null, null, 100_000L, 100.0, null))))).contains("order_ref");
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			CASE WHEN id = 7 THEN 1 ELSE 0 END = 1                        | id = 7
+			(CASE WHEN id = 7 THEN 'mine' ELSE 'other' END) = 'mine'      | id = 7
+			CASE WHEN id > 7 THEN 1 END = 1                               | id > 7
+			CASE WHEN id = 7 OR id = 9 THEN 1 ELSE 0 END = 1              | (id = 7 OR id = 9)
+			""")
+	void caseThatOnlyRepeatsConditionIsUnwrapped(String condition, String same) {
+		assertThat(postgresHints(condition)).contains("is exactly the same as " + same + ". REWRITE");
+	}
+
+	/** NULL인 행이 ELSE로 가므로, ELSE의 값을 고르면 조건을 뒤집은 것과 다르다. */
+	@ParameterizedTest
+	@ValueSource(strings = { "CASE WHEN id = 7 THEN 1 ELSE 0 END = 0", "CASE WHEN id = 7 THEN 1 ELSE 1 END = 1", "CASE WHEN id = 7 THEN 1 WHEN id = 8 THEN 1 ELSE 0 END = 1" })
+	void otherCaseIsNotUnwrapped(String condition) {
+		assertThat(postgresHints(condition)).doesNotContain("is exactly the same as");
+	}
+
+	@Test
+	void subqueryOffsetZeroAndSelectedExistsAreExplained() {
+		Map<String, TableInfo> schema = Map.of("orders", new TableInfo("orders", 100_000, Map.of("id", "bigint"), List.of(), Map.of(), false),
+				"logs", new TableInfo("logs", 100_000, Map.of("order_id", "bigint", "cost", "bigint"), List.of(), Map.of(), false));
+		List<PlanRow> plan = List.of(new PlanRow("SIMPLE", "l", "ALL", null, null, 100_000L, 100.0, null));
+		assertThat(String.join("\n", LlmHints.diagnose("SELECT o.id, EXISTS (SELECT 1 FROM logs l WHERE l.order_id = o.id AND l.cost > 9) AS costly FROM orders o", schema, plan))).contains("order_id");
+		assertThat(String.join("\n", LlmHints.diagnose("SELECT x.id FROM (SELECT id FROM orders OFFSET 0) x WHERE x.id = 1", schema, plan))).contains("delete only the words OFFSET 0");
+		assertThat(String.join("\n", LlmHints.diagnose("SELECT x.id FROM (SELECT id FROM orders LIMIT 5 OFFSET 0) x WHERE x.id = 1", schema, plan))).doesNotContain("delete only the words");
+	}
+
+	private static String postgresHints(String condition) {
+		Map<String, TableInfo> schema = Map.of("orders", new TableInfo("orders", 100_000,
+				Map.of("id", "bigint", "status", "varchar", "paid_at", "timestamp", "born_on", "date"),
+				List.of(new IndexInfo("orders", "PRIMARY", true, List.of("id")), new IndexInfo("orders", "idx_paid", false, List.of("paid_at"))), Map.of(), false));
+		return String.join("\n", LlmHints.diagnose("SELECT id FROM orders WHERE " + condition, schema,
+				List.of(new PlanRow("SIMPLE", "orders", "ALL", null, null, 100_000L, 1.0, "Using where"))));
+	}
+
+	@Test
+	void postgresQuestionAndAnswerUsePostgresSyntax() throws Exception {
+		Map<String, TableInfo> schema = Map.of("orders", new TableInfo("orders", 1000, Map.of("id", "bigint", "code", "varchar", "paid", "tinyint"),
+				List.of(new IndexInfo("orders", "idx_code", false, List.of("code"))), Map.of(), false));
+		QsProperties properties = properties("http://127.0.0.1:1");
+		List<String> asked = new ArrayList<>();
+		String[] reply = { "CREATE INDEX CONCURRENTLY x ON orders USING btree (\"code\")" };
+		OllamaClient fake = new OllamaClient(properties, JSON) {
+			@Override
+			String chat(List<Message> messages, JsonNode format) {
+				asked.add(messages.getLast().content());
+				return JSON.writeValueAsString(Map.of("type", reply[0].startsWith("CREATE") ? "INDEX" : "REWRITE", "statement", reply[0]));
+			}
+		};
+		LlmAdvisor advisor = new LlmAdvisor(fake, JSON, properties);
+		String sql = "SELECT `id` FROM orders WHERE code LIKE 'AB%'";
+		assertThat(advisor.ask(sql, schema, measured(1000, 5), List.of()).draft().ddl()).endsWith("ON `orders` (`code` text_pattern_ops)");
+		assertThat(asked.getFirst()).contains("PostgreSQL", "SELECT \"id\" FROM orders", "paid BOOLEAN").doesNotContain("SELECT `id`");
+
+		reply[0] = "SELECT \"id\" FROM orders WHERE code >= 'AB'";
+		assertThat(advisor.ask(sql, schema, measured(1000, 5), List.of()).draft().rewrittenSql()).isEqualTo("SELECT `id` FROM orders WHERE code >= 'AB'");
+		String newest = "SELECT id FROM orders ORDER BY paid DESC NULLS LAST LIMIT 5";
+		reply[0] = "CREATE INDEX x ON orders (paid DESC NULLS LAST)";
+		String ddl = advisor.ask(newest, schema, measured(1000, 5), List.of()).draft().ddl();
+		assertThat(ddl).endsWith("(`paid` DESC NULLS LAST)");
+		assertThat(new SuggestionGuard().check(newest, ddl, null)).isNull();
+		reply[0] = "CREATE INDEX x ON orders (paid ASC NULLS LAST)";
+		assertThat(advisor.ask(newest, schema, measured(1000, 5), List.of()).draft().ddl()).endsWith("(`paid`)");
+		reply[0] = "SELECT id FROM orders WHERE code >= $$AB$$";
+		assertThat(advisor.ask(sql, schema, measured(1000, 5), List.of()).draft()).isNull();
 	}
 
 	@Test

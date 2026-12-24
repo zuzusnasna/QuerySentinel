@@ -7,12 +7,10 @@ import com.querysentinel.advisor.SuggestionService;
 import com.querysentinel.common.ApiException;
 import com.querysentinel.common.AppInstance;
 import com.querysentinel.common.DatabaseUnavailableException;
-import com.querysentinel.common.Engine;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.MeasurementRepository;
 import com.querysentinel.query.QueryService;
-import com.querysentinel.team.TeamDatabases;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -62,8 +60,6 @@ public class LlmFixService {
 
 	private final QueryService queries;
 
-	private final TeamDatabases databases;
-
 	private final AppInstance instance;
 
 	private final JdbcClient jdbc;
@@ -74,13 +70,12 @@ public class LlmFixService {
 	private final ExecutorService worker = Executors.newSingleThreadExecutor(Thread.ofVirtual().factory());
 
 	LlmFixService(SuggestionService suggestions, VerificationService verifications,
-			MeasurementRepository measurements, QueryService queries, TeamDatabases databases,
+			MeasurementRepository measurements, QueryService queries,
 			AppInstance instance, JdbcClient jdbc, QsProperties properties) {
 		this.suggestions = suggestions;
 		this.verifications = verifications;
 		this.measurements = measurements;
 		this.queries = queries;
-		this.databases = databases;
 		this.instance = instance;
 		this.jdbc = jdbc;
 		this.enabled = properties.llm().enabled();
@@ -89,7 +84,7 @@ public class LlmFixService {
 	/** 규칙이 아무것도 못 찾았거나 캐싱만 권할 때, 규칙의 수정안이 실측에서 모두 효과가 없었을 때 묻는다. 답은 기다리지 않는다. */
 	void askIfNeeded(long teamId, long queryId, List<Suggestion> fromRules) {
 		List<Suggestion> fixes = fromRules.stream().filter(each -> each.getType() != Suggestion.Type.CACHE).toList();
-		if (!isAvailable(teamId) || !fixes.stream().allMatch(this::isProvenUseless)) {
+		if (!enabled || !fixes.stream().allMatch(this::isProvenUseless)) {
 			jdbc.sql("DELETE FROM llm_request WHERE query_id = ? AND NOT " + IN_PROGRESS).param(queryId).update();
 			return;
 		}
@@ -107,7 +102,7 @@ public class LlmFixService {
 	/** 규칙의 수정안을 검증했는데 효과가 없으면 LLM에 묻는다. */
 	@EventListener
 	void askWhenRulesFail(VerificationService.Finished finished) {
-		if (!isAvailable(finished.teamId())) {
+		if (!enabled) {
 			return;
 		}
 		List<Suggestion> current = suggestions.findShown(finished.teamId(), finished.queryId())
@@ -129,7 +124,7 @@ public class LlmFixService {
 
 	State state(long teamId, long queryId) {
 		queries.get(teamId, queryId);
-		if (!isAvailable(teamId)) {
+		if (!enabled) {
 			return new State(Status.OFF, null);
 		}
 		return jdbc.sql("SELECT status, message FROM llm_request WHERE query_id = ?")
@@ -137,11 +132,6 @@ public class LlmFixService {
 			.query((rs, row) -> new State(Status.valueOf(rs.getString(1)), rs.getString(2)))
 			.optional()
 			.orElse(new State(Status.NONE, null));
-	}
-
-	/** 프롬프트와 힌트를 MySQL로만 만들고 평가했으므로 PostgreSQL에는 묻지 않는다. */
-	private boolean isAvailable(long teamId) {
-		return enabled && databases.engine(teamId) == Engine.MYSQL;
 	}
 
 	/** 꺼진 서버가 맡았던 요청을 실패로 바꾼다. */

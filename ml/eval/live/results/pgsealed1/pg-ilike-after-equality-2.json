@@ -1,0 +1,87 @@
+{
+ "id": "pg-ilike-after-equality-2",
+ "kind": "pg-ilike-after-equality",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 85.889,
+  "min_ms": 83.193,
+  "max_ms": 88.268,
+  "examined": 120000,
+  "reads": 120000,
+  "rows": 0,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "reviews",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 3,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on reviews  (cost=0.00..5055.00 rows=3 width=18) (actual time=93.739..93.740 rows=0 loops=1)\n  Filter: ((body ~* 'GOOD item'::text) AND (customer_id = 8080))\n  Rows Removed by Filter: 120000\n  Buffers: shared hit=3255\nPlanning Time: 0.086 ms\nExecution Time: 93.759 ms",
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating SMALLINT,\n  body VARCHAR,\n  helpful INT,\n  created_at TIMESTAMP,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"product_id\"],[\"id\"]]\n\n## Row counts\nreviews=120000\n\n## Slow query\nSELECT id, rating, created_at FROM reviews WHERE customer_id = 8080 AND body ~* 'GOOD item'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | reviews | ALL | NULL | NULL | 3 | 0.0 | Using where\n\n## Diagnosis hints\n- An index cannot search the regular expression or the value inside the JSON document, and rewriting that condition does not change this. Keep the query as it is and add an index on reviews (customer_id) only; the database checks the other condition on the few rows it finds.\n- reviews: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_customer ON reviews (customer_id)\", \"rationale\": \"customer_id로 거르는 데 사용할 인덱스가 없어 전체 테이블을 스캔합니다. body에 대한 정규표현식 검색은 인덱스를 사용할 수 없습니다.\", \"expected_improvement\": \"customer_id로 거르는 데 필요한 인덱스가 추가되면 전체 스캔 대신 인덱스만으로 조회할 수 있습니다.\", \"evidence\": \"type=ALL, key=NULL, rows=3\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_reviews_customer_id\" ON \"reviews\" (\"customer_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.9,
+   "tokens": 4203,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.074,
+    "min_ms": 0.05499999999999999,
+    "max_ms": 0.123,
+    "examined": 0,
+    "reads": 0,
+    "rows": 0,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "reviews",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_reviews_customer_id",
+      "rows": 3,
+      "filtered": null,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on reviews  (cost=4.32..16.09 rows=3 width=18) (actual time=0.005..0.005 rows=0 loops=1)\n  Recheck Cond: (customer_id = 8080)\n  Filter: (body ~* 'GOOD item'::text)\n  Buffers: shared hit=2\n  ->  Bitmap Index Scan on idx_reviews_customer_id  (cost=0.00..4.32 rows=3 width=0) (actual time=0.004..0.004 rows=0 loops=1)\n        Index Cond: (customer_id = 8080)\n        Buffers: shared hit=2\nPlanning Time: 0.044 ms\nExecution Time: 0.011 ms",
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

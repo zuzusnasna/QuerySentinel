@@ -32,6 +32,11 @@ final class LlmUsageHints {
 	/** 글자 중간 검색과 나머지 연산 */
 	private static final Pattern SCATTERED = pattern("^(?:LOCATE|INSTR|POSITION|MOD)\\s*\\(|^[\\w.`]+ (?:%|MOD) \\d+$");
 
+	/** 해마다 되풀이되는 월, 일, 시, 요일 */
+	private static final Pattern POSTGRES_REPEATED = pattern("^(?:EXTRACT\\s*\\(\\s*|DATE_PART\\s*\\(\\s*')(?:MONTH|DAY|HOUR|MINUTE|DOW|ISODOW|DOY|WEEK|QUARTER)\\b|^TO_CHAR\\s*\\([^,]+,\\s*'(?:MM|DD|HH|MI|D|DY|DAY|MON|MONTH|WW|IW)\\b");
+
+	private static final Pattern FENCE = pattern("(?<!LIMIT \\d{1,9}) OFFSET 0\\s*\\)");
+
 	private static final Pattern DISTANCE = pattern("^ABS\\s*\\(");
 
 	private static final Pattern DATE_DISTANCE = pattern("^DATEDIFF\\s*\\(");
@@ -51,12 +56,22 @@ final class LlmUsageHints {
 
 	private static final Pattern NO_INDEX_SEARCH = pattern("\\bREGEXP\\b|\\bRLIKE\\b|->>?\\s*'|\\bJSON_(?:EXTRACT|VALUE|CONTAINS)\\s*\\(");
 
+	private static final Pattern NO_POSTGRES_SEARCH = pattern(NO_INDEX_SEARCH.pattern() + "|\\bILIKE\\b|\\bSIMILAR\\s+TO\\b|[^!]~\\*?\\s*'|@>|<@|&&");
+
+	/** PostgreSQL은 대소문자를 구별하고, 언어 순서의 보통 인덱스를 앞부분 검색에 쓰지 못한다. */
+	private static final Pattern EXPRESSION_INDEX_ONLY = pattern("^(?:LOWER|UPPER|TRIM|BTRIM|LEFT|SUBSTR|SUBSTRING|SPLIT_PART|MD5|LENGTH|REVERSE)\\s*\\(");
+
 	private LlmUsageHints() {
 	}
 
 	static void add(String sql, Map<String, TableInfo> schema, List<TableUsage> usages, List<PlanRow> plan, Set<String> hints) {
+		boolean postgres = LlmHints.isPostgres(schema);
+		Pattern noSearch = postgres ? NO_POSTGRES_SEARCH : NO_INDEX_SEARCH;
 		for (TableUsage usage : usages) {
-			usage.wrapped.forEach((column, expressions) -> hints.add(wrapped(usage, column, expressions)));
+			usage.wrapped.forEach((column, expressions) -> hints.add(postgres && EXPRESSION_INDEX_ONLY.matcher(expressions.iterator().next()).find()
+					? "The expression %s hides column %s.%s from its index, and dropping or replacing the function changes which rows match. Only an index on the expression itself would help, which is not allowed here%s"
+						.formatted(expressions.iterator().next(), usage.alias, column, usage.hasFilter() ? "; use the other conditions." : "; recommend caching.")
+					: wrapped(usage, column, expressions)));
 			usage.numberCompared.forEach((column, other) -> hints.add(
 					"%s.%s is a string column but is compared with the number %s, so MySQL converts every %s and its index cannot be used. REWRITE: keep the same tables and columns and write the condition as %s.%s = %s. The CAST goes on the number, never on %s."
 						.formatted(usage.alias, column, other.column(), column, usage.alias, column, other.converted(), column)));
@@ -72,6 +87,20 @@ final class LlmUsageHints {
 		if (ROW_NUMBER.matcher(sql).find() && !LlmShapeHints.filtersPartition(sql)) {
 			hints.add("ROW_NUMBER() sorts and numbers every row although only the first row of each group is kept. If the window is ordered by the unique id, REWRITE: join the table with (SELECT group_column, MAX(id) AS id ... GROUP BY group_column) on id, or MIN(id) for ascending order.");
 		}
+		if (noSearch.matcher(sql).find() && !LlmShapeHints.hasGeneratedColumn(sql, schema)) {
+			usages.stream().filter(usage -> !usage.equality.isEmpty() && !usage.isIndexed(schema.get(usage.table))).findFirst()
+				.ifPresent(usage -> hints.add("An index cannot search the regular expression or the value inside the JSON document, and rewriting that condition does not change this. Keep the query as it is and add an index on %s (%s) only; the database checks the other condition on the few rows it finds."
+					.formatted(usage.table, String.join(", ", usage.equality))));
+		}
+		if (postgres) {
+			usages.stream().filter(usage -> plan.stream().anyMatch(row -> usage.alias.equalsIgnoreCase(row.table()) && row.isFullTableScan()))
+				.forEach(usage -> usage.range.stream().filter(column -> IndexDdl.isLiked(column, sql) && usage.equality.isEmpty()).findFirst()
+					.ifPresent(column -> hints.add("%s LIKE 'abc%%' cannot use an ordinary index because of the language sort order, even if one on %s already exists. Keep the query as it is and answer CREATE INDEX on %s (%s) with that column alone; the pattern operator class is added automatically."
+						.formatted(column, column, usage.table, column))));
+		}
+		if (postgres && FENCE.matcher(sql).find()) {
+			hints.add("OFFSET 0 skips no rows, but it stops the planner from using the outer condition inside the subquery. REWRITE: delete only the words OFFSET 0 and keep everything else; do not add a LIMIT or any condition.");
+		}
 		aggregatesTooMuch(usages, plan, hints);
 		boolean filtered = usages.stream().anyMatch(usage -> usage.hasFilter() || !usage.wrapped.isEmpty());
 		String sameOrder = LlmTimeHints.sameOrder(SelectParser.parse(sql).select().getOrderByElements(), schema, usages);
@@ -84,7 +113,7 @@ final class LlmUsageHints {
 		if (plan.size() == 1 && usages.size() == 1 && !filtered && readsLongText(sql, usages.getFirst(), schema)) {
 			hints.add("The aggregate has no condition and needs the whole text column of every row, which an index cannot store; recommend caching.");
 		}
-		if (NO_INDEX_SEARCH.matcher(sql).find() && !filtered && hints.stream().noneMatch(hint -> hint.contains(" LIKE '")) && !LlmShapeHints.hasGeneratedColumn(sql, schema)) {
+		if (noSearch.matcher(sql).find() && !filtered && hints.stream().noneMatch(hint -> hint.contains(" LIKE '")) && !LlmShapeHints.hasGeneratedColumn(sql, schema)) {
 			hints.add("The only condition is a regular expression or a value inside a JSON document. An ordinary index cannot search it, so every row must be read; recommend caching.");
 		}
 	}
@@ -116,7 +145,7 @@ final class LlmUsageHints {
 
 	private static String wrapped(TableUsage usage, String column, Set<String> expressions) {
 		String expression = expressions.iterator().next();
-		if (SCATTERED.matcher(expression).find()) {
+		if (SCATTERED.matcher(expression).find() || expressions.size() == 1 && POSTGRES_REPEATED.matcher(expression).find()) {
 			return "The expression %s matches values scattered over the whole column %s.%s, so neither an index nor a rewrite can find them%s"
 				.formatted(expression, usage.alias, column, usage.hasFilter() ? "; use the other conditions." : "; recommend caching.");
 		}

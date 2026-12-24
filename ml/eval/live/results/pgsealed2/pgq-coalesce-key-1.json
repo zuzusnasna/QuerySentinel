@@ -1,0 +1,87 @@
+{
+ "id": "pgq-coalesce-key-1",
+ "kind": "pgq-coalesce-key",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 7.582,
+  "min_ms": 6.908,
+  "max_ms": 8.538,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 5,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 417,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..6034.67 rows=1000 width=21) (actual time=1.304..8.108 rows=5 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3893\n  ->  Parallel Seq Scan on orders  (cost=0.00..4934.67 rows=417 width=21) (actual time=1.576..4.314 rows=2 loops=3)\n        Filter: (COALESCE(customer_id, '0'::bigint) = 4321)\n        Rows Removed by Filter: 66665\n        Buffers: shared hit=3893\nPlanning Time: 0.110 ms\nExecution Time: 8.130 ms",
+  "result": [
+   5,
+   "3faee515f06186db",
+   "87ee51984b2d2227"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT id, order_no, status FROM orders WHERE COALESCE(customer_id, 0) = 4321\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 417 | 0.0 | Using where\n\n## Diagnosis hints\n- The expression COALESCE(customer_id, 0) hides column orders.customer_id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. The default value does not meet the condition, so the expression is equivalent to the same comparison on the bare column customer_id alone; that comparison is the whole condition.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, status FROM orders WHERE customer_id = 4321\", \"rationale\": \"COALESCE(customer_id, 0)로 인해 customer_id 컬럼이 인덱스를 사용하지 못합니다. customer_id가 4321인 행만 조회하므로 customer_id 컬럼과 비교하는 쿼리를 사용합니다.\", \"expected_improvement\": \"customer_id 컬럼의 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=417, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, status FROM orders WHERE customer_id = 4321",
+    "rejected": null
+   },
+   "seconds": 30.3,
+   "tokens": 4284,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.067,
+    "min_ms": 0.063,
+    "max_ms": 0.07500000000000001,
+    "examined": 5,
+    "reads": 5,
+    "rows": 5,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on orders  (cost=4.45..20.12 rows=4 width=21) (actual time=0.014..0.020 rows=5 loops=1)\n  Recheck Cond: (customer_id = 4321)\n  Heap Blocks: exact=5\n  Buffers: shared hit=8\n  ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..4.45 rows=4 width=0) (actual time=0.009..0.010 rows=5 loops=1)\n        Index Cond: (customer_id = 4321)\n        Buffers: shared hit=3\nPlanning Time: 0.038 ms\nExecution Time: 0.029 ms",
+    "result": [
+     5,
+     "3faee515f06186db",
+     "87ee51984b2d2227"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

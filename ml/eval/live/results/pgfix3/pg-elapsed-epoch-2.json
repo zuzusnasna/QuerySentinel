@@ -1,0 +1,87 @@
+{
+ "id": "pg-elapsed-epoch-2",
+ "kind": "pg-elapsed-epoch",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 40.574000000000005,
+  "min_ms": 39.915,
+  "max_ms": 46.903000000000006,
+  "examined": 200000,
+  "reads": 200000,
+  "rows": 1569,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 66667,
+    "filtered": 0.78,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on orders  (cost=0.00..7893.00 rows=66667 width=21) (actual time=42.821..43.181 rows=1569 loops=1)\n  Filter: ((EXTRACT(epoch FROM ('2026-12-12 00:00:00'::timestamp without time zone - created_at)) / '3600'::numeric) <= '12'::numeric)\n  Rows Removed by Filter: 198431\n  Buffers: shared hit=3893\nPlanning Time: 0.067 ms\nExecution Time: 43.237 ms",
+  "result": [
+   1569,
+   "0852104b864636b4",
+   "411b75ce49386f36"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT id, order_no, status FROM orders WHERE extract(epoch FROM (timestamp '2026-12-12 00:00:00' - created_at)) / 3600 <= 12\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 66667 | 0.78 | Using where\n\n## Diagnosis hints\n- The condition EXTRACT(epoch FROM (TIMESTAMP '2026-12-12 00:00:00' - created_at)) / 3600 <= 12 is exactly the same as created_at >= '2026-12-11 12:00:00'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression EXTRACT(epoch FROM (TIMESTAMP '2026-12-12 00:00:00' - created_at)) / 3600 hides column orders.created_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, status FROM orders WHERE created_at >= '2026-12-11 12:00:00'\", \"rationale\": \"EXTRACT 함수로 계산한 결과와 동일한 조건이지만, created_at 컬럼을 기준으로 하는 범위 조건으로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"created_at 인덱스를 사용해 6만 건에서 해당 시간대의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=66667, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, status FROM orders WHERE created_at >= '2026-12-11 12:00:00'",
+    "rejected": null
+   },
+   "seconds": 38.5,
+   "tokens": 4406,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.215,
+    "min_ms": 0.198,
+    "max_ms": 0.29000000000000004,
+    "examined": 1569,
+    "reads": 1569,
+    "rows": 1569,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_created",
+      "rows": 1608,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_orders_created on orders  (cost=0.42..87.44 rows=1608 width=21) (actual time=0.013..0.290 rows=1569 loops=1)\n  Index Cond: (created_at >= '2026-12-11 12:00:00'::timestamp without time zone)\n  Buffers: shared hit=39\nPlanning:\n  Buffers: shared hit=4\nPlanning Time: 0.070 ms\nExecution Time: 0.387 ms",
+    "result": [
+     1569,
+     "0852104b864636b4",
+     "411b75ce49386f36"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

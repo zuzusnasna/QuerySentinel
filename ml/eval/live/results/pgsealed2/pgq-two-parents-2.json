@@ -1,0 +1,111 @@
+{
+ "id": "pgq-two-parents-2",
+ "kind": "pgq-two-parents",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 4.43,
+  "min_ms": 3.935,
+  "max_ms": 4.799,
+  "examined": 3,
+  "reads": 3,
+  "rows": 0,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 83333,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "m",
+    "accessType": "ref",
+    "possibleKeys": null,
+    "key": "idx_members_email",
+    "rows": 1,
+    "filtered": null,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": false
+   }
+  ],
+  "tree": "Gather  (cost=1008.45..5194.84 rows=3 width=53) (actual time=2.858..4.054 rows=0 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=115\n  ->  Hash Join  (cost=8.44..4194.54 rows=1 width=53) (actual time=0.100..0.101 rows=0 loops=3)\n        Hash Cond: (t.assignee_id = m.id)\n        Buffers: shared hit=115\n        ->  Parallel Seq Scan on tickets t  (cost=0.00..3967.33 rows=83333 width=40) (actual time=0.006..0.006 rows=1 loops=3)\n              Buffers: shared hit=6\n        ->  Hash  (cost=8.43..8.43 rows=1 width=29) (actual time=0.027..0.028 rows=0 loops=3)\n              Buckets: 1024  Batches: 1  Memory Usage: 8kB\n              Buffers: shared hit=11\n              ->  Index Scan using idx_members_email on members m  (cost=0.41..8.43 rows=1 width=29) (actual time=0.027..0.027 rows=0 loops=3)\n                    Index Cond: ((email)::text = 'member321@corp.test'::text)\n                    Buffers: shared hit=11\nPlanning:\n  Buffers: shared hit=6\nPlanning Time: 0.159 ms\nExecution Time: 4.083 ms",
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE members (\n  id BIGINT,\n  workspace_id BIGINT,\n  email VARCHAR,\n  role VARCHAR,\n  last_seen_at TIMESTAMP,\n  deleted_at TIMESTAMP,\n  bio VARCHAR,\n  KEY idx_members_email (email),\n  KEY idx_members_workspace (workspace_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority SMALLINT,\n  opened_at TIMESTAMP,\n  closed_at TIMESTAMP,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"members.email\"],[\"members.workspace_id\"],[\"members.id\"],[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"]]\n\n## Row counts\nmembers=50000, tickets=200000\n\n## Slow query\nSELECT m.email, t.subject FROM members m JOIN tickets t ON t.assignee_id = m.id WHERE m.email = 'member321@corp.test'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ALL | NULL | NULL | 83333 | 100.0 | NULL\nSIMPLE | m | ref | NULL | idx_members_email | 1 | NULL | NULL\n\n## Diagnosis hints\n- t (tickets) is only joined on assignee_id in this query, and no index starts with it. Add an index on tickets (assignee_id); do not put columns of the other tables in it.\n- t: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_assignee ON tickets (assignee_id)\", \"rationale\": \"tickets 테이블은 assignee_id로 조인되지만 인덱스가 없어 전체 테이블을 스캔합니다. assignee_id로 인덱스를 추가하면 조인 효율이 향상됩니다.\", \"expected_improvement\": \"tickets 테이블의 rows가 83333에서 assignee_id로 인덱스를 사용하면 수십 건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=83333\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_tickets_assignee_id\" ON \"tickets\" (\"assignee_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 34.3,
+   "tokens": 4344,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.131,
+    "min_ms": 0.111,
+    "max_ms": 0.147,
+    "examined": 0,
+    "reads": 0,
+    "rows": 0,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "m",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_members_email",
+      "rows": 1,
+      "filtered": null,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_tickets_assignee_id",
+      "rows": 4,
+      "filtered": null,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Nested Loop  (cost=4.87..28.54 rows=3 width=53) (actual time=0.011..0.011 rows=0 loops=1)\n  Buffers: shared hit=3\n  ->  Index Scan using idx_members_email on members m  (cost=0.41..8.43 rows=1 width=29) (actual time=0.010..0.010 rows=0 loops=1)\n        Index Cond: ((email)::text = 'member321@corp.test'::text)\n        Buffers: shared hit=3\n  ->  Bitmap Heap Scan on tickets t  (cost=4.45..20.07 rows=4 width=40) (never executed)\n        Recheck Cond: (m.id = assignee_id)\n        ->  Bitmap Index Scan on idx_tickets_assignee_id  (cost=0.00..4.45 rows=4 width=0) (never executed)\n              Index Cond: (assignee_id = m.id)\nPlanning:\n  Buffers: shared hit=14\nPlanning Time: 0.144 ms\nExecution Time: 0.023 ms",
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,82 @@
+{
+ "id": "pgq-median-1",
+ "kind": "pgq-median",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 92.36200000000001,
+  "min_ms": 89.005,
+  "max_ms": 96.81,
+  "examined": 200000,
+  "reads": 200000,
+  "rows": 10,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 200000,
+    "filtered": 100.0,
+    "extra": "Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "GroupAggregate  (cost=32892.64..38392.64 rows=200000 width=16) (actual time=61.047..102.396 rows=10 loops=1)\n  Group Key: ((id % '10'::bigint))\n  Buffers: shared hit=3893, temp read=2056 written=2057\n  ->  Sort  (cost=32892.64..33392.64 rows=200000 width=74) (actual time=56.596..68.239 rows=200000 loops=1)\n        Sort Key: ((id % '10'::bigint))\n        Sort Method: external merge  Disk: 16448kB\n        Buffers: shared hit=3893, temp read=2056 written=2057\n        ->  Seq Scan on orders  (cost=0.00..6393.00 rows=200000 width=74) (actual time=0.011..14.600 rows=200000 loops=1)\n              Buffers: shared hit=3893\nPlanning Time: 0.074 ms\nExecution Time: 104.442 ms",
+  "result": [
+   10,
+   "7b4e0d008cbd1e30",
+   "7e5df3854507327f"
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT id % 10 AS bucket, percentile_cont(0.5) WITHIN GROUP (ORDER BY length(memo)) AS median FROM orders GROUP BY 1\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 200000 | 100.0 | Using filesort\n\n## Diagnosis hints\n- orders: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_memo_length ON orders (length(memo))\", \"rationale\": \"memo의 길이를 기준으로 분산된 데이터를 정렬하므로 memo의 길이를 인덱스로 만들어 정렬을 없앤다.\", \"expected_improvement\": \"전체 스캔 대신 memo 길이 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=200000, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX idx_orders_memo_length ON orders (length(memo))",
+    "sql": null,
+    "rejected": "인덱스를 추가하는 문장 하나만 허용합니다."
+   },
+   "seconds": 24.1,
+   "tokens": 4220,
+   "outcome": "REJECTED",
+   "problem": "인덱스를 추가하는 문장 하나만 허용합니다."
+  },
+  {
+   "question": "That answer cannot be used: 인덱스를 추가하는 문장 하나만 허용합니다. The statement must be exactly CREATE INDEX name ON table (column, ...) or one SELECT.\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id % 10 AS bucket, percentile_cont(0.5) WITHIN GROUP (ORDER BY memo::text::int) AS median FROM orders GROUP BY 1\", \"rationale\": \"memo를 정수로 변환하여 정렬하므로 memo를 인덱스로 사용할 수 없습니다. 대신 memo를 텍스트로 변환하여 정렬합니다.\", \"expected_improvement\": \"정렬이 사라져 filesort가 사라집니다.\", \"evidence\": \"type=ALL, rows=200000, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id % 10 AS bucket, percentile_cont(0.5) WITHIN GROUP (ORDER BY memo::text::int) AS median FROM orders GROUP BY 1",
+    "rejected": null
+   },
+   "seconds": 25.2,
+   "tokens": 4438,
+   "outcome": "ERROR",
+   "problem": "샌드박스에서 실행하지 못했습니다: ERROR: invalid input syntax for type integer: \"gift note gift note gift note gift note gift note gift note gift note gift note gift note gift note gift note \""
+  },
+  {
+   "question": "That answer cannot be used: 샌드박스에서 실행하지 못했습니다: ERROR: invalid input syntax for type integer: \"gift note gift note gift note gift note gift note gift note gift note gift note gift note gift note gift note \"\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id % 10 AS bucket, percentile_cont(0.5) WITHIN GROUP (ORDER BY length(memo)) AS median FROM orders GROUP BY 1\", \"rationale\": \"memo의 길이를 기준으로 분산된 데이터를 정렬하므로 memo의 길이를 인덱스로 만들어 정렬을 없앤다.\", \"expected_improvement\": \"전체 스캔 대신 memo 길이 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=200000, Extra=Using filesort\"}",
+   "answer": {
+    "message": "로컬 LLM이 원래와 같은 쿼리를 돌려줬습니다.",
+    "gaveUp": false
+   },
+   "seconds": 26.7,
+   "tokens": 4681,
+   "outcome": "UNUSABLE",
+   "problem": "로컬 LLM이 원래와 같은 쿼리를 돌려줬습니다."
+  }
+ ]
+}

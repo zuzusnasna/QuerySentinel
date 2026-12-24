@@ -1,0 +1,87 @@
+{
+ "id": "pg-series-join-2",
+ "kind": "pg-series-join",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 128.88500000000002,
+  "min_ms": 124.94099999999999,
+  "max_ms": 142.353,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 3,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "o",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 83333,
+    "filtered": 100.0,
+    "extra": "Using temporary; Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Finalize GroupAggregate  (cost=2343690.30..2343742.47 rows=200 width=40) (actual time=134.351..138.828 rows=3 loops=1)\n  Group Key: d.day\n  Buffers: shared hit=3907\n  ->  Gather Merge  (cost=2343690.30..2343736.97 rows=400 width=40) (actual time=134.339..138.814 rows=3 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=3907\n        ->  Sort  (cost=2342690.27..2342690.77 rows=200 width=40) (actual time=124.387..124.388 rows=1 loops=3)\n              Sort Key: d.day\n              Sort Method: quicksort  Memory: 25kB\n              Buffers: shared hit=3907\n              Worker 0:  Sort Method: quicksort  Memory: 25kB\n              Worker 1:  Sort Method: quicksort  Memory: 25kB\n              ->  Partial HashAggregate  (cost=2342680.13..2342682.63 rows=200 width=40) (actual time=124.374..124.376 rows=1 loops=3)\n                    Group Key: d.day\n                    Batches: 1  Memory Usage: 40kB\n                    Buffers: shared hit=3893\n                    Worker 0:  Batches: 1  Memory Usage: 40kB\n                    Worker 1:  Batches: 1  Memory Usage: 40kB\n                    ->  Nested Loop  (cost=0.00..2296383.84 rows=9259259 width=14) (actual time=112.327..124.312 rows=451 loops=3)\n                          Join Filter: ((o.shipped_at >= d.day) AND (o.shipped_at < (d.day + '1 day'::interval)))\n                          Rows Removed by Join Filter: 199549\n                          Buffers: shared hit=3893\n                          ->  Parallel Seq Scan on orders o  (cost=0.00..4726.33 rows=83333 width=14) (actual time=0.008..3.435 rows=66667 loops=3)\n                                Buffers: shared hit=3893\n                          ->  Function Scan on generate_series d  (cost=0.00..10.00 rows=1000 width=8) (actual time=0.001..0.002 rows=3 loops=200000)\nPlanning Time: 0.099 ms\nJIT:\n  Functions: 42\n  Options: Inlining true, Optimization true, Expressions true, Deforming true\n  Timing: Generation 1.344 ms (Deform 0.512 ms), Inlining 98.032 ms, Optimization 109.181 ms, Emission 77.742 ms, Total 286.299 ms\nExecution Time: 139.424 ms",
+  "result": [
+   3,
+   "0521073a372d75a4",
+   "3613ed99563b43e3"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT d.day, sum(o.total) AS amount FROM generate_series(timestamp '2026-04-01', timestamp '2026-04-03', interval '1 day') AS d(day) JOIN orders o ON o.shipped_at >= d.day AND o.shipped_at < d.day + interval '1 day' GROUP BY d.day\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | o | ALL | NULL | NULL | 83333 | 100.0 | Using temporary; Using filesort\n\n## Diagnosis hints\n- o: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n- Temporary table: an index on the grouping column avoids it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_shipped_day ON orders (shipped_at, created_at)\", \"rationale\": \"shipped_at로 그룹화하므로 (shipped_at, created_at) 복합 인덱스가 있으면 정렬 없이 그룹화 가능합니다.\", \"expected_improvement\": \"8만 건 정렬이 사라지고 그룹화가 가능해집니다.\", \"evidence\": \"type=ALL, rows=83333, Extra=Using temporary; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_orders_shipped_at_created_at\" ON \"orders\" (\"shipped_at\", \"created_at\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.2,
+   "tokens": 4278,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 59.388,
+    "min_ms": 58.079,
+    "max_ms": 63.792,
+    "examined": 1353,
+    "reads": 1353,
+    "rows": 3,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_shipped_at_created_at",
+      "rows": 22222,
+      "filtered": 100.0,
+      "extra": "Using temporary",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "HashAggregate  (cost=796863.61..796866.11 rows=200 width=40) (actual time=58.173..58.176 rows=3 loops=1)\n  Group Key: d.day\n  Batches: 1  Memory Usage: 40kB\n  Buffers: shared hit=1351\n  ->  Nested Loop  (cost=0.42..685752.50 rows=22222222 width=14) (actual time=57.623..58.056 rows=1353 loops=1)\n        Buffers: shared hit=1351\n        ->  Function Scan on generate_series d  (cost=0.00..10.00 rows=1000 width=8) (actual time=57.580..57.581 rows=3 loops=1)\n        ->  Index Scan using idx_orders_shipped_at_created_at on orders o  (cost=0.42..463.52 rows=22222 width=14) (actual time=0.012..0.127 rows=451 loops=3)\n              Index Cond: ((shipped_at >= d.day) AND (shipped_at < (d.day + '1 day'::interval)))\n              Buffers: shared hit=1351\nPlanning Time: 0.105 ms\nJIT:\n  Functions: 14\n  Options: Inlining true, Optimization true, Expressions true, Deforming true\n  Timing: Generation 0.363 ms (Deform 0.135 ms), Inlining 6.158 ms, Optimization 30.789 ms, Emission 20.607 ms, Total 57.918 ms\nExecution Time: 58.600 ms",
+    "result": [
+     3,
+     "0521073a372d75a4",
+     "f10e68af15b068d6"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

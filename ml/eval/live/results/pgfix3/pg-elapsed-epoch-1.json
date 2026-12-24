@@ -1,0 +1,87 @@
+{
+ "id": "pg-elapsed-epoch-1",
+ "kind": "pg-elapsed-epoch",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 27.565,
+  "min_ms": 25.223,
+  "max_ms": 30.288,
+  "examined": 200000,
+  "reads": 200000,
+  "rows": 560,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 66667,
+    "filtered": 0.28,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on tickets  (cost=0.00..6634.00 rows=66667 width=46) (actual time=26.877..26.976 rows=560 loops=1)\n  Filter: (EXTRACT(epoch FROM ('2026-12-13 08:00:00'::timestamp without time zone - opened_at)) < '7200'::numeric)\n  Rows Removed by Filter: 199440\n  Buffers: shared hit=3134\nPlanning Time: 0.061 ms\nExecution Time: 27.007 ms",
+  "result": [
+   560,
+   "20f939f336e8420d",
+   "d66234ee646b3130"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority SMALLINT,\n  opened_at TIMESTAMP,\n  closed_at TIMESTAMP,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=200000\n\n## Slow query\nSELECT id, subject, state FROM tickets WHERE extract(epoch FROM (timestamp '2026-12-13 08:00:00' - opened_at)) < 7200\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | tickets | ALL | NULL | NULL | 66667 | 0.28 | Using where\n\n## Diagnosis hints\n- The condition EXTRACT(epoch FROM (TIMESTAMP '2026-12-13 08:00:00' - opened_at)) < 7200 is exactly the same as opened_at > '2026-12-13 06:00:00'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression EXTRACT(epoch FROM (TIMESTAMP '2026-12-13 08:00:00' - opened_at)) hides column tickets.opened_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- tickets: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, subject, state FROM tickets WHERE opened_at > '2026-12-13 06:00:00'\", \"rationale\": \"EXTRACT 함수로 인덱스를 사용하지 못하므로, 기존 인덱스를 활용할 수 있는 간단한 범위 조건으로 바꿉니다.\", \"expected_improvement\": \"opened_at 인덱스를 사용해 6만 건에서 해당 시간대의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=66667, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, subject, state FROM tickets WHERE opened_at > '2026-12-13 06:00:00'",
+    "rejected": null
+   },
+   "seconds": 34.7,
+   "tokens": 4393,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.16999999999999998,
+    "min_ms": 0.12,
+    "max_ms": 0.244,
+    "examined": 560,
+    "reads": 560,
+    "rows": 560,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_tickets_opened",
+      "rows": 591,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_tickets_opened on tickets  (cost=0.42..31.76 rows=591 width=46) (actual time=0.013..0.073 rows=560 loops=1)\n  Index Cond: (opened_at > '2026-12-13 06:00:00'::timestamp without time zone)\n  Buffers: shared hit=15\nPlanning:\n  Buffers: shared hit=4\nPlanning Time: 0.040 ms\nExecution Time: 0.095 ms",
+    "result": [
+     560,
+     "20f939f336e8420d",
+     "d66234ee646b3130"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

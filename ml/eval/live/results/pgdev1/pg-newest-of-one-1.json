@@ -1,0 +1,87 @@
+{
+ "id": "pg-newest-of-one-1",
+ "kind": "pg-newest-of-one",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 7.386,
+  "min_ms": 6.728,
+  "max_ms": 7.7940000000000005,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 3,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 2,
+    "filtered": 0.0,
+    "extra": "Using where; Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Limit  (cost=5175.70..5176.17 rows=4 width=48) (actual time=5.750..7.998 rows=3 loops=1)\n  Buffers: shared hit=3246\n  ->  Gather Merge  (cost=5175.70..5176.17 rows=4 width=48) (actual time=5.748..7.993 rows=3 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=3246\n        ->  Sort  (cost=4175.68..4175.68 rows=2 width=48) (actual time=3.785..3.785 rows=1 loops=3)\n              Sort Key: opened_at DESC\n              Sort Method: quicksort  Memory: 25kB\n              Buffers: shared hit=3246\n              Worker 0:  Sort Method: quicksort  Memory: 25kB\n              Worker 1:  Sort Method: quicksort  Memory: 25kB\n              ->  Parallel Seq Scan on tickets  (cost=0.00..4175.67 rows=2 width=48) (actual time=2.057..3.737 rows=1 loops=3)\n                    Filter: (requester_id = 812)\n                    Rows Removed by Filter: 66666\n                    Buffers: shared hit=3134\nPlanning Time: 0.095 ms\nExecution Time: 8.026 ms",
+  "result": [
+   3,
+   "0393976b97941bb9",
+   "fb1c604674b3d0f0"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority SMALLINT,\n  opened_at TIMESTAMP,\n  closed_at TIMESTAMP,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=200000\n\n## Slow query\nSELECT id, subject, opened_at FROM tickets WHERE requester_id = 812 ORDER BY opened_at DESC LIMIT 5\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | tickets | ALL | NULL | NULL | 2 | 0.0 | Using where; Using filesort\n\n## Diagnosis hints\n- Columns of tickets (tickets) in this query: compared with = or IN: requester_id; ORDER BY: opened_at DESC. No existing index has them all. An index on tickets should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- tickets: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_requester_opened ON tickets (requester_id, opened_at DESC)\", \"rationale\": \"requester_id로 거른 뒤 opened_at로 내림차순 정렬하므로 (requester_id, opened_at DESC) 복합 인덱스가 있으면 정렬 없이 상위 5건만 읽습니다.\", \"expected_improvement\": \"2건 정렬이 사라지고 5건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=2, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_tickets_requester_id_opened_at\" ON \"tickets\" (\"requester_id\", \"opened_at\" DESC)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 29.8,
+   "tokens": 4268,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.052000000000000005,
+    "min_ms": 0.05,
+    "max_ms": 0.05600000000000001,
+    "examined": 3,
+    "reads": 3,
+    "rows": 3,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_tickets_requester_id_opened_at",
+      "rows": 5,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=23.98..23.99 rows=5 width=48) (actual time=0.012..0.013 rows=3 loops=1)\n  Buffers: shared hit=6\n  ->  Sort  (cost=23.98..23.99 rows=5 width=48) (actual time=0.012..0.012 rows=3 loops=1)\n        Sort Key: opened_at DESC\n        Sort Method: quicksort  Memory: 25kB\n        Buffers: shared hit=6\n        ->  Bitmap Heap Scan on tickets  (cost=4.46..23.92 rows=5 width=48) (actual time=0.008..0.009 rows=3 loops=1)\n              Recheck Cond: (requester_id = 812)\n              Heap Blocks: exact=3\n              Buffers: shared hit=6\n              ->  Bitmap Index Scan on idx_tickets_requester_id_opened_at  (cost=0.00..4.46 rows=5 width=0) (actual time=0.005..0.005 rows=3 loops=1)\n                    Index Cond: (requester_id = 812)\n                    Buffers: shared hit=3\nPlanning Time: 0.032 ms\nExecution Time: 0.019 ms",
+    "result": [
+     3,
+     "0393976b97941bb9",
+     "fb1c604674b3d0f0"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

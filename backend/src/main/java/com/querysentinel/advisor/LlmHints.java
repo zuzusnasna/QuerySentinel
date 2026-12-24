@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /** EXPLAIN과 쿼리에서 읽을 수 있는 가능한 원인. ml/eval의 평가도 이 클래스가 만든 문장을 쓴다. */
 final class LlmHints {
@@ -64,9 +65,37 @@ final class LlmHints {
 		boolean onlyRange = usages.stream().allMatch(usage -> usage.equality.isEmpty() && usage.listed.isEmpty())
 				&& usages.stream().anyMatch(usage -> !usage.range.isEmpty());
 		for (PlanRow row : plan) {
-			fromPlan(sql, row, aliases.get(row.table()), wildcard, new Shape(filteredGroup, onlyRange, sortsUnion), hints);
+			fromPlan(sql, isPostgres(schema) ? withCandidates(sql, row, usages, schema) : row, aliases.get(row.table()), wildcard, new Shape(filteredGroup, onlyRange, sortsUnion), hints);
 		}
-		return hints;
+		return isPostgres(schema) ? forPostgres(hints) : hints;
+	}
+
+	/** 기본 키 순서로 행을 저장하지 않는 것은 PostgreSQL뿐이다. */
+	static boolean isPostgres(Map<String, TableInfo> schema) {
+		return schema.values().stream().anyMatch(table -> !table.clustered());
+	}
+
+	/** PostgreSQL의 실행 계획에는 쓸 수 있었던 인덱스가 나오지 않아, 조건의 컬럼으로 시작하는 인덱스를 적는다. */
+	private static PlanRow withCandidates(String sql, PlanRow row, List<TableUsage> usages, Map<String, TableInfo> schema) {
+		String candidates = usages.stream().filter(usage -> usage.alias.equalsIgnoreCase(row.table()))
+			.flatMap(usage -> schema.get(usage.table).indexes().stream().filter(index -> {
+				String first = index.columns().getFirst().replace(" DESC", "");
+				// 언어 순서의 보통 인덱스는 앞부분 검색에 쓸 수 없다
+				return !IndexDdl.isLiked(first, sql) && (usage.equality.contains(first) || usage.range.contains(first) || usage.join.contains(first));
+			}))
+			.map(IndexInfo::name).distinct().collect(Collectors.joining(","));
+		return new PlanRow(row.selectType(), row.table(), row.accessType(), candidates, row.key(), row.rows(), row.filtered(), row.extra());
+	}
+
+	private static Set<String> forPostgres(Set<String> hints) {
+		return hints.stream()
+			// PostgreSQL은 (a, b) < (x, y)를 인덱스로 찾는다
+			.filter(hint -> !hint.startsWith("MySQL cannot search an index with the row comparison"))
+			.map(hint -> hint.contains("exists but is not used. Look for a function")
+					? hint.replaceFirst("exists but is not used\\..*", "exists, but the planner reads the whole table because too many rows match that column alone. An index with more of the condition columns, or with every column the query uses, is needed.")
+					: hint)
+			.map(hint -> hint.replace("MySQL", "PostgreSQL").replace('`', '"').replaceAll("INTERVAL (\\d+) ([A-Z]+)", "INTERVAL '$1 $2'"))
+			.collect(Collectors.toCollection(LinkedHashSet::new));
 	}
 
 	/** 인덱스나 재작성으로 고칠 수 없다고 이미 알려 줬는지. 그러면 고칠 수 없다는 답을 의심하지 않는다. */

@@ -1,0 +1,87 @@
+{
+ "id": "pg-prefix-with-plain-index-2",
+ "kind": "pg-prefix-with-plain-index",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 2.275,
+  "min_ms": 1.933,
+  "max_ms": 2.4379999999999997,
+  "examined": 40000,
+  "reads": 40000,
+  "rows": 13,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "products",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 4,
+    "filtered": 0.03,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on products  (cost=0.00..1328.00 rows=4 width=25) (actual time=0.083..2.423 rows=13 loops=1)\n  Filter: ((sku)::text ~~ 'KIT-0012%'::text)\n  Rows Removed by Filter: 39987\n  Buffers: shared hit=828\nPlanning Time: 0.054 ms\nExecution Time: 2.437 ms",
+  "result": [
+   13,
+   "fb124483e2239bec",
+   "312055fcdccec1c0"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price NUMERIC,\n  stock INT,\n  attrs JSONB,\n  brand VARCHAR,\n  discontinued_at TIMESTAMP,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\n\n## Existing indexes (column lists)\n[[\"category_id\"],[\"id\"],[\"sku\"]]\n\n## Row counts\nproducts=40000\n\n## Slow query\nSELECT id, sku, price FROM products WHERE sku LIKE 'KIT-0012%'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | products | ALL | NULL | NULL | 4 | 0.03 | Using where\n\n## Diagnosis hints\n- sku LIKE 'abc%' cannot use an ordinary index because of the language sort order, even if one on sku already exists. Keep the query as it is and answer CREATE INDEX on products (sku) with that column alone; the pattern operator class is added automatically.\n- products: full table scan and no candidate index.\n- LIKE 'abc%' without a leading % is a range on sku, so a B-tree index on that column works. Keep the condition as it is and add the index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_products_sku ON products (sku)\", \"rationale\": \"LIKE 'KIT-0012%'는 언어 정렬 순서 때문에 기존 인덱스를 사용할 수 없습니다. 단순히 sku 컬럼에 대한 인덱스만 추가하면 됩니다.\", \"expected_improvement\": \"LIKE 조건을 사용할 수 있게 되어 인덱스를 사용하게 됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=4\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_products_sku\" ON \"products\" (\"sku\" text_pattern_ops)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.5,
+   "tokens": 4255,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.055999999999999994,
+    "min_ms": 0.053,
+    "max_ms": 0.064,
+    "examined": 13,
+    "reads": 13,
+    "rows": 13,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "products",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_products_sku",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_products_sku on products  (cost=0.29..8.31 rows=4 width=25) (actual time=0.007..0.011 rows=13 loops=1)\n  Index Cond: (((sku)::text ~>=~ 'KIT-0012'::text) AND ((sku)::text ~<~ 'KIT-0013'::text))\n  Filter: ((sku)::text ~~ 'KIT-0012%'::text)\n  Buffers: shared hit=5\nPlanning Time: 0.035 ms\nExecution Time: 0.017 ms",
+    "result": [
+     13,
+     "fb124483e2239bec",
+     "312055fcdccec1c0"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

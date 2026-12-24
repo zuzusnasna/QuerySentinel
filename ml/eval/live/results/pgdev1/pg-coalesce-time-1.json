@@ -1,0 +1,87 @@
+{
+ "id": "pg-coalesce-time-1",
+ "kind": "pg-coalesce-time",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 8.472999999999999,
+  "min_ms": 7.899,
+  "max_ms": 8.701,
+  "examined": 100000,
+  "reads": 100000,
+  "rows": 1117,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "service_logs",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 33333,
+    "filtered": 1.12,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on service_logs  (cost=0.00..4655.00 rows=33333 width=21) (actual time=0.020..8.234 rows=1117 loops=1)\n  Filter: (COALESCE(next_due_on, '1970-01-01'::date) >= '2027-04-20'::date)\n  Rows Removed by Filter: 98883\n  Buffers: shared hit=3405\nPlanning Time: 0.056 ms\nExecution Time: 8.283 ms",
+  "result": [
+   1117,
+   "6f9f69a1357d7d90",
+   "f7416964ad6207f9"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost NUMERIC,\n  serviced_on DATE,\n  next_due_on DATE,\n  note VARCHAR,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"next_due_on\"],[\"kind\"],[\"id\"]]\n\n## Row counts\nservice_logs=100000\n\n## Slow query\nSELECT id, vehicle_id, kind FROM service_logs WHERE COALESCE(next_due_on, '1970-01-01') >= '2027-04-20'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | service_logs | ALL | NULL | NULL | 33333 | 1.12 | Using where\n\n## Diagnosis hints\n- The expression COALESCE(next_due_on, '1970-01-01') hides column service_logs.next_due_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. The default value does not meet the condition, so the expression is equivalent to the same comparison on the bare column next_due_on alone; that comparison is the whole condition.\n- service_logs: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, vehicle_id, kind FROM service_logs WHERE next_due_on >= '2027-04-20'\", \"rationale\": \"COALESCE 함수로 인덱스를 사용하지 못하므로 next_due_on 컬럼만으로 범위 조건을 사용합니다.\", \"expected_improvement\": \"전체 스캔 대신 next_due_on 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=33333, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, vehicle_id, kind FROM service_logs WHERE next_due_on >= '2027-04-20'",
+    "rejected": null
+   },
+   "seconds": 28.7,
+   "tokens": 4298,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.1949999999999998,
+    "min_ms": 0.9490000000000001,
+    "max_ms": 1.3419999999999999,
+    "examined": 1117,
+    "reads": 1117,
+    "rows": 1117,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "service_logs",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_service_due",
+      "rows": 1200,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on service_logs  (cost=17.59..2439.33 rows=1200 width=21) (actual time=0.162..0.676 rows=1117 loops=1)\n  Recheck Cond: (next_due_on >= '2027-04-20'::date)\n  Heap Blocks: exact=961\n  Buffers: shared hit=964\n  ->  Bitmap Index Scan on idx_service_due  (cost=0.00..17.29 rows=1200 width=0) (actual time=0.069..0.069 rows=1117 loops=1)\n        Index Cond: (next_due_on >= '2027-04-20'::date)\n        Buffers: shared hit=3\nPlanning:\n  Buffers: shared hit=3\nPlanning Time: 0.046 ms\nExecution Time: 0.720 ms",
+    "result": [
+     1117,
+     "6f9f69a1357d7d90",
+     "f7416964ad6207f9"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from db import Session, SqlError, explain, measure, read_tables, tables_of  # noqa: E402
+from db import SqlError, connect, explain, measure, read_tables, tables_of  # noqa: E402
 from judge import apply_and_measure, helps, improvement  # noqa: E402
 
 
@@ -42,8 +42,8 @@ def brute_force(s, case, limit=2):
 def build(kind, group, number, item):
     domain, query, good, bad = item
     schema = "live_" + domain
-    s = Session(schema)
-    names = [r[0] for r in s.run("SHOW TABLES")]
+    s = connect(domain)
+    names = [r[0] for r in s.run(f"SELECT tablename FROM pg_tables WHERE schemaname = '{schema}'" if domain.startswith("pg_") else "SHOW TABLES")]
     case = {"id": f"{kind}-{number}", "kind": kind, "group": group, "domain": domain, "query": query,
             "tables": read_tables(s, schema, tables_of(query, names)), "plan": explain(s, query)}
     case["before"] = {**measure(s, query), "plan": case["plan"]}

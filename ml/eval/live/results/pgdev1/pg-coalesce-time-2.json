@@ -1,0 +1,87 @@
+{
+ "id": "pg-coalesce-time-2",
+ "kind": "pg-coalesce-time",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 6.592,
+  "min_ms": 6.016,
+  "max_ms": 7.0520000000000005,
+  "examined": 150000,
+  "reads": 150000,
+  "rows": 453,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "shipments",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 750,
+    "filtered": 0.3,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on shipments  (cost=0.00..3305.00 rows=750 width=19) (actual time=0.048..5.870 rows=453 loops=1)\n  Filter: (COALESCE(promised_on, '1900-01-01'::date) = '2026-05-05'::date)\n  Rows Removed by Filter: 149547\n  Buffers: shared hit=1430\nPlanning Time: 0.055 ms\nExecution Time: 5.898 ms",
+  "result": [
+   453,
+   "e6b0dbc701b279d0",
+   "bd19245cf650445c"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE shipments (\n  id BIGINT,\n  order_ref BIGINT,\n  carrier VARCHAR,\n  tracking_no VARCHAR,\n  status VARCHAR,\n  promised_on DATE,\n  delivered_at TIMESTAMP,\n  KEY idx_shipments_promised (promised_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_shipments_tracking (tracking_no)\n);\n\n## Existing indexes (column lists)\n[[\"promised_on\"],[\"id\"],[\"tracking_no\"]]\n\n## Row counts\nshipments=150000\n\n## Slow query\nSELECT id, tracking_no FROM shipments WHERE COALESCE(promised_on, date '1900-01-01') = '2026-05-05'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | shipments | ALL | NULL | NULL | 750 | 0.3 | Using where\n\n## Diagnosis hints\n- The expression COALESCE(promised_on, DATE '1900-01-01') hides column shipments.promised_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. Check whether rows where promised_on is NULL match through the default value; a bare comparison excludes them.\n- shipments: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, tracking_no FROM shipments WHERE promised_on = '2026-05-05' OR promised_on IS NULL\", \"rationale\": \"COALESCE() 함수로 인덱스를 사용할 수 없으므로, promised_on이 NULL인 경우를 별도로 처리합니다.\", \"expected_improvement\": \"promised_on이 NULL인 행도 포함하여 750에서 1500 정도로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=750\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, tracking_no FROM shipments WHERE promised_on = '2026-05-05' OR promised_on IS NULL",
+    "rejected": null
+   },
+   "seconds": 28.4,
+   "tokens": 4282,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.42100000000000004,
+    "min_ms": 0.356,
+    "max_ms": 0.669,
+    "examined": 453,
+    "reads": 453,
+    "rows": 453,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "shipments",
+      "accessType": "index_merge",
+      "possibleKeys": null,
+      "key": "idx_shipments_promised,idx_shipments_promised",
+      "rows": 426,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on shipments  (cost=12.01..934.42 rows=426 width=19) (actual time=0.083..0.507 rows=453 loops=1)\n  Recheck Cond: ((promised_on = '2026-05-05'::date) OR (promised_on IS NULL))\n  Heap Blocks: exact=379\n  Buffers: shared hit=383\n  ->  BitmapOr  (cost=12.01..12.01 rows=426 width=0) (actual time=0.040..0.040 rows=0 loops=1)\n        Buffers: shared hit=4\n        ->  Bitmap Index Scan on idx_shipments_promised  (cost=0.00..7.49 rows=426 width=0) (actual time=0.037..0.037 rows=453 loops=1)\n              Index Cond: (promised_on = '2026-05-05'::date)\n              Buffers: shared hit=2\n        ->  Bitmap Index Scan on idx_shipments_promised  (cost=0.00..4.30 rows=1 width=0) (actual time=0.002..0.002 rows=0 loops=1)\n              Index Cond: (promised_on IS NULL)\n              Buffers: shared hit=2\nPlanning Time: 0.044 ms\nExecution Time: 0.541 ms",
+    "result": [
+     453,
+     "e6b0dbc701b279d0",
+     "bd19245cf650445c"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

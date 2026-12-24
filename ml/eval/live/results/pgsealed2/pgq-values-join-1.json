@@ -1,0 +1,87 @@
+{
+ "id": "pgq-values-join-1",
+ "kind": "pgq-values-join",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 8.181,
+  "min_ms": 7.822,
+  "max_ms": 9.48,
+  "examined": 120000,
+  "reads": 120000,
+  "rows": 5,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "r",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 120000,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Hash Join  (cost=0.08..4905.15 rows=8 width=10) (actual time=2.883..13.224 rows=5 loops=1)\n  Hash Cond: (r.customer_id = \"*VALUES*\".column1)\n  Buffers: shared hit=3255\n  ->  Seq Scan on reviews r  (cost=0.00..4455.00 rows=120000 width=18) (actual time=0.022..5.608 rows=120000 loops=1)\n        Buffers: shared hit=3255\n  ->  Hash  (cost=0.04..0.04 rows=3 width=4) (actual time=0.007..0.008 rows=3 loops=1)\n        Buckets: 1024  Batches: 1  Memory Usage: 9kB\n        ->  Values Scan on \"*VALUES*\"  (cost=0.00..0.04 rows=3 width=4) (actual time=0.002..0.003 rows=3 loops=1)\nPlanning Time: 0.096 ms\nExecution Time: 13.251 ms",
+  "result": [
+   5,
+   "5a6872f316efbaba",
+   "9556d47472f8b7f0"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating SMALLINT,\n  body VARCHAR,\n  helpful INT,\n  created_at TIMESTAMP,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"product_id\"],[\"id\"]]\n\n## Row counts\nreviews=120000\n\n## Slow query\nSELECT r.id, r.rating FROM (VALUES (501), (1977), (20417)) AS picked(cid) JOIN reviews r ON r.customer_id = picked.cid\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | r | ALL | NULL | NULL | 120000 | 100.0 | NULL\n\n## Diagnosis hints\n- r (reviews) is only joined on customer_id in this query, and no index starts with it. Add an index on reviews (customer_id); do not put columns of the other tables in it.\n- r: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_customer ON reviews (customer_id)\", \"rationale\": \"customer_id로만 조인되므로 customer_id로 시작하는 인덱스가 필요합니다. 다른 테이블의 컬럼은 포함하지 않습니다.\", \"expected_improvement\": \"customer_id로 조인하므로 전체 테이블 스캔 대신 인덱스를 사용해 12만 건에서 해당 customer의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=120000\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_reviews_customer_id\" ON \"reviews\" (\"customer_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.7,
+   "tokens": 4211,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.089,
+    "min_ms": 0.07500000000000001,
+    "max_ms": 0.184,
+    "examined": 6,
+    "reads": 6,
+    "rows": 5,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "r",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_reviews_customer_id",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Nested Loop  (cost=4.32..48.37 rows=8 width=10) (actual time=0.010..0.017 rows=5 loops=1)\n  Buffers: shared hit=11\n  ->  Values Scan on \"*VALUES*\"  (cost=0.00..0.04 rows=3 width=4) (actual time=0.001..0.001 rows=3 loops=1)\n  ->  Bitmap Heap Scan on reviews r  (cost=4.32..16.08 rows=3 width=18) (actual time=0.004..0.004 rows=2 loops=3)\n        Recheck Cond: (customer_id = \"*VALUES*\".column1)\n        Heap Blocks: exact=5\n        Buffers: shared hit=11\n        ->  Bitmap Index Scan on idx_reviews_customer_id  (cost=0.00..4.32 rows=3 width=0) (actual time=0.002..0.002 rows=2 loops=3)\n              Index Cond: (customer_id = \"*VALUES*\".column1)\n              Buffers: shared hit=6\nPlanning Time: 0.048 ms\nExecution Time: 0.025 ms",
+    "result": [
+     5,
+     "5a6872f316efbaba",
+     "4fc297886cc69dba"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

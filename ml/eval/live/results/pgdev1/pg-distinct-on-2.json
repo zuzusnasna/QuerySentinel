@@ -1,0 +1,87 @@
+{
+ "id": "pg-distinct-on-2",
+ "kind": "pg-distinct-on",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 9.442,
+  "min_ms": 8.554,
+  "max_ms": 10.536,
+  "examined": 300000,
+  "reads": 300000,
+  "rows": 9,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "prescriptions",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 12,
+    "filtered": 0.0,
+    "extra": "Using where; Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Unique  (cost=6149.49..6149.59 rows=20 width=32) (actual time=11.751..13.888 rows=9 loops=1)\n  Buffers: shared hit=2500\n  ->  Sort  (cost=6149.49..6149.54 rows=20 width=32) (actual time=11.750..13.881 rows=13 loops=1)\n        Sort Key: visit_id, issued_at DESC, id\n        Sort Method: quicksort  Memory: 25kB\n        Buffers: shared hit=2500\n        ->  Gather  (cost=1000.00..6149.06 rows=20 width=32) (actual time=1.010..13.857 rows=13 loops=1)\n              Workers Planned: 1\n              Workers Launched: 1\n              Buffers: shared hit=2500\n              ->  Parallel Seq Scan on prescriptions  (cost=0.00..5147.06 rows=12 width=32) (actual time=0.956..10.018 rows=6 loops=2)\n                    Filter: ((visit_id >= 90200) AND (visit_id <= 90215))\n                    Rows Removed by Filter: 149994\n                    Buffers: shared hit=2500\nPlanning Time: 0.084 ms\nExecution Time: 13.918 ms",
+  "result": [
+   9,
+   "9869c1effa1d0849",
+   "1b81f4659eedb09a"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at TIMESTAMP,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"drug_code\"],[\"id\"]]\n\n## Row counts\nprescriptions=300000\n\n## Slow query\nSELECT DISTINCT ON (visit_id) visit_id, drug_code, days FROM prescriptions WHERE visit_id BETWEEN 90200 AND 90215 ORDER BY visit_id, issued_at DESC, id\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | prescriptions | ALL | NULL | NULL | 12 | 0.0 | Using where; Using filesort\n\n## Diagnosis hints\n- Columns of prescriptions (prescriptions) in this query: range: visit_id; ORDER BY: visit_id, issued_at DESC, id. No existing index has them all. An index on prescriptions should start with the = / IN / join columns and then have the range column or the ORDER BY columns. ORDER BY mixes directions, so the index must list these columns exactly as visit_id ASC, issued_at DESC, id ASC; any other direction keeps the sort.\n- prescriptions: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_prescriptions_visit_issued_id ON prescriptions (visit_id ASC, issued_at DESC, id ASC)\", \"rationale\": \"visit_id 범위 조건과 issued_at, id로 정렬하므로 visit_id ASC, issued_at DESC, id ASC 순서의 복합 인덱스가 필요합니다.\", \"expected_improvement\": \"12건에서 해당 visit_id의 최신 issued_at, id로 정렬된 결과를 가져오므로 filesort가 사라집니다.\", \"evidence\": \"type=ALL, rows=12, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_prescriptions_visit_id_issued_at_id\" ON \"prescriptions\" (\"visit_id\", \"issued_at\" DESC, \"id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 30.5,
+   "tokens": 4284,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.097,
+    "min_ms": 0.086,
+    "max_ms": 0.11000000000000001,
+    "examined": 13,
+    "reads": 13,
+    "rows": 9,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "prescriptions",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_prescriptions_visit_id_issued_at_id",
+      "rows": 20,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Unique  (cost=79.99..80.09 rows=20 width=32) (actual time=0.023..0.025 rows=9 loops=1)\n  Buffers: shared hit=16\n  ->  Sort  (cost=79.99..80.04 rows=20 width=32) (actual time=0.023..0.023 rows=13 loops=1)\n        Sort Key: visit_id, issued_at DESC, id\n        Sort Method: quicksort  Memory: 25kB\n        Buffers: shared hit=16\n        ->  Bitmap Heap Scan on prescriptions  (cost=4.63..79.56 rows=20 width=32) (actual time=0.011..0.019 rows=13 loops=1)\n              Recheck Cond: ((visit_id >= 90200) AND (visit_id <= 90215))\n              Heap Blocks: exact=13\n              Buffers: shared hit=16\n              ->  Bitmap Index Scan on idx_prescriptions_visit_id_issued_at_id  (cost=0.00..4.62 rows=20 width=0) (actual time=0.006..0.006 rows=13 loops=1)\n                    Index Cond: ((visit_id >= 90200) AND (visit_id <= 90215))\n                    Buffers: shared hit=3\nPlanning Time: 0.039 ms\nExecution Time: 0.035 ms",
+    "result": [
+     9,
+     "9869c1effa1d0849",
+     "1b81f4659eedb09a"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

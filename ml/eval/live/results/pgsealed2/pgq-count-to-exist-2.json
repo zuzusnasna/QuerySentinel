@@ -1,0 +1,111 @@
+{
+ "id": "pgq-count-to-exist-2",
+ "kind": "pgq-count-to-exist",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 11.430000000000001,
+  "min_ms": 10.379,
+  "max_ms": 13.386,
+  "examined": 202000,
+  "reads": 202000,
+  "rows": 2000,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "w",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 667,
+    "filtered": 100.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "t",
+    "accessType": "ref",
+    "possibleKeys": null,
+    "key": "idx_tickets_workspace_state",
+    "rows": 100,
+    "filtered": 100.0,
+    "extra": "Using index",
+    "derived": false,
+    "fullTableScan": false
+   }
+  ],
+  "tree": "Seq Scan on workspaces w  (cost=0.00..12650.00 rows=667 width=19) (actual time=0.042..17.440 rows=2000 loops=1)\n  Filter: ((SubPlan 1) >= 1)\n  Buffers: shared hit=4156\n  SubPlan 1\n    ->  Aggregate  (cost=6.29..6.30 rows=1 width=8) (actual time=0.008..0.008 rows=1 loops=2000)\n          Buffers: shared hit=4141\n          ->  Index Only Scan using idx_tickets_workspace_state on tickets t  (cost=0.29..6.04 rows=100 width=0) (actual time=0.001..0.005 rows=100 loops=2000)\n                Index Cond: (workspace_id = w.id)\n                Heap Fetches: 0\n                Buffers: shared hit=4141\nPlanning Time: 0.087 ms\nExecution Time: 17.541 ms",
+  "result": [
+   2000,
+   "f1c160b1a64be673",
+   "4853f26ab0bdc351"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority SMALLINT,\n  opened_at TIMESTAMP,\n  closed_at TIMESTAMP,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\nCREATE TABLE workspaces (\n  id BIGINT,\n  slug VARCHAR,\n  plan VARCHAR,\n  created_at TIMESTAMP,\n  UNIQUE KEY uq_workspaces_slug (slug),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"],[\"workspaces.slug\"],[\"workspaces.id\"]]\n\n## Row counts\ntickets=200000, workspaces=2000\n\n## Slow query\nSELECT w.id, w.slug FROM workspaces w WHERE (SELECT count(*) FROM tickets t WHERE t.workspace_id = w.id) >= 1\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | w | ALL | NULL | NULL | 667 | 100.0 | Using where\nDEPENDENT SUBQUERY | t | ref | NULL | idx_tickets_workspace_state | 100 | 100.0 | Using index\n\n## Diagnosis hints\n- The subquery counts every matching row only to learn whether one exists. REWRITE: replace the whole comparison with EXISTS (SELECT 1 FROM tickets t WHERE t.workspace_id = w.id) and keep everything else. EXISTS stops at the first match; do not use a JOIN, which repeats rows.\n- w: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT w.id, w.slug FROM workspaces w WHERE EXISTS (SELECT 1 FROM tickets t WHERE t.workspace_id = w.id)\", \"rationale\": \"존재하는지 확인하는 데는 전체 카운트가 필요하지 않습니다. EXISTS로 바꾸면 처음에 일치하는 행이 있으면 즉시 종료됩니다.\", \"expected_improvement\": \"중첩 전체 스캔이 줄어듭니다. tickets(workspace_id) 인덱스가 있으면 더 좋아집니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ref, rows=100\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT w.id, w.slug FROM workspaces w WHERE EXISTS (SELECT 1 FROM tickets t WHERE t.workspace_id = w.id)",
+    "rejected": null
+   },
+   "seconds": 31.6,
+   "tokens": 4345,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 2.035,
+    "min_ms": 1.726,
+    "max_ms": 3.4770000000000003,
+    "examined": 4000,
+    "reads": 4000,
+    "rows": 2000,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "w",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 2000,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": true
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_tickets_workspace_state",
+      "rows": 100,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Nested Loop Semi Join  (cost=0.29..748.96 rows=2000 width=19) (actual time=0.008..2.409 rows=2000 loops=1)\n  Buffers: shared hit=4016\n  ->  Seq Scan on workspaces w  (cost=0.00..35.00 rows=2000 width=19) (actual time=0.003..0.123 rows=2000 loops=1)\n        Buffers: shared hit=15\n  ->  Index Only Scan using idx_tickets_workspace_state on tickets t  (cost=0.29..2.42 rows=100 width=8) (actual time=0.001..0.001 rows=1 loops=2000)\n        Index Cond: (workspace_id = w.id)\n        Heap Fetches: 0\n        Buffers: shared hit=4001\nPlanning:\n  Buffers: shared hit=12\nPlanning Time: 0.141 ms\nExecution Time: 2.496 ms",
+    "result": [
+     2000,
+     "f1c160b1a64be673",
+     "4853f26ab0bdc351"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

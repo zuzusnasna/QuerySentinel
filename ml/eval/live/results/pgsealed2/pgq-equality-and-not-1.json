@@ -1,0 +1,87 @@
+{
+ "id": "pgq-equality-and-not-1",
+ "kind": "pgq-equality-and-not",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 10.479999999999999,
+  "min_ms": 10.049999999999999,
+  "max_ms": 12.686,
+  "examined": 250002,
+  "reads": 250002,
+  "rows": 2,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "lab_results",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 2,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..6661.90 rows=4 width=18) (actual time=7.993..10.299 rows=2 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=4099\n  ->  Parallel Seq Scan on lab_results  (cost=0.00..5661.50 rows=2 width=18) (actual time=4.498..6.160 rows=1 loops=3)\n        Filter: (((test_code)::text <> 'LDL'::text) AND ((chart_no)::text = 'P0005150'::text))\n        Rows Removed by Filter: 83333\n        Buffers: shared hit=4099\nPlanning Time: 0.061 ms\nExecution Time: 10.318 ms",
+  "result": [
+   2,
+   "5b56abe9333754a6",
+   "ec0453609db30be9"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value NUMERIC,\n  flagged BOOLEAN,\n  taken_at TIMESTAMP,\n  raw JSONB,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=250000\n\n## Slow query\nSELECT id, test_code, value FROM lab_results WHERE chart_no = 'P0005150' AND test_code <> 'LDL'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | lab_results | ALL | NULL | NULL | 2 | 0.0 | Using where\n\n## Diagnosis hints\n- lab_results: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_chart_test ON lab_results (chart_no, test_code)\", \"rationale\": \"chart_no와 test_code를 모두 사용하는 WHERE 조건에 해당하는 인덱스가 없으므로 추가합니다.\", \"expected_improvement\": \"전체 스캔 대신 chart_no와 test_code를 포함한 인덱스를 사용해 2건에서 적당한 행 수로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=2\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_lab_results_chart_no_test_code\" ON \"lab_results\" (\"chart_no\", \"test_code\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 21.7,
+   "tokens": 4163,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.055,
+    "min_ms": 0.053000000000000005,
+    "max_ms": 0.056,
+    "examined": 3,
+    "reads": 3,
+    "rows": 2,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "lab_results",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_lab_results_chart_no_test_code",
+      "rows": 4,
+      "filtered": 66.67,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on lab_results  (cost=4.46..24.01 rows=4 width=18) (actual time=0.014..0.018 rows=2 loops=1)\n  Recheck Cond: ((chart_no)::text = 'P0005150'::text)\n  Filter: ((test_code)::text <> 'LDL'::text)\n  Rows Removed by Filter: 1\n  Heap Blocks: exact=3\n  Buffers: shared hit=6\n  ->  Bitmap Index Scan on idx_lab_results_chart_no_test_code  (cost=0.00..4.46 rows=5 width=0) (actual time=0.011..0.011 rows=3 loops=1)\n        Index Cond: ((chart_no)::text = 'P0005150'::text)\n        Buffers: shared hit=3\nPlanning Time: 0.030 ms\nExecution Time: 0.024 ms",
+    "result": [
+     2,
+     "5b56abe9333754a6",
+     "ec0453609db30be9"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,87 @@
+{
+ "id": "pg-jsonb-after-equality-1",
+ "kind": "pg-jsonb-after-equality",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 11.753,
+  "min_ms": 10.69,
+  "max_ms": 12.827,
+  "examined": 399999,
+  "reads": 399999,
+  "rows": 27,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1,
+    "filtered": 0.01,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..9983.77 rows=1 width=18) (actual time=0.474..11.027 rows=27 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=6067\n  ->  Parallel Seq Scan on pings  (cost=0.00..8983.67 rows=1 width=18) (actual time=0.730..6.832 rows=9 loops=3)\n        Filter: ((vehicle_id = 615) AND ((meta ->> 'src'::text) = 'cell'::text))\n        Rows Removed by Filter: 133324\n        Buffers: shared hit=6067\nPlanning Time: 0.072 ms\nExecution Time: 11.050 ms",
+  "result": [
+   27,
+   "d52005188bbcd3fb",
+   "6cc07b23967ded2b"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at TIMESTAMP,\n  speed SMALLINT,\n  fuel_pct SMALLINT,\n  event_type VARCHAR,\n  meta JSONB,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=400000\n\n## Slow query\nSELECT id, recorded_at, speed FROM pings WHERE vehicle_id = 615 AND meta->>'src' = 'cell'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | ALL | NULL | NULL | 1 | 0.01 | Using where\n\n## Diagnosis hints\n- An index cannot search the regular expression or the value inside the JSON document, and rewriting that condition does not change this. Keep the query as it is and add an index on pings (vehicle_id) only; the database checks the other condition on the few rows it finds.\n- pings: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle ON pings (vehicle_id)\", \"rationale\": \"vehicle_id로 거르고 meta->>'src'로 필터링하므로 vehicle_id로 인덱스를 추가하면 vehicle_id로 걸러진 뒤에 meta->>'src'를 검색할 때 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"vehicle_id로 걸러진 뒤에 meta->>'src'를 검색할 때 인덱스를 사용하므로 전체 테이블 스캔 대신 인덱스만으로 검색할 수 있습니다.\", \"evidence\": \"type=ALL, key=NULL, rows=1, filtered=0.01\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_pings_vehicle_id\" ON \"pings\" (\"vehicle_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 31.4,
+   "tokens": 4221,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.168,
+    "min_ms": 0.125,
+    "max_ms": 0.17400000000000002,
+    "examined": 85,
+    "reads": 85,
+    "rows": 27,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_pings_vehicle_id",
+      "rows": 1,
+      "filtered": 31.76,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on pings  (cost=5.02..295.35 rows=1 width=18) (actual time=0.017..0.071 rows=27 loops=1)\n  Recheck Cond: (vehicle_id = 615)\n  Filter: ((meta ->> 'src'::text) = 'cell'::text)\n  Rows Removed by Filter: 58\n  Heap Blocks: exact=85\n  Buffers: shared hit=88\n  ->  Bitmap Index Scan on idx_pings_vehicle_id  (cost=0.00..5.02 rows=79 width=0) (actual time=0.007..0.007 rows=85 loops=1)\n        Index Cond: (vehicle_id = 615)\n        Buffers: shared hit=3\nPlanning Time: 0.030 ms\nExecution Time: 0.079 ms",
+    "result": [
+     27,
+     "d52005188bbcd3fb",
+     "6cc07b23967ded2b"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

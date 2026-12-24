@@ -1,0 +1,58 @@
+{
+ "id": "pg-export-all-2",
+ "kind": "pg-export-all",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 11.722,
+  "min_ms": 11.425,
+  "max_ms": 12.085,
+  "examined": 62000,
+  "reads": 62000,
+  "rows": 60000,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "a",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 60000,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "w",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 2000,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Hash Join  (cost=60.00..4388.83 rows=60000 width=428) (actual time=0.275..14.575 rows=60000 loops=1)\n  Hash Cond: (a.workspace_id = w.id)\n  Buffers: shared hit=3586\n  ->  Seq Scan on articles a  (cost=0.00..4171.00 rows=60000 width=425) (actual time=0.005..3.492 rows=60000 loops=1)\n        Buffers: shared hit=3571\n  ->  Hash  (cost=35.00..35.00 rows=2000 width=19) (actual time=0.266..0.267 rows=2000 loops=1)\n        Buckets: 2048  Batches: 1  Memory Usage: 126kB\n        Buffers: shared hit=15\n        ->  Seq Scan on workspaces w  (cost=0.00..35.00 rows=2000 width=19) (actual time=0.004..0.100 rows=2000 loops=1)\n              Buffers: shared hit=15\nPlanning:\n  Buffers: shared hit=12\nPlanning Time: 0.163 ms\nExecution Time: 16.103 ms",
+  "result": [
+   60000,
+   "f13440914aeca451",
+   "fd35c96f86dd6661"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "answer": {
+    "message": "읽은 62,000행 중 60,000행이 그대로 결과에 나갑니다. 인덱스나 재작성으로는 줄일 수 없으니, 필요한 행만 가져오도록 조건이나 LIMIT을 검토하세요."
+   },
+   "raw": "",
+   "seconds": 0,
+   "outcome": "NOT_ASKED"
+  }
+ ]
+}

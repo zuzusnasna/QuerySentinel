@@ -1,0 +1,87 @@
+{
+ "id": "pg-joined-text-key-1",
+ "kind": "pg-joined-text-key",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 9.562000000000001,
+  "min_ms": 9.116999999999999,
+  "max_ms": 10.28,
+  "examined": 199998,
+  "reads": 199998,
+  "rows": 1,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 417,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..6243.00 rows=1000 width=20) (actual time=1.190..10.840 rows=1 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3893\n  ->  Parallel Seq Scan on orders  (cost=0.00..5143.00 rows=417 width=20) (actual time=4.036..6.389 rows=0 loops=3)\n        Filter: (('ORD-'::text || (order_no)::text) = 'ORD-512345'::text)\n        Rows Removed by Filter: 66666\n        Buffers: shared hit=3893\nPlanning Time: 0.068 ms\nExecution Time: 10.872 ms",
+  "result": [
+   1,
+   "bcee56031961c551",
+   "bcee56031961c551"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT id, total, status FROM orders WHERE 'ORD-' || order_no = 'ORD-512345'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 417 | 0.0 | Using where\n\n## Diagnosis hints\n- The expression 'ORD-' || order_no hides column orders.order_no from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, total, status FROM orders WHERE order_no = '512345'\", \"rationale\": \"order_no에 이미 인덱스가 있지만 'ORD-' || order_no로 감싸서 사용하지 못하므로 문자열 리터럴로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 order_no 인덱스를 사용하게 됩니다.\", \"evidence\": \"possible_keys=NULL, type=ALL, rows=417 (idx_orders_no가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, total, status FROM orders WHERE order_no = '512345'",
+    "rejected": null
+   },
+   "seconds": 27.1,
+   "tokens": 4248,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.057,
+    "min_ms": 0.053,
+    "max_ms": 0.081,
+    "examined": 1,
+    "reads": 1,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "const",
+      "possibleKeys": null,
+      "key": "uq_orders_no",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using uq_orders_no on orders  (cost=0.42..8.44 rows=1 width=20) (actual time=0.019..0.020 rows=1 loops=1)\n  Index Cond: ((order_no)::text = '512345'::text)\n  Buffers: shared hit=4\nPlanning Time: 0.045 ms\nExecution Time: 0.030 ms",
+    "result": [
+     1,
+     "bcee56031961c551",
+     "bcee56031961c551"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

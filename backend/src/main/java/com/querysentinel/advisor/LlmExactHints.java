@@ -10,13 +10,17 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.sf.jsqlparser.expression.BinaryExpression;
+import net.sf.jsqlparser.expression.CaseExpression;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.Function;
 import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.StringValue;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
+import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
 import net.sf.jsqlparser.expression.operators.relational.Between;
+import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
 import net.sf.jsqlparser.expression.operators.relational.InExpression;
 import net.sf.jsqlparser.expression.operators.relational.LikeExpression;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
@@ -51,18 +55,44 @@ final class LlmExactHints {
 			add(group.get(0), hints);
 			return;
 		}
+		if (chosen(where) instanceof Expression condition) {
+			hints.add(sentence(where, condition instanceof OrExpression ? "(" + condition + ")" : condition.toString(), "condition"));
+			return;
+		}
 		String same = switch (where) {
 			case InExpression in -> dateList(in);
 			case LikeExpression like -> anchoredRegex(like);
 			case BinaryExpression comparison when LlmTimeHints.bare(comparison) != null -> LlmTimeHints.bare(comparison);
+			case BinaryExpression comparison when LlmTimeHints.week(comparison) != null -> LlmTimeHints.week(comparison);
 			case Between between -> LlmTimeHints.bare(between);
 			case BinaryExpression comparison -> comparison.getLeftExpression() instanceof Function ? elapsed(comparison, shifted(comparison)) : shifted(comparison);
 			case null, default -> null;
 		};
 		if (same != null) {
-			hints.add("The condition %s is exactly the same as %s. REWRITE it to that, copied as it is, and keep everything else; do not work out the %s yourself."
-				.formatted(where, same, where instanceof LikeExpression ? "pattern" : "date"));
+			hints.add(sentence(where, same, where instanceof LikeExpression ? "pattern" : "date"));
 		}
+	}
+
+	/** {@code CASE WHEN 조건 THEN a ELSE b END = a}는 조건 그 자체다. 조건이 NULL이어도 둘 다 그 행을 뺀다. */
+	private static Expression chosen(Expression where) {
+		if (!(where instanceof EqualsTo equals)) {
+			return null;
+		}
+		Expression left = equals.getLeftExpression() instanceof ParenthesedExpressionList<?> group && group.size() == 1 ? group.get(0) : equals.getLeftExpression();
+		if (!(left instanceof CaseExpression choice) || choice.getSwitchExpression() != null || choice.getWhenClauses().size() != 1) {
+			return null;
+		}
+		Expression then = choice.getWhenClauses().getFirst().getThenExpression();
+		Expression other = choice.getElseExpression();
+		boolean constants = Stream.of(then, equals.getRightExpression(), other == null ? then : other)
+			.allMatch(value -> value instanceof StringValue || value instanceof LongValue);
+		return constants && then.toString().equals(equals.getRightExpression().toString()) && (other == null || then.getClass() == other.getClass() && !then.toString().equalsIgnoreCase(other.toString()))
+				? choice.getWhenClauses().getFirst().getWhenExpression() : null;
+	}
+
+	static String sentence(Expression condition, String same, String part) {
+		return "The condition %s is exactly the same as %s. REWRITE it to that, copied as it is, and keep everything else; do not work out the %s yourself."
+			.formatted(condition, same, part);
 	}
 
 	private static String shifted(BinaryExpression comparison) {

@@ -1,0 +1,87 @@
+{
+ "id": "pgq-year-and-month-1",
+ "kind": "pgq-year-and-month",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 19.644,
+  "min_ms": 17.773,
+  "max_ms": 23.807,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 17856,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 2,
+    "filtered": 8.93,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..6560.17 rows=5 width=21) (actual time=1.126..19.180 rows=17856 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3893\n  ->  Parallel Seq Scan on orders  (cost=0.00..5559.67 rows=2 width=21) (actual time=2.085..14.589 rows=5952 loops=3)\n        Filter: ((EXTRACT(year FROM created_at) = '2026'::numeric) AND (EXTRACT(month FROM created_at) = '5'::numeric))\n        Rows Removed by Filter: 60715\n        Buffers: shared hit=3893\nPlanning Time: 0.071 ms\nExecution Time: 19.672 ms",
+  "result": [
+   17856,
+   "7bcad912622091ea",
+   "da894eca4b0f13b4"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT id, order_no, total FROM orders WHERE extract(year FROM created_at) = 2026 AND extract(month FROM created_at) = 5\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 2 | 8.93 | Using where\n\n## Diagnosis hints\n- The condition EXTRACT(year FROM created_at) = 2026 is exactly the same as created_at >= '2026-01-01' AND created_at < '2027-01-01'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression EXTRACT(year FROM created_at) and EXTRACT(month FROM created_at) hides column orders.created_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. Replace them together with one range on created_at that meets all of them.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, total FROM orders WHERE created_at >= '2026-05-01' AND created_at < '2026-06-01'\", \"rationale\": \"EXTRACT 함수로 인덱스를 사용하지 못하므로 created_at 범위 조건으로 바꾸어 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"created_at 인덱스를 사용해 2026년 5월의 데이터만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=2, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, total FROM orders WHERE created_at >= '2026-05-01' AND created_at < '2026-06-01'",
+    "rejected": null
+   },
+   "seconds": 34.9,
+   "tokens": 4354,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 1.843,
+    "min_ms": 1.788,
+    "max_ms": 2.113,
+    "examined": 17856,
+    "reads": 17856,
+    "rows": 17856,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_created",
+      "rows": 17609,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_orders_created on orders  (cost=0.42..918.76 rows=17609 width=21) (actual time=0.011..1.890 rows=17856 loops=1)\n  Index Cond: ((created_at >= '2026-05-01 00:00:00'::timestamp without time zone) AND (created_at < '2026-06-01 00:00:00'::timestamp without time zone))\n  Buffers: shared hit=417\nPlanning Time: 0.040 ms\nExecution Time: 2.434 ms",
+    "result": [
+     17856,
+     "7bcad912622091ea",
+     "cda12ce785cb115a"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

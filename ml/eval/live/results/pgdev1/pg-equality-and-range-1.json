@@ -1,0 +1,87 @@
+{
+ "id": "pg-equality-and-range-1",
+ "kind": "pg-equality-and-range",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 10.832,
+  "min_ms": 10.033999999999999,
+  "max_ms": 12.606,
+  "examined": 198720,
+  "reads": 198720,
+  "rows": 255,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "range",
+    "possibleKeys": null,
+    "key": "idx_pings_recorded",
+    "rows": 113,
+    "filtered": 0.13,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": false
+   }
+  ],
+  "tree": "Gather  (cost=1000.42..9226.00 rows=211 width=24) (actual time=0.237..10.760 rows=255 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=4015\n  ->  Parallel Index Scan using idx_pings_recorded on pings  (cost=0.42..8204.90 rows=88 width=24) (actual time=0.156..6.985 rows=85 loops=3)\n        Index Cond: ((recorded_at >= '2026-07-01 00:00:00+09'::timestamp with time zone) AND (recorded_at < '2026-10-01 00:00:00+09'::timestamp with time zone))\n        Filter: ((event_type)::text = 'crash'::text)\n        Rows Removed by Filter: 66155\n        Buffers: shared hit=4015\nPlanning Time: 0.088 ms\nExecution Time: 10.794 ms",
+  "result": [
+   255,
+   "c78510133e20c23e",
+   "b5ea5b8b34079f40"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at TIMESTAMP,\n  speed SMALLINT,\n  fuel_pct SMALLINT,\n  event_type VARCHAR,\n  meta JSONB,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=400000\n\n## Slow query\nSELECT id, vehicle_id, recorded_at FROM pings WHERE event_type = 'crash' AND recorded_at >= '2026-07-01' AND recorded_at < '2026-10-01'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | range | NULL | idx_pings_recorded | 113 | 0.13 | Using where\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_event_recorded ON pings (event_type, recorded_at)\", \"rationale\": \"event_type과 recorded_at을 모두 사용하는 WHERE 조건이 있으므로, 두 열을 포함하는 복합 인덱스가 필요합니다.\", \"expected_improvement\": \"event_type과 recorded_at 조건에 걸리는 행이 113개에서 해당 event_type의 전체 행 수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=range, key=idx_pings_recorded, rows=113\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_pings_event_type_recorded_at\" ON \"pings\" (\"event_type\", \"recorded_at\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.8,
+   "tokens": 4177,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.227,
+    "min_ms": 0.189,
+    "max_ms": 0.323,
+    "examined": 255,
+    "reads": 255,
+    "rows": 255,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_pings_event_type_recorded_at",
+      "rows": 254,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on pings  (cost=7.66..856.77 rows=254 width=24) (actual time=0.043..0.144 rows=255 loops=1)\n  Recheck Cond: (((event_type)::text = 'crash'::text) AND (recorded_at >= '2026-07-01 00:00:00+09'::timestamp with time zone) AND (recorded_at < '2026-10-01 00:00:00+09'::timestamp with time zone))\n  Heap Blocks: exact=246\n  Buffers: shared hit=250\n  ->  Bitmap Index Scan on idx_pings_event_type_recorded_at  (cost=0.00..7.60 rows=254 width=0) (actual time=0.025..0.026 rows=255 loops=1)\n        Index Cond: (((event_type)::text = 'crash'::text) AND (recorded_at >= '2026-07-01 00:00:00+09'::timestamp with time zone) AND (recorded_at < '2026-10-01 00:00:00+09'::timestamp with time zone))\n        Buffers: shared hit=4\nPlanning Time: 0.033 ms\nExecution Time: 0.156 ms",
+    "result": [
+     255,
+     "c78510133e20c23e",
+     "b5ea5b8b34079f40"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

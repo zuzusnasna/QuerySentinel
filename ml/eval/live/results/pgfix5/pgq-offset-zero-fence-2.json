@@ -1,0 +1,87 @@
+{
+ "id": "pgq-offset-zero-fence-2",
+ "kind": "pgq-offset-zero-fence",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 21.130000000000003,
+  "min_ms": 20.012,
+  "max_ms": 23.364,
+  "examined": 250000,
+  "reads": 250000,
+  "rows": 6,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "visits",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 250000,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Subquery Scan on x  (cost=0.00..12129.00 rows=10 width=14) (actual time=2.812..29.666 rows=6 loops=1)\n  Filter: (x.patient_id = ANY ('{5150,777}'::bigint[]))\n  Rows Removed by Filter: 249994\n  Buffers: shared hit=6504\n  ->  Seq Scan on visits  (cost=0.00..9004.00 rows=250000 width=22) (actual time=0.011..19.480 rows=250000 loops=1)\n        Buffers: shared hit=6504\nPlanning Time: 0.074 ms\nExecution Time: 29.684 ms",
+  "result": [
+   6,
+   "c581df3dd3c597e1",
+   "a563ee2f45a3613e"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at TIMESTAMP,\n  fee NUMERIC,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=250000\n\n## Slow query\nSELECT x.id, x.fee FROM (SELECT id, patient_id, fee FROM visits OFFSET 0) x WHERE x.patient_id IN (5150, 777)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | visits | ALL | NULL | NULL | 250000 | 100.0 | NULL\n\n## Diagnosis hints\n- OFFSET 0 skips no rows, but it stops the planner from using the outer condition inside the subquery. REWRITE: delete only the words OFFSET 0 and keep everything else; do not add a LIMIT or any condition.\n- visits: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, fee FROM visits WHERE patient_id IN (5150, 777)\", \"rationale\": \"OFFSET 0은 필요 없으므로 삭제하고, WHERE 조건만 남겨서 전체 테이블을 스캔합니다.\", \"expected_improvement\": \"전체 테이블을 스캔하므로 인덱스를 사용하지 않습니다.\", \"evidence\": \"type=ALL, key=NULL, rows=250000\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, fee FROM visits WHERE patient_id IN (5150, 777)",
+    "rejected": null
+   },
+   "seconds": 26.0,
+   "tokens": 4260,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.078,
+    "min_ms": 0.066,
+    "max_ms": 0.107,
+    "examined": 6,
+    "reads": 6,
+    "rows": 6,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "visits",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_visits_patient",
+      "rows": 10,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on visits  (cost=8.92..47.87 rows=10 width=14) (actual time=0.017..0.023 rows=6 loops=1)\n  Recheck Cond: (patient_id = ANY ('{5150,777}'::bigint[]))\n  Heap Blocks: exact=6\n  Buffers: shared hit=12\n  ->  Bitmap Index Scan on idx_visits_patient  (cost=0.00..8.91 rows=10 width=0) (actual time=0.012..0.013 rows=6 loops=1)\n        Index Cond: (patient_id = ANY ('{5150,777}'::bigint[]))\n        Buffers: shared hit=6\nPlanning Time: 0.043 ms\nExecution Time: 0.032 ms",
+    "result": [
+     6,
+     "c581df3dd3c597e1",
+     "a563ee2f45a3613e"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

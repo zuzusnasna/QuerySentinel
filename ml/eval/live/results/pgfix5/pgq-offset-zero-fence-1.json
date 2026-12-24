@@ -1,0 +1,87 @@
+{
+ "id": "pgq-offset-zero-fence-1",
+ "kind": "pgq-offset-zero-fence",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 13.504999999999999,
+  "min_ms": 13.232999999999999,
+  "max_ms": 14.4,
+  "examined": 200000,
+  "reads": 200000,
+  "rows": 5,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 200000,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Subquery Scan on x  (cost=0.00..8393.00 rows=4 width=14) (actual time=2.125..19.185 rows=5 loops=1)\n  Filter: (x.customer_id = 4321)\n  Rows Removed by Filter: 199995\n  Buffers: shared hit=3893\n  ->  Seq Scan on orders  (cost=0.00..5893.00 rows=200000 width=22) (actual time=0.010..12.600 rows=200000 loops=1)\n        Buffers: shared hit=3893\nPlanning Time: 0.072 ms\nExecution Time: 19.204 ms",
+  "result": [
+   5,
+   "ce3de1307e8060e7",
+   "26f2382c1b76bd9e"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT x.id, x.total FROM (SELECT id, customer_id, total FROM orders OFFSET 0) x WHERE x.customer_id = 4321\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 200000 | 100.0 | NULL\n\n## Diagnosis hints\n- OFFSET 0 skips no rows, but it stops the planner from using the outer condition inside the subquery. REWRITE: delete only the words OFFSET 0 and keep everything else; do not add a LIMIT or any condition.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, total FROM orders WHERE customer_id = 4321\", \"rationale\": \"OFFSET 0은 필요 없으므로 삭제하고, customer_id 조건만 남겨서 쿼리를 재구성합니다. 이로 인해 planner가 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"customer_id 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, total FROM orders WHERE customer_id = 4321",
+    "rejected": null
+   },
+   "seconds": 25.8,
+   "tokens": 4242,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.053,
+    "min_ms": 0.045,
+    "max_ms": 0.089,
+    "examined": 5,
+    "reads": 5,
+    "rows": 5,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on orders  (cost=4.45..20.12 rows=4 width=14) (actual time=0.010..0.013 rows=5 loops=1)\n  Recheck Cond: (customer_id = 4321)\n  Heap Blocks: exact=5\n  Buffers: shared hit=8\n  ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..4.45 rows=4 width=0) (actual time=0.006..0.007 rows=5 loops=1)\n        Index Cond: (customer_id = 4321)\n        Buffers: shared hit=3\nPlanning Time: 0.027 ms\nExecution Time: 0.020 ms",
+    "result": [
+     5,
+     "ce3de1307e8060e7",
+     "26f2382c1b76bd9e"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

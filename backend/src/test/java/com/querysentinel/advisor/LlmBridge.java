@@ -1,5 +1,6 @@
 package com.querysentinel.advisor;
 
+import com.querysentinel.common.Engine;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.measure.MeasuredValues;
 import com.querysentinel.measure.Measurement;
@@ -32,6 +33,8 @@ final class LlmBridge {
 	public static void main(String[] args) throws Exception {
 		var in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
 		var out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
+		// 접속 풀이 남기는 로그가 답에 섞이지 않게 한다
+		System.setOut(System.err);
 		for (String line = in.readLine(); line != null; line = in.readLine()) {
 			Map<String, Object> result;
 			try {
@@ -45,7 +48,11 @@ final class LlmBridge {
 	}
 
 	private static Map<String, Object> answer(JsonNode request) throws Exception {
-		String sql = request.get("sql").asString();
+		Engine engine = Engine.valueOf(request.path("engine").asString("MYSQL"));
+		String sql = engine.read(request.get("sql").asString());
+		if (request.get("op").asString().startsWith("pg")) {
+			return PostgresBridge.answer(request, sql);
+		}
 		Map<String, TableInfo> schema = new LinkedHashMap<>();
 		for (JsonNode table : request.get("tables")) {
 			schema.put(table.get("name").asString(), JSON.convertValue(table, TableInfo.class));
@@ -53,10 +60,10 @@ final class LlmBridge {
 		List<PlanRow> plan = plan(request);
 		return switch (request.get("op").asString()) {
 			case "messages" -> messages(sql, schema, measurement(request, schema, plan), attempts(request));
-			case "read" -> read(request.get("content").asString(), sql, schema, measurement(request, schema, plan), attempts(request));
+			case "read" -> show(engine, read(request.get("content").asString(), sql, schema, measurement(request, schema, plan), attempts(request)));
 			case "feedback" -> feedback(request, schema);
 			case "check" -> check(request, sql, schema);
-			case "rules" -> rules(request, sql, schema, measurement(request, schema, plan));
+			case "rules" -> rules(request, engine, sql, schema, measurement(request, schema, plan));
 			default -> throw new IllegalArgumentException("모르는 op");
 		};
 	}
@@ -96,6 +103,15 @@ final class LlmBridge {
 		return result;
 	}
 
+	/** 평가 도구가 실행할 수 있게 그 DB의 문법으로 바꾼다. */
+	private static Map<String, Object> show(Engine engine, Map<String, Object> answer) {
+		if (answer.get("rejected") == null) {
+			answer.computeIfPresent("ddl", (key, ddl) -> engine.showDdl((String) ddl));
+			answer.computeIfPresent("sql", (key, sql) -> engine.write((String) sql));
+		}
+		return answer;
+	}
+
 	private static Map<String, Object> feedback(JsonNode request, Map<String, TableInfo> schema) {
 		JsonNode after = request.path("after");
 		boolean measured = after.isObject();
@@ -112,14 +128,14 @@ final class LlmBridge {
 	/** 버릴 임시 스키마에서 재작성의 뜻이 같은지 비교한다. */
 	private static Map<String, Object> check(JsonNode request, String sql, Map<String, TableInfo> schema) throws Exception {
 		String scratch = request.get("scratch").asString();
-		String rewritten = request.get("rewritten").asString();
-		try (var connection = java.sql.DriverManager.getConnection(request.get("url").asString() + scratch, "root", request.get("password").asString())) {
+		String rewritten = Engine.valueOf(request.path("engine").asString("MYSQL")).read(request.get("rewritten").asString());
+		try (var connection = java.sql.DriverManager.getConnection(request.get("url").asString() + scratch, request.path("user").asString("root"), request.get("password").asString())) {
 			return Map.of("edges", RewriteCheck.compare(connection, scratch, schema.keySet(), sql, rewritten, 30).name(),
 					"changesOrder", RewriteCheck.changesOrder(sql, rewritten));
 		}
 	}
 
-	private static Map<String, Object> rules(JsonNode request, String sql, Map<String, TableInfo> schema, Measurement current) {
+	private static Map<String, Object> rules(JsonNode request, Engine engine, String sql, Map<String, TableInfo> schema, Measurement current) {
 		JsonNode matching = request.path("matching");
 		List<Map<String, Object>> drafts = new ArrayList<>();
 		for (Draft draft : new RuleAdvisor()
@@ -129,11 +145,15 @@ final class LlmBridge {
 			each.put("type", draft.type().name());
 			each.put("ddl", draft.ddl());
 			each.put("sql", draft.rewrittenSql());
-			drafts.add(each);
+			String table = draft.ddl() == null || engine == Engine.MYSQL ? null : new SuggestionGuard().indexedTable(draft.ddl());
+			if (table != null) {
+				each.put("ddl", IndexDdl.forPostgresLike(draft.ddl(), sql, schema.get(table)));
+			}
+			drafts.add(show(engine, each));
 		}
 		Map<String, Object> result = new LinkedHashMap<>();
 		result.put("drafts", drafts);
-		result.put("countSql", RowPrediction.countSql(com.querysentinel.query.SelectParser.parse(sql).select()));
+		result.put("countSql", engine.write(RowPrediction.countSql(com.querysentinel.query.SelectParser.parse(sql).select())));
 		return result;
 	}
 

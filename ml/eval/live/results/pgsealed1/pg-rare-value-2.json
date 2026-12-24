@@ -1,0 +1,111 @@
+{
+ "id": "pg-rare-value-2",
+ "kind": "pg-rare-value",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 7.237,
+  "min_ms": 7.017,
+  "max_ms": 9.328999999999999,
+  "examined": 122000,
+  "reads": 122000,
+  "rows": 391,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "i",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 340,
+    "filtered": 0.33,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "w",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 2000,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Hash Join  (cost=60.00..3890.11 rows=424 width=31) (actual time=0.294..8.476 rows=391 loops=1)\n  Hash Cond: (i.workspace_id = w.id)\n  Buffers: shared hit=2344\n  ->  Seq Scan on invoices i  (cost=0.00..3829.00 rows=424 width=28) (actual time=0.023..8.095 rows=391 loops=1)\n        Filter: ((status)::text = 'disputed'::text)\n        Rows Removed by Filter: 119609\n        Buffers: shared hit=2329\n  ->  Hash  (cost=35.00..35.00 rows=2000 width=19) (actual time=0.266..0.268 rows=2000 loops=1)\n        Buckets: 2048  Batches: 1  Memory Usage: 126kB\n        Buffers: shared hit=15\n        ->  Seq Scan on workspaces w  (cost=0.00..35.00 rows=2000 width=19) (actual time=0.003..0.100 rows=2000 loops=1)\n              Buffers: shared hit=15\nPlanning:\n  Buffers: shared hit=14\nPlanning Time: 0.179 ms\nExecution Time: 8.518 ms",
+  "result": [
+   391,
+   "39595d9c468ac987",
+   "db477fcc2cc13e4d"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE invoices (\n  id BIGINT,\n  workspace_id BIGINT,\n  invoice_no VARCHAR,\n  amount NUMERIC,\n  issued_on DATE,\n  paid_at TIMESTAMP,\n  status VARCHAR,\n  memo VARCHAR,\n  KEY idx_invoices_issued (issued_on),\n  KEY idx_invoices_workspace_issued (workspace_id, issued_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_invoices_no (invoice_no)\n);\nCREATE TABLE workspaces (\n  id BIGINT,\n  slug VARCHAR,\n  plan VARCHAR,\n  created_at TIMESTAMP,\n  UNIQUE KEY uq_workspaces_slug (slug),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"invoices.issued_on\"],[\"invoices.workspace_id\",\"invoices.issued_on\"],[\"invoices.id\"],[\"invoices.invoice_no\"],[\"workspaces.slug\"],[\"workspaces.id\"]]\n\n## Row counts\ninvoices=120000, workspaces=2000\n\n## Slow query\nSELECT i.id, i.invoice_no, w.slug FROM invoices i JOIN workspaces w ON w.id = i.workspace_id WHERE i.status = 'disputed'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | i | ALL | NULL | NULL | 340 | 0.33 | Using where\nSIMPLE | w | ALL | NULL | NULL | 2000 | 100.0 | NULL\n\n## Diagnosis hints\n- Columns of i (invoices) in this query: compared with = or IN: status; joined to another table: workspace_id. No existing index has them all. An index on invoices should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- i: candidate index idx_invoices_workspace_issued exists, but the planner reads the whole table because too many rows match that column alone. An index with more of the condition columns, or with every column the query uses, is needed.\n- w: candidate index PRIMARY exists, but the planner reads the whole table because too many rows match that column alone. An index with more of the condition columns, or with every column the query uses, is needed.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_invoices_status_workspace ON invoices (status, workspace_id)\", \"rationale\": \"status과 workspace_id로 조건을 걸고 workspace_id로 join하므로 (status, workspace_id) 복합 인덱스가 있으면 조건에 맞는 행만 읽습니다.\", \"expected_improvement\": \"idx_invoices_workspace_issued와 함께 status 조건을 추가하면 인덱스만으로 조회할 수 있습니다.\", \"evidence\": \"type=ALL, key=NULL, rows=340\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_invoices_status_workspace_id\" ON \"invoices\" (\"status\", \"workspace_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 31.0,
+   "tokens": 4430,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.704,
+    "min_ms": 0.65,
+    "max_ms": 0.76,
+    "examined": 2391,
+    "reads": 2391,
+    "rows": 391,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "i",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_invoices_status_workspace_id",
+      "rows": 380,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "w",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 2000,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Hash Join  (cost=67.24..1070.45 rows=380 width=31) (actual time=0.320..0.644 rows=391 loops=1)\n  Hash Cond: (i.workspace_id = w.id)\n  Buffers: shared hit=378\n  ->  Bitmap Heap Scan on invoices i  (cost=7.24..1009.45 rows=380 width=28) (actual time=0.054..0.330 rows=391 loops=1)\n        Recheck Cond: ((status)::text = 'disputed'::text)\n        Heap Blocks: exact=360\n        Buffers: shared hit=363\n        ->  Bitmap Index Scan on idx_invoices_status_workspace_id  (cost=0.00..7.14 rows=380 width=0) (actual time=0.027..0.027 rows=391 loops=1)\n              Index Cond: ((status)::text = 'disputed'::text)\n              Buffers: shared hit=3\n  ->  Hash  (cost=35.00..35.00 rows=2000 width=19) (actual time=0.263..0.263 rows=2000 loops=1)\n        Buckets: 2048  Batches: 1  Memory Usage: 126kB\n        Buffers: shared hit=15\n        ->  Seq Scan on workspaces w  (cost=0.00..35.00 rows=2000 width=19) (actual time=0.003..0.097 rows=2000 loops=1)\n              Buffers: shared hit=15\nPlanning:\n  Buffers: shared hit=14\nPlanning Time: 0.137 ms\nExecution Time: 0.664 ms",
+    "result": [
+     391,
+     "39595d9c468ac987",
+     "db477fcc2cc13e4d"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

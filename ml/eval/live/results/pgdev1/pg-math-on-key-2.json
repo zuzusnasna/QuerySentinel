@@ -1,0 +1,87 @@
+{
+ "id": "pg-math-on-key-2",
+ "kind": "pg-math-on-key",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 9.394,
+  "min_ms": 8.739999999999998,
+  "max_ms": 11.067,
+  "examined": 399999,
+  "reads": 399999,
+  "rows": 1000,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "ticket_events",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 833,
+    "filtered": 0.25,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..9415.00 rows=2000 width=23) (actual time=1.921..8.690 rows=1000 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=5715\n  ->  Parallel Seq Scan on ticket_events  (cost=0.00..8215.00 rows=833 width=23) (actual time=3.559..5.166 rows=333 loops=3)\n        Filter: ((id / 1000) = 45)\n        Rows Removed by Filter: 133000\n        Buffers: shared hit=5715\nPlanning Time: 0.058 ms\nExecution Time: 8.734 ms",
+  "result": [
+   1000,
+   "487846cbc49512c2",
+   "0c239a048d0b3e15"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at TIMESTAMP,\n  payload JSONB,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"actor_id\"],[\"id\"]]\n\n## Row counts\nticket_events=400000\n\n## Slow query\nSELECT id, ticket_id, kind FROM ticket_events WHERE id / 1000 = 45\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | ticket_events | ALL | NULL | NULL | 833 | 0.25 | Using where\n\n## Diagnosis hints\n- The expression id / 1000 hides column ticket_events.id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- ticket_events: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, ticket_id, kind FROM ticket_events WHERE id BETWEEN 45000 AND 45999\", \"rationale\": \"id에 함수를 적용하여 인덱스를 사용하지 못하므로 범위 조건으로 바꾸어 인덱스를 사용합니다.\", \"expected_improvement\": \"전체 스캔 대신 id 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=833 (idx_events_actor가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, ticket_id, kind FROM ticket_events WHERE id BETWEEN 45000 AND 45999",
+    "rejected": null
+   },
+   "seconds": 27.1,
+   "tokens": 4212,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.245,
+    "min_ms": 0.20900000000000002,
+    "max_ms": 0.267,
+    "examined": 1000,
+    "reads": 1000,
+    "rows": 1000,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "ticket_events",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 1051,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using ticket_events_pkey on ticket_events  (cost=0.42..52.44 rows=1051 width=23) (actual time=0.010..0.159 rows=1000 loops=1)\n  Index Cond: ((id >= 45000) AND (id <= 45999))\n  Buffers: shared hit=22\nPlanning Time: 0.072 ms\nExecution Time: 0.203 ms",
+    "result": [
+     1000,
+     "487846cbc49512c2",
+     "0c239a048d0b3e15"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

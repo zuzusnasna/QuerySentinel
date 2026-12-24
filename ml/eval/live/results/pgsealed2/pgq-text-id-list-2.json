@@ -1,0 +1,87 @@
+{
+ "id": "pgq-text-id-list-2",
+ "kind": "pgq-text-id-list",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 11.822,
+  "min_ms": 11.436,
+  "max_ms": 12.38,
+  "examined": 199998,
+  "reads": 199998,
+  "rows": 40,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "trips",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 417,
+    "filtered": 0.02,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..6517.00 rows=1000 width=22) (actual time=0.338..11.168 rows=40 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=4167\n  ->  Parallel Seq Scan on trips  (cost=0.00..5417.00 rows=417 width=22) (actual time=0.282..6.533 rows=13 loops=3)\n        Filter: ((vehicle_id)::numeric = '1234'::numeric)\n        Rows Removed by Filter: 66653\n        Buffers: shared hit=4167\nPlanning Time: 0.069 ms\nExecution Time: 11.195 ms",
+  "result": [
+   40,
+   "6b6d6b64b3374a4c",
+   "05c9359c3b2a166c"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at TIMESTAMP,\n  ended_at TIMESTAMP,\n  distance_km NUMERIC,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"driver_id\",\"started_at\"],[\"route_code\"],[\"vehicle_id\"],[\"id\"]]\n\n## Row counts\ntrips=200000\n\n## Slow query\nSELECT id, started_at, distance_km FROM trips WHERE vehicle_id::numeric = 1234\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | ALL | NULL | NULL | 417 | 0.02 | Using where\n\n## Diagnosis hints\n- The expression vehicle_id::numeric hides column trips.vehicle_id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- trips: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, started_at, distance_km FROM trips WHERE vehicle_id = 1234\", \"rationale\": \"vehicle_id에 숫자로 변환하는 함수가 있어서 인덱스를 사용하지 못합니다. 숫자로 변환된 값과 비교하는 대신 숫자로 변환하지 않은 원래 컬럼과 비교합니다.\", \"expected_improvement\": \"vehicle_id 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"possible_keys=NULL, type=ALL, rows=417\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, started_at, distance_km FROM trips WHERE vehicle_id = 1234",
+    "rejected": null
+   },
+   "seconds": 30.3,
+   "tokens": 4261,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.256,
+    "min_ms": 0.14600000000000002,
+    "max_ms": 0.28600000000000003,
+    "examined": 40,
+    "reads": 40,
+    "rows": 40,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "trips",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_trips_vehicle",
+      "rows": 41,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on trips  (cost=4.61..156.92 rows=41 width=22) (actual time=0.036..0.113 rows=40 loops=1)\n  Recheck Cond: (vehicle_id = 1234)\n  Heap Blocks: exact=40\n  Buffers: shared hit=42\n  ->  Bitmap Index Scan on idx_trips_vehicle  (cost=0.00..4.60 rows=41 width=0) (actual time=0.022..0.022 rows=40 loops=1)\n        Index Cond: (vehicle_id = 1234)\n        Buffers: shared hit=2\nPlanning Time: 0.072 ms\nExecution Time: 0.135 ms",
+    "result": [
+     40,
+     "6b6d6b64b3374a4c",
+     "05c9359c3b2a166c"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

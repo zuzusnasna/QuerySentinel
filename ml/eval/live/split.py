@@ -10,13 +10,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from bridge import Bridge  # noqa: E402
-from db import Session, SqlError  # noqa: E402
+from db import SqlError, connect  # noqa: E402
 from judge import apply_and_measure, helps, is_correct  # noqa: E402
 
 
 def with_rules(bridge, case):
     """규칙이 먼저 고치는 쿼리는 LLM에 묻지 않는다. 문제마다 실제로 LLM까지 가는지 적어 둔다."""
-    s = Session("live_" + case["domain"])
+    s = connect(case["domain"])
     b = {k: case["before"][k] for k in ("ms", "examined", "rows")}
     count = bridge.call("rules", case, **b)["countSql"]
     try:

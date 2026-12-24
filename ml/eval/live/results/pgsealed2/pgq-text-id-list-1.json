@@ -1,0 +1,87 @@
+{
+ "id": "pgq-text-id-list-1",
+ "kind": "pgq-text-id-list",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 11.402,
+  "min_ms": 10.511000000000001,
+  "max_ms": 11.617,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 3,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1250,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..6755.50 rows=3000 width=21) (actual time=0.222..11.089 rows=3 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3893\n  ->  Parallel Seq Scan on orders  (cost=0.00..5455.50 rows=1250 width=21) (actual time=4.455..7.443 rows=1 loops=3)\n        Filter: ((id)::text = ANY ('{15,4300,150001}'::text[]))\n        Rows Removed by Filter: 66666\n        Buffers: shared hit=3893\nPlanning Time: 0.082 ms\nExecution Time: 11.108 ms",
+  "result": [
+   3,
+   "14159b0153ad7b65",
+   "6bf948f505d57385"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT id, order_no, total FROM orders WHERE id::text IN ('15', '4300', '150001')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 1250 | 0.0 | Using where\n\n## Diagnosis hints\n- The expression id::text hides column orders.id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, total FROM orders WHERE id IN (15, 4300, 150001)\", \"rationale\": \"id를 문자열로 변환하는 함수가 있어서 인덱스를 사용하지 못합니다. id를 숫자로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 id 인덱스를 사용해 1250건에서 3건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=1250, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, total FROM orders WHERE id IN (15, 4300, 150001)",
+    "rejected": null
+   },
+   "seconds": 31.3,
+   "tokens": 4251,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.08499999999999999,
+    "min_ms": 0.06,
+    "max_ms": 0.093,
+    "examined": 3,
+    "reads": 3,
+    "rows": 3,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using orders_pkey on orders  (cost=0.42..17.33 rows=3 width=21) (actual time=0.008..0.014 rows=3 loops=1)\n  Index Cond: (id = ANY ('{15,4300,150001}'::bigint[]))\n  Buffers: shared hit=12\nPlanning Time: 0.033 ms\nExecution Time: 0.019 ms",
+    "result": [
+     3,
+     "14159b0153ad7b65",
+     "6bf948f505d57385"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

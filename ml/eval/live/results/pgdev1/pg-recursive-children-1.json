@@ -1,0 +1,111 @@
+{
+ "id": "pg-recursive-children-1",
+ "kind": "pg-recursive-children",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 10.9,
+  "min_ms": 9.958,
+  "max_ms": 11.722999999999999,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 1,
+  "plan": [
+   {
+    "selectType": "CTE",
+    "table": "tickets",
+    "accessType": "const",
+    "possibleKeys": null,
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": false
+   },
+   {
+    "selectType": "CTE",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 200000,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "CTE Scan on tree  (cost=58851.75..58852.37 rows=31 width=350) (actual time=0.072..23.645 rows=1 loops=1)\n  Buffers: shared hit=3138\n  CTE tree\n    ->  Recursive Union  (cost=0.42..58851.75 rows=31 width=44) (actual time=0.031..23.603 rows=1 loops=1)\n          Buffers: shared hit=3138\n          ->  Index Scan using tickets_pkey on tickets  (cost=0.42..8.44 rows=1 width=44) (actual time=0.030..0.032 rows=1 loops=1)\n                Index Cond: (id = 1500)\n                Buffers: shared hit=4\n          ->  Hash Join  (cost=0.26..5884.30 rows=3 width=44) (actual time=23.562..23.566 rows=0 loops=1)\n                Hash Cond: (t.parent_id = tree_1.id)\n                Buffers: shared hit=3134\n                ->  Seq Scan on tickets t  (cost=0.00..5134.00 rows=200000 width=48) (actual time=0.010..10.218 rows=200000 loops=1)\n                      Buffers: shared hit=3134\n                ->  Hash  (cost=0.22..0.22 rows=3 width=12) (actual time=0.006..0.008 rows=1 loops=1)\n                      Buckets: 1024  Batches: 1  Memory Usage: 9kB\n                      ->  WorkTable Scan on tree tree_1  (cost=0.00..0.22 rows=3 width=12) (actual time=0.003..0.004 rows=1 loops=1)\n                            Filter: (depth < 4)\nPlanning Time: 0.172 ms\nExecution Time: 23.687 ms",
+  "result": [
+   1,
+   "ffc669f270615f42",
+   "ffc669f270615f42"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority SMALLINT,\n  opened_at TIMESTAMP,\n  closed_at TIMESTAMP,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=200000\n\n## Slow query\nWITH RECURSIVE tree AS (SELECT id, subject, 0 AS depth FROM tickets WHERE id = 1500 UNION ALL SELECT t.id, t.subject, tree.depth + 1 FROM tickets t JOIN tree ON t.parent_id = tree.id WHERE tree.depth < 4) SELECT id, subject, depth FROM tree\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nCTE | tickets | const | NULL | PRIMARY | 1 | 100.0 | NULL\nCTE | t | ALL | NULL | NULL | 200000 | 100.0 | NULL\n\n## Diagnosis hints\n- t (tickets) is only joined on parent_id in this query, and no index starts with it. Add an index on tickets (parent_id); do not put columns of the other tables in it.\n- t: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_parent ON tickets (parent_id)\", \"rationale\": \"tickets 테이블에서 parent_id로 조인하므로 parent_id로 시작하는 인덱스가 필요합니다. 다른 테이블의 컬럼은 포함하지 않습니다.\", \"expected_improvement\": \"t의 full table scan이 parent_id 인덱스를 사용해 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=200000\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_tickets_parent_id\" ON \"tickets\" (\"parent_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 24.3,
+   "tokens": 4297,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.113,
+    "min_ms": 0.105,
+    "max_ms": 0.126,
+    "examined": 1,
+    "reads": 1,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "CTE",
+      "table": "tickets",
+      "accessType": "const",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "CTE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_tickets_parent_id",
+      "rows": 1,
+      "filtered": null,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "CTE Scan on tree  (cost=264.62..265.44 rows=41 width=350) (actual time=0.012..0.019 rows=1 loops=1)\n  Buffers: shared hit=7\n  CTE tree\n    ->  Recursive Union  (cost=0.42..264.62 rows=41 width=44) (actual time=0.011..0.018 rows=1 loops=1)\n          Buffers: shared hit=7\n          ->  Index Scan using tickets_pkey on tickets  (cost=0.42..8.44 rows=1 width=44) (actual time=0.010..0.011 rows=1 loops=1)\n                Index Cond: (id = 1500)\n                Buffers: shared hit=4\n          ->  Nested Loop  (cost=0.42..25.58 rows=4 width=44) (actual time=0.006..0.006 rows=0 loops=1)\n                Buffers: shared hit=3\n                ->  WorkTable Scan on tree tree_1  (cost=0.00..0.22 rows=3 width=12) (actual time=0.001..0.001 rows=1 loops=1)\n                      Filter: (depth < 4)\n                ->  Index Scan using idx_tickets_parent_id on tickets t  (cost=0.42..8.44 rows=1 width=48) (actual time=0.004..0.004 rows=0 loops=1)\n                      Index Cond: (parent_id = tree_1.id)\n                      Buffers: shared hit=3\nPlanning Time: 0.076 ms\nExecution Time: 0.032 ms",
+    "result": [
+     1,
+     "ffc669f270615f42",
+     "ffc669f270615f42"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

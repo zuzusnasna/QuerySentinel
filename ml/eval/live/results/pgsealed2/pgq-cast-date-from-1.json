@@ -1,0 +1,87 @@
+{
+ "id": "pgq-cast-date-from-1",
+ "kind": "pgq-cast-date-from",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 12.700000000000001,
+  "min_ms": 12.376000000000001,
+  "max_ms": 14.16,
+  "examined": 200000,
+  "reads": 200000,
+  "rows": 1857,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 66667,
+    "filtered": 0.93,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on orders  (cost=0.00..6893.00 rows=66667 width=21) (actual time=12.598..12.807 rows=1857 loops=1)\n  Filter: ((created_at)::date >= '2026-12-11'::date)\n  Rows Removed by Filter: 198143\n  Buffers: shared hit=3893\nPlanning Time: 0.054 ms\nExecution Time: 12.876 ms",
+  "result": [
+   1857,
+   "a122139a709abc91",
+   "957a65dadcac69e3"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT id, order_no, total FROM orders WHERE created_at::date >= '2026-12-11'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 66667 | 0.93 | Using where\n\n## Diagnosis hints\n- The condition created_at::date >= '2026-12-11' is exactly the same as created_at >= '2026-12-11'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression created_at::date hides column orders.created_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, total FROM orders WHERE created_at >= '2026-12-11'\", \"rationale\": \"created_at::date로 변환하는 것은 불필요하고, 인덱스를 사용할 수 있도록 created_at 자체를 사용합니다.\", \"expected_improvement\": \"created_at 인덱스를 사용해 6만 건에서 해당 날짜의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=66667, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, total FROM orders WHERE created_at >= '2026-12-11'",
+    "rejected": null
+   },
+   "seconds": 29.3,
+   "tokens": 4314,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.448,
+    "min_ms": 0.32,
+    "max_ms": 0.462,
+    "examined": 1857,
+    "reads": 1857,
+    "rows": 1857,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_created",
+      "rows": 1968,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_orders_created on orders  (cost=0.42..110.76 rows=1968 width=21) (actual time=0.008..0.196 rows=1857 loops=1)\n  Index Cond: (created_at >= '2026-12-11 00:00:00'::timestamp without time zone)\n  Buffers: shared hit=45\nPlanning:\n  Buffers: shared hit=4\nPlanning Time: 0.046 ms\nExecution Time: 0.254 ms",
+    "result": [
+     1857,
+     "a122139a709abc91",
+     "957a65dadcac69e3"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,135 @@
+{
+ "id": "pgq-count-to-exist-1",
+ "kind": "pgq-count-to-exist",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 39.879000000000005,
+  "min_ms": 39.596,
+  "max_ms": 42.931999999999995,
+  "examined": 67038,
+  "reads": 67038,
+  "rows": 2819,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "c",
+    "accessType": "range",
+    "possibleKeys": null,
+    "key": "PRIMARY",
+    "rows": 979,
+    "filtered": 93.97,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": false
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "o",
+    "accessType": "ref",
+    "possibleKeys": null,
+    "key": "idx_orders_customer",
+    "rows": 4,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": false
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "i",
+    "accessType": "ref",
+    "possibleKeys": null,
+    "key": "idx_items_order",
+    "rows": 3,
+    "filtered": 100.0,
+    "extra": "Using index",
+    "derived": false,
+    "fullTableScan": false
+   }
+  ],
+  "tree": "Index Scan using customers_pkey on customers c  (cost=0.29..115634.68 rows=1009 width=27) (actual time=3.659..47.490 rows=2819 loops=1)\n  Index Cond: (id <= 3000)\n  Filter: ((SubPlan 1) > 0)\n  Rows Removed by Filter: 181\n  Buffers: shared hit=86779\n  SubPlan 1\n    ->  Aggregate  (cost=38.16..38.17 rows=1 width=8) (actual time=0.014..0.014 rows=1 loops=3000)\n          Buffers: shared hit=86729\n          ->  Nested Loop  (cost=4.87..38.14 rows=8 width=0) (actual time=0.004..0.013 rows=14 loops=3000)\n                Buffers: shared hit=86729\n                ->  Bitmap Heap Scan on orders o  (cost=4.45..20.12 rows=4 width=8) (actual time=0.002..0.005 rows=7 loops=3000)\n                      Recheck Cond: (customer_id = c.id)\n                      Heap Blocks: exact=13161\n                      Buffers: shared hit=22171\n                      ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..4.45 rows=4 width=0) (actual time=0.001..0.001 rows=7 loops=3000)\n                            Index Cond: (customer_id = c.id)\n                            Buffers: shared hit=9010\n                ->  Index Only Scan using idx_items_order on order_items i  (cost=0.42..4.48 rows=3 width=8) (actual time=0.001..0.001 rows=2 loops=21519)\n                      Index Cond: (order_id = o.id)\n                      Heap Fetches: 0\n                      Buffers: shared hit=64558\nPlanning:\n  Buffers: shared hit=16\nPlanning Time: 0.195 ms\nJIT:\n  Functions: 16\n  Options: Inlining false, Optimization false, Expressions true, Deforming true\n  Timing: Generation 0.338 ms (Deform 0.085 ms), Inlining 0.000 ms, Optimization 0.181 ms, Emission 3.418 ms, Total 3.936 ms\nExecution Time: 48.042 ms",
+  "result": [
+   2819,
+   "6450c3c8cec323c2",
+   "8a84066e53ef1079"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at TIMESTAMP,\n  referrer_id BIGINT,\n  PRIMARY KEY (id),\n  KEY idx_customers_signup (signup_at),\n  UNIQUE KEY uq_customers_email (email)\n);\nCREATE TABLE order_items (\n  id BIGINT,\n  order_id BIGINT,\n  product_id BIGINT,\n  qty INT,\n  unit_price NUMERIC,\n  KEY idx_items_order (order_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"customers.id\"],[\"customers.signup_at\"],[\"customers.email\"],[\"order_items.order_id\"],[\"order_items.id\"],[\"orders.created_at\"],[\"orders.customer_id\"],[\"orders.id\"],[\"orders.order_no\"]]\n\n## Row counts\ncustomers=60000, order_items=400000, orders=200000\n\n## Slow query\nSELECT c.id, c.email FROM customers c WHERE c.id <= 3000 AND (SELECT count(*) FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.customer_id = c.id) > 0\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | c | range | NULL | PRIMARY | 979 | 93.97 | Using where\nDEPENDENT SUBQUERY | o | ref | NULL | idx_orders_customer | 4 | 100.0 | NULL\nDEPENDENT SUBQUERY | i | ref | NULL | idx_items_order | 3 | 100.0 | Using index\n\n## Diagnosis hints\n- The subquery counts every matching row only to learn whether one exists. REWRITE: replace the whole comparison with EXISTS (SELECT 1 FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.customer_id = c.id) and keep everything else. EXISTS stops at the first match; do not use a JOIN, which repeats rows.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT c.id, c.email FROM customers c WHERE c.id <= 3000 AND EXISTS (SELECT 1 FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.customer_id = c.id)\", \"rationale\": \"존재하는지 확인하는 데만 필요한 카운트를 사용하지 않고 EXISTS로 바꾸면 첫 번째 일치하는 행이 있으면 즉시 종료됩니다.\", \"expected_improvement\": \"존재하는지 확인하는 데만 필요한 카운트를 사용하지 않고 EXISTS로 바꾸면 첫 번째 일치하는 행이 있으면 즉시 종료됩니다.\", \"evidence\": \"select_type=DEPENDENT SUBQUERY, type=ref, rows=4\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT c.id, c.email FROM customers c WHERE c.id <= 3000 AND EXISTS (SELECT 1 FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.customer_id = c.id)",
+    "rejected": null
+   },
+   "seconds": 39.5,
+   "tokens": 4483,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 8.244,
+    "min_ms": 7.728,
+    "max_ms": 9.31,
+    "examined": 9234,
+    "reads": 9234,
+    "rows": 2819,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 3026,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "i",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_items_order",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Nested Loop Semi Join  (cost=1.13..11625.91 rows=2284 width=27) (actual time=0.014..8.141 rows=2819 loops=1)\n  Buffers: shared hit=21986\n  ->  Index Scan using customers_pkey on customers c  (cost=0.29..135.74 rows=3026 width=27) (actual time=0.006..0.404 rows=3000 loops=1)\n        Index Cond: (id <= 3000)\n        Buffers: shared hit=50\n  ->  Nested Loop  (cost=0.84..8.17 rows=8 width=8) (actual time=0.002..0.002 rows=1 loops=3000)\n        Buffers: shared hit=21936\n        ->  Index Scan using idx_orders_customer on orders o  (cost=0.42..6.09 rows=4 width=16) (actual time=0.001..0.001 rows=1 loops=3000)\n              Index Cond: (customer_id = c.id)\n              Buffers: shared hit=12233\n        ->  Index Only Scan using idx_items_order on order_items i  (cost=0.42..0.49 rows=3 width=8) (actual time=0.001..0.001 rows=1 loops=3234)\n              Index Cond: (order_id = o.id)\n              Heap Fetches: 0\n              Buffers: shared hit=9703\nPlanning:\n  Buffers: shared hit=30\nPlanning Time: 0.209 ms\nExecution Time: 8.264 ms",
+    "result": [
+     2819,
+     "6450c3c8cec323c2",
+     "8a84066e53ef1079"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

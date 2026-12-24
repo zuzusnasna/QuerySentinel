@@ -1,0 +1,87 @@
+{
+ "id": "pg-to-char-1",
+ "kind": "pg-to-char",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 21.589000000000002,
+  "min_ms": 19.733,
+  "max_ms": 22.804,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 576,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 417,
+    "filtered": 0.29,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..5484.00 rows=1000 width=46) (actual time=6.488..20.550 rows=576 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3134\n  ->  Parallel Seq Scan on tickets  (cost=0.00..4384.00 rows=417 width=46) (actual time=4.820..16.531 rows=192 loops=3)\n        Filter: (to_char(opened_at, 'YYYY-MM-DD'::text) = '2026-04-15'::text)\n        Rows Removed by Filter: 66475\n        Buffers: shared hit=3134\nPlanning Time: 0.065 ms\nExecution Time: 20.591 ms",
+  "result": [
+   576,
+   "04d9bdf81cad3554",
+   "97808b5c2b364f61"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority SMALLINT,\n  opened_at TIMESTAMP,\n  closed_at TIMESTAMP,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=200000\n\n## Slow query\nSELECT id, subject, state FROM tickets WHERE to_char(opened_at, 'YYYY-MM-DD') = '2026-04-15'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | tickets | ALL | NULL | NULL | 417 | 0.29 | Using where\n\n## Diagnosis hints\n- The condition to_char(opened_at, 'YYYY-MM-DD') = '2026-04-15' is exactly the same as opened_at >= '2026-04-15' AND opened_at < '2026-04-16'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression to_char(opened_at, 'YYYY-MM-DD') hides column tickets.opened_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- tickets: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, subject, state FROM tickets WHERE opened_at >= '2026-04-15' AND opened_at < '2026-04-16'\", \"rationale\": \"to_char() 함수로 인덱스를 사용하지 못하므로 opened_at의 범위 조건으로 바꾸어 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"opened_at 인덱스를 사용해 417행에서 해당 날짜의 행 수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=417\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, subject, state FROM tickets WHERE opened_at >= '2026-04-15' AND opened_at < '2026-04-16'",
+    "rejected": null
+   },
+   "seconds": 32.8,
+   "tokens": 4350,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.137,
+    "min_ms": 0.13,
+    "max_ms": 0.168,
+    "examined": 576,
+    "reads": 576,
+    "rows": 576,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_tickets_opened",
+      "rows": 580,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_tickets_opened on tickets  (cost=0.42..33.02 rows=580 width=46) (actual time=0.020..0.091 rows=576 loops=1)\n  Index Cond: ((opened_at >= '2026-04-15 00:00:00'::timestamp without time zone) AND (opened_at < '2026-04-16 00:00:00'::timestamp without time zone))\n  Buffers: shared hit=15\nPlanning Time: 0.058 ms\nExecution Time: 0.120 ms",
+    "result": [
+     576,
+     "04d9bdf81cad3554",
+     "97808b5c2b364f61"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

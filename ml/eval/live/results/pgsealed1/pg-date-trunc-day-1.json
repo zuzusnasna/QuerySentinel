@@ -1,0 +1,87 @@
+{
+ "id": "pg-date-trunc-day-1",
+ "kind": "pg-date-trunc-day",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 11.815,
+  "min_ms": 10.684000000000001,
+  "max_ms": 12.373999999999999,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 576,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 417,
+    "filtered": 0.29,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..6243.00 rows=1000 width=21) (actual time=4.432..11.181 rows=576 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3893\n  ->  Parallel Seq Scan on orders  (cost=0.00..5143.00 rows=417 width=21) (actual time=2.692..7.377 rows=192 loops=3)\n        Filter: (date_trunc('day'::text, created_at) = '2026-05-17 00:00:00'::timestamp without time zone)\n        Rows Removed by Filter: 66475\n        Buffers: shared hit=3893\nPlanning Time: 0.068 ms\nExecution Time: 11.218 ms",
+  "result": [
+   576,
+   "7806a7eb665fae16",
+   "60d33c8f9a53a0ea"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT id, order_no, total FROM orders WHERE date_trunc('day', created_at) = '2026-05-17'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 417 | 0.29 | Using where\n\n## Diagnosis hints\n- The condition date_trunc('day', created_at) = '2026-05-17' is exactly the same as created_at >= '2026-05-17' AND created_at < '2026-05-18'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression date_trunc('day', created_at) hides column orders.created_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, total FROM orders WHERE created_at >= '2026-05-17' AND created_at < '2026-05-18'\", \"rationale\": \"date_trunc('day', created_at)는 created_at의 날짜 부분만 추출하므로 인덱스를 사용하지 못합니다. created_at의 범위 조건으로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"created_at 인덱스를 사용해 417에서 200000 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=417\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, total FROM orders WHERE created_at >= '2026-05-17' AND created_at < '2026-05-18'",
+    "rejected": null
+   },
+   "seconds": 34.9,
+   "tokens": 4343,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.12,
+    "min_ms": 0.104,
+    "max_ms": 0.149,
+    "examined": 576,
+    "reads": 576,
+    "rows": 576,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_created",
+      "rows": 617,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_orders_created on orders  (cost=0.42..38.40 rows=617 width=21) (actual time=0.012..0.069 rows=576 loops=1)\n  Index Cond: ((created_at >= '2026-05-17 00:00:00'::timestamp without time zone) AND (created_at < '2026-05-18 00:00:00'::timestamp without time zone))\n  Buffers: shared hit=16\nPlanning Time: 0.031 ms\nExecution Time: 0.091 ms",
+    "result": [
+     576,
+     "7806a7eb665fae16",
+     "60d33c8f9a53a0ea"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

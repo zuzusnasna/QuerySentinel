@@ -1,0 +1,87 @@
+{
+ "id": "pg-rare-value-1",
+ "kind": "pg-rare-value",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 9.234,
+  "min_ms": 8.399,
+  "max_ms": 10.419,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 386,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 133,
+    "filtered": 0.19,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..5979.37 rows=447 width=88) (actual time=0.220..8.544 rows=386 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3893\n  ->  Parallel Seq Scan on orders  (cost=0.00..4934.67 rows=186 width=88) (actual time=0.045..4.753 rows=129 loops=3)\n        Filter: ((status)::text = 'hold'::text)\n        Rows Removed by Filter: 66538\n        Buffers: shared hit=3893\nPlanning Time: 0.068 ms\nExecution Time: 8.574 ms",
+  "result": [
+   386,
+   "1e6a1aa3e6bea2d0",
+   "ae704608379df0a3"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT id, order_no, customer_id, memo FROM orders WHERE status = 'hold'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 133 | 0.19 | Using where\n\n## Diagnosis hints\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_orders_status ON orders (status)\", \"rationale\": \"status로 조회하는데 사용할 인덱스가 없어 전체 테이블을 스캔합니다.\", \"expected_improvement\": \"rows가 약 133에서 해당 status의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=133\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_orders_status\" ON \"orders\" (\"status\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 21.3,
+   "tokens": 4177,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.348,
+    "min_ms": 0.281,
+    "max_ms": 0.394,
+    "examined": 386,
+    "reads": 386,
+    "rows": 386,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_status",
+      "rows": 407,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on orders  (cost=7.45..1194.48 rows=407 width=88) (actual time=0.060..0.267 rows=386 loops=1)\n  Recheck Cond: ((status)::text = 'hold'::text)\n  Heap Blocks: exact=368\n  Buffers: shared hit=371\n  ->  Bitmap Index Scan on idx_orders_status  (cost=0.00..7.35 rows=407 width=0) (actual time=0.025..0.025 rows=386 loops=1)\n        Index Cond: ((status)::text = 'hold'::text)\n        Buffers: shared hit=3\nPlanning Time: 0.029 ms\nExecution Time: 0.285 ms",
+    "result": [
+     386,
+     "1e6a1aa3e6bea2d0",
+     "ae704608379df0a3"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

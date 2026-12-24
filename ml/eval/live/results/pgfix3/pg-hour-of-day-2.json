@@ -1,0 +1,50 @@
+{
+ "id": "pg-hour-of-day-2",
+ "kind": "pg-hour-of-day",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 14.363,
+  "min_ms": 13.57,
+  "max_ms": 15.552000000000001,
+  "examined": 60000,
+  "reads": 60000,
+  "rows": 174,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "patients",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 300,
+    "filtered": 0.29,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on patients  (cost=0.00..1669.00 rows=300 width=35) (actual time=0.038..14.398 rows=174 loops=1)\n  Filter: (to_char((birth_on)::timestamp with time zone, 'MM-DD'::text) = '05-05'::text)\n  Rows Removed by Filter: 59826\n  Buffers: shared hit=619\nPlanning Time: 0.054 ms\nExecution Time: 14.425 ms",
+  "result": [
+   174,
+   "5f8ee64944d76131",
+   "adfcdc74dbf79ab7"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\n\n## Existing indexes (column lists)\n[[\"birth_on\"],[\"id\"],[\"chart_no\"]]\n\n## Row counts\npatients=60000\n\n## Slow query\nSELECT id, name, phone FROM patients WHERE to_char(birth_on, 'MM-DD') = '05-05'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | patients | ALL | NULL | NULL | 300 | 0.29 | Using where\n\n## Diagnosis hints\n- The expression to_char(birth_on, 'MM-DD') matches values scattered over the whole column patients.birth_on, so neither an index nor a rewrite can find them; recommend caching.\n- patients: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"to_char(birth_on, 'MM-DD')는 birth_on 컬럼의 모든 값과 매치되므로 인덱스나 재작성으로 찾을 수 없습니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, rows=300\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 24.5,
+   "tokens": 4196,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

@@ -1,0 +1,87 @@
+{
+ "id": "pgq-constant-minus-key-1",
+ "kind": "pgq-constant-minus-key",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 7.604,
+  "min_ms": 7.108,
+  "max_ms": 8.184,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 5,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 417,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..6243.00 rows=1000 width=21) (actual time=2.656..7.437 rows=5 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3893\n  ->  Parallel Seq Scan on orders  (cost=0.00..5143.00 rows=417 width=21) (actual time=2.105..3.893 rows=2 loops=3)\n        Filter: ((50000 - customer_id) = 1234)\n        Rows Removed by Filter: 66665\n        Buffers: shared hit=3893\nPlanning Time: 0.061 ms\nExecution Time: 7.458 ms",
+  "result": [
+   5,
+   "77c3f645cfe0ad58",
+   "9d3916059c179086"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT id, order_no, total FROM orders WHERE 50000 - customer_id = 1234\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 417 | 0.0 | Using where\n\n## Diagnosis hints\n- The expression 50000 - customer_id hides column orders.customer_id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, total FROM orders WHERE customer_id = 48766\", \"rationale\": \"customer_id에 이미 인덱스가 있지만 50000 - customer_id로 감싸서 사용하지 못하므로 customer_id를 기준으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 customer_id 인덱스를 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=417 (idx_orders_customer가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, total FROM orders WHERE customer_id = 48766",
+    "rejected": null
+   },
+   "seconds": 27.0,
+   "tokens": 4251,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.049,
+    "min_ms": 0.045,
+    "max_ms": 0.077,
+    "examined": 5,
+    "reads": 5,
+    "rows": 5,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on orders  (cost=4.45..20.12 rows=4 width=21) (actual time=0.010..0.013 rows=5 loops=1)\n  Recheck Cond: (customer_id = 48766)\n  Heap Blocks: exact=5\n  Buffers: shared hit=8\n  ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..4.45 rows=4 width=0) (actual time=0.006..0.006 rows=5 loops=1)\n        Index Cond: (customer_id = 48766)\n        Buffers: shared hit=3\nPlanning Time: 0.026 ms\nExecution Time: 0.020 ms",
+    "result": [
+     5,
+     "77c3f645cfe0ad58",
+     "9d3916059c179086"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

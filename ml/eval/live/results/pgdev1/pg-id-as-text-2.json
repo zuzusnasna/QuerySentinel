@@ -1,0 +1,87 @@
+{
+ "id": "pg-id-as-text-2",
+ "kind": "pg-id-as-text",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 11.091000000000001,
+  "min_ms": 9.856,
+  "max_ms": 11.492999999999999,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 95,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 417,
+    "filtered": 0.05,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..5692.33 rows=1000 width=46) (actual time=0.372..9.975 rows=95 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3134\n  ->  Parallel Seq Scan on tickets t  (cost=0.00..4592.33 rows=417 width=46) (actual time=0.102..5.960 rows=32 loops=3)\n        Filter: (((workspace_id)::character varying)::text = '340'::text)\n        Rows Removed by Filter: 66635\n        Buffers: shared hit=3134\nPlanning Time: 0.076 ms\nExecution Time: 10.002 ms",
+  "result": [
+   95,
+   "afaf8ae632a167f5",
+   "52881d332546f8bc"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority SMALLINT,\n  opened_at TIMESTAMP,\n  closed_at TIMESTAMP,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=200000\n\n## Slow query\nSELECT t.id, t.subject, t.state FROM tickets t WHERE CAST(t.workspace_id AS varchar) = '340'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ALL | NULL | NULL | 417 | 0.05 | Using where\n\n## Diagnosis hints\n- The condition CAST(t.workspace_id AS varchar) = '340' is exactly the same as t.workspace_id = 340. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression CAST(t.workspace_id AS varchar) hides column t.workspace_id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- t: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT t.id, t.subject, t.state FROM tickets t WHERE t.workspace_id = 340\", \"rationale\": \"workspace_id는 이미 숫자 타입이므로 CAST를 사용할 필요가 없습니다. 숫자로 비교하면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"workspace_id 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT t.id, t.subject, t.state FROM tickets t WHERE t.workspace_id = 340",
+    "rejected": null
+   },
+   "seconds": 27.1,
+   "tokens": 4305,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.136,
+    "min_ms": 0.11499999999999999,
+    "max_ms": 0.20600000000000002,
+    "examined": 95,
+    "reads": 95,
+    "rows": 95,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_tickets_workspace_state",
+      "rows": 91,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on tickets t  (cost=5.00..320.38 rows=91 width=46) (actual time=0.025..0.108 rows=95 loops=1)\n  Recheck Cond: (workspace_id = 340)\n  Heap Blocks: exact=93\n  Buffers: shared hit=95\n  ->  Bitmap Index Scan on idx_tickets_workspace_state  (cost=0.00..4.98 rows=91 width=0) (actual time=0.012..0.012 rows=95 loops=1)\n        Index Cond: (workspace_id = 340)\n        Buffers: shared hit=2\nPlanning Time: 0.042 ms\nExecution Time: 0.123 ms",
+    "result": [
+     95,
+     "afaf8ae632a167f5",
+     "52881d332546f8bc"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

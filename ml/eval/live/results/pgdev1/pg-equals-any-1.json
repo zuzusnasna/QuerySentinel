@@ -1,0 +1,87 @@
+{
+ "id": "pg-equals-any-1",
+ "kind": "pg-equals-any",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 10.983,
+  "min_ms": 9.871,
+  "max_ms": 11.334000000000001,
+  "examined": 399999,
+  "reads": 399999,
+  "rows": 1,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "ticket_events",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 4,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..9007.57 rows=9 width=23) (actual time=5.070..12.530 rows=1 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=5721\n  ->  Parallel Seq Scan on ticket_events  (cost=0.00..8006.67 rows=4 width=23) (actual time=6.764..8.546 rows=0 loops=3)\n        Filter: (ticket_id = ANY ('{15,300,4501}'::integer[]))\n        Rows Removed by Filter: 133333\n        Buffers: shared hit=5721\nPlanning Time: 0.069 ms\nExecution Time: 12.548 ms",
+  "result": [
+   1,
+   "562e79fd89bb5a76",
+   "562e79fd89bb5a76"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at TIMESTAMP,\n  payload JSONB,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"actor_id\"],[\"id\"]]\n\n## Row counts\nticket_events=400000\n\n## Slow query\nSELECT id, ticket_id, kind FROM ticket_events WHERE ticket_id = ANY (ARRAY[15, 300, 4501])\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | ticket_events | ALL | NULL | NULL | 4 | 0.0 | Using where\n\n## Diagnosis hints\n- ticket_events: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_ticket ON ticket_events (ticket_id)\", \"rationale\": \"ticket_id로 조회하는데 사용할 인덱스가 없어 전체 테이블을 스캔합니다.\", \"expected_improvement\": \"rows가 4에서 해당 ticket_id의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=4\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_ticket_events_ticket_id\" ON \"ticket_events\" (\"ticket_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 20.2,
+   "tokens": 4153,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.059000000000000004,
+    "min_ms": 0.056,
+    "max_ms": 0.060000000000000005,
+    "examined": 1,
+    "reads": 1,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "ticket_events",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_ticket_events_ticket_id",
+      "rows": 9,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on ticket_events  (cost=13.34..48.39 rows=9 width=23) (actual time=0.019..0.019 rows=1 loops=1)\n  Recheck Cond: (ticket_id = ANY ('{15,300,4501}'::integer[]))\n  Heap Blocks: exact=1\n  Buffers: shared hit=10\n  ->  Bitmap Index Scan on idx_ticket_events_ticket_id  (cost=0.00..13.34 rows=9 width=0) (actual time=0.014..0.014 rows=1 loops=1)\n        Index Cond: (ticket_id = ANY ('{15,300,4501}'::integer[]))\n        Buffers: shared hit=9\nPlanning Time: 0.038 ms\nExecution Time: 0.026 ms",
+    "result": [
+     1,
+     "562e79fd89bb5a76",
+     "562e79fd89bb5a76"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

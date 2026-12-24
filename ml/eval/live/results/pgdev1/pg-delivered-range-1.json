@@ -1,0 +1,87 @@
+{
+ "id": "pg-delivered-range-1",
+ "kind": "pg-delivered-range",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 7.429,
+  "min_ms": 6.438999999999999,
+  "max_ms": 12.141,
+  "examined": 150000,
+  "reads": 150000,
+  "rows": 323,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "shipments",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 354,
+    "filtered": 0.22,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on shipments  (cost=0.00..3680.00 rows=339 width=23) (actual time=0.020..7.157 rows=323 loops=1)\n  Filter: ((delivered_at >= '2026-05-05 00:00:00'::timestamp without time zone) AND (delivered_at < '2026-05-06 00:00:00'::timestamp without time zone))\n  Rows Removed by Filter: 149677\n  Buffers: shared hit=1430\nPlanning Time: 0.062 ms\nExecution Time: 7.181 ms",
+  "result": [
+   323,
+   "4c6effa681bf38c5",
+   "5b924ed3ce773695"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE shipments (\n  id BIGINT,\n  order_ref BIGINT,\n  carrier VARCHAR,\n  tracking_no VARCHAR,\n  status VARCHAR,\n  promised_on DATE,\n  delivered_at TIMESTAMP,\n  KEY idx_shipments_promised (promised_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_shipments_tracking (tracking_no)\n);\n\n## Existing indexes (column lists)\n[[\"promised_on\"],[\"id\"],[\"tracking_no\"]]\n\n## Row counts\nshipments=150000\n\n## Slow query\nSELECT id, tracking_no, carrier FROM shipments WHERE delivered_at >= '2026-05-05' AND delivered_at < '2026-05-06'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | shipments | ALL | NULL | NULL | 354 | 0.22 | Using where\n\n## Diagnosis hints\n- shipments: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_shipments_delivered ON shipments (delivered_at)\", \"rationale\": \"delivered_at로 조회하는데 사용할 인덱스가 없어 전체 테이블을 스캔합니다.\", \"expected_improvement\": \"rows가 약 354에서 해당 날짜의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=354\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_shipments_delivered_at\" ON \"shipments\" (\"delivered_at\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 22.9,
+   "tokens": 4184,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.32999999999999996,
+    "min_ms": 0.31999999999999995,
+    "max_ms": 0.382,
+    "examined": 323,
+    "reads": 323,
+    "rows": 323,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "shipments",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_shipments_delivered_at",
+      "rows": 339,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on shipments  (cost=7.89..808.48 rows=339 width=23) (actual time=0.051..0.208 rows=323 loops=1)\n  Recheck Cond: ((delivered_at >= '2026-05-05 00:00:00'::timestamp without time zone) AND (delivered_at < '2026-05-06 00:00:00'::timestamp without time zone))\n  Heap Blocks: exact=283\n  Buffers: shared hit=287\n  ->  Bitmap Index Scan on idx_shipments_delivered_at  (cost=0.00..7.81 rows=339 width=0) (actual time=0.026..0.027 rows=323 loops=1)\n        Index Cond: ((delivered_at >= '2026-05-05 00:00:00'::timestamp without time zone) AND (delivered_at < '2026-05-06 00:00:00'::timestamp without time zone))\n        Buffers: shared hit=4\nPlanning Time: 0.036 ms\nExecution Time: 0.225 ms",
+    "result": [
+     323,
+     "4c6effa681bf38c5",
+     "5b924ed3ce773695"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

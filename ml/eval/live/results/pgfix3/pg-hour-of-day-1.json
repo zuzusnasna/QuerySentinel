@@ -1,0 +1,50 @@
+{
+ "id": "pg-hour-of-day-1",
+ "kind": "pg-hour-of-day",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 23.102,
+  "min_ms": 20.952,
+  "max_ms": 27.637,
+  "examined": 399999,
+  "reads": 399999,
+  "rows": 16740,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 833,
+    "filtered": 4.19,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..9767.00 rows=2000 width=70) (actual time=0.200..25.194 rows=16740 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=6067\n  ->  Parallel Seq Scan on pings  (cost=0.00..8567.00 rows=833 width=70) (actual time=0.090..20.850 rows=5580 loops=3)\n        Filter: (EXTRACT(hour FROM recorded_at) = '3'::numeric)\n        Rows Removed by Filter: 127753\n        Buffers: shared hit=6067\nPlanning Time: 0.057 ms\nExecution Time: 25.866 ms",
+  "result": [
+   16740,
+   "153e3b390424dcc9",
+   "b6f7992cea62c864"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at TIMESTAMP,\n  speed SMALLINT,\n  fuel_pct SMALLINT,\n  event_type VARCHAR,\n  meta JSONB,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=400000\n\n## Slow query\nSELECT id, vehicle_id, speed, meta FROM pings WHERE extract(hour FROM recorded_at) = 3\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | ALL | NULL | NULL | 833 | 4.19 | Using where\n\n## Diagnosis hints\n- The expression EXTRACT(hour FROM recorded_at) matches values scattered over the whole column pings.recorded_at, so neither an index nor a rewrite can find them; recommend caching.\n- pings: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"EXTRACT(hour FROM recorded_at)는 전체 recorded_at 컬럼의 값과 일치하므로 인덱스나 재작성으로 찾을 수 없습니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL, rows=833\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 25.7,
+   "tokens": 4198,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

@@ -1,0 +1,111 @@
+{
+ "id": "pg-child-join-1",
+ "kind": "pg-child-join",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 11.706,
+  "min_ms": 11.519,
+  "max_ms": 14.753,
+  "examined": 400062,
+  "reads": 400062,
+  "rows": 32,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "e",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 166667,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ref",
+    "possibleKeys": null,
+    "key": "idx_tickets_workspace_state",
+    "rows": 18,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": false
+   }
+  ],
+  "tree": "Gather  (cost=1072.88..8895.66 rows=36 width=47) (actual time=0.919..19.549 rows=32 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=5887\n  ->  Hash Join  (cost=72.88..7892.06 rows=15 width=47) (actual time=1.742..14.678 rows=11 loops=3)\n        Hash Cond: (e.ticket_id = t.id)\n        Buffers: shared hit=5887\n        ->  Parallel Seq Scan on ticket_events e  (cost=0.00..7381.67 rows=166667 width=23) (actual time=0.011..6.672 rows=133333 loops=3)\n              Buffers: shared hit=5715\n        ->  Hash  (cost=72.66..72.66 rows=18 width=40) (actual time=0.169..0.171 rows=21 loops=3)\n              Buckets: 1024  Batches: 1  Memory Usage: 10kB\n              Buffers: shared hit=74\n              ->  Bitmap Heap Scan on tickets t  (cost=4.48..72.66 rows=18 width=40) (actual time=0.046..0.164 rows=21 loops=3)\n                    Recheck Cond: ((workspace_id = 340) AND ((state)::text = 'open'::text))\n                    Heap Blocks: exact=20\n                    Buffers: shared hit=74\n                    ->  Bitmap Index Scan on idx_tickets_workspace_state  (cost=0.00..4.47 rows=18 width=0) (actual time=0.029..0.029 rows=21 loops=3)\n                          Index Cond: ((workspace_id = 340) AND ((state)::text = 'open'::text))\n                          Buffers: shared hit=14\nPlanning:\n  Buffers: shared hit=8\nPlanning Time: 0.196 ms\nExecution Time: 19.583 ms",
+  "result": [
+   32,
+   "d3f9b4dddfcc82a2",
+   "27d0fd911a176677"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at TIMESTAMP,\n  payload JSONB,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority SMALLINT,\n  opened_at TIMESTAMP,\n  closed_at TIMESTAMP,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"ticket_events.actor_id\"],[\"ticket_events.id\"],[\"tickets.opened_at\"],[\"tickets.workspace_id\",\"tickets.state\"],[\"tickets.id\"]]\n\n## Row counts\nticket_events=400000, tickets=200000\n\n## Slow query\nSELECT t.subject, e.kind, e.created_at FROM tickets t JOIN ticket_events e ON e.ticket_id = t.id WHERE t.workspace_id = 340 AND t.state = 'open'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | e | ALL | NULL | NULL | 166667 | 100.0 | NULL\nSIMPLE | t | ref | NULL | idx_tickets_workspace_state | 18 | 100.0 | NULL\n\n## Diagnosis hints\n- e (ticket_events) is only joined on ticket_id in this query, and no index starts with it. Add an index on ticket_events (ticket_id); do not put columns of the other tables in it.\n- e: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_ticket_id ON ticket_events (ticket_id)\", \"rationale\": \"ticket_events 테이블은 ticket_id로 조인되지만 인덱스가 없어 전체 테이블을 스캔합니다. ticket_id로 인덱스를 추가하면 조인 효율이 향상됩니다.\", \"expected_improvement\": \"ticket_events 테이블의 rows가 166667에서 18으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=166667\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_ticket_events_ticket_id\" ON \"ticket_events\" (\"ticket_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 33.1,
+   "tokens": 4350,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.266,
+    "min_ms": 0.24,
+    "max_ms": 0.31799999999999995,
+    "examined": 63,
+    "reads": 63,
+    "rows": 32,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_tickets_workspace_state",
+      "rows": 18,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "e",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_ticket_events_ticket_id",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Nested Loop  (cost=8.93..366.18 rows=36 width=47) (actual time=0.016..0.106 rows=32 loops=1)\n  Buffers: shared hit=117\n  ->  Bitmap Heap Scan on tickets t  (cost=4.48..72.66 rows=18 width=40) (actual time=0.010..0.024 rows=21 loops=1)\n        Recheck Cond: ((workspace_id = 340) AND ((state)::text = 'open'::text))\n        Heap Blocks: exact=20\n        Buffers: shared hit=22\n        ->  Bitmap Index Scan on idx_tickets_workspace_state  (cost=0.00..4.47 rows=18 width=0) (actual time=0.006..0.006 rows=21 loops=1)\n              Index Cond: ((workspace_id = 340) AND ((state)::text = 'open'::text))\n              Buffers: shared hit=2\n  ->  Bitmap Heap Scan on ticket_events e  (cost=4.45..16.28 rows=3 width=23) (actual time=0.003..0.003 rows=2 loops=21)\n        Recheck Cond: (t.id = ticket_id)\n        Heap Blocks: exact=32\n        Buffers: shared hit=95\n        ->  Bitmap Index Scan on idx_ticket_events_ticket_id  (cost=0.00..4.45 rows=3 width=0) (actual time=0.002..0.002 rows=2 loops=21)\n              Index Cond: (ticket_id = t.id)\n              Buffers: shared hit=63\nPlanning:\n  Buffers: shared hit=16\nPlanning Time: 0.112 ms\nExecution Time: 0.115 ms",
+    "result": [
+     32,
+     "d3f9b4dddfcc82a2",
+     "0c04d2ea0bef3715"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

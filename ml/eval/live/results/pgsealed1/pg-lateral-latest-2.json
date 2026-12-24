@@ -1,0 +1,111 @@
+{
+ "id": "pg-lateral-latest-2",
+ "kind": "pg-lateral-latest",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 1251.43,
+  "min_ms": 1221.8039999999999,
+  "max_ms": 1254.896,
+  "examined": 30480254,
+  "reads": 30480254,
+  "rows": 404,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "c",
+    "accessType": "range",
+    "possibleKeys": null,
+    "key": "idx_customers_signup",
+    "rows": 237,
+    "filtered": 100.0,
+    "extra": "Using filesort",
+    "derived": false,
+    "fullTableScan": false
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "reviews",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 3,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Nested Loop Left Join  (cost=4761.23..1175035.46 rows=494 width=37) (actual time=46.655..1230.474 rows=404 loops=1)\n  Buffers: shared hit=826998\n  ->  Bitmap Heap Scan on customers c  (cost=6.20..538.41 rows=247 width=27) (actual time=0.031..1.046 rows=254 loops=1)\n        Recheck Cond: (signup_at >= '2026-11-29 00:00:00'::timestamp without time zone)\n        Heap Blocks: exact=226\n        Buffers: shared hit=228\n        ->  Bitmap Index Scan on idx_customers_signup  (cost=0.00..6.14 rows=247 width=0) (actual time=0.014..0.015 rows=254 loops=1)\n              Index Cond: (signup_at >= '2026-11-29 00:00:00'::timestamp without time zone)\n              Buffers: shared hit=2\n  ->  Limit  (cost=4755.02..4755.03 rows=2 width=10) (actual time=4.674..4.675 rows=1 loops=254)\n        Buffers: shared hit=826770\n        ->  Sort  (cost=4755.02..4755.03 rows=3 width=10) (actual time=4.672..4.672 rows=1 loops=254)\n              Sort Key: reviews.created_at DESC\n              Sort Method: quicksort  Memory: 25kB\n              Buffers: shared hit=826770\n              ->  Seq Scan on reviews  (cost=0.00..4755.00 rows=3 width=10) (actual time=2.144..4.660 rows=2 loops=254)\n                    Filter: (customer_id = c.id)\n                    Rows Removed by Filter: 119998\n                    Buffers: shared hit=826770\nPlanning:\n  Buffers: shared hit=3\nPlanning Time: 0.140 ms\nJIT:\n  Functions: 10\n  Options: Inlining true, Optimization true, Expressions true, Deforming true\n  Timing: Generation 0.332 ms (Deform 0.169 ms), Inlining 3.378 ms, Optimization 22.764 ms, Emission 14.883 ms, Total 41.357 ms\nExecution Time: 1231.020 ms",
+  "result": [
+   404,
+   "66cfb734a6b2b755",
+   "698965018f654a9e"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at TIMESTAMP,\n  referrer_id BIGINT,\n  PRIMARY KEY (id),\n  KEY idx_customers_signup (signup_at),\n  UNIQUE KEY uq_customers_email (email)\n);\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating SMALLINT,\n  body VARCHAR,\n  helpful INT,\n  created_at TIMESTAMP,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"customers.id\"],[\"customers.signup_at\"],[\"customers.email\"],[\"reviews.product_id\"],[\"reviews.id\"]]\n\n## Row counts\ncustomers=60000, reviews=120000\n\n## Slow query\nSELECT c.id, c.email, r.rating, r.created_at FROM customers c LEFT JOIN LATERAL (SELECT rating, created_at FROM reviews WHERE customer_id = c.id ORDER BY created_at DESC LIMIT 2) r ON true WHERE c.signup_at >= '2026-11-29'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | c | range | NULL | idx_customers_signup | 237 | 100.0 | Using filesort\nSIMPLE | reviews | ALL | NULL | NULL | 3 | 0.0 | Using where\n\n## Diagnosis hints\n- Columns of reviews (reviews) in this query: joined to another table: customer_id; ORDER BY: created_at DESC. No existing index has them all. An index on reviews should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n- reviews: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_customer_created ON reviews (customer_id, created_at DESC)\", \"rationale\": \"customer_id로 거른 뒤 created_at으로 정렬하므로 (customer_id, created_at DESC) 복합 인덱스가 있으면 정렬 없이 상위 2건만 읽습니다.\", \"expected_improvement\": \"237건 정렬이 사라지고 2건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=range, rows=237, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_reviews_customer_id_created_at\" ON \"reviews\" (\"customer_id\", \"created_at\" DESC)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 30.5,
+   "tokens": 4384,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.693,
+    "min_ms": 0.631,
+    "max_ms": 1.2349999999999999,
+    "examined": 508,
+    "reads": 508,
+    "rows": 404,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_customers_signup",
+      "rows": 247,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "reviews",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_reviews_customer_id_created_at",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Nested Loop Left Join  (cost=6.62..3289.79 rows=494 width=37) (actual time=0.033..0.595 rows=404 loops=1)\n  Buffers: shared hit=1358\n  ->  Bitmap Heap Scan on customers c  (cost=6.20..538.41 rows=247 width=27) (actual time=0.028..0.129 rows=254 loops=1)\n        Recheck Cond: (signup_at >= '2026-11-29 00:00:00'::timestamp without time zone)\n        Heap Blocks: exact=226\n        Buffers: shared hit=228\n        ->  Bitmap Index Scan on idx_customers_signup  (cost=0.00..6.14 rows=247 width=0) (actual time=0.012..0.012 rows=254 loops=1)\n              Index Cond: (signup_at >= '2026-11-29 00:00:00'::timestamp without time zone)\n              Buffers: shared hit=2\n  ->  Limit  (cost=0.42..11.12 rows=2 width=10) (actual time=0.001..0.002 rows=1 loops=254)\n        Buffers: shared hit=1130\n        ->  Index Scan using idx_reviews_customer_id_created_at on reviews  (cost=0.42..16.47 rows=3 width=10) (actual time=0.001..0.001 rows=1 loops=254)\n              Index Cond: (customer_id = c.id)\n              Buffers: shared hit=1130\nPlanning:\n  Buffers: shared hit=3\nPlanning Time: 0.076 ms\nExecution Time: 0.617 ms",
+    "result": [
+     404,
+     "66cfb734a6b2b755",
+     "698965018f654a9e"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

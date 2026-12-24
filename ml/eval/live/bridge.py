@@ -30,7 +30,8 @@ class Bridge:
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8")
 
     def call(self, op, case, **more):
-        self.p.stdin.write(json.dumps({"op": op, "sql": case["query"], "tables": case["tables"], "plan": case["plan"], **more}, ensure_ascii=False) + "\n")
+        engine = "POSTGRES" if case.get("domain", "").startswith("pg_") else "MYSQL"
+        self.p.stdin.write(json.dumps({"op": op, "engine": engine, "sql": case["query"], "tables": case["tables"], "plan": case["plan"], **more}, ensure_ascii=False) + "\n")
         self.p.stdin.flush()
         line = self.p.stdout.readline()
         result = json.loads(line) if line else {"error": "브리지가 끝났습니다"}

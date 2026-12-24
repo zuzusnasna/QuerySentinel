@@ -1,0 +1,87 @@
+{
+ "id": "pg-not-distinct-from-1",
+ "kind": "pg-not-distinct-from",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 8.148,
+  "min_ms": 7.422,
+  "max_ms": 8.863000000000001,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 5,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 2,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..5935.07 rows=4 width=21) (actual time=1.185..7.802 rows=5 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3893\n  ->  Parallel Seq Scan on orders  (cost=0.00..4934.67 rows=2 width=21) (actual time=1.343..4.026 rows=2 loops=3)\n        Filter: (NOT (customer_id IS DISTINCT FROM 4321))\n        Rows Removed by Filter: 66665\n        Buffers: shared hit=3893\nPlanning Time: 0.128 ms\nExecution Time: 7.828 ms",
+  "result": [
+   5,
+   "7ce3f05aca652d5c",
+   "7048e3258bd09b05"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT id, order_no, total FROM orders WHERE customer_id IS NOT DISTINCT FROM 4321\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 2 | 0.0 | Using where\n\n## Diagnosis hints\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, total FROM orders WHERE customer_id = 4321\", \"rationale\": \"IS NOT DISTINCT FROM은 NULL을 포함하는 비교이므로 customer_id가 NULL인 행도 포함됩니다. NULL을 제외하고 정확한 값으로 비교하면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"customer_id=4321로 바꾸면 idx_orders_customer 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=2, filtered=0.0\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, total FROM orders WHERE customer_id = 4321",
+    "rejected": null
+   },
+   "seconds": 24.4,
+   "tokens": 4178,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.053,
+    "min_ms": 0.05,
+    "max_ms": 0.081,
+    "examined": 5,
+    "reads": 5,
+    "rows": 5,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on orders  (cost=4.45..20.12 rows=4 width=21) (actual time=0.015..0.019 rows=5 loops=1)\n  Recheck Cond: (customer_id = 4321)\n  Heap Blocks: exact=5\n  Buffers: shared hit=8\n  ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..4.45 rows=4 width=0) (actual time=0.010..0.010 rows=5 loops=1)\n        Index Cond: (customer_id = 4321)\n        Buffers: shared hit=3\nPlanning Time: 0.049 ms\nExecution Time: 0.028 ms",
+    "result": [
+     5,
+     "7ce3f05aca652d5c",
+     "7048e3258bd09b05"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

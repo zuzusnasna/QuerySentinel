@@ -1,0 +1,50 @@
+{
+ "id": "pgq-md5-lookup-1",
+ "kind": "pgq-md5-lookup",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 40.033,
+  "min_ms": 36.238,
+  "max_ms": 46.893,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 0,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 417,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..6243.00 rows=1000 width=81) (actual time=35.010..37.098 rows=0 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3893\n  ->  Parallel Seq Scan on orders  (cost=0.00..5143.00 rows=417 width=81) (actual time=33.286..33.287 rows=0 loops=3)\n        Filter: (md5((order_no)::text) = '0cc175b9c0f1b6a831c399e269772661'::text)\n        Rows Removed by Filter: 66667\n        Buffers: shared hit=3893\nPlanning Time: 0.055 ms\nExecution Time: 37.113 ms",
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT id, order_no, memo FROM orders WHERE md5(order_no) = '0cc175b9c0f1b6a831c399e269772661'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 417 | 0.0 | Using where\n\n## Diagnosis hints\n- The expression md5(order_no) hides column orders.order_no from its index, and dropping or replacing the function changes which rows match. Only an index on the expression itself would help, which is not allowed here; recommend caching.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"md5(order_no)로 감싸서 사용하면 인덱스를 쓰지 못하고 전체 테이블을 스캔합니다. 인덱스나 재작성으로 해결되지 않아 결과 캐싱을 권합니다.\", \"expected_improvement\": \"DB 조회를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, rows=417\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 27.4,
+   "tokens": 4254,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

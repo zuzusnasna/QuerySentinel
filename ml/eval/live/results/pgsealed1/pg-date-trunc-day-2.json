@@ -1,0 +1,87 @@
+{
+ "id": "pg-date-trunc-day-2",
+ "kind": "pg-date-trunc-day",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 18.908,
+  "min_ms": 17.606,
+  "max_ms": 24.326,
+  "examined": 399999,
+  "reads": 399999,
+  "rows": 90,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 833,
+    "filtered": 0.02,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..9767.00 rows=2000 width=18) (actual time=3.977..18.492 rows=90 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=6067\n  ->  Parallel Seq Scan on pings  (cost=0.00..8567.00 rows=833 width=18) (actual time=10.198..14.223 rows=30 loops=3)\n        Filter: (date_trunc('hour'::text, recorded_at) = '2026-07-01 10:00:00+09'::timestamp with time zone)\n        Rows Removed by Filter: 133303\n        Buffers: shared hit=6067\nPlanning Time: 0.065 ms\nExecution Time: 18.516 ms",
+  "result": [
+   90,
+   "ad33c5d39c92b0e0",
+   "c1797ce2376c14e8"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at TIMESTAMP,\n  speed SMALLINT,\n  fuel_pct SMALLINT,\n  event_type VARCHAR,\n  meta JSONB,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=400000\n\n## Slow query\nSELECT id, vehicle_id, speed FROM pings WHERE date_trunc('hour', recorded_at) = timestamptz '2026-07-01 10:00:00'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | ALL | NULL | NULL | 833 | 0.02 | Using where\n\n## Diagnosis hints\n- The condition date_trunc('hour', recorded_at) = TIMESTAMPTZ '2026-07-01 10:00:00' is exactly the same as recorded_at >= '2026-07-01 10:00:00' AND recorded_at < '2026-07-01 11:00:00'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression date_trunc('hour', recorded_at) hides column pings.recorded_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- pings: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, vehicle_id, speed FROM pings WHERE recorded_at >= '2026-07-01 10:00:00' AND recorded_at < '2026-07-01 11:00:00'\", \"rationale\": \"date_trunc('hour', recorded_at)는 인덱스를 사용하지 못하므로, 기존의 범위 조건으로 바꾸어 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"recorded_at 인덱스를 사용해 833에서 1건 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=833, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, vehicle_id, speed FROM pings WHERE recorded_at >= '2026-07-01 10:00:00' AND recorded_at < '2026-07-01 11:00:00'",
+    "rejected": null
+   },
+   "seconds": 37.3,
+   "tokens": 4371,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.064,
+    "min_ms": 0.053,
+    "max_ms": 0.095,
+    "examined": 90,
+    "reads": 90,
+    "rows": 90,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_pings_recorded",
+      "rows": 89,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_pings_recorded on pings  (cost=0.42..11.20 rows=89 width=18) (actual time=0.014..0.030 rows=90 loops=1)\n  Index Cond: ((recorded_at >= '2026-07-01 10:00:00+09'::timestamp with time zone) AND (recorded_at < '2026-07-01 11:00:00+09'::timestamp with time zone))\n  Buffers: shared hit=5\nPlanning Time: 0.044 ms\nExecution Time: 0.042 ms",
+    "result": [
+     90,
+     "ad33c5d39c92b0e0",
+     "c1797ce2376c14e8"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

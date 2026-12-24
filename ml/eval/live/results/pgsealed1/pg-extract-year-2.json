@@ -1,0 +1,87 @@
+{
+ "id": "pg-extract-year-2",
+ "kind": "pg-extract-year",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 0.349,
+  "min_ms": 0.315,
+  "max_ms": 0.42200000000000004,
+  "examined": 8000,
+  "reads": 8000,
+  "rows": 7,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "drivers",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1,
+    "filtered": 0.09,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on drivers  (cost=0.00..227.00 rows=1 width=23) (actual time=0.016..0.302 rows=7 loops=1)\n  Filter: ((team_id = 12) AND (date_part('year'::text, (hired_on)::timestamp without time zone) = '2021'::double precision))\n  Rows Removed by Filter: 7993\n  Buffers: shared hit=67\nPlanning Time: 0.079 ms\nExecution Time: 0.312 ms",
+  "result": [
+   7,
+   "ee4f014ac8c7d8df",
+   "280c2cc0a3dc3157"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE drivers (\n  id BIGINT,\n  name VARCHAR,\n  license_no VARCHAR,\n  team_id INT,\n  hired_on DATE,\n  PRIMARY KEY (id),\n  KEY idx_drivers_hired (hired_on)\n);\n\n## Existing indexes (column lists)\n[[\"id\"],[\"hired_on\"]]\n\n## Row counts\ndrivers=8000\n\n## Slow query\nSELECT id, name, team_id FROM drivers WHERE date_part('year', hired_on) = 2021 AND team_id = 12\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | drivers | ALL | NULL | NULL | 1 | 0.09 | Using where\n\n## Diagnosis hints\n- The condition date_part('year', hired_on) = 2021 is exactly the same as hired_on >= '2021-01-01' AND hired_on < '2022-01-01'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression date_part('year', hired_on) hides column drivers.hired_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- drivers: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name, team_id FROM drivers WHERE hired_on >= '2021-01-01' AND hired_on < '2022-01-01' AND team_id = 12\", \"rationale\": \"date_part() 함수로 인덱스를 사용하지 못하므로, 년도를 범위로 바꾸어 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"hired_on 인덱스를 사용해 1건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=1, filtered=0.09\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, name, team_id FROM drivers WHERE hired_on >= '2021-01-01' AND hired_on < '2022-01-01' AND team_id = 12",
+    "rejected": null
+   },
+   "seconds": 32.3,
+   "tokens": 4289,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.268,
+    "min_ms": 0.176,
+    "max_ms": 0.28200000000000003,
+    "examined": 975,
+    "reads": 975,
+    "rows": 7,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "drivers",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_drivers_hired",
+      "rows": 4,
+      "filtered": 0.72,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on drivers  (cost=22.02..106.07 rows=4 width=23) (actual time=0.056..0.197 rows=7 loops=1)\n  Recheck Cond: ((hired_on >= '2021-01-01'::date) AND (hired_on < '2022-01-01'::date))\n  Filter: (team_id = 12)\n  Rows Removed by Filter: 968\n  Heap Blocks: exact=67\n  Buffers: shared hit=71\n  ->  Bitmap Index Scan on idx_drivers_hired  (cost=0.00..22.02 rows=974 width=0) (actual time=0.041..0.042 rows=975 loops=1)\n        Index Cond: ((hired_on >= '2021-01-01'::date) AND (hired_on < '2022-01-01'::date))\n        Buffers: shared hit=4\nPlanning Time: 0.052 ms\nExecution Time: 0.209 ms",
+    "result": [
+     7,
+     "ee4f014ac8c7d8df",
+     "280c2cc0a3dc3157"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,87 @@
+{
+ "id": "pgq-case-as-filter-1",
+ "kind": "pgq-case-as-filter",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 7.961,
+  "min_ms": 7.352,
+  "max_ms": 8.19,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 5,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 417,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..6243.00 rows=1000 width=21) (actual time=1.245..7.666 rows=5 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3893\n  ->  Parallel Seq Scan on orders  (cost=0.00..5143.00 rows=417 width=21) (actual time=1.879..4.106 rows=2 loops=3)\n        Filter: (CASE WHEN (customer_id = 4321) THEN 1 ELSE 0 END = 1)\n        Rows Removed by Filter: 66665\n        Buffers: shared hit=3893\nPlanning Time: 0.061 ms\nExecution Time: 7.686 ms",
+  "result": [
+   5,
+   "7ce3f05aca652d5c",
+   "7048e3258bd09b05"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT id, order_no, total FROM orders WHERE CASE WHEN customer_id = 4321 THEN 1 ELSE 0 END = 1\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 417 | 0.0 | Using where\n\n## Diagnosis hints\n- The condition CASE WHEN customer_id = 4321 THEN 1 ELSE 0 END = 1 is exactly the same as customer_id = 4321. REWRITE it to that, copied as it is, and keep everything else; do not work out the condition yourself.\n- The expression CASE WHEN customer_id = 4321 THEN 1 ELSE 0 END hides column orders.customer_id from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, total FROM orders WHERE customer_id = 4321\", \"rationale\": \"CASE WHEN customer_id = 4321 THEN 1 ELSE 0 END = 1은 customer_id = 4321과 동일하므로 그대로 사용합니다. 인덱스를 사용할 수 있도록 customer_id를 기준으로 재작성합니다.\", \"expected_improvement\": \"customer_id 인덱스를 사용해 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=417, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, total FROM orders WHERE customer_id = 4321",
+    "rejected": null
+   },
+   "seconds": 31.7,
+   "tokens": 4325,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.094,
+    "min_ms": 0.057,
+    "max_ms": 0.10300000000000001,
+    "examined": 5,
+    "reads": 5,
+    "rows": 5,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on orders  (cost=4.45..20.12 rows=4 width=21) (actual time=0.011..0.015 rows=5 loops=1)\n  Recheck Cond: (customer_id = 4321)\n  Heap Blocks: exact=5\n  Buffers: shared hit=8\n  ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..4.45 rows=4 width=0) (actual time=0.007..0.007 rows=5 loops=1)\n        Index Cond: (customer_id = 4321)\n        Buffers: shared hit=3\nPlanning Time: 0.029 ms\nExecution Time: 0.022 ms",
+    "result": [
+     5,
+     "7ce3f05aca652d5c",
+     "7048e3258bd09b05"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

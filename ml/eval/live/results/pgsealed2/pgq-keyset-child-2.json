@@ -1,0 +1,87 @@
+{
+ "id": "pgq-keyset-child-2",
+ "kind": "pgq-keyset-child",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 10.855,
+  "min_ms": 10.064,
+  "max_ms": 11.564,
+  "examined": 399999,
+  "reads": 399999,
+  "rows": 3,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "ticket_events",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1,
+    "filtered": 0.0,
+    "extra": "Using where; Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Limit  (cost=9215.03..9215.27 rows=2 width=23) (actual time=7.739..10.132 rows=3 loops=1)\n  Buffers: shared hit=5827\n  ->  Gather Merge  (cost=9215.03..9215.27 rows=2 width=23) (actual time=7.737..10.128 rows=3 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=5827\n        ->  Sort  (cost=8215.01..8215.01 rows=1 width=23) (actual time=5.798..5.799 rows=1 loops=3)\n              Sort Key: id DESC\n              Sort Method: quicksort  Memory: 25kB\n              Buffers: shared hit=5827\n              Worker 0:  Sort Method: quicksort  Memory: 25kB\n              Worker 1:  Sort Method: quicksort  Memory: 25kB\n              ->  Parallel Seq Scan on ticket_events  (cost=0.00..8215.00 rows=1 width=23) (actual time=3.068..5.751 rows=1 loops=3)\n                    Filter: ((id < 390000) AND (ticket_id = 77123))\n                    Rows Removed by Filter: 133332\n                    Buffers: shared hit=5715\nPlanning Time: 0.089 ms\nExecution Time: 10.154 ms",
+  "result": [
+   3,
+   "07bd0b90be76a8e8",
+   "e348de225dd6c0a0"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at TIMESTAMP,\n  payload JSONB,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"actor_id\"],[\"id\"]]\n\n## Row counts\nticket_events=400000\n\n## Slow query\nSELECT id, kind, actor_id FROM ticket_events WHERE ticket_id = 77123 AND id < 390000 ORDER BY id DESC LIMIT 50\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | ticket_events | ALL | NULL | NULL | 1 | 0.0 | Using where; Using filesort\n\n## Diagnosis hints\n- Columns of ticket_events (ticket_events) in this query: compared with = or IN: ticket_id; range: id; ORDER BY: id DESC. No existing index has them all. An index on ticket_events should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- ticket_events: candidate index PRIMARY exists, but the planner reads the whole table because too many rows match that column alone. An index with more of the condition columns, or with every column the query uses, is needed.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_ticket_id_id ON ticket_events (ticket_id, id DESC)\", \"rationale\": \"ticket_id로 거른 뒤 id로 내림차순 정렬하므로 (ticket_id, id DESC) 복합 인덱스가 있으면 정렬 없이 상위 50건만 읽습니다.\", \"expected_improvement\": \"1건만 읽고 정렬이 사라져 50건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=1, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_ticket_events_ticket_id_id\" ON \"ticket_events\" (\"ticket_id\", \"id\" DESC)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 32.5,
+   "tokens": 4284,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.231,
+    "min_ms": 0.199,
+    "max_ms": 0.354,
+    "examined": 3,
+    "reads": 3,
+    "rows": 3,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "ticket_events",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_ticket_events_ticket_id_id",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=0.42..16.48 rows=3 width=23) (actual time=0.042..0.054 rows=3 loops=1)\n  Buffers: shared hit=6\n  ->  Index Scan using idx_ticket_events_ticket_id_id on ticket_events  (cost=0.42..16.48 rows=3 width=23) (actual time=0.040..0.050 rows=3 loops=1)\n        Index Cond: ((ticket_id = 77123) AND (id < 390000))\n        Buffers: shared hit=6\nPlanning Time: 0.163 ms\nExecution Time: 0.081 ms",
+    "result": [
+     3,
+     "07bd0b90be76a8e8",
+     "e348de225dd6c0a0"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

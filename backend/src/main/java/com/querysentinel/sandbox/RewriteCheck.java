@@ -1,5 +1,6 @@
 package com.querysentinel.sandbox;
 
+import com.querysentinel.common.Engine;
 import com.querysentinel.query.SelectParser;
 import com.querysentinel.query.SqlText;
 import java.sql.Connection;
@@ -61,9 +62,11 @@ public final class RewriteCheck {
 	private static final Pattern NUMBER = Pattern.compile("(?<![\\w.])\\d{1,18}(?:\\.\\d{1,10})?(?![\\w.])");
 
 	/** 순위가 같은 행이 있으면 어느 행이 나올지 정해지지 않는 구문 */
-	private static final Pattern PICKS_ROWS = Pattern.compile("\\b(?:LIMIT|OVER|RAND)\\b", Pattern.CASE_INSENSITIVE);
+	private static final Pattern PICKS_ROWS = Pattern.compile("\\b(?:LIMIT|OVER|RAND|RANDOM|FETCH|DISTINCT\\s+ON)\\b", Pattern.CASE_INSENSITIVE);
 
 	private static final Pattern LIMIT = Pattern.compile("\\bLIMIT\\s+(\\d{1,18})(?:\\s*,\\s*(\\d{1,18})|\\s+OFFSET\\s+(\\d{1,18}))?", Pattern.CASE_INSENSITIVE);
+
+	private static final Pattern FETCH = Pattern.compile("\\bFETCH\\b", Pattern.CASE_INSENSITIVE);
 
 	private static final Set<String> INTEGERS = Set.of("tinyint", "smallint", "mediumint", "int", "bigint");
 
@@ -97,16 +100,28 @@ public final class RewriteCheck {
 		List<String> strings = literals(STRING, before, after);
 		List<String> sources = new ArrayList<>();
 		boolean seen = false;
+		boolean postgres = Engine.of(connection) == Engine.POSTGRES;
 		try (Statement statement = connection.createStatement()) {
 			for (String table : tables) {
 				String source = "qs_source_" + sources.size();
-				statement.execute("RENAME TABLE " + SandboxSchema.quote(table) + " TO " + source);
+				if (postgres) {
+					PostgresEdgeRows.rename(statement, table, source);
+				}
+				else {
+					statement.execute("RENAME TABLE " + SandboxSchema.quote(table) + " TO " + source);
+				}
 				sources.add(source);
 			}
 			for (int round = 0; round < ROUNDS + FEW_ROWS.length; round++) {
 				int at = 0;
+				int rows = round < ROUNDS ? ROWS : FEW_ROWS[round - ROUNDS];
 				for (String table : tables) {
-					fill(connection, statement, schema, table, sources.get(at++), round, numbers, strings);
+					if (postgres) {
+						PostgresEdgeRows.fill(connection, statement, table, sources.get(at++), rows, table + round, numbers, strings);
+					}
+					else {
+						fill(connection, statement, schema, table, sources.get(at++), rows, table + round, numbers, strings);
+					}
 				}
 				ResultFingerprint expected;
 				ResultFingerprint actual;
@@ -130,6 +145,9 @@ public final class RewriteCheck {
 
 	/** 원래 없던 LIMIT으로 일부만 읽는지. 작은 비교 데이터로는 큰 LIMIT의 차이가 드러나지 않는다. 최신 한 행을 찾는 LIMIT 1은 비교로 가린다. */
 	private static boolean addsLimit(String original, String rewritten) {
+		if (FETCH.matcher(SqlText.maskLiterals(rewritten)).find() && !FETCH.matcher(SqlText.maskLiterals(original)).find()) {
+			return true;
+		}
 		// ROW_NUMBER() <= 10을 LIMIT 10으로 바꾸는 것처럼, 원래 조건에 있던 수는 쓸 수 있다
 		Set<Long> allowed = NUMBER.matcher(SqlText.maskLiterals(original)).results().map(MatchResult::group).filter(number -> !number.contains("."))
 			.map(Long::parseLong).collect(Collectors.toSet());
@@ -214,6 +232,7 @@ public final class RewriteCheck {
 		Select select = SelectParser.parse(sql).select();
 		select.setLimit(null);
 		select.setOffset(null);
+		select.setFetch(null);
 		return select.toString();
 	}
 
@@ -225,7 +244,7 @@ public final class RewriteCheck {
 		return found.stream().limit(MAX_LITERALS).toList();
 	}
 
-	private static void fill(Connection connection, Statement statement, String schema, String table, String source, int round,
+	private static void fill(Connection connection, Statement statement, String schema, String table, String source, int rows, String salt,
 			List<String> numbers, List<String> strings) throws SQLException {
 		String name = SandboxSchema.quote(table);
 		statement.execute("DROP TABLE IF EXISTS " + name);
@@ -234,8 +253,8 @@ public final class RewriteCheck {
 		// 유니크 값이 겹치는 행은 넣지 않는다
 		statement.execute("INSERT IGNORE INTO " + name + " ("
 				+ columns.stream().map(column -> SandboxSchema.quote(column.name())).collect(Collectors.joining(", ")) + ") SELECT "
-				+ columns.stream().map(column -> value(column, table + round, numbers, strings)).collect(Collectors.joining(", "))
-				+ " FROM (SELECT s.*, ROW_NUMBER() OVER () AS qs_n FROM " + source + " s LIMIT " + (round < ROUNDS ? ROWS : FEW_ROWS[round - ROUNDS]) + ") q");
+				+ columns.stream().map(column -> value(column, salt, numbers, strings)).collect(Collectors.joining(", "))
+				+ " FROM (SELECT s.*, ROW_NUMBER() OVER () AS qs_n FROM " + source + " s LIMIT " + rows + ") q");
 	}
 
 	private static String value(ColumnInfo column, String salt, List<String> numbers, List<String> strings) {
@@ -289,7 +308,7 @@ public final class RewriteCheck {
 		return "(CONV(LEFT(MD5(CONCAT('" + (salt + column.name()).replaceAll("\\W", "") + "', qs_n)), 8), 16, 10) MOD " + bound + ")";
 	}
 
-	private static boolean isDate(String text) {
+	static boolean isDate(String text) {
 		try {
 			LocalDate.parse(text.length() > 10 ? text.substring(0, 10) : text);
 			return true;

@@ -1,0 +1,87 @@
+{
+ "id": "pg-to-char-2",
+ "kind": "pg-to-char",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 18.248,
+  "min_ms": 17.827,
+  "max_ms": 20.529,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 1,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 417,
+    "filtered": 8.93,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Finalize Aggregate  (cost=6145.31..6145.32 rows=1 width=40) (actual time=16.515..18.514 rows=1 loops=1)\n  Buffers: shared hit=3893\n  ->  Gather  (cost=6145.09..6145.30 rows=2 width=40) (actual time=16.417..18.503 rows=3 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=3893\n        ->  Partial Aggregate  (cost=5145.09..5145.10 rows=1 width=40) (actual time=14.218..14.219 rows=1 loops=3)\n              Buffers: shared hit=3893\n              ->  Parallel Seq Scan on orders  (cost=0.00..5143.00 rows=417 width=6) (actual time=0.579..13.849 rows=5952 loops=3)\n                    Filter: (to_char(created_at, 'YYYYMM'::text) = '202603'::text)\n                    Rows Removed by Filter: 60715\n                    Buffers: shared hit=3893\nPlanning Time: 0.076 ms\nExecution Time: 18.546 ms",
+  "result": [
+   1,
+   "4c74ddb44fc9c146",
+   "4c74ddb44fc9c146"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT count(*) AS n, sum(total) AS amount FROM orders WHERE to_char(created_at, 'YYYYMM') = '202603'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 417 | 8.93 | Using where\n\n## Diagnosis hints\n- The condition to_char(created_at, 'YYYYMM') = '202603' is exactly the same as created_at >= '2026-03-01' AND created_at < '2026-04-01'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression to_char(created_at, 'YYYYMM') hides column orders.created_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT count(*) AS n, sum(total) AS amount FROM orders WHERE created_at >= '2026-03-01' AND created_at < '2026-04-01'\", \"rationale\": \"to_char() 함수로 인덱스를 사용하지 못하므로 created_at의 범위 조건으로 바꾸어 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"created_at 인덱스를 사용해 417에서 200000 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=417\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT count(*) AS n, sum(total) AS amount FROM orders WHERE created_at >= '2026-03-01' AND created_at < '2026-04-01'",
+    "rejected": null
+   },
+   "seconds": 33.1,
+   "tokens": 4339,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 2.7979999999999996,
+    "min_ms": 2.2710000000000004,
+    "max_ms": 5.746,
+    "examined": 17856,
+    "reads": 17856,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_created",
+      "rows": 18187,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Aggregate  (cost=1028.23..1028.24 rows=1 width=40) (actual time=3.527..3.528 rows=1 loops=1)\n  Buffers: shared hit=418\n  ->  Index Scan using idx_orders_created on orders  (cost=0.42..937.29 rows=18187 width=6) (actual time=0.009..1.910 rows=17856 loops=1)\n        Index Cond: ((created_at >= '2026-03-01 00:00:00'::timestamp without time zone) AND (created_at < '2026-04-01 00:00:00'::timestamp without time zone))\n        Buffers: shared hit=418\nPlanning Time: 0.051 ms\nExecution Time: 3.541 ms",
+    "result": [
+     1,
+     "4c74ddb44fc9c146",
+     "4c74ddb44fc9c146"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

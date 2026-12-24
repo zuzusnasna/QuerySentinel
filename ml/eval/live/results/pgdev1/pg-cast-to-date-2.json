@@ -1,0 +1,87 @@
+{
+ "id": "pg-cast-to-date-2",
+ "kind": "pg-cast-to-date",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 12.368,
+  "min_ms": 11.22,
+  "max_ms": 13.52,
+  "examined": 249999,
+  "reads": 249999,
+  "rows": 1080,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "lab_results",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 521,
+    "filtered": 0.43,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..7307.33 rows=1250 width=23) (actual time=5.651..11.042 rows=1080 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=4099\n  ->  Parallel Seq Scan on lab_results  (cost=0.00..6182.33 rows=521 width=23) (actual time=3.329..6.480 rows=360 loops=3)\n        Filter: (((taken_at)::date >= '2026-02-14'::date) AND ((taken_at)::date <= '2026-02-16'::date))\n        Rows Removed by Filter: 82973\n        Buffers: shared hit=4099\nPlanning Time: 0.067 ms\nExecution Time: 11.098 ms",
+  "result": [
+   1080,
+   "df8a34509ae83ba8",
+   "bdf9bfc1ff112d3b"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value NUMERIC,\n  flagged BOOLEAN,\n  taken_at TIMESTAMP,\n  raw JSONB,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=250000\n\n## Slow query\nSELECT id, chart_no, value FROM lab_results WHERE taken_at::date BETWEEN '2026-02-14' AND '2026-02-16'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | lab_results | ALL | NULL | NULL | 521 | 0.43 | Using where\n\n## Diagnosis hints\n- The condition taken_at::date BETWEEN '2026-02-14' AND '2026-02-16' is exactly the same as taken_at >= '2026-02-14' AND taken_at < '2026-02-17'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression taken_at::date hides column lab_results.taken_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- lab_results: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, chart_no, value FROM lab_results WHERE taken_at >= '2026-02-14' AND taken_at < '2026-02-17'\", \"rationale\": \"taken_at::date로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 taken_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=521 (idx_labs_taken이 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, chart_no, value FROM lab_results WHERE taken_at >= '2026-02-14' AND taken_at < '2026-02-17'",
+    "rejected": null
+   },
+   "seconds": 34.6,
+   "tokens": 4332,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.272,
+    "min_ms": 0.22,
+    "max_ms": 0.298,
+    "examined": 1080,
+    "reads": 1080,
+    "rows": 1080,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "lab_results",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_labs_taken",
+      "rows": 1044,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_labs_taken on lab_results  (cost=0.42..54.30 rows=1044 width=23) (actual time=0.021..0.231 rows=1080 loops=1)\n  Index Cond: ((taken_at >= '2026-02-14 00:00:00'::timestamp without time zone) AND (taken_at < '2026-02-17 00:00:00'::timestamp without time zone))\n  Buffers: shared hit=25\nPlanning Time: 0.047 ms\nExecution Time: 0.290 ms",
+    "result": [
+     1080,
+     "df8a34509ae83ba8",
+     "bdf9bfc1ff112d3b"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

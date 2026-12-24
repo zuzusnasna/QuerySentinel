@@ -1,0 +1,111 @@
+{
+ "id": "pgq-two-parents-1",
+ "kind": "pgq-two-parents",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 10.759,
+  "min_ms": 9.752,
+  "max_ms": 11.74,
+  "examined": 250008,
+  "reads": 250008,
+  "rows": 9,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 104167,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "range",
+    "possibleKeys": null,
+    "key": "PRIMARY",
+    "rows": 3,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": false
+   }
+  ],
+  "tree": "Gather  (cost=1016.96..6432.29 rows=12 width=23) (actual time=4.192..14.659 rows=9 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=4230\n  ->  Hash Join  (cost=16.96..5431.09 rows=5 width=23) (actual time=4.762..10.540 rows=3 loops=3)\n        Hash Cond: ((l.chart_no)::text = (p.chart_no)::text)\n        Buffers: shared hit=4230\n        ->  Parallel Seq Scan on lab_results l  (cost=0.00..5140.67 rows=104167 width=19) (actual time=0.015..4.661 rows=83333 loops=3)\n              Buffers: shared hit=4099\n        ->  Hash  (cost=16.92..16.92 rows=3 width=22) (actual time=0.036..0.037 rows=3 loops=3)\n              Buckets: 1024  Batches: 1  Memory Usage: 9kB\n              Buffers: shared hit=29\n              ->  Index Scan using patients_pkey on patients p  (cost=0.29..16.92 rows=3 width=22) (actual time=0.018..0.033 rows=3 loops=3)\n                    Index Cond: (id = ANY ('{12,5150,40000}'::bigint[]))\n                    Buffers: shared hit=29\nPlanning:\n  Buffers: shared hit=8\nPlanning Time: 0.231 ms\nExecution Time: 14.686 ms",
+  "result": [
+   9,
+   "0cebacea9bb1f420",
+   "c5de20f4ed75be9a"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value NUMERIC,\n  flagged BOOLEAN,\n  taken_at TIMESTAMP,\n  raw JSONB,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\n\n## Existing indexes (column lists)\n[[\"lab_results.taken_at\"],[\"lab_results.id\"],[\"patients.birth_on\"],[\"patients.id\"],[\"patients.chart_no\"]]\n\n## Row counts\nlab_results=250000, patients=60000\n\n## Slow query\nSELECT p.name, l.test_code, l.value FROM patients p JOIN lab_results l ON l.chart_no = p.chart_no WHERE p.id IN (12, 5150, 40000)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | l | ALL | NULL | NULL | 104167 | 100.0 | NULL\nSIMPLE | p | range | NULL | PRIMARY | 3 | 100.0 | NULL\n\n## Diagnosis hints\n- l (lab_results) is only joined on chart_no in this query, and no index starts with it. Add an index on lab_results (chart_no); do not put columns of the other tables in it.\n- l: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_chart ON lab_results (chart_no)\", \"rationale\": \"lab_results 테이블에서 chart_no로 조인하므로 chart_no로 인덱스를 추가하면 조인 효율이 향상됩니다.\", \"expected_improvement\": \"l 테이블의 rows가 104167에서 3으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=104167\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_lab_results_chart_no\" ON \"lab_results\" (\"chart_no\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 29.5,
+   "tokens": 4332,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.184,
+    "min_ms": 0.174,
+    "max_ms": 0.189,
+    "examined": 12,
+    "reads": 12,
+    "rows": 9,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 3,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "l",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_lab_results_chart_no",
+      "rows": 5,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Nested Loop  (cost=4.75..89.06 rows=12 width=23) (actual time=0.016..0.046 rows=9 loops=1)\n  Buffers: shared hit=27\n  ->  Index Scan using patients_pkey on patients p  (cost=0.29..16.92 rows=3 width=22) (actual time=0.006..0.014 rows=3 loops=1)\n        Index Cond: (id = ANY ('{12,5150,40000}'::bigint[]))\n        Buffers: shared hit=9\n  ->  Bitmap Heap Scan on lab_results l  (cost=4.46..24.00 rows=5 width=19) (actual time=0.007..0.009 rows=3 loops=3)\n        Recheck Cond: ((p.chart_no)::text = (chart_no)::text)\n        Heap Blocks: exact=9\n        Buffers: shared hit=18\n        ->  Bitmap Index Scan on idx_lab_results_chart_no  (cost=0.00..4.46 rows=5 width=0) (actual time=0.004..0.004 rows=3 loops=3)\n              Index Cond: ((chart_no)::text = (p.chart_no)::text)\n              Buffers: shared hit=9\nPlanning:\n  Buffers: shared hit=16\nPlanning Time: 0.136 ms\nExecution Time: 0.056 ms",
+    "result": [
+     9,
+     "0cebacea9bb1f420",
+     "5774eae84b10a3b3"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

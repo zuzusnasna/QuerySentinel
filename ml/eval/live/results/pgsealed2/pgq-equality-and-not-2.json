@@ -1,0 +1,87 @@
+{
+ "id": "pgq-equality-and-not-2",
+ "kind": "pgq-equality-and-not",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 9.495,
+  "min_ms": 9.25,
+  "max_ms": 9.911,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 2,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..5384.20 rows=2 width=42) (actual time=3.930..9.778 rows=2 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3140\n  ->  Parallel Seq Scan on tickets  (cost=0.00..4384.00 rows=1 width=42) (actual time=3.264..6.086 rows=1 loops=3)\n        Filter: (((state)::text <> ALL ('{closed,spam}'::text[])) AND (assignee_id = 1207))\n        Rows Removed by Filter: 66666\n        Buffers: shared hit=3140\nPlanning Time: 0.074 ms\nExecution Time: 9.795 ms",
+  "result": [
+   2,
+   "06919faf46de1ac0",
+   "06919faf46de1ac0"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority SMALLINT,\n  opened_at TIMESTAMP,\n  closed_at TIMESTAMP,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=200000\n\n## Slow query\nSELECT id, subject, priority FROM tickets WHERE assignee_id = 1207 AND state NOT IN ('closed', 'spam')\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | tickets | ALL | NULL | NULL | 1 | 0.0 | Using where\n\n## Diagnosis hints\n- tickets: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_assignee_state ON tickets (assignee_id, state)\", \"rationale\": \"assignee_id와 state를 사용하는 WHERE 조건이 있으므로, 이 두 컬럼을 포함하는 인덱스가 필요합니다.\", \"expected_improvement\": \"assignee_id와 state를 기준으로 필터링할 때 인덱스를 사용해 전체 테이블 스캔을 피할 수 있습니다.\", \"evidence\": \"type=ALL, key=NULL, rows=1 (idx_tickets_opened, idx_tickets_workspace_state, idx_tickets_assignee_state 중 하나라도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_tickets_assignee_id_state\" ON \"tickets\" (\"assignee_id\", \"state\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.7,
+   "tokens": 4185,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.062,
+    "min_ms": 0.06,
+    "max_ms": 0.10600000000000001,
+    "examined": 5,
+    "reads": 5,
+    "rows": 2,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_tickets_assignee_id_state",
+      "rows": 2,
+      "filtered": 40.0,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on tickets  (cost=4.45..20.08 rows=2 width=42) (actual time=0.014..0.016 rows=2 loops=1)\n  Recheck Cond: (assignee_id = 1207)\n  Filter: ((state)::text <> ALL ('{closed,spam}'::text[]))\n  Rows Removed by Filter: 3\n  Heap Blocks: exact=5\n  Buffers: shared hit=8\n  ->  Bitmap Index Scan on idx_tickets_assignee_id_state  (cost=0.00..4.45 rows=4 width=0) (actual time=0.007..0.007 rows=5 loops=1)\n        Index Cond: (assignee_id = 1207)\n        Buffers: shared hit=3\nPlanning Time: 0.037 ms\nExecution Time: 0.022 ms",
+    "result": [
+     2,
+     "06919faf46de1ac0",
+     "06919faf46de1ac0"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

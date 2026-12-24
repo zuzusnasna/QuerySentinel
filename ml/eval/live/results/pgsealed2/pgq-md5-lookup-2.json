@@ -1,0 +1,46 @@
+{
+ "id": "pgq-md5-lookup-2",
+ "kind": "pgq-md5-lookup",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 9.472,
+  "min_ms": 9.066,
+  "max_ms": 11.341000000000001,
+  "examined": 50000,
+  "reads": 50000,
+  "rows": 50000,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "members",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 250,
+    "filtered": 100.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on members  (cost=0.00..2031.00 rows=250 width=148) (actual time=0.015..9.723 rows=50000 loops=1)\n  Filter: (reverse((email)::text) ~~ 'tset.proc@%'::text)\n  Buffers: shared hit=1281\nPlanning Time: 0.057 ms\nExecution Time: 11.053 ms",
+  "result": [
+   50000,
+   "f187a5d72349ee34",
+   "0d4867f07a063f78"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "answer": {
+    "message": "읽은 50,000행 중 50,000행이 그대로 결과에 나갑니다. 인덱스나 재작성으로는 줄일 수 없으니, 필요한 행만 가져오도록 조건이나 LIMIT을 검토하세요."
+   },
+   "raw": "",
+   "seconds": 0,
+   "outcome": "NOT_ASKED"
+  }
+ ]
+}

@@ -1,0 +1,185 @@
+{
+ "id": "pgq-column-against-column-2",
+ "kind": "pgq-column-against-column",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 15.016,
+  "min_ms": 14.793000000000001,
+  "max_ms": 15.806999999999999,
+  "examined": 200000,
+  "reads": 200000,
+  "rows": 0,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 66667,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on tickets  (cost=0.00..6134.00 rows=66667 width=46) (actual time=14.128..14.129 rows=0 loops=1)\n  Filter: ((closed_at - opened_at) > '20 days'::interval)\n  Rows Removed by Filter: 200000\n  Buffers: shared hit=3134\nPlanning Time: 0.045 ms\nExecution Time: 14.141 ms",
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority SMALLINT,\n  opened_at TIMESTAMP,\n  closed_at TIMESTAMP,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=200000\n\n## Slow query\nSELECT id, subject, state FROM tickets WHERE closed_at - opened_at > interval '20 days'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | tickets | ALL | NULL | NULL | 66667 | 0.0 | Using where\n\n## Diagnosis hints\n- The expression closed_at - opened_at hides column tickets.closed_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- The expression closed_at - opened_at hides column tickets.opened_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- tickets: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, subject, state FROM tickets WHERE opened_at < closed_at - interval '20 days'\", \"rationale\": \"closed_at - opened_at로 인덱스를 사용하지 못하므로 opened_at을 기준으로 20일 이전의 데이터를 선택합니다.\", \"expected_improvement\": \"opened_at 인덱스를 사용해 6만 건에서 해당 데이터 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=66667\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, subject, state FROM tickets WHERE opened_at < closed_at - interval '20 days'",
+    "rejected": null
+   },
+   "seconds": 27.7,
+   "tokens": 4309,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 16.573,
+    "min_ms": 15.939,
+    "max_ms": 17.078,
+    "examined": 200000,
+    "reads": 200000,
+    "rows": 0,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 66667,
+      "filtered": 0.0,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Seq Scan on tickets  (cost=0.00..6134.00 rows=66667 width=46) (actual time=15.615..15.616 rows=0 loops=1)\n  Filter: (opened_at < (closed_at - '20 days'::interval))\n  Rows Removed by Filter: 200000\n  Buffers: shared hit=3134\nPlanning Time: 0.049 ms\nExecution Time: 15.628 ms",
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 0 -> 0. Rows read: 200000 -> 200000. Time: 15.0 ms -> 16.6 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | tickets | ALL | NULL | NULL | 66667 | 0.0 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, subject, state FROM tickets WHERE opened_at < NOW() - interval '20 days'\", \"rationale\": \"현재 시간에서 20일 이전의 데이터를 선택합니다. opened_at 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"opened_at 인덱스를 사용해 6만 건에서 해당 데이터 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=66667\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, subject, state FROM tickets WHERE opened_at < NOW() - interval '20 days'",
+    "rejected": null
+   },
+   "seconds": 23.7,
+   "tokens": 4606,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 28.064,
+    "min_ms": 27.445,
+    "max_ms": 28.677,
+    "examined": 200000,
+    "reads": 200000,
+    "rows": 194499,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 194460,
+      "filtered": 97.25,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Seq Scan on tickets  (cost=0.00..6634.00 rows=194460 width=46) (actual time=0.009..30.796 rows=194499 loops=1)\n  Filter: (opened_at < (now() - '20 days'::interval))\n  Rows Removed by Filter: 5501\n  Buffers: shared hit=3134\nPlanning Time: 0.107 ms\nExecution Time: 35.794 ms",
+    "result": [
+     194499,
+     "a97b929a0ac74769",
+     "39618f011f25e60c"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 0 -> 194499. Rows read: 200000 -> 200000. Time: 15.0 ms -> 28.1 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | tickets | ALL | NULL | NULL | 194460 | 97.25 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, subject, state FROM tickets WHERE opened_at < '2023-04-01'\", \"rationale\": \"특정 날짜 이전의 데이터를 선택합니다. opened_at 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"opened_at 인덱스를 사용해 19만 건에서 해당 데이터 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=194460\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, subject, state FROM tickets WHERE opened_at < '2023-04-01'",
+    "rejected": null
+   },
+   "seconds": 25.1,
+   "tokens": 4925,
+   "outcome": "DIFFERENT",
+   "problem": "지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.052,
+    "min_ms": 0.039,
+    "max_ms": 0.059,
+    "examined": 0,
+    "reads": 0,
+    "rows": 0,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_tickets_opened",
+      "rows": 1,
+      "filtered": null,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_tickets_opened on tickets  (cost=0.42..4.44 rows=1 width=46) (actual time=0.002..0.002 rows=0 loops=1)\n  Index Cond: (opened_at < '2023-04-01 00:00:00'::timestamp without time zone)\n  Buffers: shared hit=3\nPlanning:\n  Buffers: shared hit=4\nPlanning Time: 0.050 ms\nExecution Time: 0.010 ms",
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

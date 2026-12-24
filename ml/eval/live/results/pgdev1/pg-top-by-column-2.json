@@ -1,0 +1,111 @@
+{
+ "id": "pg-top-by-column-2",
+ "kind": "pg-top-by-column",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 22.648999999999997,
+  "min_ms": 21.026,
+  "max_ms": 25.288999999999998,
+  "examined": 224001,
+  "reads": 224001,
+  "rows": 20,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "t",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 83333,
+    "filtered": 100.0,
+    "extra": "Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "d",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 8000,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Limit  (cost=8683.68..8686.01 rows=20 width=25) (actual time=25.884..28.445 rows=20 loops=1)\n  Buffers: shared hit=4594\n  ->  Gather Merge  (cost=8683.68..28129.40 rows=166666 width=25) (actual time=25.882..28.440 rows=20 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=4594\n        ->  Sort  (cost=7683.65..7891.99 rows=83333 width=25) (actual time=24.116..24.119 rows=16 loops=3)\n              Sort Key: t.distance_km DESC, t.id\n              Sort Method: top-N heapsort  Memory: 27kB\n              Buffers: shared hit=4594\n              Worker 0:  Sort Method: top-N heapsort  Memory: 27kB\n              Worker 1:  Sort Method: top-N heapsort  Memory: 27kB\n              ->  Hash Join  (cost=247.00..5466.19 rows=83333 width=25) (actual time=1.272..16.039 rows=66667 loops=3)\n                    Hash Cond: (t.driver_id = d.id)\n                    Buffers: shared hit=4466\n                    ->  Parallel Seq Scan on trips t  (cost=0.00..5000.33 rows=83333 width=22) (actual time=0.007..3.799 rows=66667 loops=3)\n                          Buffers: shared hit=4167\n                    ->  Hash  (cost=147.00..147.00 rows=8000 width=19) (actual time=1.198..1.198 rows=8000 loops=3)\n                          Buckets: 8192  Batches: 1  Memory Usage: 502kB\n                          Buffers: shared hit=201\n                          ->  Seq Scan on drivers d  (cost=0.00..147.00 rows=8000 width=19) (actual time=0.009..0.427 rows=8000 loops=3)\n                                Buffers: shared hit=201\nPlanning:\n  Buffers: shared hit=11\nPlanning Time: 0.187 ms\nExecution Time: 28.474 ms",
+  "result": [
+   20,
+   "b34edd1f602d3da0",
+   "664ac5915fc7bcfa"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE drivers (\n  id BIGINT,\n  name VARCHAR,\n  license_no VARCHAR,\n  team_id INT,\n  hired_on DATE,\n  PRIMARY KEY (id),\n  KEY idx_drivers_hired (hired_on)\n);\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at TIMESTAMP,\n  ended_at TIMESTAMP,\n  distance_km NUMERIC,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"drivers.id\"],[\"drivers.hired_on\"],[\"trips.driver_id\",\"trips.started_at\"],[\"trips.route_code\"],[\"trips.vehicle_id\"],[\"trips.id\"]]\n\n## Row counts\ndrivers=8000, trips=200000\n\n## Slow query\nSELECT t.id, t.distance_km, d.name FROM trips t JOIN drivers d ON d.id = t.driver_id ORDER BY t.distance_km DESC, t.id LIMIT 20\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | t | ALL | NULL | NULL | 83333 | 100.0 | Using filesort\nSIMPLE | d | ALL | NULL | NULL | 8000 | 100.0 | NULL\n\n## Diagnosis hints\n- Nothing filters the rows and ORDER BY ... LIMIT needs only the first ones, so an index on trips with just the ORDER BY columns (distance_km DESC, id) is read in order and stops early. Do not put the join column in it.\n- t: candidate index idx_trips_driver_started exists, but the planner reads the whole table because too many rows match that column alone. An index with more of the condition columns, or with every column the query uses, is needed.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n- d: candidate index PRIMARY exists, but the planner reads the whole table because too many rows match that column alone. An index with more of the condition columns, or with every column the query uses, is needed.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_trips_distance_id ON trips (distance_km DESC, id)\", \"rationale\": \"distance_km과 id로 정렬하므로 (distance_km DESC, id) 복합 인덱스가 있으면 정렬 없이 상위 20건만 읽습니다.\", \"expected_improvement\": \"83333건 정렬이 사라지고 20건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=83333, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_trips_distance_km_id\" ON \"trips\" (\"distance_km\" DESC, \"id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 32.6,
+   "tokens": 4468,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.207,
+    "min_ms": 0.198,
+    "max_ms": 0.255,
+    "examined": 40,
+    "reads": 40,
+    "rows": 20,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_trips_distance_km_id",
+      "rows": 200000,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "d",
+      "accessType": "eq_ref",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=0.71..3.71 rows=20 width=25) (actual time=0.026..0.083 rows=20 loops=1)\n  Buffers: shared hit=83\n  ->  Nested Loop  (cost=0.71..30013.29 rows=200000 width=25) (actual time=0.026..0.081 rows=20 loops=1)\n        Buffers: shared hit=83\n        ->  Index Scan using idx_trips_distance_km_id on trips t  (cost=0.42..22760.31 rows=200000 width=22) (actual time=0.007..0.027 rows=20 loops=1)\n              Buffers: shared hit=23\n        ->  Memoize  (cost=0.29..0.31 rows=1 width=19) (actual time=0.002..0.002 rows=1 loops=20)\n              Cache Key: t.driver_id\n              Cache Mode: logical\n              Hits: 0  Misses: 20  Evictions: 0  Overflows: 0  Memory Usage: 3kB\n              Buffers: shared hit=60\n              ->  Index Scan using drivers_pkey on drivers d  (cost=0.28..0.30 rows=1 width=19) (actual time=0.002..0.002 rows=1 loops=20)\n                    Index Cond: (id = t.driver_id)\n                    Buffers: shared hit=60\nPlanning:\n  Buffers: shared hit=11\nPlanning Time: 0.136 ms\nExecution Time: 0.095 ms",
+    "result": [
+     20,
+     "b34edd1f602d3da0",
+     "664ac5915fc7bcfa"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,111 @@
+{
+ "id": "pg-child-join-2",
+ "kind": "pg-child-join",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 4.54,
+  "min_ms": 4.273,
+  "max_ms": 4.963,
+  "examined": 3,
+  "reads": 3,
+  "rows": 0,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "i",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 166667,
+    "filtered": 100.0,
+    "extra": "Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "range",
+    "possibleKeys": null,
+    "key": "uq_products_sku",
+    "rows": 5,
+    "filtered": null,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": false
+   }
+  ],
+  "tree": "Finalize GroupAggregate  (cost=6479.16..6480.63 rows=5 width=19) (actual time=3.252..4.566 rows=0 loops=1)\n  Group Key: p.sku\n  Buffers: shared hit=90\n  ->  Gather Merge  (cost=6479.16..6480.53 rows=10 width=19) (actual time=3.250..4.563 rows=0 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=90\n        ->  Partial GroupAggregate  (cost=5479.14..5479.35 rows=5 width=19) (actual time=0.115..0.118 rows=0 loops=3)\n              Group Key: p.sku\n              Buffers: shared hit=90\n              ->  Sort  (cost=5479.14..5479.19 rows=21 width=15) (actual time=0.115..0.117 rows=0 loops=3)\n                    Sort Key: p.sku\n                    Sort Method: quicksort  Memory: 25kB\n                    Buffers: shared hit=90\n                    Worker 0:  Sort Method: quicksort  Memory: 25kB\n                    Worker 1:  Sort Method: quicksort  Memory: 25kB\n                    ->  Hash Join  (cost=40.47..5478.68 rows=21 width=15) (actual time=0.101..0.102 rows=0 loops=3)\n                          Hash Cond: (i.product_id = p.id)\n                          Buffers: shared hit=74\n                          ->  Parallel Seq Scan on order_items i  (cost=0.00..5000.67 rows=166667 width=12) (actual time=0.010..0.011 rows=1 loops=3)\n                                Buffers: shared hit=6\n                          ->  Hash  (cost=40.40..40.40 rows=5 width=19) (actual time=0.062..0.063 rows=0 loops=3)\n                                Buckets: 1024  Batches: 1  Memory Usage: 8kB\n                                Buffers: shared hit=38\n                                ->  Bitmap Heap Scan on products p  (cost=21.49..40.40 rows=5 width=19) (actual time=0.062..0.062 rows=0 loops=3)\n                                      Recheck Cond: ((sku)::text = ANY ('{BAG-000012,TOY-000345,CAP-000077,PEN-020001,MUG-001234}'::text[]))\n                                      Buffers: shared hit=38\n                                      ->  Bitmap Index Scan on uq_products_sku  (cost=0.00..21.49 rows=5 width=0) (actual time=0.057..0.057 rows=0 loops=3)\n                                            Index Cond: ((sku)::text = ANY ('{BAG-000012,TOY-000345,CAP-000077,PEN-020001,MUG-001234}'::text[]))\n                                            Buffers: shared hit=38\nPlanning:\n  Buffers: shared hit=3\nPlanning Time: 0.171 ms\nExecution Time: 4.603 ms",
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE order_items (\n  id BIGINT,\n  order_id BIGINT,\n  product_id BIGINT,\n  qty INT,\n  unit_price NUMERIC,\n  KEY idx_items_order (order_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE products (\n  id BIGINT,\n  sku VARCHAR,\n  name VARCHAR,\n  category_id INT,\n  seller_id BIGINT,\n  price NUMERIC,\n  stock INT,\n  attrs JSONB,\n  brand VARCHAR,\n  discontinued_at TIMESTAMP,\n  KEY idx_products_category (category_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_products_sku (sku)\n);\n\n## Existing indexes (column lists)\n[[\"order_items.order_id\"],[\"order_items.id\"],[\"products.category_id\"],[\"products.id\"],[\"products.sku\"]]\n\n## Row counts\norder_items=400000, products=40000\n\n## Slow query\nSELECT p.sku, sum(i.qty) AS sold FROM products p JOIN order_items i ON i.product_id = p.id WHERE p.sku IN ('BAG-000012', 'TOY-000345', 'CAP-000077', 'PEN-020001', 'MUG-001234') GROUP BY p.sku\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | i | ALL | NULL | NULL | 166667 | 100.0 | Using filesort\nSIMPLE | p | range | NULL | uq_products_sku | 5 | NULL | NULL\n\n## Diagnosis hints\n- i (order_items) is only joined on product_id in this query, and no index starts with it. Add an index on order_items (product_id); do not put columns of the other tables in it.\n- i: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_items_product ON order_items (product_id)\", \"rationale\": \"order_items 테이블에서 product_id로 조인하므로 product_id로 인덱스를 추가하면 filesort를 사용하지 않습니다.\", \"expected_improvement\": \"16만 건에서 해당 product_id의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=166667, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_order_items_product_id\" ON \"order_items\" (\"product_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 28.8,
+   "tokens": 4399,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.152,
+    "min_ms": 0.127,
+    "max_ms": 0.184,
+    "examined": 0,
+    "reads": 0,
+    "rows": 0,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "uq_products_sku",
+      "rows": 5,
+      "filtered": null,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "i",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_order_items_product_id",
+      "rows": 11,
+      "filtered": null,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "GroupAggregate  (cost=4.80..275.99 rows=5 width=19) (actual time=0.024..0.025 rows=0 loops=1)\n  Group Key: p.sku\n  Buffers: shared hit=10\n  ->  Nested Loop  (cost=4.80..275.69 rows=50 width=15) (actual time=0.024..0.024 rows=0 loops=1)\n        Buffers: shared hit=10\n        ->  Index Scan using uq_products_sku on products p  (cost=0.29..41.39 rows=5 width=19) (actual time=0.024..0.024 rows=0 loops=1)\n              Index Cond: ((sku)::text = ANY ('{BAG-000012,TOY-000345,CAP-000077,PEN-020001,MUG-001234}'::text[]))\n              Buffers: shared hit=10\n        ->  Bitmap Heap Scan on order_items i  (cost=4.51..46.75 rows=11 width=12) (never executed)\n              Recheck Cond: (p.id = product_id)\n              ->  Bitmap Index Scan on idx_order_items_product_id  (cost=0.00..4.50 rows=11 width=0) (never executed)\n                    Index Cond: (product_id = p.id)\nPlanning:\n  Buffers: shared hit=11\nPlanning Time: 0.102 ms\nExecution Time: 0.037 ms",
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

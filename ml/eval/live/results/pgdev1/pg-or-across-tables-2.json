@@ -1,0 +1,135 @@
+{
+ "id": "pg-or-across-tables-2",
+ "kind": "pg-or-across-tables",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 31.863,
+  "min_ms": 28.241,
+  "max_ms": 37.735,
+  "examined": 380001,
+  "reads": 380001,
+  "rows": 4,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "o",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 83333,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "c",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 60000,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=3167.00..8112.48 rows=4 width=14) (actual time=10.729..37.476 rows=4 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=6540\n  ->  Hash Join  (cost=2167.00..7112.08 rows=2 width=14) (actual time=17.855..32.707 rows=1 loops=3)\n        Hash Cond: (o.customer_id = c.id)\n        Join Filter: (((c.email)::text = 'user4242@mail.test'::text) OR ((o.order_no)::text = '512345'::text))\n        Rows Removed by Join Filter: 66665\n        Buffers: shared hit=6540\n        ->  Parallel Seq Scan on orders o  (cost=0.00..4726.33 rows=83333 width=29) (actual time=0.007..3.877 rows=66667 loops=3)\n              Buffers: shared hit=3893\n        ->  Hash  (cost=1417.00..1417.00 rows=60000 width=27) (actual time=10.136..10.137 rows=60000 loops=3)\n              Buckets: 65536  Batches: 1  Memory Usage: 4017kB\n              Buffers: shared hit=2451\n              ->  Seq Scan on customers c  (cost=0.00..1417.00 rows=60000 width=27) (actual time=0.012..3.893 rows=60000 loops=3)\n                    Buffers: shared hit=2451\nPlanning:\n  Buffers: shared hit=14\nPlanning Time: 0.185 ms\nExecution Time: 37.675 ms",
+  "result": [
+   4,
+   "31a214029af62b45",
+   "f5c43119adbb89bc"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at TIMESTAMP,\n  referrer_id BIGINT,\n  PRIMARY KEY (id),\n  KEY idx_customers_signup (signup_at),\n  UNIQUE KEY uq_customers_email (email)\n);\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"customers.id\"],[\"customers.signup_at\"],[\"customers.email\"],[\"orders.created_at\"],[\"orders.customer_id\"],[\"orders.id\"],[\"orders.order_no\"]]\n\n## Row counts\ncustomers=60000, orders=200000\n\n## Slow query\nSELECT o.id, o.total FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.email = 'user4242@mail.test' OR o.order_no = '512345'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | o | ALL | NULL | NULL | 83333 | 100.0 | NULL\nSIMPLE | c | ALL | NULL | NULL | 60000 | 100.0 | NULL\n\n## Diagnosis hints\n- The OR combines conditions on different tables (o, c), so no index can narrow the join. REWRITE: one SELECT per side of the OR, each with the same select list but only its own condition, combined with UNION (not UNION ALL). Every SELECT keeps the whole clause FROM orders o JOIN customers c ON c.id = o.customer_id, also where a joined table looks unused, because the join drops rows without a match.\n- o: candidate index idx_orders_customer exists, but the planner reads the whole table because too many rows match that column alone. An index with more of the condition columns, or with every column the query uses, is needed.\n- c: candidate index PRIMARY exists, but the planner reads the whole table because too many rows match that column alone. An index with more of the condition columns, or with every column the query uses, is needed.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"(SELECT o.id, o.total FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.email = 'user4242@mail.test') UNION (SELECT o.id, o.total FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.order_no = '512345')\", \"rationale\": \"OR 조건을 각각의 SELECT로 나누고 UNION으로 결합합니다. 각 SELECT는 하나의 조건만 사용하므로 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"각 SELECT가 인덱스를 사용해 전체 테이블을 읽는 것을 방지합니다.\", \"evidence\": \"type=ALL, rows=83333, Extra=NULL (o), type=ALL, rows=60000, Extra=NULL (c)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "(SELECT o.id, o.total FROM orders o JOIN customers c ON c.id = o.customer_id WHERE c.email = 'user4242@mail.test') UNION (SELECT o.id, o.total FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.order_no = '512345')",
+    "rejected": null
+   },
+   "seconds": 43.2,
+   "tokens": 4492,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.302,
+    "min_ms": 0.273,
+    "max_ms": 0.458,
+    "examined": 6,
+    "reads": 6,
+    "rows": 4,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "const",
+      "possibleKeys": null,
+      "key": "uq_customers_email",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "o_1",
+      "accessType": "const",
+      "possibleKeys": null,
+      "key": "uq_orders_no",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "c_1",
+      "accessType": "eq_ref",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Unique  (cost=41.39..41.42 rows=4 width=24) (actual time=0.041..0.045 rows=4 loops=1)\n  Buffers: shared hit=17\n  ->  Sort  (cost=41.39..41.40 rows=4 width=24) (actual time=0.041..0.042 rows=4 loops=1)\n        Sort Key: o.id, o.total\n        Sort Method: quicksort  Memory: 25kB\n        Buffers: shared hit=17\n        ->  Append  (cost=4.87..41.35 rows=4 width=24) (actual time=0.021..0.038 rows=4 loops=1)\n              Buffers: shared hit=17\n              ->  Nested Loop  (cost=4.87..28.59 rows=3 width=14) (actual time=0.021..0.025 rows=3 loops=1)\n                    Buffers: shared hit=10\n                    ->  Index Scan using uq_customers_email on customers c  (cost=0.41..8.43 rows=1 width=8) (actual time=0.011..0.011 rows=1 loops=1)\n                          Index Cond: ((email)::text = 'user4242@mail.test'::text)\n                          Buffers: shared hit=4\n                    ->  Bitmap Heap Scan on orders o  (cost=4.45..20.12 rows=4 width=22) (actual time=0.008..0.012 rows=3 loops=1)\n                          Recheck Cond: (customer_id = c.id)\n                          Heap Blocks: exact=3\n                          Buffers: shared hit=6\n                          ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..4.45 rows=4 width=0) (actual time=0.004..0.004 rows=3 loops=1)\n                                Index Cond: (customer_id = c.id)\n                                Buffers: shared hit=3\n              ->  Nested Loop  (cost=0.71..12.75 rows=1 width=14) (actual time=0.011..0.011 rows=1 loops=1)\n                    Buffers: shared hit=7\n                    ->  Index Scan using uq_orders_no on orders o_1  (cost=0.42..8.44 rows=1 width=22) (actual time=0.007..0.007 rows=1 loops=1)\n                          Index Cond: ((order_no)::text = '512345'::text)\n                          Buffers: shared hit=4\n                    ->  Index Only Scan using customers_pkey on customers c_1  (cost=0.29..4.31 rows=1 width=8) (actual time=0.003..0.003 rows=1 loops=1)\n                          Index Cond: (id = o_1.customer_id)\n                          Heap Fetches: 0\n                          Buffers: shared hit=3\nPlanning:\n  Buffers: shared hit=28\nPlanning Time: 0.247 ms\nExecution Time: 0.064 ms",
+    "result": [
+     4,
+     "31a214029af62b45",
+     "f5c43119adbb89bc"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

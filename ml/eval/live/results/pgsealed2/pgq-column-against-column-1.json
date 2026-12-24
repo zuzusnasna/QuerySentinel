@@ -1,0 +1,185 @@
+{
+ "id": "pgq-column-against-column-1",
+ "kind": "pgq-column-against-column",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 20.238,
+  "min_ms": 18.104,
+  "max_ms": 21.951,
+  "examined": 200000,
+  "reads": 200000,
+  "rows": 56273,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 66667,
+    "filtered": 28.14,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on orders  (cost=0.00..6893.00 rows=66667 width=81) (actual time=0.016..19.016 rows=56273 loops=1)\n  Filter: (shipped_at > (created_at + '3 days'::interval))\n  Rows Removed by Filter: 143727\n  Buffers: shared hit=3893\nPlanning Time: 0.054 ms\nExecution Time: 20.473 ms",
+  "result": [
+   56273,
+   "dff710a45a4d8c92",
+   "93bac8ec6bfc82d6"
+  ]
+ },
+ "first": false,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT id, order_no, memo FROM orders WHERE shipped_at > created_at + interval '3 days'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 66667 | 28.14 | Using where\n\n## Diagnosis hints\n- The expression created_at + INTERVAL '3 days' hides column orders.created_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. Write the constant with the opposite INTERVAL, like '2020-01-31' - INTERVAL '7 DAY' instead of a date you worked out yourself.\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, memo FROM orders WHERE created_at < shipped_at - interval '3 days'\", \"rationale\": \"shipped_at에서 3일을 뺀 값과 비교하므로 created_at에 함수를 적용하지 않습니다. created_at이 인덱스의 일부이므로 정확한 행을 찾을 수 있습니다.\", \"expected_improvement\": \"created_at 인덱스를 사용해 6만 건에서 해당 조건에 맞는 행 수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=66667, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, memo FROM orders WHERE created_at < shipped_at - interval '3 days'",
+    "rejected": null
+   },
+   "seconds": 30.6,
+   "tokens": 4285,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 19.679,
+    "min_ms": 19.229,
+    "max_ms": 20.639,
+    "examined": 200000,
+    "reads": 200000,
+    "rows": 56273,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 66667,
+      "filtered": 28.14,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Seq Scan on orders  (cost=0.00..6893.00 rows=66667 width=81) (actual time=0.006..19.089 rows=56273 loops=1)\n  Filter: (created_at < (shipped_at - '3 days'::interval))\n  Rows Removed by Filter: 143727\n  Buffers: shared hit=3893\nPlanning Time: 0.047 ms\nExecution Time: 20.603 ms",
+    "result": [
+     56273,
+     "dff710a45a4d8c92",
+     "93bac8ec6bfc82d6"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 56273 -> 56273. Rows read: 200000 -> 200000. Time: 20.2 ms -> 19.7 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 66667 | 28.14 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, memo FROM orders WHERE created_at < shipped_at - INTERVAL '3 days' AND shipped_at IS NOT NULL\", \"rationale\": \"shipped_at이 NULL인 행도 포함되므로 shipped_at이 NULL이 아닌 행만 조회하도록 추가 조건을 추가합니다.\", \"expected_improvement\": \"shipped_at이 NULL인 행을 제외하면 인덱스를 사용할 수 있어 시간이 약간 줄어들 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=66667, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, memo FROM orders WHERE created_at < shipped_at - INTERVAL '3 days' AND shipped_at IS NOT NULL",
+    "rejected": null
+   },
+   "seconds": 27.2,
+   "tokens": 4615,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 18.737000000000002,
+    "min_ms": 17.75,
+    "max_ms": 19.265,
+    "examined": 200000,
+    "reads": 200000,
+    "rows": 56273,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 53244,
+      "filtered": 28.14,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Seq Scan on orders  (cost=0.00..6893.00 rows=53244 width=81) (actual time=0.007..20.919 rows=56273 loops=1)\n  Filter: ((shipped_at IS NOT NULL) AND (created_at < (shipped_at - '3 days'::interval)))\n  Rows Removed by Filter: 143727\n  Buffers: shared hit=3893\nPlanning Time: 0.048 ms\nExecution Time: 22.688 ms",
+    "result": [
+     56273,
+     "dff710a45a4d8c92",
+     "93bac8ec6bfc82d6"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: it does not make the query faster.\nRows returned: 56273 -> 56273. Rows read: 200000 -> 200000. Time: 20.2 ms -> 18.7 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 53244 | 28.14 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, order_no, memo FROM orders WHERE created_at < shipped_at - INTERVAL '3 days' AND created_at IS NOT NULL\", \"rationale\": \"created_at이 NULL인 행도 포함되므로 created_at이 NULL이 아닌 행만 조회하도록 추가 조건을 추가합니다.\", \"expected_improvement\": \"created_at이 NULL인 행을 제외하면 인덱스를 사용할 수 있어 시간이 약간 줄어들 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=53244, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, order_no, memo FROM orders WHERE created_at < shipped_at - INTERVAL '3 days' AND created_at IS NOT NULL",
+    "rejected": null
+   },
+   "seconds": 27.2,
+   "tokens": 4937,
+   "outcome": "NO_IMPROVEMENT",
+   "problem": null,
+   "after": {
+    "ms": 18.434,
+    "min_ms": 17.948,
+    "max_ms": 20.119,
+    "examined": 200000,
+    "reads": 200000,
+    "rows": 56273,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 66667,
+      "filtered": 28.14,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Seq Scan on orders  (cost=0.00..6893.00 rows=66667 width=81) (actual time=0.007..18.982 rows=56273 loops=1)\n  Filter: (created_at < (shipped_at - '3 days'::interval))\n  Rows Removed by Filter: 143727\n  Buffers: shared hit=3893\nPlanning Time: 0.050 ms\nExecution Time: 20.592 ms",
+    "result": [
+     56273,
+     "dff710a45a4d8c92",
+     "93bac8ec6bfc82d6"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

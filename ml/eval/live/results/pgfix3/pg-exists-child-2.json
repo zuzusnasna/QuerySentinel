@@ -1,0 +1,111 @@
+{
+ "id": "pg-exists-child-2",
+ "kind": "pg-exists-child",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 9.214,
+  "min_ms": 6.723,
+  "max_ms": 11.44,
+  "examined": 150003,
+  "reads": 150003,
+  "rows": 0,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "s",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 150000,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "o",
+    "accessType": "ref",
+    "possibleKeys": null,
+    "key": "idx_orders_customer",
+    "rows": 4,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": false
+   }
+  ],
+  "tree": "Hash Right Anti Join  (cost=20.17..3700.24 rows=2 width=15) (actual time=13.112..13.117 rows=0 loops=1)\n  Hash Cond: (s.order_ref = (o.id + 500000))\n  Buffers: shared hit=1436\n  ->  Seq Scan on shipments s  (cost=0.00..2930.00 rows=150000 width=8) (actual time=0.007..5.635 rows=150000 loops=1)\n        Buffers: shared hit=1430\n  ->  Hash  (cost=20.12..20.12 rows=4 width=15) (actual time=0.040..0.043 rows=3 loops=1)\n        Buckets: 1024  Batches: 1  Memory Usage: 9kB\n        Buffers: shared hit=6\n        ->  Bitmap Heap Scan on orders o  (cost=4.45..20.12 rows=4 width=15) (actual time=0.031..0.037 rows=3 loops=1)\n              Recheck Cond: (customer_id = 31007)\n              Heap Blocks: exact=3\n              Buffers: shared hit=6\n              ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..4.45 rows=4 width=0) (actual time=0.022..0.022 rows=3 loops=1)\n                    Index Cond: (customer_id = 31007)\n                    Buffers: shared hit=3\nPlanning Time: 0.116 ms\nExecution Time: 13.152 ms",
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\nCREATE TABLE shipments (\n  id BIGINT,\n  order_ref BIGINT,\n  carrier VARCHAR,\n  tracking_no VARCHAR,\n  status VARCHAR,\n  promised_on DATE,\n  delivered_at TIMESTAMP,\n  KEY idx_shipments_promised (promised_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_shipments_tracking (tracking_no)\n);\n\n## Existing indexes (column lists)\n[[\"orders.created_at\"],[\"orders.customer_id\"],[\"orders.id\"],[\"orders.order_no\"],[\"shipments.promised_on\"],[\"shipments.id\"],[\"shipments.tracking_no\"]]\n\n## Row counts\norders=200000, shipments=150000\n\n## Slow query\nSELECT o.id, o.order_no FROM orders o WHERE o.customer_id = 31007 AND NOT EXISTS (SELECT 1 FROM shipments s WHERE s.order_ref = o.id + 500000)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | s | ALL | NULL | NULL | 150000 | 100.0 | NULL\nSIMPLE | o | ref | NULL | idx_orders_customer | 4 | 100.0 | NULL\n\n## Diagnosis hints\n- s (shipments) is only joined on order_ref in this query, and no index starts with it. Add an index on shipments (order_ref); do not put columns of the other tables in it.\n- s: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_shipments_order_ref ON shipments (order_ref)\", \"rationale\": \"shipments 테이블에서 order_ref로 조인하므로 order_ref로 시작하는 인덱스가 필요합니다. 다른 테이블의 컬럼은 포함하지 않습니다.\", \"expected_improvement\": \"shipments 테이블 전체 스캔 대신 order_ref 인덱스를 사용해 15만 건에서 해당 order_ref의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=150000\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_shipments_order_ref\" ON \"shipments\" (\"order_ref\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 36.2,
+   "tokens": 4375,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.094,
+    "min_ms": 0.092,
+    "max_ms": 0.109,
+    "examined": 6,
+    "reads": 6,
+    "rows": 0,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "s",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_shipments_order_ref",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Nested Loop Anti Join  (cost=4.87..29.56 rows=2 width=15) (actual time=0.021..0.021 rows=0 loops=1)\n  Buffers: shared hit=16\n  ->  Bitmap Heap Scan on orders o  (cost=4.45..20.12 rows=4 width=15) (actual time=0.010..0.012 rows=3 loops=1)\n        Recheck Cond: (customer_id = 31007)\n        Heap Blocks: exact=3\n        Buffers: shared hit=6\n        ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..4.45 rows=4 width=0) (actual time=0.007..0.007 rows=3 loops=1)\n              Index Cond: (customer_id = 31007)\n              Buffers: shared hit=3\n  ->  Index Only Scan using idx_shipments_order_ref on shipments s  (cost=0.42..4.46 rows=2 width=8) (actual time=0.002..0.002 rows=1 loops=3)\n        Index Cond: (order_ref = (o.id + 500000))\n        Heap Fetches: 0\n        Buffers: shared hit=10\nPlanning Time: 0.082 ms\nExecution Time: 0.042 ms",
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

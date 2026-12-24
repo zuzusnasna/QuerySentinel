@@ -1,0 +1,87 @@
+{
+ "id": "pg-top-by-column-1",
+ "kind": "pg-top-by-column",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 9.116,
+  "min_ms": 8.692,
+  "max_ms": 9.743,
+  "examined": 120000,
+  "reads": 120000,
+  "rows": 10,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "reviews",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 50000,
+    "filtered": 100.0,
+    "extra": "Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Limit  (cost=5835.51..5836.67 rows=10 width=20) (actual time=7.897..10.029 rows=10 loops=1)\n  Buffers: shared hit=3381\n  ->  Gather Merge  (cost=5835.51..17502.99 rows=100000 width=20) (actual time=7.895..10.025 rows=10 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=3381\n        ->  Sort  (cost=4835.48..4960.48 rows=50000 width=20) (actual time=6.192..6.194 rows=8 loops=3)\n              Sort Key: helpful DESC, id DESC\n              Sort Method: top-N heapsort  Memory: 26kB\n              Buffers: shared hit=3381\n              Worker 0:  Sort Method: top-N heapsort  Memory: 26kB\n              Worker 1:  Sort Method: top-N heapsort  Memory: 26kB\n              ->  Parallel Seq Scan on reviews  (cost=0.00..3755.00 rows=50000 width=20) (actual time=0.011..3.798 rows=40000 loops=3)\n                    Buffers: shared hit=3255\nPlanning Time: 0.073 ms\nExecution Time: 10.050 ms",
+  "result": [
+   10,
+   "81db5f95d3fb8e22",
+   "3935640ce8ae30c9"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating SMALLINT,\n  body VARCHAR,\n  helpful INT,\n  created_at TIMESTAMP,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"product_id\"],[\"id\"]]\n\n## Row counts\nreviews=120000\n\n## Slow query\nSELECT id, product_id, helpful FROM reviews ORDER BY helpful DESC, id DESC LIMIT 10\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | reviews | ALL | NULL | NULL | 50000 | 100.0 | Using filesort\n\n## Diagnosis hints\n- Columns of reviews (reviews) in this query: ORDER BY: helpful DESC, id DESC. No existing index has them all. An index on reviews should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- reviews: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_helpful_id ON reviews (helpful, id DESC)\", \"rationale\": \"helpful로 정렬하고 id로 역순 정렬하므로 (helpful, id DESC) 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"5만 건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=50000, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_reviews_helpful_id\" ON \"reviews\" (\"helpful\", \"id\" DESC)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.2,
+   "tokens": 4223,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.186,
+    "min_ms": 0.182,
+    "max_ms": 0.497,
+    "examined": 396,
+    "reads": 396,
+    "rows": 10,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "reviews",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_reviews_helpful_id",
+      "rows": 120000,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=64.66..66.39 rows=10 width=20) (actual time=0.157..0.158 rows=10 loops=1)\n  Buffers: shared hit=376\n  ->  Incremental Sort  (cost=64.66..20779.01 rows=120000 width=20) (actual time=0.157..0.157 rows=10 loops=1)\n        Sort Key: helpful DESC, id DESC\n        Presorted Key: helpful\n        Full-sort Groups: 1  Sort Method: top-N heapsort  Average Memory: 26kB  Peak Memory: 26kB\n        Pre-sorted Groups: 1  Sort Method: top-N heapsort  Average Memory: 26kB  Peak Memory: 26kB\n        Buffers: shared hit=376\n        ->  Index Scan Backward using idx_reviews_helpful_id on reviews  (cost=0.42..16679.86 rows=120000 width=20) (actual time=0.006..0.112 rows=396 loops=1)\n              Buffers: shared hit=376\nPlanning Time: 0.027 ms\nExecution Time: 0.164 ms",
+    "result": [
+     10,
+     "81db5f95d3fb8e22",
+     "3935640ce8ae30c9"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

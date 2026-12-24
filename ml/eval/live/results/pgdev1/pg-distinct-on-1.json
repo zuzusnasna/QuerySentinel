@@ -1,0 +1,87 @@
+{
+ "id": "pg-distinct-on-1",
+ "kind": "pg-distinct-on",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 11.148,
+  "min_ms": 10.846,
+  "max_ms": 13.814,
+  "examined": 399999,
+  "reads": 399999,
+  "rows": 1,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "ticket_events",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 4,
+    "filtered": 0.0,
+    "extra": "Using where; Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Unique  (cost=9007.71..9007.75 rows=9 width=23) (actual time=11.235..13.295 rows=1 loops=1)\n  Buffers: shared hit=5715\n  ->  Sort  (cost=9007.71..9007.73 rows=9 width=23) (actual time=11.233..13.292 rows=1 loops=1)\n        Sort Key: ticket_id, created_at DESC\n        Sort Method: quicksort  Memory: 25kB\n        Buffers: shared hit=5715\n        ->  Gather  (cost=1000.00..9007.57 rows=9 width=23) (actual time=5.255..13.279 rows=1 loops=1)\n              Workers Planned: 2\n              Workers Launched: 2\n              Buffers: shared hit=5715\n              ->  Parallel Seq Scan on ticket_events  (cost=0.00..8006.67 rows=4 width=23) (actual time=7.126..9.070 rows=0 loops=3)\n                    Filter: (ticket_id = ANY ('{15,300,4501}'::bigint[]))\n                    Rows Removed by Filter: 133333\n                    Buffers: shared hit=5715\nPlanning Time: 0.089 ms\nExecution Time: 13.316 ms",
+  "result": [
+   1,
+   "5fdf41db0ed4c9aa",
+   "5fdf41db0ed4c9aa"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE ticket_events (\n  id BIGINT,\n  ticket_id BIGINT,\n  actor_id BIGINT,\n  kind VARCHAR,\n  created_at TIMESTAMP,\n  payload JSONB,\n  KEY idx_events_actor (actor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"actor_id\"],[\"id\"]]\n\n## Row counts\nticket_events=400000\n\n## Slow query\nSELECT DISTINCT ON (ticket_id) ticket_id, kind, created_at FROM ticket_events WHERE ticket_id IN (15, 300, 4501) ORDER BY ticket_id, created_at DESC\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | ticket_events | ALL | NULL | NULL | 4 | 0.0 | Using where; Using filesort\n\n## Diagnosis hints\n- Columns of ticket_events (ticket_events) in this query: compared with = or IN: ticket_id; GROUP BY: ticket_id, kind, created_at; ORDER BY: ticket_id, created_at DESC. No existing index has them all. An index on ticket_events should start with the = / IN / join columns and then have the range column or the GROUP BY columns. ORDER BY mixes directions, so the index must list these columns exactly as ticket_id ASC, created_at DESC; any other direction keeps the sort. Put ticket_id first and ticket_id, kind, created_at after it.\n- ticket_events: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_events_ticket_order ON ticket_events (ticket_id, created_at DESC)\", \"rationale\": \"ticket_id로 거른 뒤 created_at으로 내림차순 정렬하므로 (ticket_id, created_at DESC) 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"4건 정렬이 사라지고 10건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=4, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_ticket_events_ticket_id_created_at\" ON \"ticket_events\" (\"ticket_id\", \"created_at\" DESC)",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 29.9,
+   "tokens": 4312,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.054000000000000006,
+    "min_ms": 0.053000000000000005,
+    "max_ms": 0.08,
+    "examined": 1,
+    "reads": 1,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "ticket_events",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_ticket_events_ticket_id_created_at",
+      "rows": 9,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Unique  (cost=48.53..48.58 rows=9 width=23) (actual time=0.012..0.013 rows=1 loops=1)\n  Buffers: shared hit=10\n  ->  Sort  (cost=48.53..48.55 rows=9 width=23) (actual time=0.012..0.012 rows=1 loops=1)\n        Sort Key: ticket_id, created_at DESC\n        Sort Method: quicksort  Memory: 25kB\n        Buffers: shared hit=10\n        ->  Bitmap Heap Scan on ticket_events  (cost=13.34..48.39 rows=9 width=23) (actual time=0.010..0.010 rows=1 loops=1)\n              Recheck Cond: (ticket_id = ANY ('{15,300,4501}'::bigint[]))\n              Heap Blocks: exact=1\n              Buffers: shared hit=10\n              ->  Bitmap Index Scan on idx_ticket_events_ticket_id_created_at  (cost=0.00..13.34 rows=9 width=0) (actual time=0.008..0.008 rows=1 loops=1)\n                    Index Cond: (ticket_id = ANY ('{15,300,4501}'::bigint[]))\n                    Buffers: shared hit=9\nPlanning Time: 0.035 ms\nExecution Time: 0.020 ms",
+    "result": [
+     1,
+     "5fdf41db0ed4c9aa",
+     "5fdf41db0ed4c9aa"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

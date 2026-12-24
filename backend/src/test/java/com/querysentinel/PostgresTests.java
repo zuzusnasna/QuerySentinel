@@ -5,8 +5,16 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import com.querysentinel.account.AccountService;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -41,10 +49,18 @@ class PostgresTests {
 
 	private static final String ADMIN = "pg-admin";
 
+	private static final List<String> QUESTIONS = new CopyOnWriteArrayList<>();
+
+	/** 가짜 Ollama가 차례로 돌려줄 답. 비면 고칠 방법이 없다고 한다. */
+	private static final Queue<Map<String, String>> ANSWERS = new ConcurrentLinkedQueue<>();
+
 	@DynamicPropertySource
 	static void databases(DynamicPropertyRegistry registry) {
 		POSTGRES.start();
 		MySqlContainers.register(registry);
+		HttpServer ollama = startOllama();
+		registry.add("querysentinel.llm.enabled", () -> true);
+		registry.add("querysentinel.llm.url", () -> "http://127.0.0.1:" + ollama.getAddress().getPort());
 	}
 
 	@Autowired
@@ -146,6 +162,27 @@ class PostgresTests {
 		assertThat(verify(suggestion).at("/after/rowsExamined").asLong()).isLessThan(100);
 	}
 
+	/** 첫 답은 지금 데이터에서만 결과가 같은 재작성이다. 막고 다시 물어, 다음 답을 실측으로 확인한다. */
+	@Test
+	void llmAnswerIsCheckedAndVerifiedOnPostgres() throws Exception {
+		ANSWERS.add(Map.of("type", "REWRITE", "statement", "SELECT id, \"order\" FROM orders WHERE id = 41 AND \"order\" > 0"));
+		ANSWERS.add(Map.of("type", "REWRITE", "statement", "SELECT id, \"order\" FROM \"orders\" WHERE id = 41;"));
+		long query = register("숫자를 글자로", "SELECT id, \"order\" FROM orders WHERE id::text = '41'", List.of());
+		send(ADMIN, "POST", "/api/queries/" + query + "/baseline", null, 200);
+		send(ADMIN, "POST", "/api/queries/" + query + "/suggestions", null, 200);
+		JsonNode state = await("/api/queries/" + query + "/llm");
+		assertThat(state.get("status").asString()).as(state.toString()).isEqualTo("DONE");
+		assertThat(QUESTIONS).hasSize(2);
+		assertThat(QUESTIONS.get(0)).contains("PostgreSQL", "= '41'");
+		assertThat(QUESTIONS.get(1)).contains("경계값");
+		JsonNode fix = send(ADMIN, "GET", "/api/queries/" + query + "/suggestions", null, 200).valueStream()
+			.filter(each -> each.get("ruleCode").asString().equals("LLM"))
+			.findFirst()
+			.orElseThrow();
+		assertThat(fix.get("rewrittenSql").asString()).isEqualTo("SELECT id, \"order\" FROM \"orders\" WHERE id = 41");
+		assertThat(fix.at("/verification/status").asString()).isEqualTo("VERIFIED");
+	}
+
 	@Test
 	void schemaChangeIsTriedWithPostgresSyntax() throws Exception {
 		register("기간 조회", "SELECT count(*) FROM orders WHERE created_at < '2026-01-02'", List.of());
@@ -219,9 +256,34 @@ class PostgresTests {
 			request.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
 		}
 		MockHttpServletResponse response = mvc.perform(request).andReturn().getResponse();
-		String text = response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+		String text = response.getContentAsString(StandardCharsets.UTF_8);
 		assertThat(response.getStatus()).as(method + " " + path + " " + body + " → " + text).isEqualTo(expected);
 		return text.isEmpty() ? null : json.readTree(text);
+	}
+
+	private static HttpServer startOllama() {
+		try {
+			HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+			server.createContext("/", exchange -> {
+				String asked = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+				Object reply = Map.of();
+				if (exchange.getRequestURI().getPath().equals("/api/chat")) {
+					QUESTIONS.add(asked);
+					Map<String, String> answer = ANSWERS.poll();
+					reply = Map.of("message", Map.of("content", new JsonMapper().writeValueAsString(answer == null ? Map.of("type", "CACHE") : answer)));
+				}
+				byte[] body = new JsonMapper().writeValueAsBytes(reply);
+				exchange.sendResponseHeaders(200, body.length);
+				try (var out = exchange.getResponseBody()) {
+					out.write(body);
+				}
+			});
+			server.start();
+			return server;
+		}
+		catch (IOException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	private static String psql(String sql) throws Exception {

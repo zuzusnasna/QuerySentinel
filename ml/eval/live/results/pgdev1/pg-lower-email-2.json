@@ -1,0 +1,62 @@
+{
+ "id": "pg-lower-email-2",
+ "kind": "pg-lower-email",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 32.936,
+  "min_ms": 31.402,
+  "max_ms": 36.311,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 0,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "trips",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 417,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "vehicles",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 5000,
+    "filtered": null,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1154.50..6672.59 rows=1000 width=84) (actual time=30.893..32.959 rows=0 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=4167\n  ->  Hash Join  (cost=154.50..5572.59 rows=417 width=84) (actual time=28.992..28.995 rows=0 loops=3)\n        Hash Cond: (trips.vehicle_id = vehicles.id)\n        Buffers: shared hit=4167\n        ->  Parallel Seq Scan on trips  (cost=0.00..5417.00 rows=417 width=82) (actual time=28.991..28.991 rows=0 loops=3)\n              Filter: (upper((remark)::text) = 'ROAD NOTE X'::text)\n              Rows Removed by Filter: 66667\n              Buffers: shared hit=4167\n        ->  Hash  (cost=92.00..92.00 rows=5000 width=18) (never executed)\n              ->  Seq Scan on vehicles  (cost=0.00..92.00 rows=5000 width=18) (never executed)\nPlanning:\n  Buffers: shared hit=9\nPlanning Time: 0.168 ms\nExecution Time: 32.981 ms",
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE trips (\n  id BIGINT,\n  vehicle_id BIGINT,\n  driver_id BIGINT,\n  parent_trip_id BIGINT,\n  started_at TIMESTAMP,\n  ended_at TIMESTAMP,\n  distance_km NUMERIC,\n  status VARCHAR,\n  route_code VARCHAR,\n  remark VARCHAR,\n  KEY idx_trips_driver_started (driver_id, started_at),\n  KEY idx_trips_route (route_code),\n  KEY idx_trips_vehicle (vehicle_id),\n  PRIMARY KEY (id)\n);\nCREATE TABLE vehicles (\n  id BIGINT,\n  plate VARCHAR,\n  depot_id INT,\n  model VARCHAR,\n  active BOOLEAN,\n  commissioned_on DATE,\n  KEY idx_vehicles_depot (depot_id),\n  UNIQUE KEY uq_vehicles_plate (plate),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"trips.driver_id\",\"trips.started_at\"],[\"trips.route_code\"],[\"trips.vehicle_id\"],[\"trips.id\"],[\"vehicles.depot_id\"],[\"vehicles.plate\"],[\"vehicles.id\"]]\n\n## Row counts\ntrips=200000, vehicles=5000\n\n## Slow query\nSELECT id, plate, remark FROM trips JOIN (SELECT id AS vid, plate FROM vehicles) v ON v.vid = trips.vehicle_id WHERE upper(remark) = 'ROAD NOTE X'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | trips | ALL | NULL | NULL | 417 | 0.0 | Using where\nSIMPLE | vehicles | ALL | NULL | NULL | 5000 | NULL | NULL\n\n## Diagnosis hints\n- The expression upper(remark) hides column trips.remark from its index, and dropping or replacing the function changes which rows match. Only an index on the expression itself would help, which is not allowed here; recommend caching.\n- trips: full table scan and no candidate index.\n- vehicles: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"remark 컬럼에 대문자 함수를 적용하여 인덱스를 사용할 수 없습니다. 대신 결과 캐싱을 권합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL, rows=417\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 27.2,
+   "tokens": 4383,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

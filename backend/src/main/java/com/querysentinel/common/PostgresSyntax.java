@@ -120,9 +120,10 @@ final class PostgresSyntax {
 		return result.append(functions(plain.toString())).toString();
 	}
 
-	/** 재작성 규칙이 쓰는 MySQL 표현 */
+	/** 재작성 규칙과 LLM이 쓰는 MySQL 표현 */
 	private static String functions(String sql) {
-		return sql.replaceAll("(?i)\\bCURDATE\\(\\)", "CURRENT_DATE").replaceAll("(?i)\\bINTERVAL 1 DAY\\b", "INTERVAL '1 day'");
+		return sql.replaceAll("(?i)\\bCURDATE\\(\\)", "CURRENT_DATE")
+			.replaceAll("(?i)\\bINTERVAL\\s+(\\d+)\\s+(SECOND|MINUTE|HOUR|DAY|WEEK|MONTH|YEAR)\\b", "INTERVAL '$1 $2'");
 	}
 
 	/** PostgreSQL의 인덱스 이름은 스키마 안에서 유일해 지울 때 테이블을 적지 않고, ALTER TABLE로 더할 수 없다. */

@@ -12,9 +12,10 @@ def apply_and_measure(s, case, fix, samples=5):
     query = fix.get("sql") or case["query"]
     index = None
     if fix.get("ddl"):
-        m = re.match(r"\s*(?:CREATE\s+(?:UNIQUE\s+)?INDEX\s+`?(\w+)`?\s+ON\s+`?(\w+)`?|ALTER\s+TABLE\s+`?(\w+)`?\s+ADD\s+(?:UNIQUE\s+)?(?:INDEX|KEY)\s+`?(\w+)`?)", fix["ddl"], re.I)
+        m = re.match(r"\s*(?:CREATE\s+(?:UNIQUE\s+)?INDEX\s+`?(\w+)`?\s+ON\s+`?(\w+)`?|ALTER\s+TABLE\s+`?(\w+)`?\s+ADD\s+(?:UNIQUE\s+)?(?:INDEX|KEY)\s+`?(\w+)`?)", fix["ddl"].replace('"', "`"), re.I)
         index = (m.group(1) or m.group(4), m.group(2) or m.group(3))
-        s.raw(fix["ddl"])
+        for statement in fix["ddl"].split(";\n"):
+            s.raw(statement)
     try:
         if index:
             s.raw(f"ANALYZE TABLE {index[1]}")
@@ -30,7 +31,7 @@ def apply_and_measure(s, case, fix, samples=5):
     r["rewrite"] = not index
     b = case["before"]["result"]
     # 인덱스는 결과를 바꾸지 않는다. RAND나 순위가 같은 행 중 무엇이 나올지만 달라질 수 있다
-    r["same"] = r["result"][:2] == b[:2] or bool(index and r["result"][0] == b[0] and re.search(r"\b(?:RAND|LIMIT)\b", case["query"], re.I))
+    r["same"] = r["result"][:2] == b[:2] or bool(index and r["result"][0] == b[0] and re.search(r"\b(?:RAND|RANDOM|LIMIT)\b", case["query"], re.I))
     r["same_order"] = r["result"][2] == b[2]
     return r
 
@@ -38,7 +39,7 @@ def apply_and_measure(s, case, fix, samples=5):
 def refresh(s, case):
     """PC의 빠르기가 때마다 달라 적용 전 시간은 답을 재기 직전에 다시 잰다. 데이터가 바뀌었으면 멈춘다."""
     before = measure(s, case["query"])
-    if before["result"][:2] != case["before"]["result"][:2] and "RAND(" not in case["query"]:
+    if before["result"][:2] != case["before"]["result"][:2] and not re.search(r"\bRAND(?:OM)?\(", case["query"], re.I):
         raise RuntimeError(f"{case['id']}: 데이터가 문제를 만들 때와 다릅니다. db.py로 다시 만드세요.")
     speed = before["ms"] / case["before"]["ms"]
     good = [{**g, "after": {**g["after"], **{k: g["after"][k] * speed for k in ("ms", "min_ms", "max_ms")}}} for g in case["good"]]

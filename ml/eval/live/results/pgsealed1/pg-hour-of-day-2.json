@@ -1,0 +1,185 @@
+{
+ "id": "pg-hour-of-day-2",
+ "kind": "pg-hour-of-day",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 15.044,
+  "min_ms": 13.753,
+  "max_ms": 18.662,
+  "examined": 60000,
+  "reads": 60000,
+  "rows": 174,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "patients",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 300,
+    "filtered": 0.29,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on patients  (cost=0.00..1669.00 rows=300 width=35) (actual time=0.041..15.886 rows=174 loops=1)\n  Filter: (to_char((birth_on)::timestamp with time zone, 'MM-DD'::text) = '05-05'::text)\n  Rows Removed by Filter: 59826\n  Buffers: shared hit=619\nPlanning Time: 0.060 ms\nExecution Time: 15.919 ms",
+  "result": [
+   174,
+   "5f8ee64944d76131",
+   "adfcdc74dbf79ab7"
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\n\n## Existing indexes (column lists)\n[[\"birth_on\"],[\"id\"],[\"chart_no\"]]\n\n## Row counts\npatients=60000\n\n## Slow query\nSELECT id, name, phone FROM patients WHERE to_char(birth_on, 'MM-DD') = '05-05'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | patients | ALL | NULL | NULL | 300 | 0.29 | Using where\n\n## Diagnosis hints\n- The expression to_char(birth_on, 'MM-DD') hides column patients.birth_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- patients: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name, phone FROM patients WHERE birth_on BETWEEN '2023-05-05' AND '2023-05-05'\", \"rationale\": \"to_char() 함수로 인덱스를 사용할 수 없으므로, 날짜 범위를 사용하여 같은 결과를 얻습니다.\", \"expected_improvement\": \"전체 스캔 대신 birth_on 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=300, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, name, phone FROM patients WHERE birth_on BETWEEN '2023-05-05' AND '2023-05-05'",
+    "rejected": null
+   },
+   "seconds": 27.5,
+   "tokens": 4226,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.057,
+    "min_ms": 0.053,
+    "max_ms": 0.065,
+    "examined": 0,
+    "reads": 0,
+    "rows": 0,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "patients",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_patients_birth",
+      "rows": 1,
+      "filtered": null,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_patients_birth on patients  (cost=0.29..8.31 rows=1 width=35) (actual time=0.002..0.002 rows=0 loops=1)\n  Index Cond: ((birth_on >= '2023-05-05'::date) AND (birth_on <= '2023-05-05'::date))\n  Buffers: shared hit=2\nPlanning:\n  Buffers: shared hit=6\nPlanning Time: 0.052 ms\nExecution Time: 0.008 ms",
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 174 -> 0. Rows read: 60000 -> 0. Time: 15.0 ms -> 0.1 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | patients | range | NULL | idx_patients_birth | 1 | NULL | NULL\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name, phone FROM patients WHERE birth_on = '2023-05-05'\", \"rationale\": \"to_char() 함수로 인덱스를 사용할 수 없으므로, 날짜를 정확히 일치하는 조건으로 바꿉니다.\", \"expected_improvement\": \"전체 스캔 대신 birth_on 인덱스를 사용하여 단건 조회 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=range, rows=1, Extra=NULL\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, name, phone FROM patients WHERE birth_on = '2023-05-05'",
+    "rejected": null
+   },
+   "seconds": 25.0,
+   "tokens": 4548,
+   "outcome": "DIFFERENT",
+   "problem": "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.061,
+    "min_ms": 0.041,
+    "max_ms": 0.063,
+    "examined": 0,
+    "reads": 0,
+    "rows": 0,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "patients",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_patients_birth",
+      "rows": 3,
+      "filtered": null,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on patients  (cost=4.31..15.72 rows=3 width=35) (actual time=0.006..0.007 rows=0 loops=1)\n  Recheck Cond: (birth_on = '2023-05-05'::date)\n  Buffers: shared hit=2\n  ->  Bitmap Index Scan on idx_patients_birth  (cost=0.00..4.31 rows=3 width=0) (actual time=0.005..0.005 rows=0 loops=1)\n        Index Cond: (birth_on = '2023-05-05'::date)\n        Buffers: shared hit=2\nPlanning Time: 0.030 ms\nExecution Time: 0.014 ms",
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": false,
+    "same_order": false
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.\nRows returned: 174 -> 0. Rows read: 60000 -> 0. Time: 15.0 ms -> 0.1 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | patients | ref | NULL | idx_patients_birth | 3 | NULL | NULL\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name, phone FROM patients WHERE EXTRACT(MONTH FROM birth_on) = 5 AND EXTRACT(DAY FROM birth_on) = 5\", \"rationale\": \"to_char() 함수로 인덱스를 사용할 수 없으므로, EXTRACT() 함수를 사용하여 같은 결과를 얻습니다.\", \"expected_improvement\": \"전체 스캔 대신 birth_on 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ref, rows=3, Extra=NULL\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, name, phone FROM patients WHERE EXTRACT(MONTH FROM birth_on) = 5 AND EXTRACT(DAY FROM birth_on) = 5",
+    "rejected": null
+   },
+   "seconds": 26.0,
+   "tokens": 4859,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 6.967,
+    "min_ms": 6.553999999999999,
+    "max_ms": 9.383999999999999,
+    "examined": 60000,
+    "reads": 60000,
+    "rows": 174,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "patients",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 2,
+      "filtered": 0.29,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Seq Scan on patients  (cost=0.00..1819.00 rows=2 width=35) (actual time=0.013..6.000 rows=174 loops=1)\n  Filter: ((EXTRACT(month FROM birth_on) = '5'::numeric) AND (EXTRACT(day FROM birth_on) = '5'::numeric))\n  Rows Removed by Filter: 59826\n  Buffers: shared hit=619\nPlanning Time: 0.041 ms\nExecution Time: 6.015 ms",
+    "result": [
+     174,
+     "5f8ee64944d76131",
+     "adfcdc74dbf79ab7"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

@@ -1,0 +1,87 @@
+{
+ "id": "pg-boolean-flag-1",
+ "kind": "pg-boolean-flag",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 7.2,
+  "min_ms": 6.882,
+  "max_ms": 7.367,
+  "examined": 249999,
+  "reads": 249999,
+  "rows": 1000,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "lab_results",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 403,
+    "filtered": 0.4,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..6233.17 rows=925 width=27) (actual time=0.182..7.397 rows=1000 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=4099\n  ->  Parallel Seq Scan on lab_results  (cost=0.00..5140.67 rows=385 width=27) (actual time=0.024..3.924 rows=333 loops=3)\n        Filter: flagged\n        Rows Removed by Filter: 83000\n        Buffers: shared hit=4099\nPlanning Time: 0.056 ms\nExecution Time: 7.441 ms",
+  "result": [
+   1000,
+   "4d61720e111848c5",
+   "5f133f75622300c9"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE lab_results (\n  id BIGINT,\n  chart_no VARCHAR,\n  staff_no BIGINT,\n  test_code VARCHAR,\n  value NUMERIC,\n  flagged BOOLEAN,\n  taken_at TIMESTAMP,\n  raw JSONB,\n  KEY idx_labs_taken (taken_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"taken_at\"],[\"id\"]]\n\n## Row counts\nlab_results=250000\n\n## Slow query\nSELECT id, chart_no, test_code, value FROM lab_results WHERE flagged\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | lab_results | ALL | NULL | NULL | 403 | 0.4 | Using where\n\n## Diagnosis hints\n- lab_results: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_labs_flagged ON lab_results (flagged)\", \"rationale\": \"flagged 컬럼을 기준으로 조회하므로 flagged 컬럼에 인덱스를 추가하면 전체 테이블 스캔을 피할 수 있습니다.\", \"expected_improvement\": \"rows가 403에서 해당 flagged 값의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=403\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_lab_results_flagged\" ON \"lab_results\" (\"flagged\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 115.9,
+   "tokens": 4149,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.8210000000000001,
+    "min_ms": 0.765,
+    "max_ms": 1.047,
+    "examined": 1000,
+    "reads": 1000,
+    "rows": 1000,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "lab_results",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_lab_results_flagged",
+      "rows": 975,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_lab_results_flagged on lab_results  (cost=0.42..90.40 rows=975 width=27) (actual time=0.012..0.375 rows=1000 loops=1)\n  Index Cond: (flagged = true)\n  Buffers: shared hit=901\nPlanning Time: 0.038 ms\nExecution Time: 0.413 ms",
+    "result": [
+     1000,
+     "4d61720e111848c5",
+     "5f133f75622300c9"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

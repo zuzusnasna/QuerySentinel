@@ -1,0 +1,209 @@
+{
+ "id": "pgq-offset-zero-fence-1",
+ "kind": "pgq-offset-zero-fence",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 13.967,
+  "min_ms": 12.433000000000002,
+  "max_ms": 15.322,
+  "examined": 200000,
+  "reads": 200000,
+  "rows": 5,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "orders",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 200000,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Subquery Scan on x  (cost=0.00..8393.00 rows=4 width=14) (actual time=2.077..19.479 rows=5 loops=1)\n  Filter: (x.customer_id = 4321)\n  Rows Removed by Filter: 199995\n  Buffers: shared hit=3893\n  ->  Seq Scan on orders  (cost=0.00..5893.00 rows=200000 width=22) (actual time=0.012..12.807 rows=200000 loops=1)\n        Buffers: shared hit=3893\nPlanning Time: 0.073 ms\nExecution Time: 19.501 ms",
+  "result": [
+   5,
+   "ce3de1307e8060e7",
+   "26f2382c1b76bd9e"
+  ]
+ },
+ "first": false,
+ "final": false,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE orders (\n  id BIGINT,\n  order_no VARCHAR,\n  customer_id BIGINT,\n  status VARCHAR,\n  total NUMERIC,\n  coupon_code VARCHAR,\n  memo VARCHAR,\n  created_at TIMESTAMP,\n  shipped_at TIMESTAMP,\n  KEY idx_orders_created (created_at),\n  KEY idx_orders_customer (customer_id),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_orders_no (order_no)\n);\n\n## Existing indexes (column lists)\n[[\"created_at\"],[\"customer_id\"],[\"id\"],[\"order_no\"]]\n\n## Row counts\norders=200000\n\n## Slow query\nSELECT x.id, x.total FROM (SELECT id, customer_id, total FROM orders OFFSET 0) x WHERE x.customer_id = 4321\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ALL | NULL | NULL | 200000 | 100.0 | NULL\n\n## Diagnosis hints\n- orders: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, total FROM orders WHERE customer_id = 4321 LIMIT 200000\", \"rationale\": \"OFFSET 0은 전체 테이블을 읽는 것과 동일합니다. customer_id로 필터링하면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"customer_id 인덱스를 사용해 전체 테이블을 읽지 않고 필터링합니다.\", \"evidence\": \"type=ALL, key=NULL, rows=200000\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, total FROM orders WHERE customer_id = 4321 LIMIT 200000",
+    "rejected": null
+   },
+   "seconds": 26.5,
+   "tokens": 4195,
+   "outcome": "DIFFERENT",
+   "problem": "지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.06999999999999999,
+    "min_ms": 0.053000000000000005,
+    "max_ms": 0.1,
+    "examined": 5,
+    "reads": 5,
+    "rows": 5,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=4.45..20.12 rows=4 width=14) (actual time=0.010..0.014 rows=5 loops=1)\n  Buffers: shared hit=8\n  ->  Bitmap Heap Scan on orders  (cost=4.45..20.12 rows=4 width=14) (actual time=0.009..0.013 rows=5 loops=1)\n        Recheck Cond: (customer_id = 4321)\n        Heap Blocks: exact=5\n        Buffers: shared hit=8\n        ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..4.45 rows=4 width=0) (actual time=0.006..0.006 rows=5 loops=1)\n              Index Cond: (customer_id = 4321)\n              Buffers: shared hit=3\nPlanning Time: 0.031 ms\nExecution Time: 0.021 ms",
+    "result": [
+     5,
+     "ce3de1307e8060e7",
+     "26f2382c1b76bd9e"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.\nRows returned: 5 -> 5. Rows read: 200000 -> 5. Time: 14.0 ms -> 0.1 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | orders | ref | NULL | idx_orders_customer | 4 | 100.0 | NULL\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, total FROM orders WHERE customer_id = 4321 AND created_at >= (SELECT MIN(created_at) FROM orders) LIMIT 200000\", \"rationale\": \"OFFSET 0은 전체 테이블을 읽는 것과 동일합니다. customer_id로 필터링하면 인덱스를 사용할 수 있습니다. created_at의 최소값을 사용하여 조건의 경계값을 고려합니다.\", \"expected_improvement\": \"customer_id 인덱스를 사용해 전체 테이블을 읽지 않고 필터링합니다.\", \"evidence\": \"type=ref, key=idx_orders_customer, rows=4\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, total FROM orders WHERE customer_id = 4321 AND created_at >= (SELECT MIN(created_at) FROM orders) LIMIT 200000",
+    "rejected": null
+   },
+   "seconds": 31.0,
+   "tokens": 4522,
+   "outcome": "DIFFERENT",
+   "problem": "지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.10700000000000001,
+    "min_ms": 0.10500000000000001,
+    "max_ms": 0.197,
+    "examined": 6,
+    "reads": 6,
+    "rows": 5,
+    "plan": [
+     {
+      "selectType": "SUBQUERY",
+      "table": "orders_1",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_orders_created",
+      "rows": 200000,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=4.91..20.58 rows=1 width=14) (actual time=0.024..0.029 rows=5 loops=1)\n  Buffers: shared hit=12\n  InitPlan 2\n    ->  Result  (cost=0.45..0.46 rows=1 width=8) (actual time=0.013..0.013 rows=1 loops=1)\n          Buffers: shared hit=4\n          InitPlan 1\n            ->  Limit  (cost=0.42..0.45 rows=1 width=8) (actual time=0.012..0.012 rows=1 loops=1)\n                  Buffers: shared hit=4\n                  ->  Index Only Scan using idx_orders_created on orders orders_1  (cost=0.42..5204.42 rows=200000 width=8) (actual time=0.011..0.012 rows=1 loops=1)\n                        Heap Fetches: 0\n                        Buffers: shared hit=4\n  ->  Bitmap Heap Scan on orders  (cost=4.45..20.13 rows=1 width=14) (actual time=0.024..0.028 rows=5 loops=1)\n        Recheck Cond: (customer_id = 4321)\n        Filter: (created_at >= (InitPlan 2).col1)\n        Heap Blocks: exact=5\n        Buffers: shared hit=12\n        ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..4.45 rows=4 width=0) (actual time=0.006..0.007 rows=5 loops=1)\n              Index Cond: (customer_id = 4321)\n              Buffers: shared hit=3\nPlanning Time: 0.065 ms\nExecution Time: 0.041 ms",
+    "result": [
+     5,
+     "ce3de1307e8060e7",
+     "26f2382c1b76bd9e"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  },
+  {
+   "question": "Your fix was applied to a copy of the database and measured, and it is not usable: 지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.\nRows returned: 5 -> 5. Rows read: 200000 -> 6. Time: 14.0 ms -> 0.1 ms.\nEXPLAIN after your fix:\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSUBQUERY | orders_1 | index | NULL | idx_orders_created | 200000 | 100.0 | Using index\nSIMPLE | orders | ref | NULL | idx_orders_customer | 1 | 100.0 | Using where\nPropose a DIFFERENT fix as JSON. Do not repeat a statement you already gave. If a diagnosis hint gives an exact condition or clause, copy it unchanged. A rewrite must keep every join and condition of the original query.",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, total FROM orders WHERE customer_id = 4321 AND created_at >= (SELECT MIN(created_at) FROM orders WHERE customer_id = 4321) LIMIT 200000\", \"rationale\": \"OFFSET 0은 전체 테이블을 읽는 것과 동일합니다. customer_id로 필터링하면 인덱스를 사용할 수 있습니다. created_at의 최소값을 사용하여 조건의 경계값을 고려합니다.\", \"expected_improvement\": \"customer_id 인덱스를 사용해 전체 테이블을 읽지 않고 필터링합니다.\", \"evidence\": \"type=ref, key=idx_orders_customer, rows=1\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, total FROM orders WHERE customer_id = 4321 AND created_at >= (SELECT MIN(created_at) FROM orders WHERE customer_id = 4321) LIMIT 200000",
+    "rejected": null
+   },
+   "seconds": 33.9,
+   "tokens": 4914,
+   "outcome": "DIFFERENT",
+   "problem": "지금 데이터에서는 결과가 같지만, 조건의 경계값이나 NULL이 있으면 원래 쿼리와 달라집니다. 적용하면 안 됩니다.",
+   "after": {
+    "ms": 0.136,
+    "min_ms": 0.12,
+    "max_ms": 0.17400000000000002,
+    "examined": 10,
+    "reads": 10,
+    "rows": 5,
+    "plan": [
+     {
+      "selectType": "SUBQUERY",
+      "table": "orders_1",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=24.59..40.26 rows=1 width=14) (actual time=0.031..0.035 rows=5 loops=1)\n  Buffers: shared hit=16\n  InitPlan 1\n    ->  Aggregate  (cost=20.13..20.14 rows=1 width=8) (actual time=0.013..0.014 rows=1 loops=1)\n          Buffers: shared hit=8\n          ->  Bitmap Heap Scan on orders orders_1  (cost=4.45..20.12 rows=4 width=8) (actual time=0.004..0.011 rows=5 loops=1)\n                Recheck Cond: (customer_id = 4321)\n                Heap Blocks: exact=5\n                Buffers: shared hit=8\n                ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..4.45 rows=4 width=0) (actual time=0.003..0.003 rows=5 loops=1)\n                      Index Cond: (customer_id = 4321)\n                      Buffers: shared hit=3\n  ->  Bitmap Heap Scan on orders  (cost=4.45..20.13 rows=1 width=14) (actual time=0.031..0.033 rows=5 loops=1)\n        Recheck Cond: (customer_id = 4321)\n        Filter: (created_at >= (InitPlan 1).col1)\n        Heap Blocks: exact=5\n        Buffers: shared hit=16\n        ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..4.45 rows=4 width=0) (actual time=0.011..0.011 rows=5 loops=1)\n              Index Cond: (customer_id = 4321)\n              Buffers: shared hit=3\nPlanning Time: 0.106 ms\nExecution Time: 0.054 ms",
+    "result": [
+     5,
+     "ce3de1307e8060e7",
+     "26f2382c1b76bd9e"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": false
+  }
+ ]
+}

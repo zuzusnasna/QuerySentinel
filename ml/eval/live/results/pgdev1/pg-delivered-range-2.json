@@ -1,0 +1,111 @@
+{
+ "id": "pg-delivered-range-2",
+ "kind": "pg-delivered-range",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 8.907,
+  "min_ms": 8.529,
+  "max_ms": 10.113000000000001,
+  "examined": 105000,
+  "reads": 105000,
+  "rows": 153,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "s",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 141,
+    "filtered": 0.15,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 5000,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Hash Join  (cost=154.50..4809.87 rows=141 width=24) (actual time=0.775..8.839 rows=153 loops=1)\n  Hash Cond: (s.vehicle_id = v.id)\n  Buffers: shared hit=3447\n  ->  Seq Scan on service_logs s  (cost=0.00..4655.00 rows=141 width=22) (actual time=0.054..8.065 rows=153 loops=1)\n        Filter: (serviced_on = '2026-05-05'::date)\n        Rows Removed by Filter: 99847\n        Buffers: shared hit=3405\n  ->  Hash  (cost=92.00..92.00 rows=5000 width=18) (actual time=0.660..0.661 rows=5000 loops=1)\n        Buckets: 8192  Batches: 1  Memory Usage: 338kB\n        Buffers: shared hit=42\n        ->  Seq Scan on vehicles v  (cost=0.00..92.00 rows=5000 width=18) (actual time=0.005..0.244 rows=5000 loops=1)\n              Buffers: shared hit=42\nPlanning:\n  Buffers: shared hit=6\nPlanning Time: 0.165 ms\nExecution Time: 8.867 ms",
+  "result": [
+   153,
+   "be56bf7218d7c505",
+   "96781514a4bf665a"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE service_logs (\n  id BIGINT,\n  vehicle_id BIGINT,\n  kind VARCHAR,\n  cost NUMERIC,\n  serviced_on DATE,\n  next_due_on DATE,\n  note VARCHAR,\n  KEY idx_service_due (next_due_on),\n  KEY idx_service_kind (kind),\n  PRIMARY KEY (id)\n);\nCREATE TABLE vehicles (\n  id BIGINT,\n  plate VARCHAR,\n  depot_id INT,\n  model VARCHAR,\n  active BOOLEAN,\n  commissioned_on DATE,\n  KEY idx_vehicles_depot (depot_id),\n  UNIQUE KEY uq_vehicles_plate (plate),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"service_logs.next_due_on\"],[\"service_logs.kind\"],[\"service_logs.id\"],[\"vehicles.depot_id\"],[\"vehicles.plate\"],[\"vehicles.id\"]]\n\n## Row counts\nservice_logs=100000, vehicles=5000\n\n## Slow query\nSELECT s.id, v.plate, s.cost FROM service_logs s JOIN vehicles v ON v.id = s.vehicle_id WHERE s.serviced_on = DATE '2026-05-05'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | s | ALL | NULL | NULL | 141 | 0.15 | Using where\nSIMPLE | v | ALL | NULL | NULL | 5000 | 100.0 | NULL\n\n## Diagnosis hints\n- Columns of s (service_logs) in this query: compared with = or IN: serviced_on; joined to another table: vehicle_id. No existing index has them all. An index on service_logs should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- s: full table scan and no candidate index.\n- v: candidate index PRIMARY exists, but the planner reads the whole table because too many rows match that column alone. An index with more of the condition columns, or with every column the query uses, is needed.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_service_logs_serviced_vehicle ON service_logs (serviced_on, vehicle_id)\", \"rationale\": \"serviced_on과 vehicle_id를 조건으로 사용하므로 (serviced_on, vehicle_id) 복합 인덱스가 있으면 조인과 필터링을 인덱스에서 처리할 수 있습니다.\", \"expected_improvement\": \"service_logs의 전체 스캔이 사라지고 조인과 필터링이 인덱스에서 처리됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=141\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_service_logs_serviced_on_vehicle_id\" ON \"service_logs\" (\"serviced_on\", \"vehicle_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 31.5,
+   "tokens": 4400,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.736,
+    "min_ms": 0.6699999999999999,
+    "max_ms": 0.79,
+    "examined": 5153,
+    "reads": 5153,
+    "rows": 153,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "s",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_service_logs_serviced_on_vehicle_id",
+      "rows": 141,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 5000,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Hash Join  (cost=160.01..633.89 rows=141 width=24) (actual time=0.675..0.781 rows=153 loops=1)\n  Hash Cond: (s.vehicle_id = v.id)\n  Buffers: shared hit=194\n  ->  Bitmap Heap Scan on service_logs s  (cost=5.51..479.02 rows=141 width=22) (actual time=0.024..0.111 rows=153 loops=1)\n        Recheck Cond: (serviced_on = '2026-05-05'::date)\n        Heap Blocks: exact=148\n        Buffers: shared hit=152\n        ->  Bitmap Index Scan on idx_service_logs_serviced_on_vehicle_id  (cost=0.00..5.48 rows=141 width=0) (actual time=0.011..0.011 rows=153 loops=1)\n              Index Cond: (serviced_on = '2026-05-05'::date)\n              Buffers: shared hit=4\n  ->  Hash  (cost=92.00..92.00 rows=5000 width=18) (actual time=0.647..0.647 rows=5000 loops=1)\n        Buckets: 8192  Batches: 1  Memory Usage: 338kB\n        Buffers: shared hit=42\n        ->  Seq Scan on vehicles v  (cost=0.00..92.00 rows=5000 width=18) (actual time=0.003..0.234 rows=5000 loops=1)\n              Buffers: shared hit=42\nPlanning:\n  Buffers: shared hit=6\nPlanning Time: 0.096 ms\nExecution Time: 0.796 ms",
+    "result": [
+     153,
+     "be56bf7218d7c505",
+     "96781514a4bf665a"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

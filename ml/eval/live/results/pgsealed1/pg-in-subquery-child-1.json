@@ -1,0 +1,111 @@
+{
+ "id": "pg-in-subquery-child-1",
+ "kind": "pg-in-subquery-child",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 13.92,
+  "min_ms": 11.828000000000001,
+  "max_ms": 15.373999999999999,
+  "examined": 400284,
+  "reads": 400284,
+  "rows": 465,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "p",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 166667,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "ref",
+    "possibleKeys": null,
+    "key": "idx_vehicles_depot",
+    "rows": 9,
+    "filtered": 6.32,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": false
+   }
+  ],
+  "tree": "Gather  (cost=1048.30..9291.83 rows=720 width=18) (actual time=0.338..18.261 rows=465 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=6281\n  ->  Hash Join  (cost=48.30..8219.83 rows=300 width=18) (actual time=0.191..13.675 rows=155 loops=3)\n        Hash Cond: (p.vehicle_id = v.id)\n        Buffers: shared hit=6281\n        ->  Parallel Seq Scan on pings p  (cost=0.00..7733.67 rows=166667 width=26) (actual time=0.008..6.344 rows=133333 loops=3)\n              Buffers: shared hit=6067\n        ->  Hash  (cost=48.18..48.18 rows=9 width=8) (actual time=0.094..0.096 rows=6 loops=3)\n              Buckets: 1024  Batches: 1  Memory Usage: 9kB\n              Buffers: shared hit=116\n              ->  Bitmap Heap Scan on vehicles v  (cost=5.00..48.18 rows=9 width=8) (actual time=0.046..0.092 rows=6 loops=3)\n                    Recheck Cond: (depot_id = 7)\n                    Filter: (NOT active)\n                    Rows Removed by Filter: 89\n                    Heap Blocks: exact=36\n                    Buffers: shared hit=116\n                    ->  Bitmap Index Scan on idx_vehicles_depot  (cost=0.00..5.00 rows=95 width=0) (actual time=0.017..0.017 rows=95 loops=3)\n                          Index Cond: (depot_id = 7)\n                          Buffers: shared hit=8\nPlanning:\n  Buffers: shared hit=6\nPlanning Time: 0.182 ms\nExecution Time: 18.313 ms",
+  "result": [
+   465,
+   "79eed0059a9ab64b",
+   "3b1ccccb5cc69562"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at TIMESTAMP,\n  speed SMALLINT,\n  fuel_pct SMALLINT,\n  event_type VARCHAR,\n  meta JSONB,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\nCREATE TABLE vehicles (\n  id BIGINT,\n  plate VARCHAR,\n  depot_id INT,\n  model VARCHAR,\n  active BOOLEAN,\n  commissioned_on DATE,\n  KEY idx_vehicles_depot (depot_id),\n  UNIQUE KEY uq_vehicles_plate (plate),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"pings.recorded_at\"],[\"pings.id\"],[\"vehicles.depot_id\"],[\"vehicles.plate\"],[\"vehicles.id\"]]\n\n## Row counts\npings=400000, vehicles=5000\n\n## Slow query\nSELECT p.id, p.recorded_at, p.speed FROM pings p WHERE p.vehicle_id IN (SELECT v.id FROM vehicles v WHERE v.depot_id = 7 AND NOT v.active)\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | p | ALL | NULL | NULL | 166667 | 100.0 | NULL\nSIMPLE | v | ref | NULL | idx_vehicles_depot | 9 | 6.32 | Using where\n\n## Diagnosis hints\n- p (pings) is only joined on vehicle_id in this query, and no index starts with it. Add an index on pings (vehicle_id); do not put columns of the other tables in it.\n- p: full table scan and no candidate index.\n- Index idx_vehicles_depot finds the rows, but only 6% of them pass the remaining conditions. A composite index that starts with the columns of idx_vehicles_depot and then adds the remaining filtered column reads only those rows.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle ON pings (vehicle_id)\", \"rationale\": \"pings 테이블에서 vehicle_id로 조회하므로 vehicle_id로 인덱스를 추가합니다. 다른 테이블의 컬럼은 포함하지 않습니다.\", \"expected_improvement\": \"pings 테이블 전체 스캔 대신 vehicle_id 인덱스를 사용해 16만 건에서 해당 vehicle_id의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, key=NULL, rows=166667\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_pings_vehicle_id\" ON \"pings\" (\"vehicle_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 32.1,
+   "tokens": 4383,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.658,
+    "min_ms": 0.538,
+    "max_ms": 0.851,
+    "examined": 563,
+    "reads": 563,
+    "rows": 465,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_vehicles_depot",
+      "rows": 9,
+      "filtered": 6.32,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_pings_vehicle_id",
+      "rows": 80,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Nested Loop  (cost=10.04..2616.10 rows=720 width=18) (actual time=0.030..0.441 rows=465 loops=1)\n  Buffers: shared hit=519\n  ->  Bitmap Heap Scan on vehicles v  (cost=5.00..48.18 rows=9 width=8) (actual time=0.021..0.043 rows=6 loops=1)\n        Recheck Cond: (depot_id = 7)\n        Filter: (NOT active)\n        Rows Removed by Filter: 89\n        Heap Blocks: exact=36\n        Buffers: shared hit=38\n        ->  Bitmap Index Scan on idx_vehicles_depot  (cost=0.00..5.00 rows=95 width=0) (actual time=0.005..0.006 rows=95 loops=1)\n              Index Cond: (depot_id = 7)\n              Buffers: shared hit=2\n  ->  Bitmap Heap Scan on pings p  (cost=5.04..284.52 rows=80 width=26) (actual time=0.008..0.061 rows=78 loops=6)\n        Recheck Cond: (vehicle_id = v.id)\n        Heap Blocks: exact=463\n        Buffers: shared hit=481\n        ->  Bitmap Index Scan on idx_pings_vehicle_id  (cost=0.00..5.02 rows=80 width=0) (actual time=0.003..0.003 rows=78 loops=6)\n              Index Cond: (vehicle_id = v.id)\n              Buffers: shared hit=18\nPlanning:\n  Buffers: shared hit=14\nPlanning Time: 0.146 ms\nExecution Time: 0.463 ms",
+    "result": [
+     465,
+     "79eed0059a9ab64b",
+     "913971e4c28846a7"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": false
+   },
+   "correct": true
+  }
+ ]
+}

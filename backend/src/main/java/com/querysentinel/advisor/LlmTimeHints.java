@@ -1,6 +1,9 @@
 package com.querysentinel.advisor;
 
 import com.querysentinel.measure.TableInfo;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -56,6 +59,30 @@ final class LlmTimeHints {
 		String from = between.isNot() ? null : bare(between.getLeftExpression(), ">=", between.getBetweenExpressionStart());
 		String to = bare(between.getLeftExpression(), "<=", between.getBetweenExpressionEnd());
 		return from == null || to == null ? null : from + " AND " + to;
+	}
+
+	/** {@code YEARWEEK(컬럼, 방식) = 202615}가 가리키는 7일. 방식 0, 2는 첫 일요일부터, 1, 3은 ISO 주차로 센다. */
+	static String week(BinaryExpression comparison) {
+		if (!"=".equals(comparison.getStringExpression()) || !(comparison.getLeftExpression() instanceof Function function)
+				|| !"YEARWEEK".equalsIgnoreCase(function.getName()) || !(function.getParameters().get(0) instanceof Column column)
+				|| !(comparison.getRightExpression() instanceof LongValue number)) {
+			return null;
+		}
+		Object mode = function.getParameters().size() == 1 ? new LongValue(0) : function.getParameters().get(1);
+		if (!(mode instanceof LongValue way) || way.getValue() < 0 || way.getValue() > 3 || number.getValue() < 100_001 || number.getValue() > 999_853) {
+			return null;
+		}
+		boolean iso = way.getValue() % 2 == 1;
+		int year = (int) (number.getValue() / 100);
+		int week = (int) (number.getValue() % 100);
+		LocalDate start = firstWeek(year, iso).plusWeeks(week - 1L);
+		return week < 1 || !start.isBefore(firstWeek(year + 1, iso)) ? null
+				: "%s >= '%s' AND %s < '%s'".formatted(column, start, column, start.plusDays(7));
+	}
+
+	private static LocalDate firstWeek(int year, boolean iso) {
+		return iso ? LocalDate.of(year, 1, 4).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+				: LocalDate.of(year, 1, 1).with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
 	}
 
 	private static String bare(Expression left, String operator, Expression right) {

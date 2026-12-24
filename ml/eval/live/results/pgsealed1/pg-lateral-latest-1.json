@@ -1,0 +1,111 @@
+{
+ "id": "pg-lateral-latest-1",
+ "kind": "pg-lateral-latest",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 8.482,
+  "min_ms": 8.325000000000001,
+  "max_ms": 10.28,
+  "examined": 135419,
+  "reads": 135419,
+  "rows": 27,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "v",
+    "accessType": "ref",
+    "possibleKeys": null,
+    "key": "idx_vehicles_depot",
+    "rows": 24,
+    "filtered": 28.42,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": false
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "x",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_pings_recorded",
+    "rows": 80,
+    "filtered": 0.02,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": false
+   }
+  ],
+  "tree": "Nested Loop  (cost=5.42..5298.85 rows=24 width=20) (actual time=0.501..7.889 rows=27 loops=1)\n  Buffers: shared hit=2916\n  ->  Bitmap Heap Scan on vehicles v  (cost=5.00..48.43 rows=24 width=18) (actual time=0.033..0.089 rows=27 loops=1)\n        Recheck Cond: (depot_id = 7)\n        Filter: ((model)::text = 'van-s'::text)\n        Rows Removed by Filter: 68\n        Heap Blocks: exact=36\n        Buffers: shared hit=38\n        ->  Bitmap Index Scan on idx_vehicles_depot  (cost=0.00..5.00 rows=95 width=0) (actual time=0.019..0.019 rows=95 loops=1)\n              Index Cond: (depot_id = 7)\n              Buffers: shared hit=2\n  ->  Limit  (cost=0.42..218.75 rows=1 width=10) (actual time=0.288..0.288 rows=1 loops=27)\n        Buffers: shared hit=2878\n        ->  Index Scan Backward using idx_pings_recorded on pings x  (cost=0.42..17466.42 rows=80 width=10) (actual time=0.288..0.288 rows=1 loops=27)\n              Filter: (vehicle_id = v.id)\n              Rows Removed by Filter: 5011\n              Buffers: shared hit=2878\nPlanning Time: 0.127 ms\nExecution Time: 7.914 ms",
+  "result": [
+   27,
+   "b627797caddf019b",
+   "afb6f1a38af054ac"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at TIMESTAMP,\n  speed SMALLINT,\n  fuel_pct SMALLINT,\n  event_type VARCHAR,\n  meta JSONB,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\nCREATE TABLE vehicles (\n  id BIGINT,\n  plate VARCHAR,\n  depot_id INT,\n  model VARCHAR,\n  active BOOLEAN,\n  commissioned_on DATE,\n  KEY idx_vehicles_depot (depot_id),\n  UNIQUE KEY uq_vehicles_plate (plate),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"pings.recorded_at\"],[\"pings.id\"],[\"vehicles.depot_id\"],[\"vehicles.plate\"],[\"vehicles.id\"]]\n\n## Row counts\npings=400000, vehicles=5000\n\n## Slow query\nSELECT v.id, v.plate, p.speed FROM vehicles v CROSS JOIN LATERAL (SELECT x.speed FROM pings x WHERE x.vehicle_id = v.id ORDER BY x.recorded_at DESC LIMIT 1) p WHERE v.depot_id = 7 AND v.model = 'van-s'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | v | ref | NULL | idx_vehicles_depot | 24 | 28.42 | Using where\nSIMPLE | x | index | NULL | idx_pings_recorded | 80 | 0.02 | Using where\n\n## Diagnosis hints\n- Index idx_vehicles_depot finds the rows, but only 28% of them pass the remaining conditions. A composite index that starts with the columns of idx_vehicles_depot and then adds the remaining filtered column reads only those rows.\n- Full scan of index idx_pings_recorded with a WHERE filter: the filtered column is not the leading column of that index. The filtered column needs its own index starting with it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle_recorded ON pings (vehicle_id, recorded_at)\", \"rationale\": \"vehicle_id와 recorded_at 순으로 인덱스를 만들면 vehicles.depot_id와 vehicles.model 조건을 만족하는 pings의 일부만 읽을 수 있습니다.\", \"expected_improvement\": \"idx_pings_recorded의 filtered가 0.02에서 100%로 높아지고, 전체 스캔이 사라집니다.\", \"evidence\": \"type=index, key=idx_pings_recorded, rows=80\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_pings_vehicle_id_recorded_at\" ON \"pings\" (\"vehicle_id\", \"recorded_at\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 32.0,
+   "tokens": 4390,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.23,
+    "min_ms": 0.22499999999999998,
+    "max_ms": 0.258,
+    "examined": 122,
+    "reads": 122,
+    "rows": 27,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "v",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_vehicles_depot",
+      "rows": 24,
+      "filtered": 28.42,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "x",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_pings_vehicle_id_recorded_at",
+      "rows": 80,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Nested Loop  (cost=5.42..156.67 rows=24 width=20) (actual time=0.025..0.144 rows=27 loops=1)\n  Buffers: shared hit=146\n  ->  Bitmap Heap Scan on vehicles v  (cost=5.00..48.43 rows=24 width=18) (actual time=0.017..0.051 rows=27 loops=1)\n        Recheck Cond: (depot_id = 7)\n        Filter: ((model)::text = 'van-s'::text)\n        Rows Removed by Filter: 68\n        Heap Blocks: exact=36\n        Buffers: shared hit=38\n        ->  Bitmap Index Scan on idx_vehicles_depot  (cost=0.00..5.00 rows=95 width=0) (actual time=0.008..0.009 rows=95 loops=1)\n              Index Cond: (depot_id = 7)\n              Buffers: shared hit=2\n  ->  Limit  (cost=0.42..4.49 rows=1 width=10) (actual time=0.003..0.003 rows=1 loops=27)\n        Buffers: shared hit=108\n        ->  Index Scan Backward using idx_pings_vehicle_id_recorded_at on pings x  (cost=0.42..325.82 rows=80 width=10) (actual time=0.003..0.003 rows=1 loops=27)\n              Index Cond: (vehicle_id = v.id)\n              Buffers: shared hit=108\nPlanning Time: 0.069 ms\nExecution Time: 0.155 ms",
+    "result": [
+     27,
+     "b627797caddf019b",
+     "afb6f1a38af054ac"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -15,7 +15,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 from bridge import Bridge  # noqa: E402
-from db import Session, SqlError  # noqa: E402
+from db import SqlError, connect  # noqa: E402
 from judge import apply_and_measure, helps, is_correct, refresh  # noqa: E402
 
 HOST = "http://localhost:11434"
@@ -36,15 +36,10 @@ def mismatch(bridge, s, case, sql, after):
     if not after["same"]:
         return "재작성한 쿼리의 결과가 원래 쿼리와 다릅니다. 적용하면 안 됩니다."
     names, scratch = [t["name"] for t in case["tables"]], f"live_check_{os.getpid()}"
-    s.raw(f"CREATE DATABASE {scratch}")
-    try:
-        for name in names:
-            s.raw(f"CREATE TABLE {scratch}.{name} LIKE {name}")
-            columns = ", ".join(f"`{x[0]}`" for x in s.run(f"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{name}' AND GENERATION_EXPRESSION = ''"))
-            s.raw(f"INSERT INTO {scratch}.{name} ({columns}) SELECT {columns} FROM {name} LIMIT 1000")
-        r = bridge.call("check", case, scratch=scratch, rewritten=sql, url="jdbc:mysql://127.0.0.1:3399/", password="eval")
-    finally:
-        s.raw(f"DROP DATABASE {scratch}")
+    if case["domain"].startswith("pg_"):
+        r = check_postgres(bridge, s, case, sql, names, scratch)
+    else:
+        r = check_mysql(bridge, s, case, sql, names, scratch)
     if r["changesOrder"] and not after["same_order"]:
         return "재작성한 쿼리의 행 순서가 원래 쿼리와 다릅니다. 적용하면 안 됩니다."
     if r["edges"] == "DIFFERENT":
@@ -52,6 +47,31 @@ def mismatch(bridge, s, case, sql, after):
     if r["edges"] == "UNKNOWN" and not case["before"]["result"][0]:
         return "결과가 비어 있어 원래 쿼리와 같은지 확인하지 못했습니다."
     return None
+
+
+def check_postgres(bridge, s, case, sql, names, scratch):
+    from pg import CONNECTION
+    s.raw(f"CREATE SCHEMA {scratch}")
+    try:
+        for name in names:
+            s.raw(f"CREATE TABLE {scratch}.{name} (LIKE {name} INCLUDING ALL)")
+            columns = ", ".join(x[0] for x in s.run(f"SELECT attname FROM pg_attribute WHERE attrelid = '{name}'::regclass AND attnum > 0 AND attgenerated = ''"))
+            s.raw(f"INSERT INTO {scratch}.{name} ({columns}) SELECT {columns} FROM {name} LIMIT 1000")
+        return bridge.call("check", case, scratch=scratch, rewritten=sql, url=CONNECTION["url"] + "?currentSchema=", user="postgres", password=CONNECTION["password"])
+    finally:
+        s.raw(f"DROP SCHEMA {scratch} CASCADE")
+
+
+def check_mysql(bridge, s, case, sql, names, scratch):
+    s.raw(f"CREATE DATABASE {scratch}")
+    try:
+        for name in names:
+            s.raw(f"CREATE TABLE {scratch}.{name} LIKE {name}")
+            columns = ", ".join(f"`{x[0]}`" for x in s.run(f"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{name}' AND GENERATION_EXPRESSION = ''"))
+            s.raw(f"INSERT INTO {scratch}.{name} ({columns}) SELECT {columns} FROM {name} LIMIT 1000")
+        return bridge.call("check", case, scratch=scratch, rewritten=sql, url="jdbc:mysql://127.0.0.1:3399/", password="eval")
+    finally:
+        s.raw(f"DROP DATABASE {scratch}")
 
 
 def try_answer(bridge, s, case, answer):
@@ -74,7 +94,7 @@ def try_answer(bridge, s, case, answer):
 
 def run(case, model):
     """LlmFixService.askUntilProven과 같은 흐름. 실측에서 확인될 때까지 이유를 알려 주며 다시 묻는다."""
-    bridge, s = Bridge(), Session("live_" + case["domain"])
+    bridge, s = Bridge(), connect(case["domain"])
     case = refresh(s, case)
     current = {k: case["before"][k] for k in ("ms", "examined", "rows")}
     steps, attempts = [], []

@@ -1,0 +1,50 @@
+{
+ "id": "pg-lower-email-1",
+ "kind": "pg-lower-email",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 10.368,
+  "min_ms": 9.942,
+  "max_ms": 11.264999999999999,
+  "examined": 50000,
+  "reads": 50000,
+  "rows": 1,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "members",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 250,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on members  (cost=0.00..2031.00 rows=250 width=22) (actual time=0.087..12.868 rows=1 loops=1)\n  Filter: (lower((email)::text) = 'member321@corp.test'::text)\n  Rows Removed by Filter: 49999\n  Buffers: shared hit=1281\nPlanning Time: 0.062 ms\nExecution Time: 12.889 ms",
+  "result": [
+   1,
+   "6a7ec958a45b5ce0",
+   "6a7ec958a45b5ce0"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE members (\n  id BIGINT,\n  workspace_id BIGINT,\n  email VARCHAR,\n  role VARCHAR,\n  last_seen_at TIMESTAMP,\n  deleted_at TIMESTAMP,\n  bio VARCHAR,\n  KEY idx_members_email (email),\n  KEY idx_members_workspace (workspace_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"email\"],[\"workspace_id\"],[\"id\"]]\n\n## Row counts\nmembers=50000\n\n## Slow query\nSELECT id, workspace_id, role FROM members WHERE lower(email) = 'member321@corp.test'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | members | ALL | NULL | NULL | 250 | 0.0 | Using where\n\n## Diagnosis hints\n- The expression lower(email) hides column members.email from its index, and dropping or replacing the function changes which rows match. Only an index on the expression itself would help, which is not allowed here; recommend caching.\n- members: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"lower(email)로 감싸서 사용하지 못하므로 email 컬럼을 대소문자 구분 없이 조회하려고 하는데 인덱스를 사용할 수 없습니다. 결과를 캐싱하는 것이 적절합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 24.4,
+   "tokens": 4198,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

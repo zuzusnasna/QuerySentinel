@@ -6,7 +6,6 @@ import com.querysentinel.advisor.SuggestionService;
 import com.querysentinel.common.ApiException;
 import com.querysentinel.common.AppInstance;
 import com.querysentinel.common.ClusterLock;
-import com.querysentinel.common.Engine;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.judge.RegressionJudge;
 import com.querysentinel.measure.Measurement;
@@ -196,10 +195,6 @@ public class VerificationService {
 		}
 		if (expected.orderHash() != actual.orderHash() && RewriteCheck.changesOrder(original, fixed)) {
 			return "재작성한 쿼리의 행 순서가 원래 쿼리와 다릅니다. 적용하면 안 됩니다.";
-		}
-		// shortcut: 경계값 비교 데이터는 MySQL 문법으로만 만든다. PostgreSQL에서는 규칙의 재작성만 오므로 실제 데이터로만 비교하고, LLM을 PostgreSQL에 쓰게 되면 옮긴다
-		if (database.engine() == Engine.POSTGRES) {
-			return null;
 		}
 		RewriteCheck.Result edges;
 		try (Connection connection = database.sandbox().open(schema)) {

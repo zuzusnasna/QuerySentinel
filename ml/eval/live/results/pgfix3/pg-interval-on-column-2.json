@@ -1,0 +1,87 @@
+{
+ "id": "pg-interval-on-column-2",
+ "kind": "pg-interval-on-column",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 5.945,
+  "min_ms": 5.771,
+  "max_ms": 6.593,
+  "examined": 120000,
+  "reads": 120000,
+  "rows": 525,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "invoices",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 40000,
+    "filtered": 0.44,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on invoices  (cost=0.00..4129.00 rows=40000 width=22) (actual time=0.014..5.890 rows=525 loops=1)\n  Filter: ((issued_on + 30) > '2026-12-28'::date)\n  Rows Removed by Filter: 119475\n  Buffers: shared hit=2329\nPlanning Time: 0.052 ms\nExecution Time: 5.923 ms",
+  "result": [
+   525,
+   "7a4128b5a8a5318e",
+   "aba326749e897d8a"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE invoices (\n  id BIGINT,\n  workspace_id BIGINT,\n  invoice_no VARCHAR,\n  amount NUMERIC,\n  issued_on DATE,\n  paid_at TIMESTAMP,\n  status VARCHAR,\n  memo VARCHAR,\n  KEY idx_invoices_issued (issued_on),\n  KEY idx_invoices_workspace_issued (workspace_id, issued_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_invoices_no (invoice_no)\n);\n\n## Existing indexes (column lists)\n[[\"issued_on\"],[\"workspace_id\",\"issued_on\"],[\"id\"],[\"invoice_no\"]]\n\n## Row counts\ninvoices=120000\n\n## Slow query\nSELECT id, workspace_id, amount FROM invoices WHERE issued_on + 30 > date '2026-12-28'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | invoices | ALL | NULL | NULL | 40000 | 0.44 | Using where\n\n## Diagnosis hints\n- The condition issued_on + 30 > DATE '2026-12-28' is exactly the same as issued_on > '2026-11-28'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression issued_on + 30 hides column invoices.issued_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- invoices: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, workspace_id, amount FROM invoices WHERE issued_on > '2026-11-28'\", \"rationale\": \"issued_on + 30 > '2026-12-28'은 issued_on > '2026-11-28'과 동일하므로 해당 조건으로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"idx_invoices_issued 인덱스를 사용해 4만 건에서 해당 날짜 이전의 건수 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=40000, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, workspace_id, amount FROM invoices WHERE issued_on > '2026-11-28'",
+    "rejected": null
+   },
+   "seconds": 38.8,
+   "tokens": 4330,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.49,
+    "min_ms": 0.372,
+    "max_ms": 0.769,
+    "examined": 525,
+    "reads": 525,
+    "rows": 525,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "invoices",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_invoices_issued",
+      "rows": 577,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on invoices  (cost=8.76..1347.57 rows=577 width=22) (actual time=0.065..0.363 rows=525 loops=1)\n  Recheck Cond: (issued_on > '2026-11-28'::date)\n  Heap Blocks: exact=465\n  Buffers: shared hit=467\n  ->  Bitmap Index Scan on idx_invoices_issued  (cost=0.00..8.62 rows=577 width=0) (actual time=0.030..0.030 rows=525 loops=1)\n        Index Cond: (issued_on > '2026-11-28'::date)\n        Buffers: shared hit=2\nPlanning:\n  Buffers: shared hit=3\nPlanning Time: 0.038 ms\nExecution Time: 0.384 ms",
+    "result": [
+     525,
+     "7a4128b5a8a5318e",
+     "aba326749e897d8a"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

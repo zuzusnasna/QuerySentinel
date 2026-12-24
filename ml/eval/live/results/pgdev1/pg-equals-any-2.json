@@ -1,0 +1,87 @@
+{
+ "id": "pg-equals-any-2",
+ "kind": "pg-equals-any",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 10.568000000000001,
+  "min_ms": 10.180000000000001,
+  "max_ms": 10.895000000000001,
+  "examined": 399999,
+  "reads": 399999,
+  "rows": 19,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "order_items",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 8,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..7252.47 rows=18 width=20) (actual time=1.396..10.583 rows=19 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3334\n  ->  Parallel Seq Scan on order_items  (cost=0.00..6250.67 rows=8 width=20) (actual time=1.429..6.498 rows=6 loops=3)\n        Filter: ((qty >= 4) AND (product_id = ANY ('{812,9034,15500,30001}'::integer[])))\n        Rows Removed by Filter: 133327\n        Buffers: shared hit=3334\nPlanning Time: 0.078 ms\nExecution Time: 10.603 ms",
+  "result": [
+   19,
+   "db12d5dc67a44b57",
+   "caeb8042a17fdaf1"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE order_items (\n  id BIGINT,\n  order_id BIGINT,\n  product_id BIGINT,\n  qty INT,\n  unit_price NUMERIC,\n  KEY idx_items_order (order_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"order_id\"],[\"id\"]]\n\n## Row counts\norder_items=400000\n\n## Slow query\nSELECT id, order_id, qty FROM order_items WHERE product_id = ANY (ARRAY[812, 9034, 15500, 30001]) AND qty >= 4\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | order_items | ALL | NULL | NULL | 8 | 0.0 | Using where\n\n## Diagnosis hints\n- Columns of order_items (order_items) in this query: compared with = or IN: product_id; range: qty. No existing index has them all. An index on order_items should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- order_items: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_items_product_qty ON order_items (product_id, qty)\", \"rationale\": \"product_id와 qty를 모두 사용하는 쿼리이므로 (product_id, qty) 순서의 복합 인덱스가 필요합니다.\", \"expected_improvement\": \"product_id와 qty 조건에 해당하는 행만 인덱스에서 읽어올 수 있어 전체 스캔 대신 인덱스만으로 조회할 수 있습니다.\", \"evidence\": \"type=ALL, rows=8, filtered=0.0\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_order_items_product_id_qty\" ON \"order_items\" (\"product_id\", \"qty\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 26.5,
+   "tokens": 4225,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.107,
+    "min_ms": 0.098,
+    "max_ms": 0.12,
+    "examined": 19,
+    "reads": 19,
+    "rows": 19,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "order_items",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_order_items_product_id_qty",
+      "rows": 18,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on order_items  (cost=17.85..86.20 rows=18 width=20) (actual time=0.024..0.046 rows=19 loops=1)\n  Recheck Cond: ((product_id = ANY ('{812,9034,15500,30001}'::integer[])) AND (qty >= 4))\n  Heap Blocks: exact=18\n  Buffers: shared hit=30\n  ->  Bitmap Index Scan on idx_order_items_product_id_qty  (cost=0.00..17.85 rows=18 width=0) (actual time=0.018..0.018 rows=19 loops=1)\n        Index Cond: ((product_id = ANY ('{812,9034,15500,30001}'::integer[])) AND (qty >= 4))\n        Buffers: shared hit=12\nPlanning Time: 0.040 ms\nExecution Time: 0.053 ms",
+    "result": [
+     19,
+     "db12d5dc67a44b57",
+     "caeb8042a17fdaf1"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

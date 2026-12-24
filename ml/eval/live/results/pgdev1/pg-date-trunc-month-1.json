@@ -1,0 +1,87 @@
+{
+ "id": "pg-date-trunc-month-1",
+ "kind": "pg-date-trunc-month",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 14.659,
+  "min_ms": 14.234,
+  "max_ms": 15.124,
+  "examined": 249999,
+  "reads": 249999,
+  "rows": 1,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "visits",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 521,
+    "filtered": 4.32,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Finalize Aggregate  (cost=9117.33..9117.34 rows=1 width=40) (actual time=11.920..14.147 rows=1 loops=1)\n  Buffers: shared hit=6552\n  ->  Gather  (cost=9117.11..9117.32 rows=2 width=40) (actual time=11.788..14.134 rows=3 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=6552\n        ->  Partial Aggregate  (cost=8117.11..8117.12 rows=1 width=40) (actual time=9.776..9.777 rows=1 loops=3)\n              Buffers: shared hit=6552\n              ->  Parallel Seq Scan on visits  (cost=0.00..8114.50 rows=521 width=6) (actual time=1.201..9.533 rows=3600 loops=3)\n                    Filter: (date_trunc('month'::text, visited_at) = '2025-04-01 00:00:00'::timestamp without time zone)\n                    Rows Removed by Filter: 79733\n                    Buffers: shared hit=6552\nPlanning Time: 0.095 ms\nExecution Time: 14.182 ms",
+  "result": [
+   1,
+   "11c93f5d687eb63d",
+   "11c93f5d687eb63d"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at TIMESTAMP,\n  fee NUMERIC,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=250000\n\n## Slow query\nSELECT count(*) AS n, sum(fee) AS fee FROM visits WHERE date_trunc('month', visited_at) = '2025-04-01'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | visits | ALL | NULL | NULL | 521 | 4.32 | Using where\n\n## Diagnosis hints\n- The condition date_trunc('month', visited_at) = '2025-04-01' is exactly the same as visited_at >= '2025-04-01' AND visited_at < '2025-05-01'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression date_trunc('month', visited_at) hides column visits.visited_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- visits: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT count(*) AS n, sum(fee) AS fee FROM visits WHERE visited_at >= '2025-04-01' AND visited_at < '2025-05-01'\", \"rationale\": \"date_trunc('month', visited_at)는 인덱스를 사용하지 못하므로 visited_at의 범위 조건으로 바꾸어 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"전체 스캔 대신 visited_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=521 (idx_visits_visited_doctor가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT count(*) AS n, sum(fee) AS fee FROM visits WHERE visited_at >= '2025-04-01' AND visited_at < '2025-05-01'",
+    "rejected": null
+   },
+   "seconds": 35.3,
+   "tokens": 4361,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 2.463,
+    "min_ms": 2.304,
+    "max_ms": 3.482,
+    "examined": 10800,
+    "reads": 10800,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "visits",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_visits_visited_doctor",
+      "rows": 10778,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Aggregate  (cost=7294.39..7294.40 rows=1 width=40) (actual time=3.613..3.614 rows=1 loops=1)\n  Buffers: shared hit=329\n  ->  Bitmap Heap Scan on visits  (cost=278.89..7240.50 rows=10778 width=6) (actual time=0.510..2.018 rows=10800 loops=1)\n        Recheck Cond: ((visited_at >= '2025-04-01 00:00:00'::timestamp without time zone) AND (visited_at < '2025-05-01 00:00:00'::timestamp without time zone))\n        Heap Blocks: exact=285\n        Buffers: shared hit=329\n        ->  Bitmap Index Scan on idx_visits_visited_doctor  (cost=0.00..276.20 rows=10778 width=0) (actual time=0.476..0.477 rows=10800 loops=1)\n              Index Cond: ((visited_at >= '2025-04-01 00:00:00'::timestamp without time zone) AND (visited_at < '2025-05-01 00:00:00'::timestamp without time zone))\n              Buffers: shared hit=44\nPlanning Time: 0.065 ms\nExecution Time: 3.633 ms",
+    "result": [
+     1,
+     "11c93f5d687eb63d",
+     "11c93f5d687eb63d"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

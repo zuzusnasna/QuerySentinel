@@ -1,0 +1,99 @@
+{
+ "id": "pg-deep-offset-1",
+ "kind": "pg-deep-offset",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 41.072,
+  "min_ms": 40.056000000000004,
+  "max_ms": 44.615,
+  "examined": 60000,
+  "reads": 60000,
+  "rows": 20,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "articles",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 25000,
+    "filtered": 100.0,
+    "extra": "Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Limit  (cost=12480.97..12481.09 rows=1 width=425) (actual time=42.690..45.333 rows=20 loops=1)\n  Buffers: shared hit=3699, temp read=1279 written=1279\n  ->  Gather Merge  (cost=6647.23..12480.97 rows=50000 width=425) (actual time=24.952..43.863 rows=50020 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=3699, temp read=1279 written=1279\n        ->  Sort  (cost=5647.21..5709.71 rows=25000 width=425) (actual time=16.355..19.770 rows=16754 loops=3)\n              Sort Key: published_at, id\n              Sort Method: external merge  Disk: 10232kB\n              Buffers: shared hit=3699, temp read=1279 written=1279\n              Worker 0:  Sort Method: quicksort  Memory: 12470kB\n              Worker 1:  Sort Method: quicksort  Memory: 12661kB\n              ->  Parallel Seq Scan on articles  (cost=0.00..3821.00 rows=25000 width=425) (actual time=0.011..3.943 rows=20000 loops=3)\n                    Buffers: shared hit=3571\nPlanning Time: 0.084 ms\nExecution Time: 46.778 ms",
+  "result": [
+   20,
+   "6983dc9b7fe02ddd",
+   "232c43d374b626be"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE articles (\n  id BIGINT,\n  workspace_id BIGINT,\n  title VARCHAR,\n  body VARCHAR,\n  views INT,\n  lang CHAR,\n  published_at TIMESTAMP,\n  PRIMARY KEY (id),\n  KEY idx_articles_published (published_at),\n  KEY idx_articles_workspace (workspace_id)\n);\n\n## Existing indexes (column lists)\n[[\"id\"],[\"published_at\"],[\"workspace_id\"]]\n\n## Row counts\narticles=60000\n\n## Slow query\nSELECT id, title, body FROM articles ORDER BY published_at, id LIMIT 20 OFFSET 50000\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | articles | ALL | NULL | NULL | 25000 | 100.0 | Using filesort\n\n## Diagnosis hints\n- The large OFFSET reads whole rows only to discard them, although an index already has the sort order. REWRITE as a deferred join that picks the keys first: SELECT the same columns, each with its table name, FROM articles JOIN (SELECT articles.id FROM articles ORDER BY published_at, id LIMIT 20 OFFSET 50000) page ON page.id = articles.id, then repeat the original ORDER BY with table names. Do not repeat LIMIT or OFFSET outside, and do not add a WHERE condition or a new index.\n- Columns of articles (articles) in this query: ORDER BY: published_at, id. No existing index has them all. An index on articles should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- articles: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT a.id, a.title, a.body FROM articles a JOIN (SELECT id FROM articles ORDER BY published_at, id LIMIT 20 OFFSET 50000) page ON page.id = a.id ORDER BY a.published_at, a.id LIMIT 20\", \"rationale\": \"OFFSET이 크면 건너뛸 50만 행을 모두 읽으므로, 페이지를 미리 조회한 후 해당 페이지의 데이터만 가져옵니다. 이렇게 하면 정렬이 필요 없어 filesort를 사용하지 않습니다.\", \"expected_improvement\": \"중첩 전체 스캔이 줄어듭니다. articles(published_at, id) 인덱스가 있으면 더 좋아집니다.\", \"evidence\": \"type=ALL, rows=25000, Extra=Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT a.id, a.title, a.body FROM articles a JOIN (SELECT id FROM articles ORDER BY published_at, id LIMIT 20 OFFSET 50000) page ON page.id = a.id ORDER BY a.published_at, a.id LIMIT 20",
+    "rejected": null
+   },
+   "seconds": 38.0,
+   "tokens": 4344,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 19.457,
+    "min_ms": 17.74,
+    "max_ms": 19.958000000000002,
+    "examined": 60020,
+    "reads": 60020,
+    "rows": 20,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "articles",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 60000,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": true
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "a",
+      "accessType": "eq_ref",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=9220.63..9220.68 rows=20 width=425) (actual time=27.704..27.707 rows=20 loops=1)\n  Buffers: shared hit=3631\n  ->  Sort  (cost=9220.63..9220.68 rows=20 width=425) (actual time=27.703..27.705 rows=20 loops=1)\n        Sort Key: a.published_at, a.id\n        Sort Method: quicksort  Memory: 40kB\n        Buffers: shared hit=3631\n        ->  Nested Loop  (cost=9058.09..9220.20 rows=20 width=425) (actual time=27.614..27.691 rows=20 loops=1)\n              Buffers: shared hit=3631\n              ->  Limit  (cost=9057.80..9057.85 rows=20 width=16) (actual time=27.579..27.583 rows=20 loops=1)\n                    Buffers: shared hit=3571\n                    ->  Sort  (cost=8932.80..9082.80 rows=60000 width=16) (actual time=19.863..26.319 rows=50020 loops=1)\n                          Sort Key: articles.published_at, articles.id\n                          Sort Method: quicksort  Memory: 3880kB\n                          Buffers: shared hit=3571\n                          ->  Seq Scan on articles  (cost=0.00..4171.00 rows=60000 width=16) (actual time=0.007..10.828 rows=60000 loops=1)\n                                Buffers: shared hit=3571\n              ->  Index Scan using articles_pkey on articles a  (cost=0.29..8.11 rows=1 width=425) (actual time=0.005..0.005 rows=1 loops=20)\n                    Index Cond: (id = articles.id)\n                    Buffers: shared hit=60\nPlanning:\n  Buffers: shared hit=6\nPlanning Time: 0.172 ms\nExecution Time: 27.733 ms",
+    "result": [
+     20,
+     "6983dc9b7fe02ddd",
+     "232c43d374b626be"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

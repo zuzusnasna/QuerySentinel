@@ -1,0 +1,87 @@
+{
+ "id": "pg-ilike-after-equality-1",
+ "kind": "pg-ilike-after-equality",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 34.038,
+  "min_ms": 31.939,
+  "max_ms": 43.199,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 2,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..5384.10 rows=1 width=46) (actual time=24.281..34.677 rows=2 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3134\n  ->  Parallel Seq Scan on tickets  (cost=0.00..4384.00 rows=1 width=46) (actual time=27.030..30.445 rows=1 loops=3)\n        Filter: (((subject)::text ~~* '%LOGIN%'::text) AND (assignee_id = 3107))\n        Rows Removed by Filter: 66666\n        Buffers: shared hit=3134\nPlanning Time: 0.112 ms\nExecution Time: 34.694 ms",
+  "result": [
+   2,
+   "0e152d55c930adc6",
+   "95eef5a797fabb55"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority SMALLINT,\n  opened_at TIMESTAMP,\n  closed_at TIMESTAMP,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=200000\n\n## Slow query\nSELECT id, subject, state FROM tickets WHERE assignee_id = 3107 AND subject ILIKE '%LOGIN%'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | tickets | ALL | NULL | NULL | 1 | 0.0 | Using where\n\n## Diagnosis hints\n- LIKE with a leading % cannot use a B-tree index, and any prefix rewrite changes the result. No index or rewrite fixes it; recommend caching.\n- An index cannot search the regular expression or the value inside the JSON document, and rewriting that condition does not change this. Keep the query as it is and add an index on tickets (assignee_id) only; the database checks the other condition on the few rows it finds.\n- tickets: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_tickets_assignee ON tickets (assignee_id)\", \"rationale\": \"assignee_id로 거르는 데 인덱스가 없으므로 추가 인덱스를 생성합니다. subject와 state는 이미 인덱스에 포함되어 있으므로 추가적인 인덱스는 필요하지 않습니다.\", \"expected_improvement\": \"assignee_id로 걸리는 행이 적어 인덱스를 사용할 수 있습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, key=NULL, rows=1, filtered=0.0\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_tickets_assignee_id\" ON \"tickets\" (\"assignee_id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 27.9,
+   "tokens": 4271,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.1,
+    "min_ms": 0.08499999999999999,
+    "max_ms": 0.108,
+    "examined": 8,
+    "reads": 8,
+    "rows": 2,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_tickets_assignee_id",
+      "rows": 1,
+      "filtered": 25.0,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on tickets  (cost=4.45..20.08 rows=1 width=46) (actual time=0.014..0.016 rows=2 loops=1)\n  Recheck Cond: (assignee_id = 3107)\n  Filter: ((subject)::text ~~* '%LOGIN%'::text)\n  Rows Removed by Filter: 6\n  Heap Blocks: exact=8\n  Buffers: shared hit=11\n  ->  Bitmap Index Scan on idx_tickets_assignee_id  (cost=0.00..4.45 rows=4 width=0) (actual time=0.005..0.005 rows=8 loops=1)\n        Index Cond: (assignee_id = 3107)\n        Buffers: shared hit=3\nPlanning Time: 0.063 ms\nExecution Time: 0.022 ms",
+    "result": [
+     2,
+     "0e152d55c930adc6",
+     "95eef5a797fabb55"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

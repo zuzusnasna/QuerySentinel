@@ -1,0 +1,87 @@
+{
+ "id": "pg-newest-of-one-2",
+ "kind": "pg-newest-of-one",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 4.257,
+  "min_ms": 4.106,
+  "max_ms": 4.379,
+  "examined": 66752,
+  "reads": 66752,
+  "rows": 10,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_pings_recorded",
+    "rows": 80,
+    "filtered": 0.01,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": false
+   }
+  ],
+  "tree": "Limit  (cost=0.42..2183.67 rows=10 width=18) (actual time=0.438..4.146 rows=10 loops=1)\n  Buffers: shared hit=1380\n  ->  Index Scan Backward using idx_pings_recorded on pings  (cost=0.42..17466.42 rows=80 width=18) (actual time=0.437..4.143 rows=10 loops=1)\n        Filter: (vehicle_id = 4100)\n        Rows Removed by Filter: 66742\n        Buffers: shared hit=1380\nPlanning Time: 0.085 ms\nExecution Time: 4.163 ms",
+  "result": [
+   10,
+   "5ecb724b9802a12d",
+   "dabfa628349016c3"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at TIMESTAMP,\n  speed SMALLINT,\n  fuel_pct SMALLINT,\n  event_type VARCHAR,\n  meta JSONB,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=400000\n\n## Slow query\nSELECT id, recorded_at, speed FROM pings WHERE vehicle_id = 4100 ORDER BY recorded_at DESC LIMIT 10\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | index | NULL | idx_pings_recorded | 80 | 0.01 | Using where\n\n## Diagnosis hints\n- Full scan of index idx_pings_recorded with a WHERE filter: the filtered column is not the leading column of that index. The filtered column needs its own index starting with it.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_pings_vehicle_recorded ON pings (vehicle_id, recorded_at)\", \"rationale\": \"vehicle_id로 거른 뒤 recorded_at으로 정렬하므로 (vehicle_id, recorded_at) 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"80건에서 10건으로 줄어들 것으로 예상됩니다.\", \"evidence\": \"type=index, rows=80, Extra=Using where\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_pings_vehicle_id_recorded_at\" ON \"pings\" (\"vehicle_id\", \"recorded_at\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.3,
+   "tokens": 4196,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.068,
+    "min_ms": 0.062,
+    "max_ms": 0.081,
+    "examined": 10,
+    "reads": 10,
+    "rows": 10,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "pings",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_pings_vehicle_id_recorded_at",
+      "rows": 80,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=0.42..41.10 rows=10 width=18) (actual time=0.010..0.019 rows=10 loops=1)\n  Buffers: shared hit=13\n  ->  Index Scan Backward using idx_pings_vehicle_id_recorded_at on pings  (cost=0.42..325.82 rows=80 width=18) (actual time=0.009..0.018 rows=10 loops=1)\n        Index Cond: (vehicle_id = 4100)\n        Buffers: shared hit=13\nPlanning Time: 0.035 ms\nExecution Time: 0.025 ms",
+    "result": [
+     10,
+     "5ecb724b9802a12d",
+     "dabfa628349016c3"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

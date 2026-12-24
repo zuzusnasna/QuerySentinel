@@ -1,0 +1,87 @@
+{
+ "id": "pgq-date-trunc-week-1",
+ "kind": "pgq-date-trunc-week",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 11.371,
+  "min_ms": 11.164000000000001,
+  "max_ms": 11.762,
+  "examined": 200001,
+  "reads": 200001,
+  "rows": 4032,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "tickets",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 417,
+    "filtered": 2.02,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..5484.00 rows=1000 width=46) (actual time=4.673..12.195 rows=4032 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3134\n  ->  Parallel Seq Scan on tickets  (cost=0.00..4384.00 rows=417 width=46) (actual time=3.083..8.566 rows=1344 loops=3)\n        Filter: (date_trunc('week'::text, opened_at) = '2026-05-18 00:00:00'::timestamp without time zone)\n        Rows Removed by Filter: 65323\n        Buffers: shared hit=3134\nPlanning Time: 0.054 ms\nExecution Time: 12.366 ms",
+  "result": [
+   4032,
+   "920ab8d30f212cb0",
+   "0fd336724ff7b5b4"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE tickets (\n  id BIGINT,\n  workspace_id BIGINT,\n  requester_id BIGINT,\n  assignee_id BIGINT,\n  parent_id BIGINT,\n  subject VARCHAR,\n  state VARCHAR,\n  priority SMALLINT,\n  opened_at TIMESTAMP,\n  closed_at TIMESTAMP,\n  KEY idx_tickets_opened (opened_at),\n  KEY idx_tickets_workspace_state (workspace_id, state),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"opened_at\"],[\"workspace_id\",\"state\"],[\"id\"]]\n\n## Row counts\ntickets=200000\n\n## Slow query\nSELECT id, subject, state FROM tickets WHERE date_trunc('week', opened_at) = '2026-05-18'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | tickets | ALL | NULL | NULL | 417 | 2.02 | Using where\n\n## Diagnosis hints\n- The condition date_trunc('week', opened_at) = '2026-05-18' is exactly the same as opened_at >= '2026-05-18' AND opened_at < '2026-05-25'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression date_trunc('week', opened_at) hides column tickets.opened_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- tickets: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, subject, state FROM tickets WHERE opened_at >= '2026-05-18' AND opened_at < '2026-05-25'\", \"rationale\": \"date_trunc('week', opened_at)는 opened_at의 주를 계산하는 함수로, 인덱스를 사용하지 못합니다. opened_at의 범위 조건으로 바꾸면 인덱스를 사용할 수 있습니다.\", \"expected_improvement\": \"opened_at 인덱스를 사용해 417에서 200000 수준으로 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=417\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, subject, state FROM tickets WHERE opened_at >= '2026-05-18' AND opened_at < '2026-05-25'",
+    "rejected": null
+   },
+   "seconds": 32.8,
+   "tokens": 4344,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.54,
+    "min_ms": 0.473,
+    "max_ms": 0.782,
+    "examined": 4032,
+    "reads": 4032,
+    "rows": 4032,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "tickets",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_tickets_opened",
+      "rows": 4053,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_tickets_opened on tickets  (cost=0.42..196.48 rows=4053 width=46) (actual time=0.015..0.915 rows=4032 loops=1)\n  Index Cond: ((opened_at >= '2026-05-18 00:00:00'::timestamp without time zone) AND (opened_at < '2026-05-25 00:00:00'::timestamp without time zone))\n  Buffers: shared hit=78\nPlanning Time: 0.043 ms\nExecution Time: 1.117 ms",
+    "result": [
+     4032,
+     "920ab8d30f212cb0",
+     "0fd336724ff7b5b4"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

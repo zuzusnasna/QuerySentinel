@@ -1,0 +1,87 @@
+{
+ "id": "pgq-cast-date-from-2",
+ "kind": "pgq-cast-date-from",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 11.269,
+  "min_ms": 10.681000000000001,
+  "max_ms": 12.113000000000001,
+  "examined": 249999,
+  "reads": 249999,
+  "rows": 360,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "visits",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 521,
+    "filtered": 0.14,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Gather  (cost=1000.00..9191.50 rows=1250 width=22) (actual time=7.633..12.365 rows=360 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=6504\n  ->  Parallel Seq Scan on visits  (cost=0.00..8066.50 rows=521 width=22) (actual time=5.756..7.885 rows=120 loops=3)\n        Filter: (date(visited_at) = '2026-06-10'::date)\n        Rows Removed by Filter: 83213\n        Buffers: shared hit=6504\nPlanning Time: 0.060 ms\nExecution Time: 12.396 ms",
+  "result": [
+   360,
+   "47b98c2f21197812",
+   "d892d91ef3f89bdf"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE visits (\n  id BIGINT,\n  patient_id BIGINT,\n  doctor_id BIGINT,\n  dept VARCHAR,\n  visited_at TIMESTAMP,\n  fee NUMERIC,\n  outcome VARCHAR,\n  referred_from BIGINT,\n  note VARCHAR,\n  KEY idx_visits_doctor (doctor_id),\n  KEY idx_visits_patient (patient_id),\n  KEY idx_visits_visited_doctor (visited_at, doctor_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"doctor_id\"],[\"patient_id\"],[\"visited_at\",\"doctor_id\"],[\"id\"]]\n\n## Row counts\nvisits=250000\n\n## Slow query\nSELECT id, patient_id, fee FROM visits WHERE date(visited_at) = '2026-06-10' AND outcome IS NOT NULL\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | visits | ALL | NULL | NULL | 521 | 0.14 | Using where\n\n## Diagnosis hints\n- The condition date(visited_at) = '2026-06-10' is exactly the same as visited_at >= '2026-06-10' AND visited_at < '2026-06-11'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression date(visited_at) hides column visits.visited_at from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows.\n- visits: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, patient_id, fee FROM visits WHERE visited_at >= '2026-06-10' AND visited_at < '2026-06-11' AND outcome IS NOT NULL\", \"rationale\": \"date(visited_at)로 감싸서 사용하지 못하므로 범위 조건으로 바꿔야 합니다.\", \"expected_improvement\": \"전체 스캔 대신 visited_at 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=521 (idx_visits_visited_doctor가 있는데도 사용되지 않음)\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, patient_id, fee FROM visits WHERE visited_at >= '2026-06-10' AND visited_at < '2026-06-11' AND outcome IS NOT NULL",
+    "rejected": null
+   },
+   "seconds": 33.1,
+   "tokens": 4350,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.138,
+    "min_ms": 0.127,
+    "max_ms": 0.185,
+    "examined": 360,
+    "reads": 360,
+    "rows": 360,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "visits",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_visits_visited_doctor",
+      "rows": 390,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_visits_visited_doctor on visits  (cost=0.42..687.64 rows=390 width=22) (actual time=0.045..0.121 rows=360 loops=1)\n  Index Cond: ((visited_at >= '2026-06-10 00:00:00'::timestamp without time zone) AND (visited_at < '2026-06-11 00:00:00'::timestamp without time zone))\n  Buffers: shared hit=14\nPlanning Time: 0.045 ms\nExecution Time: 0.146 ms",
+    "result": [
+     360,
+     "47b98c2f21197812",
+     "d892d91ef3f89bdf"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

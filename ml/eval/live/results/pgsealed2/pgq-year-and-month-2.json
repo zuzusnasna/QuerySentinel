@@ -1,0 +1,87 @@
+{
+ "id": "pgq-year-and-month-2",
+ "kind": "pgq-year-and-month",
+ "group": "rewrite",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 4.462999999999999,
+  "min_ms": 4.241,
+  "max_ms": 4.9030000000000005,
+  "examined": 60000,
+  "reads": 60000,
+  "rows": 71,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "patients",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 2,
+    "filtered": 0.12,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on patients  (cost=0.00..2119.00 rows=2 width=21) (actual time=0.065..4.777 rows=71 loops=1)\n  Filter: ((date_part('year'::text, (birth_on)::timestamp without time zone) = '1975'::double precision) AND (date_part('month'::text, (birth_on)::timestamp without time zone) = '3'::double precision))\n  Rows Removed by Filter: 59929\n  Buffers: shared hit=619\nPlanning Time: 0.089 ms\nExecution Time: 4.795 ms",
+  "result": [
+   71,
+   "d8cacfda0f7ae810",
+   "afd217915d58bfe7"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\n\n## Existing indexes (column lists)\n[[\"birth_on\"],[\"id\"],[\"chart_no\"]]\n\n## Row counts\npatients=60000\n\n## Slow query\nSELECT id, name FROM patients WHERE date_part('year', birth_on) = 1975 AND date_part('month', birth_on) = 3\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | patients | ALL | NULL | NULL | 2 | 0.12 | Using where\n\n## Diagnosis hints\n- The condition date_part('year', birth_on) = 1975 is exactly the same as birth_on >= '1975-01-01' AND birth_on < '1976-01-01'. REWRITE it to that, copied as it is, and keep everything else; do not work out the date yourself.\n- The expression date_part('year', birth_on) and date_part('month', birth_on) hides column patients.birth_on from its index, so do not add another index. REWRITE the condition: move the function or arithmetic to the constant side and compare the bare column with a constant or a range (>= start AND < end) that matches exactly the same rows. Replace them together with one range on birth_on that meets all of them.\n- patients: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"REWRITE\", \"statement\": \"SELECT id, name FROM patients WHERE birth_on >= '1975-03-01' AND birth_on < '1975-04-01'\", \"rationale\": \"date_part() 함수를 사용해 인덱스를 사용하지 못하므로, 범위 조건으로 바꾸어 인덱스를 사용할 수 있게 합니다.\", \"expected_improvement\": \"전체 스캔 대신 birth_on 인덱스 범위 스캔을 사용하게 됩니다.\", \"evidence\": \"type=ALL, rows=2, filtered=0.12\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "REWRITE",
+    "ddl": null,
+    "sql": "SELECT id, name FROM patients WHERE birth_on >= '1975-03-01' AND birth_on < '1975-04-01'",
+    "rejected": null
+   },
+   "seconds": 32.8,
+   "tokens": 4330,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.138,
+    "min_ms": 0.11,
+    "max_ms": 0.17,
+    "examined": 71,
+    "reads": 71,
+    "rows": 71,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "patients",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_patients_birth",
+      "rows": 74,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Bitmap Heap Scan on patients  (cost=5.05..215.54 rows=74 width=21) (actual time=0.018..0.066 rows=71 loops=1)\n  Recheck Cond: ((birth_on >= '1975-03-01'::date) AND (birth_on < '1975-04-01'::date))\n  Heap Blocks: exact=66\n  Buffers: shared hit=68\n  ->  Bitmap Index Scan on idx_patients_birth  (cost=0.00..5.03 rows=74 width=0) (actual time=0.009..0.009 rows=71 loops=1)\n        Index Cond: ((birth_on >= '1975-03-01'::date) AND (birth_on < '1975-04-01'::date))\n        Buffers: shared hit=2\nPlanning Time: 0.035 ms\nExecution Time: 0.076 ms",
+    "result": [
+     71,
+     "d8cacfda0f7ae810",
+     "afd217915d58bfe7"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -1,0 +1,50 @@
+{
+ "id": "pgq-computed-order-1",
+ "kind": "pgq-computed-order",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 28.035,
+  "min_ms": 25.177,
+  "max_ms": 30.536,
+  "examined": 399999,
+  "reads": 399999,
+  "rows": 20,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "pings",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 166667,
+    "filtered": 100.0,
+    "extra": "Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Limit  (cost=13585.31..13587.64 rows=20 width=74) (actual time=31.355..33.622 rows=20 loops=1)\n  Buffers: shared hit=6155\n  ->  Gather Merge  (cost=13585.31..52476.99 rows=333334 width=74) (actual time=31.352..33.617 rows=20 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=6155\n        ->  Sort  (cost=12585.28..13001.95 rows=166667 width=74) (actual time=29.573..29.574 rows=16 loops=3)\n              Sort Key: ((speed * fuel_pct)) DESC, id\n              Sort Method: top-N heapsort  Memory: 29kB\n              Buffers: shared hit=6155\n              Worker 0:  Sort Method: top-N heapsort  Memory: 29kB\n              Worker 1:  Sort Method: top-N heapsort  Memory: 29kB\n              ->  Parallel Seq Scan on pings  (cost=0.00..8150.33 rows=166667 width=74) (actual time=0.011..11.867 rows=133333 loops=3)\n                    Buffers: shared hit=6067\nPlanning Time: 0.067 ms\nExecution Time: 33.643 ms",
+  "result": [
+   20,
+   "b003c8d50d18479c",
+   "82f0d3962fd71d22"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE pings (\n  id BIGINT,\n  vehicle_id BIGINT,\n  recorded_at TIMESTAMP,\n  speed SMALLINT,\n  fuel_pct SMALLINT,\n  event_type VARCHAR,\n  meta JSONB,\n  firmware VARCHAR,\n  KEY idx_pings_recorded (recorded_at),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"recorded_at\"],[\"id\"]]\n\n## Row counts\npings=400000\n\n## Slow query\nSELECT id, vehicle_id, speed, fuel_pct, meta FROM pings ORDER BY speed * fuel_pct DESC, id LIMIT 20\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | pings | ALL | NULL | NULL | 166667 | 100.0 | Using filesort\n\n## Diagnosis hints\n- ORDER BY sorts by a value calculated from columns, and nothing filters the rows. An index stores columns, not that value, so every row must be read and sorted; recommend caching.\n- pings: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"ORDER BY에서 계산된 값으로 정렬하므로 인덱스를 사용할 수 없습니다. 전체 테이블을 읽고 정렬해야 하므로 캐싱을 권장합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, rows=166667\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 23.9,
+   "tokens": 4210,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

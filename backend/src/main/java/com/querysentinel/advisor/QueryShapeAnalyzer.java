@@ -125,7 +125,8 @@ class QueryShapeAnalyzer {
 		references(select, own, scope);
 
 		for (SelectItem<?> item : select.getSelectItems()) {
-			if (item.getExpression() instanceof ParenthesedSelect scalar) {
+			Expression value = item.getExpression() instanceof ExistsExpression exists ? exists.getRightExpression() : item.getExpression();
+			if (value instanceof ParenthesedSelect scalar) {
 				visit(scalar, scope);
 			}
 		}
@@ -301,7 +302,7 @@ class QueryShapeAnalyzer {
 			comparedWithSubquery(column, subquery, own, scope);
 		}
 		if (column != null && own.contains(column.usage())) {
-			if (value instanceof Column) {
+			if (value instanceof Column || value instanceof BinaryExpression moved && resolve(moved.getLeftExpression(), scope) instanceof Resolved outer && !own.contains(outer.usage()) && !containsColumn(moved.getRightExpression())) {
 				column.usage().derivedJoin.add(column.name());
 			}
 			else if (!containsColumn(value)) {

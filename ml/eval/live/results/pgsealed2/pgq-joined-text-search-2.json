@@ -1,0 +1,50 @@
+{
+ "id": "pgq-joined-text-search-2",
+ "kind": "pgq-joined-text-search",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 9.788,
+  "min_ms": 9.682,
+  "max_ms": 10.917,
+  "examined": 60000,
+  "reads": 60000,
+  "rows": 6,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "patients",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 480,
+    "filtered": 0.01,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on patients  (cost=0.00..1519.00 rows=480 width=40) (actual time=1.208..9.209 rows=6 loops=1)\n  Filter: (concat_ws(' '::text, name, phone) ~~ '%7777%'::text)\n  Rows Removed by Filter: 59994\n  Buffers: shared hit=619\nPlanning Time: 0.059 ms\nExecution Time: 9.231 ms",
+  "result": [
+   6,
+   "957982eab2bc727e",
+   "788ad199db4e2703"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE patients (\n  id BIGINT,\n  chart_no VARCHAR,\n  name VARCHAR,\n  birth_on DATE,\n  region VARCHAR,\n  phone VARCHAR,\n  KEY idx_patients_birth (birth_on),\n  PRIMARY KEY (id),\n  UNIQUE KEY uq_patients_chart (chart_no)\n);\n\n## Existing indexes (column lists)\n[[\"birth_on\"],[\"id\"],[\"chart_no\"]]\n\n## Row counts\npatients=60000\n\n## Slow query\nSELECT id, name, phone, region FROM patients WHERE concat_ws(' ', name, phone) LIKE '%7777%'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | patients | ALL | NULL | NULL | 480 | 0.01 | Using where\n\n## Diagnosis hints\n- LIKE with a leading % cannot use a B-tree index, and any prefix rewrite changes the result. No index or rewrite fixes it; recommend caching.\n- patients: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"앞쪽 와일드카드(7777%)는 B-tree 인덱스로 찾을 수 없고, 접두 검색으로 바꾸면 결과 의미가 달라집니다. 인덱스나 재작성으로 해결되지 않아 결과 캐싱을 권합니다.\", \"expected_improvement\": \"DB 조회를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, rows=480\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 28.2,
+   "tokens": 4189,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

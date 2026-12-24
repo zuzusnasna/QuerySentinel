@@ -1,0 +1,87 @@
+{
+ "id": "pgq-keyset-child-1",
+ "kind": "pgq-keyset-child",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 7.557,
+  "min_ms": 6.771,
+  "max_ms": 8.418000000000001,
+  "examined": 120000,
+  "reads": 120000,
+  "rows": 0,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "reviews",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1,
+    "filtered": 0.0,
+    "extra": "Using where; Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Limit  (cost=5005.03..5005.27 rows=2 width=158) (actual time=5.120..7.160 rows=0 loops=1)\n  Buffers: shared hit=3369\n  ->  Gather Merge  (cost=5005.03..5005.27 rows=2 width=158) (actual time=5.118..7.156 rows=0 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=3369\n        ->  Sort  (cost=4005.01..4005.02 rows=1 width=158) (actual time=3.327..3.328 rows=0 loops=3)\n              Sort Key: id\n              Sort Method: quicksort  Memory: 25kB\n              Buffers: shared hit=3369\n              Worker 0:  Sort Method: quicksort  Memory: 25kB\n              Worker 1:  Sort Method: quicksort  Memory: 25kB\n              ->  Parallel Seq Scan on reviews  (cost=0.00..4005.00 rows=1 width=158) (actual time=3.280..3.281 rows=0 loops=3)\n                    Filter: ((id > 20000) AND (customer_id = 8080))\n                    Rows Removed by Filter: 40000\n                    Buffers: shared hit=3255\nPlanning Time: 0.093 ms\nExecution Time: 7.221 ms",
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE reviews (\n  id BIGINT,\n  product_id BIGINT,\n  customer_id BIGINT,\n  rating SMALLINT,\n  body VARCHAR,\n  helpful INT,\n  created_at TIMESTAMP,\n  KEY idx_reviews_product (product_id),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"product_id\"],[\"id\"]]\n\n## Row counts\nreviews=120000\n\n## Slow query\nSELECT id, rating, body FROM reviews WHERE customer_id = 8080 AND id > 20000 ORDER BY id LIMIT 20\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | reviews | ALL | NULL | NULL | 1 | 0.0 | Using where; Using filesort\n\n## Diagnosis hints\n- Columns of reviews (reviews) in this query: compared with = or IN: customer_id; range: id; ORDER BY: id. No existing index has them all. An index on reviews should start with the = / IN / join columns and then have the range column or the ORDER BY columns.\n- reviews: candidate index PRIMARY exists, but the planner reads the whole table because too many rows match that column alone. An index with more of the condition columns, or with every column the query uses, is needed.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_reviews_customer_id_id ON reviews (customer_id, id)\", \"rationale\": \"customer_id로 거른 뒤 id로 정렬하므로 (customer_id, id) 복합 인덱스가 있으면 정렬 없이 상위 20건만 읽습니다.\", \"expected_improvement\": \"20건만 읽도록 줄이고 filesort가 사라집니다.\", \"evidence\": \"type=ALL, rows=1, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_reviews_customer_id_id\" ON \"reviews\" (\"customer_id\", \"id\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 30.2,
+   "tokens": 4275,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.055999999999999994,
+    "min_ms": 0.046,
+    "max_ms": 0.059,
+    "examined": 0,
+    "reads": 0,
+    "rows": 0,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "reviews",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_reviews_customer_id_id",
+      "rows": 2,
+      "filtered": null,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=0.42..12.46 rows=2 width=157) (actual time=0.006..0.006 rows=0 loops=1)\n  Buffers: shared hit=3\n  ->  Index Scan using idx_reviews_customer_id_id on reviews  (cost=0.42..12.46 rows=2 width=157) (actual time=0.006..0.006 rows=0 loops=1)\n        Index Cond: ((customer_id = 8080) AND (id > 20000))\n        Buffers: shared hit=3\nPlanning Time: 0.037 ms\nExecution Time: 0.012 ms",
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}

@@ -135,7 +135,7 @@ public class CheckService {
 			List<CheckResult> past) {
 		int variant = baseline.getVariant();
 		List<Double> pastRatios = past.stream()
-			.filter(check -> check.getCheckedAt().isAfter(baseline.getMeasuredAt()))
+			.filter(check -> !check.getCheckedAt().isBefore(baseline.getMeasuredAt()))
 			.flatMap(check -> check.variantResult(variant).stream())
 			.map(VariantResult::pureTimeRatio)
 			.filter(Objects::nonNull)

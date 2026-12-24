@@ -1,0 +1,50 @@
+{
+ "id": "pgq-joined-text-search-1",
+ "kind": "pgq-joined-text-search",
+ "group": "none",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 24.974,
+  "min_ms": 24.489,
+  "max_ms": 28.463,
+  "examined": 60000,
+  "reads": 60000,
+  "rows": 0,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "customers",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 2400,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "Seq Scan on customers  (cost=0.00..1867.00 rows=2400 width=55) (actual time=24.261..24.262 rows=0 loops=1)\n  Filter: ((((name)::text || ' '::text) || (email)::text) ~~* '%zz9%'::text)\n  Rows Removed by Filter: 60000\n  Buffers: shared hit=817\nPlanning Time: 0.054 ms\nExecution Time: 24.280 ms",
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE customers (\n  id BIGINT,\n  email VARCHAR,\n  name VARCHAR,\n  phone VARCHAR,\n  country CHAR,\n  tier VARCHAR,\n  signup_at TIMESTAMP,\n  referrer_id BIGINT,\n  PRIMARY KEY (id),\n  KEY idx_customers_signup (signup_at),\n  UNIQUE KEY uq_customers_email (email)\n);\n\n## Existing indexes (column lists)\n[[\"id\"],[\"signup_at\"],[\"email\"]]\n\n## Row counts\ncustomers=60000\n\n## Slow query\nSELECT id, name, email, phone FROM customers WHERE name || ' ' || email ILIKE '%zz9%'\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | customers | ALL | NULL | NULL | 2400 | 0.0 | Using where\n\n## Diagnosis hints\n- LIKE with a leading % cannot use a B-tree index, and any prefix rewrite changes the result. No index or rewrite fixes it; recommend caching.\n- The only condition is a regular expression or a value inside a JSON document. An ordinary index cannot search it, so every row must be read; recommend caching.\n- customers: full table scan and no candidate index.\n",
+   "raw": "{\"type\": \"CACHE\", \"statement\": null, \"rationale\": \"LIKE 연산자와 앞쪽 와일드카드는 B-tree 인덱스를 사용할 수 없고, 접두 검색으로 바꾸면 결과 의미가 달라집니다. 정규 표현식이나 JSON 문서 내의 값은 일반 인덱스로 검색할 수 없으므로 모든 행을 읽어야 하므로 캐싱을 권합니다.\", \"expected_improvement\": \"DB 조회 자체를 줄이는 방식이라 EXPLAIN 재측정으로는 검증할 수 없습니다.\", \"evidence\": \"type=ALL, possible_keys=NULL, rows=2400\"}",
+   "answer": {
+    "message": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다.",
+    "gaveUp": true
+   },
+   "seconds": 31.8,
+   "tokens": 4227,
+   "outcome": "NO_FIX",
+   "problem": "로컬 LLM도 인덱스나 재작성으로 고칠 방법을 찾지 못했습니다."
+  }
+ ]
+}

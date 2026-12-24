@@ -1,0 +1,87 @@
+{
+ "id": "pg-collect-one-group-2",
+ "kind": "pg-collect-one-group",
+ "group": "index",
+ "model": "qwen2.5-coder:7b",
+ "before": {
+  "ms": 8.352,
+  "min_ms": 7.048,
+  "max_ms": 9.053,
+  "examined": 300000,
+  "reads": 300000,
+  "rows": 0,
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "prescriptions",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1,
+    "filtered": 0.0,
+    "extra": "Using where; Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "tree": "GroupAggregate  (cost=5706.09..5706.11 rows=1 width=40) (actual time=6.215..7.710 rows=0 loops=1)\n  Buffers: shared hit=2500\n  ->  Sort  (cost=5706.09..5706.10 rows=2 width=22) (actual time=6.213..7.708 rows=0 loops=1)\n        Sort Key: id\n        Sort Method: quicksort  Memory: 25kB\n        Buffers: shared hit=2500\n        ->  Gather  (cost=1000.00..5706.08 rows=2 width=22) (actual time=6.208..7.702 rows=0 loops=1)\n              Workers Planned: 1\n              Workers Launched: 1\n              Buffers: shared hit=2500\n              ->  Parallel Seq Scan on prescriptions  (cost=0.00..4705.88 rows=1 width=22) (actual time=4.790..4.790 rows=0 loops=2)\n                    Filter: (visit_id = 90210)\n                    Rows Removed by Filter: 150000\n                    Buffers: shared hit=2500\nPlanning Time: 0.080 ms\nExecution Time: 7.734 ms",
+  "result": [
+   0,
+   "e3b0c44298fc1c14",
+   "e3b0c44298fc1c14"
+  ]
+ },
+ "first": true,
+ "final": true,
+ "steps": [
+  {
+   "question": "## Database\nPostgreSQL. Write PostgreSQL syntax: INTERVAL '7 days', no backticks and no MySQL functions.\n\n## Schema\nCREATE TABLE prescriptions (\n  id BIGINT,\n  visit_id BIGINT,\n  drug_code VARCHAR,\n  dose SMALLINT,\n  days SMALLINT,\n  issued_at TIMESTAMP,\n  KEY idx_prescriptions_drug (drug_code),\n  PRIMARY KEY (id)\n);\n\n## Existing indexes (column lists)\n[[\"drug_code\"],[\"id\"]]\n\n## Row counts\nprescriptions=300000\n\n## Slow query\nSELECT visit_id, array_agg(drug_code ORDER BY id) AS drugs FROM prescriptions WHERE visit_id = 90210 GROUP BY visit_id\n\n## EXPLAIN\nselect_type | table | type | possible_keys | key | rows | filtered | Extra\nSIMPLE | prescriptions | ALL | NULL | NULL | 1 | 0.0 | Using where; Using filesort\n\n## Diagnosis hints\n- prescriptions: full table scan and no candidate index.\n- filesort: a composite index (equality columns first, then the sort column) removes the sort.\n",
+   "raw": "{\"type\": \"INDEX\", \"statement\": \"CREATE INDEX idx_prescriptions_visit_drug ON prescriptions (visit_id, drug_code)\", \"rationale\": \"visit_id로 거른 뒤 drug_code로 정렬하므로 (visit_id, drug_code) 복합 인덱스가 있으면 정렬 없이 상위 10건만 읽습니다.\", \"expected_improvement\": \"1건 정렬이 사라지고 1건만 읽도록 줄 것으로 예상됩니다.\", \"evidence\": \"type=ALL, rows=1, Extra=Using where; Using filesort\"}",
+   "answer": {
+    "message": null,
+    "gaveUp": false,
+    "type": "INDEX",
+    "ddl": "CREATE INDEX \"idx_prescriptions_visit_id_drug_code\" ON \"prescriptions\" (\"visit_id\", \"drug_code\")",
+    "sql": null,
+    "rejected": null
+   },
+   "seconds": 25.8,
+   "tokens": 4177,
+   "outcome": "VERIFIED",
+   "problem": null,
+   "after": {
+    "ms": 0.064,
+    "min_ms": 0.056999999999999995,
+    "max_ms": 0.071,
+    "examined": 0,
+    "reads": 0,
+    "rows": 0,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "prescriptions",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_prescriptions_visit_id_drug_code",
+      "rows": 2,
+      "filtered": null,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "GroupAggregate  (cost=12.30..12.33 rows=1 width=40) (actual time=0.010..0.010 rows=0 loops=1)\n  Buffers: shared hit=3\n  ->  Sort  (cost=12.30..12.31 rows=2 width=22) (actual time=0.009..0.010 rows=0 loops=1)\n        Sort Key: id\n        Sort Method: quicksort  Memory: 25kB\n        Buffers: shared hit=3\n        ->  Bitmap Heap Scan on prescriptions  (cost=4.44..12.29 rows=2 width=22) (actual time=0.008..0.008 rows=0 loops=1)\n              Recheck Cond: (visit_id = 90210)\n              Buffers: shared hit=3\n              ->  Bitmap Index Scan on idx_prescriptions_visit_id_drug_code  (cost=0.00..4.44 rows=2 width=0) (actual time=0.007..0.007 rows=0 loops=1)\n                    Index Cond: (visit_id = 90210)\n                    Buffers: shared hit=3\nPlanning Time: 0.039 ms\nExecution Time: 0.021 ms",
+    "result": [
+     0,
+     "e3b0c44298fc1c14",
+     "e3b0c44298fc1c14"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   },
+   "correct": true
+  }
+ ]
+}
