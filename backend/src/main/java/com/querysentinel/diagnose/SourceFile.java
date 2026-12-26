@@ -1,7 +1,14 @@
 package com.querysentinel.diagnose;
 
+import java.util.Arrays;
+import java.util.stream.IntStream;
+
 /** 올린 프로젝트의 파일 하나. path는 압축 파일 안의 경로다. */
-record SourceFile(String path, String text) {
+record SourceFile(String path, String text, int[] lineBreaks) {
+
+	SourceFile(String path, String text) {
+		this(path, text, IntStream.range(0, text.length()).filter(i -> text.charAt(i) == '\n').toArray());
+	}
 
 	boolean hasExtension(String... extensions) {
 		String lower = path.toLowerCase(java.util.Locale.ROOT);
@@ -14,7 +21,8 @@ record SourceFile(String path, String text) {
 	}
 
 	int lineAt(int offset) {
-		return 1 + (int) text.substring(0, Math.min(offset, text.length())).chars().filter(c -> c == '\n').count();
+		int found = Arrays.binarySearch(lineBreaks, offset);
+		return 1 + (found >= 0 ? found : -found - 1);
 	}
 
 }

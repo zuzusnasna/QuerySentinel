@@ -21,7 +21,9 @@ import org.xml.sax.helpers.DefaultHandler;
 /** MyBatis 매퍼 XML의 {@code <select>}를 읽는다. 동적 조건은 모두 들어간 경우로 본다. */
 final class MyBatisScanner {
 
-	private static final Pattern DOCTYPE = Pattern.compile("<!DOCTYPE[^>\\[]*>");
+	private static final Pattern DOCTYPE = Pattern.compile("<!DOCTYPE[^<>\\[]*>");
+
+	private static final Pattern SELECT = Pattern.compile("<select\\b[^<>]*?\\bid\\s*=\\s*[\"']([^\"'<>]*)[\"']");
 
 	private static final int MAX_DEPTH = 30;
 
@@ -51,10 +53,11 @@ final class MyBatisScanner {
 		List<FoundQuery> found = new ArrayList<>();
 		for (SourceFile file : order) {
 			Element mapper = mappers.get(file);
+			Map<String, Integer> offsets = new HashMap<>();
+			SELECT.matcher(file.text()).results().forEach(tag -> offsets.putIfAbsent(tag.group(1), tag.start()));
 			for (Element select : elements(mapper, "select")) {
-				var tag = Pattern.compile("<select\\b[^>]*\\bid\\s*=\\s*[\"']" + Pattern.quote(select.getAttribute("id")) + "[\"']")
-					.matcher(file.text());
-				found.add(FoundQuery.inFile(render(select, mapper.getAttribute("namespace"), 0), file, tag.find() ? tag.start() : 0));
+				found.add(FoundQuery.inFile(render(select, mapper.getAttribute("namespace"), 0), file,
+						offsets.getOrDefault(select.getAttribute("id"), 0)));
 			}
 		}
 		return found;
@@ -111,8 +114,8 @@ final class MyBatisScanner {
 		if (body.isEmpty()) {
 			return "";
 		}
-		String prefixes = element.getAttribute("prefixOverrides").strip().replaceAll("\\s*\\|\\s*", "|");
-		String suffixes = element.getAttribute("suffixOverrides").strip().replaceAll("\\s*\\|\\s*", "|");
+		String prefixes = element.getAttribute("prefixOverrides").strip().replaceAll("(?<!\\s)\\s*+\\|\\s*+", "|");
+		String suffixes = element.getAttribute("suffixOverrides").strip().replaceAll("(?<!\\s)\\s*+\\|\\s*+", "|");
 		String trimmed = body;
 		for (String prefix : prefixes.split("\\|")) {
 			if (!prefix.isEmpty() && trimmed.regionMatches(true, 0, prefix, 0, prefix.length())) {

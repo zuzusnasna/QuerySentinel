@@ -104,18 +104,51 @@ final class ProjectReader {
 		return content.size() > MAX_FILE ? null : content.toString(StandardCharsets.UTF_8);
 	}
 
-	/** 덤프의 데이터는 분석하지 않는다. mysqldump는 INSERT 하나를 한 줄에 쓴다. */
+	/** 덤프의 데이터는 분석하지 않는다. mysqldump는 INSERT 하나를 한 줄에 쓴다. 줄이 아무리 길어도 상한까지만 메모리에 담는다. */
 	private static String sqlWithoutData(InputStream in) throws IOException {
 		StringBuilder kept = new StringBuilder();
 		BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
-		for (String line = reader.readLine(); line != null; line = reader.readLine()) {
-			boolean data = line.regionMatches(true, 0, "INSERT ", 0, 7) && line.endsWith(";");
-			kept.append(data ? "" : line).append('\n');
-			if (kept.length() > MAX_TEXT) {
-				throw ApiException.badRequest("SQL 파일이 너무 큽니다. 데이터를 뺀 덤프(mysqldump --no-data)를 올리세요.");
+		StringBuilder line = new StringBuilder();
+		int previous = -1;
+		int last = -1;
+		for (int c = reader.read(); c >= 0; previous = c, c = reader.read()) {
+			if (c == '\n' && previous == '\r') {
+				continue;
+			}
+			if (c == '\n' || c == '\r') {
+				keep(kept, line, last);
+				line.setLength(0);
+				last = -1;
+				continue;
+			}
+			last = c;
+			if (line.length() <= MAX_TEXT) {
+				line.append((char) c);
+			}
+			// INSERT 줄은 끝이 ;인지 봐야 버릴지 알 수 있어 끝까지 읽는다
+			else if (!isInsert(line)) {
+				throw tooLargeSql();
 			}
 		}
+		if (!line.isEmpty()) {
+			keep(kept, line, last);
+		}
 		return kept.toString();
+	}
+
+	private static void keep(StringBuilder kept, StringBuilder line, int last) {
+		kept.append(isInsert(line) && last == ';' ? "" : line).append('\n');
+		if (kept.length() > MAX_TEXT) {
+			throw tooLargeSql();
+		}
+	}
+
+	private static boolean isInsert(StringBuilder line) {
+		return line.length() >= 7 && line.substring(0, 7).equalsIgnoreCase("INSERT ");
+	}
+
+	private static ApiException tooLargeSql() {
+		return ApiException.badRequest("SQL 파일이 너무 큽니다. 데이터를 뺀 덤프(mysqldump --no-data)를 올리세요.");
 	}
 
 	private static String decode(String name) {

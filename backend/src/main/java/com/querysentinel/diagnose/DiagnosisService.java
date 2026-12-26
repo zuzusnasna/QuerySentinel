@@ -41,7 +41,7 @@ class DiagnosisService {
 			"\\b(BIGSERIAL|TIMESTAMPTZ|JSONB|BYTEA|plpgsql|pgvector|DISTINCT\\s+ON|TIMESTAMP\\s+WITH\\s+TIME\\s+ZONE|AS\\s+IDENTITY)\\b"
 					+ "|org\\.postgresql|jdbc:postgresql|PostgreSQLDialect", Pattern.CASE_INSENSITIVE);
 
-	private static final Pattern MYSQL_SIGN = Pattern.compile("\\bENGINE\\s*=\\s*\\w+|\\bAUTO_INCREMENT\\b|com\\.mysql|jdbc:mysql|MySQL\\w*Dialect",
+	private static final Pattern MYSQL_SIGN = Pattern.compile("\\bENGINE\\s*=\\s*\\w+|\\bAUTO_INCREMENT\\b|com\\.mysql|jdbc:mysql|MySQL\\w{0,40}Dialect",
 			Pattern.CASE_INSENSITIVE);
 
 	private final TeamDatabases databases;
@@ -127,7 +127,7 @@ class DiagnosisService {
 	}
 
 	/** 파일마다 어느 DB에만 있는 표현이 나오는지 세어 많은 쪽으로 본다. 같으면 MySQL */
-	private static Engine engineOf(List<SourceFile> files) {
+	static Engine engineOf(List<SourceFile> files) {
 		long postgres = files.stream().filter(file -> POSTGRES_SIGN.matcher(file.text()).find()).count();
 		long mysql = files.stream().filter(file -> MYSQL_SIGN.matcher(file.text()).find()).count();
 		return postgres > mysql ? Engine.POSTGRES : Engine.MYSQL;

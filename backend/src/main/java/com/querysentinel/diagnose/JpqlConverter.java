@@ -29,6 +29,9 @@ final class JpqlConverter {
 
 	private static final Pattern ENUM = Pattern.compile("(?<![\\w.])(?:[a-z_]\\w*\\.)+[A-Z]\\w*(?:\\.\\w+)+|(?<![\\w.])[A-Z]\\w*\\.[A-Z_][A-Z0-9_]*\\b");
 
+	/** 더 긴 JPQL은 단순하지 않다. 정규식의 반복 묶음이 스택을 넘치게 하는 것도 막는다 */
+	private static final int MAX_LENGTH = 4_000;
+
 	/** 이미 컬럼 이름으로 바꾼 곳의 표시. 속성으로 다시 해석하지 않는다 */
 	private static final String CONVERTED = "\u0001";
 
@@ -46,6 +49,9 @@ final class JpqlConverter {
 	}
 
 	static Optional<String> convert(String jpql, JpaModel model) {
+		if (jpql.length() > MAX_LENGTH) {
+			return Optional.empty();
+		}
 		String query = Placeholders.normalize(jpql.replaceAll("#\\{#entityName}", "§"));
 		if (UNSUPPORTED.matcher(query).find() || query.contains("§")) {
 			return Optional.empty();

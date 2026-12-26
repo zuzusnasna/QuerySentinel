@@ -10,10 +10,10 @@ import java.util.regex.Pattern;
 final class ProjectQueries {
 
 	private static final Pattern REPOSITORY = Pattern
-		.compile("\\binterface\\s+\\w+[^{]*?\\b\\w*Repository(?:Implementation)?\\s*<\\s*([\\w.]+)\\s*,[^{]*\\{");
+		.compile("\\binterface\\s++\\w++[^{]{0,500}?\\b\\w*Repository(?:Implementation)?\\s*<\\s*([\\w.]+)\\s*,[^{]{0,500}\\{");
 
 	private static final Pattern METHOD = Pattern
-		.compile("\\b((?:find|read|get|query|search|stream|count|exists)\\w*?By[A-Z]\\w*)\\s*\\(");
+		.compile("\\b((?:find|read|get|query|search|stream|count|exists)(?=\\w*?By[A-Z])\\w++)\\s*\\(");
 
 	private static final Pattern JPQL_ANNOTATION = Pattern.compile("@(?:\\w+\\.)*(?:Query|NamedQuery)\\s*\\(");
 
@@ -124,7 +124,7 @@ final class ProjectQueries {
 			Matcher method = METHOD.matcher(text).region(repository.end(), end);
 			while (method.find()) {
 				int close = JavaText.closing(text, method.end() - 1);
-				if (close < 0 || isAnnotated(text.substring(repository.end(), method.start()))) {
+				if (close < 0 || isAnnotated(text.substring(Math.max(repository.end(), method.start() - 4000), method.start()))) {
 					continue;
 				}
 				DerivedQuery.convert(method.group(1), text.substring(method.end(), close), entity, model)

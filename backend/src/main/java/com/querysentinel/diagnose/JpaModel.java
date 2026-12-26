@@ -66,6 +66,9 @@ final class JpaModel {
 
 	private static final int MAX_DEPTH = 8;
 
+	/** 초깃값을 뺀 필드 선언이 이보다 길 일은 없다. FIELD가 긴 입력에서 느려지거나 스택이 넘치는 것을 막는다 */
+	private static final int MAX_DECLARATION = 500;
+
 	private final Map<String, Source> sources = new HashMap<>();
 
 	private final Map<String, Entity> entities = new LinkedHashMap<>();
@@ -95,7 +98,7 @@ final class JpaModel {
 			from = found.end();
 			int at = found.end();
 			StringBuilder body = new StringBuilder();
-			String header = "";
+			StringBuilder header = new StringBuilder();
 			while (at < text.length() && text.charAt(at) != '{' && text.charAt(at) != ';') {
 				if (text.charAt(at) == '(') {
 					int end = JavaText.closing(text, at);
@@ -107,7 +110,7 @@ final class JpaModel {
 					}
 					at = end;
 				}
-				header += text.charAt(at++);
+				header.append(text.charAt(at++));
 			}
 			int end = at < text.length() && text.charAt(at) == '{' ? JavaText.closing(text, at) : -1;
 			if (end > 0) {
@@ -145,7 +148,13 @@ final class JpaModel {
 		for (String member : members(source.body())) {
 			int plainFrom = annotationsEnd(member);
 			String annotations = member.substring(0, plainFrom);
-			Matcher field = FIELD.matcher(member.substring(plainFrom).strip());
+			String declaration = member.substring(plainFrom).strip();
+			int initializer = declaration.indexOf('=');
+			declaration = initializer < 0 ? declaration : declaration.substring(0, initializer + 1);
+			if (declaration.length() > MAX_DECLARATION) {
+				continue;
+			}
+			Matcher field = FIELD.matcher(declaration);
 			if (!field.matches() || annotations.contains("@Transient") || member.contains(" static ") || member.startsWith("static ")) {
 				continue;
 			}
@@ -252,7 +261,7 @@ final class JpaModel {
 				i = end < 0 ? body.length() : end;
 				from = i + 1;
 			}
-			else if (c == ';' || c == '\n' && body.substring(from, i).matches("(?s).*\\b(?:val|var)\\s+\\w+\\s*:[^\\n]+")) {
+			else if (c == ';' || c == '\n' && body.substring(Math.max(from, body.lastIndexOf('\n', i - 1) + 1), i).matches("(?s).*\\b(?:val|var)\\s+\\w+\\s*:[^\\n]+")) {
 				members.add(body.substring(from, i).strip());
 				from = i + 1;
 			}
