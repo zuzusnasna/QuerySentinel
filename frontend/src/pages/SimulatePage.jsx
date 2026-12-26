@@ -69,9 +69,9 @@ function DdlForm({ initial, running }) {
 
   return (
     <form className="form" onSubmit={submit}>
-      <TextArea label="시험할 DDL (한 문장)" htmlName="ddl" value={ddl} onChange={setDdl} rows={3} htmlMaxLength={2000} spellCheck={false} required
+      <TextArea label="시험할 DDL" htmlName="ddl" value={ddl} onChange={setDdl} rows={3} htmlMaxLength={2000} spellCheck={false} required
         placeholder="ALTER TABLE orders DROP INDEX idx_orders_user_created" />
-      <p className="muted">인덱스 추가·삭제·이름 변경·숨김, 컬럼 추가·변경·삭제를 시험할 수 있습니다.</p>
+      <p className="muted">인덱스 추가·삭제·이름 변경·숨김, 컬럼 추가·변경·삭제를 시험할 수 있습니다. 같은 테이블의 문장은 3개까지 ;로 이어 한 번에 시험합니다.</p>
       <div className="row start">
         <Button type="submit" variant="primary" disabled={busy} label={busy ? '시험 중' : '영향 시험하기'} />
       </div>

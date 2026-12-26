@@ -194,6 +194,11 @@ class PostgresTests {
 			JsonNode done = await("/api/experiments/" + experiment.get("id").asLong());
 			assertThat(done.get("status").asString()).as(ddl + " " + done).isEqualTo(ddl.startsWith("ALTER") ? "FAILED" : "DONE");
 		}
+		String merge = "CREATE INDEX \"idx_m\" ON \"orders\" (\"created_at\", \"order\");\nDROP INDEX \"idx_orders_created\"";
+		JsonNode merged = await("/api/experiments/"
+				+ send(ADMIN, "POST", "/api/experiments/ddl", Map.of("ddl", merge), 202).get("id").asLong());
+		assertThat(merged.get("status").asString()).as(merged.toString()).isEqualTo("DONE");
+		assertThat(merged.get("ddl").asString()).isEqualTo(merge);
 		JsonNode growth = send(ADMIN, "POST", "/api/experiments/growth", Map.of("factor", 2), 202);
 		assertThat(await("/api/experiments/" + growth.get("id").asLong()).get("status").asString()).isEqualTo("DONE");
 	}

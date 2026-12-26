@@ -230,6 +230,15 @@ class QuerySentinelFlowTests {
 		assertThat(result.get("indexSizeBytes").asLong()).isNegative();
 		assertThat(MySqlContainers.rootSql("SHOW INDEX FROM sample.orders")).isEqualTo(before);
 
+		// 인덱스 통합 후보처럼 만들기와 지우기를 한 번에 잰다. 화면은 저장된 문장이 보낸 것과 같은지로 결과를 찾는다
+		String merge = "ALTER TABLE `orders` ADD INDEX `idx_merged` (`user_id`, `created_at`, `status`);\n"
+				+ "ALTER TABLE `orders` DROP INDEX `idx_orders_user_created`";
+		JsonNode merged = experiment("ddl", Map.of("ddl", merge));
+		assertThat(merged.get("status").asString()).as(merged.toString()).isEqualTo("DONE");
+		assertThat(merged.get("ddl").asString()).isEqualTo(merge);
+		assertThat(merged.at("/impacts/0/status").asString()).as(merged.toString()).isEqualTo("OK");
+		assertThat(MySqlContainers.rootSql("SHOW INDEX FROM sample.orders")).isEqualTo(before);
+
 		JsonNode broken = experiment("ddl", Map.of("ddl", "ALTER TABLE orders DROP COLUMN total_amount"));
 		assertThat(broken.at("/impacts/0/reasons/0").asString()).contains("실행하지 못했습니다", "total_amount");
 		JsonNode missing = experiment("ddl", Map.of("ddl", "DROP INDEX no_such_index ON orders"));
@@ -237,6 +246,11 @@ class QuerySentinelFlowTests {
 		assertThat(MySqlContainers.rootSql("SHOW DATABASES LIKE 'sandbox%'")).isEmpty();
 
 		send(MockMvcRequestBuilders.post("/api/experiments/ddl"), Map.of("ddl", "DROP TABLE orders"), 400);
+		// 여러 문장은 모두 허용 목록을 통과하고 같은 테이블이어야 한다
+		send(MockMvcRequestBuilders.post("/api/experiments/ddl"), Map.of("ddl", "DROP INDEX a ON users; DROP TABLE orders"), 400);
+		send(MockMvcRequestBuilders.post("/api/experiments/ddl"), Map.of("ddl", "DROP INDEX a ON users; DROP INDEX b ON orders"), 400);
+		send(MockMvcRequestBuilders.post("/api/experiments/ddl"),
+				Map.of("ddl", "DROP INDEX a ON users;DROP INDEX b ON users;DROP INDEX c ON users;DROP INDEX d ON users"), 400);
 		send(MockMvcRequestBuilders.post("/api/experiments/ddl"), Map.of("ddl", "DROP INDEX a ON no_such"), 400);
 		send(MockMvcRequestBuilders.post("/api/experiments/ddl"), Map.of("ddl", "DROP INDEX a ON users"), 409);
 	}

@@ -72,7 +72,7 @@ class SchemaController {
 			List<UnusedRow> unused = found.unused()
 				.stream()
 				.map(index -> new UnusedRow(index.table(), index.name(), index.columns(),
-						readers.using(tables.get(index.table()).indexes().stream().filter(each -> each.name().equals(index.name())).findFirst().orElseThrow()),
+						readers.using(index(tables.get(index.table()), index.name())),
 						cleanup(engine, index.table(), index.name())))
 				.toList();
 			List<MergeRow> merges = found.merges()
@@ -80,10 +80,18 @@ class SchemaController {
 				.map(merge -> new MergeRow(merge.table(), List.of(merge.first(), merge.second()), merge.columns(),
 						engine.showDdl(StaticReview.createIndex(tables.get(merge.table()), merge.columns())),
 						List.of(cleanup(engine, merge.table(), merge.first().name()).dropDdl(),
-								cleanup(engine, merge.table(), merge.second().name()).dropDdl())))
+								cleanup(engine, merge.table(), merge.second().name()).dropDdl()),
+						Stream.of(merge.first(), merge.second())
+							.map(IndexAnalyzer.Used::name)
+							.filter(name -> readers.using(index(tables.get(merge.table()), name)).isEmpty())
+							.toList()))
 				.toList();
 			return new IndexUsage(found.unavailable(), found.since(), found.recent(), IndexAnalyzer.CAUTION, unused, merges);
 		}
+	}
+
+	private static IndexInfo index(TableInfo table, String name) {
+		return table.indexes().stream().filter(each -> each.name().equals(name)).findFirst().orElseThrow();
 	}
 
 	private static TableIndexes toResponse(Engine engine, TableInfo table, TableReaders readers, List<String> hidden) {
@@ -144,7 +152,9 @@ class SchemaController {
 	record UnusedRow(String table, String name, List<String> columns, List<String> usedBy, Cleanup cleanup) {
 	}
 
-	record MergeRow(String table, List<IndexAnalyzer.Used> indexes, List<String> columns, String createDdl, List<String> dropDdls) {
+	/** @param unchecked 쓰는 감시 쿼리가 없어, 실측해도 그 인덱스를 쓰던 조회는 확인되지 않는 인덱스 */
+	record MergeRow(String table, List<IndexAnalyzer.Used> indexes, List<String> columns, String createDdl, List<String> dropDdls,
+			List<String> unchecked) {
 	}
 
 	/**
