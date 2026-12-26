@@ -104,11 +104,11 @@ public class TeamDatabases {
 				new SqlDatabase("sandbox", settings.url(), settings.sandboxUsername(), settings.sandboxPassword(), false));
 	}
 
-	/** 두 계정으로 실제로 접속해, 측정과 샌드박스에 필요한 권한이 있는지 본다. */
+	/** 두 계정으로 실제로 접속해, 측정과 샌드박스에 필요한 권한이 있고 그보다 많지는 않은지 본다. */
 	void verify(ConnectionSettings settings) {
 		try (TeamDatabase database = connect(settings)) {
-			verifyReads(database.target(), settings.schema(), "대상");
-			verifyReads(database.sandbox(), settings.schema(), "샌드박스");
+			verifyReads(database.target(), settings.schema(), "대상", false);
+			verifyReads(database.sandbox(), settings.schema(), "샌드박스", true);
 			try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 				String kind = database.engine() == Engine.POSTGRES ? "SCHEMA" : "DATABASE";
 				statement.execute("DROP " + kind + " IF EXISTS sandbox_0");
@@ -124,7 +124,7 @@ public class TeamDatabases {
 		}
 	}
 
-	private static void verifyReads(SqlDatabase database, String schema, String account) {
+	private static void verifyReads(SqlDatabase database, String schema, String account, boolean sandbox) {
 		boolean postgres = database.engine() == Engine.POSTGRES;
 		try (Connection connection = database.open();
 				PreparedStatement tables = connection.prepareStatement(postgres
@@ -132,6 +132,7 @@ public class TeamDatabases {
 								+ "AND t.relkind IN ('r', 'p') AND has_schema_privilege(n.oid, 'USAGE') AND has_table_privilege(t.oid, 'SELECT')"
 						: "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'");
 				Statement statement = connection.createStatement()) {
+			AccountPrivileges.requireReadOnly(connection, account, sandbox);
 			tables.setString(1, schema);
 			try (ResultSet rs = tables.executeQuery()) {
 				rs.next();

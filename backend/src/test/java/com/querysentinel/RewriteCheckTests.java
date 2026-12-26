@@ -6,8 +6,11 @@ import com.querysentinel.sandbox.RewriteCheck;
 import com.querysentinel.sandbox.RewriteCheck.Result;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -23,6 +26,31 @@ class RewriteCheckTests {
 				  doubled INT AS (amount * 2), code VARCHAR(20) NOT NULL);
 				INSERT INTO users WITH RECURSIVE n AS (SELECT 1 i UNION ALL SELECT i + 1 FROM n WHERE i < 300) SELECT i, 'kim' FROM n;
 				INSERT INTO orders (id, user_id, paid_at, logged_at, amount, code) SELECT id, 1, '2026-06-01', '2026-06-01', 10, 'A' FROM users;""");
+	}
+
+	/** 원래 쿼리가 부르는 함수가 비교용 행에서만 쓰기를 할 수 있다. 읽기 전용이라 막혀야 한다. */
+	@Test
+	void queriesCannotWriteWhileBeingCompared() throws Exception {
+		try (Connection connection = open(); Statement statement = connection.createStatement()) {
+			statement.execute("CREATE TABLE written (id INT)");
+			statement.execute("CREATE FUNCTION touch(x DATETIME) RETURNS INT DETERMINISTIC MODIFIES SQL DATA "
+					+ "BEGIN IF x IS NULL THEN INSERT INTO written VALUES (1); END IF; RETURN 1; END");
+			String sql = "SELECT id FROM orders WHERE touch(paid_at) = 1";
+
+			assertThat(RewriteCheck.compare(connection, "rewrite_check", List.of("users", "orders"), sql, sql, 30)).isEqualTo(Result.UNKNOWN);
+
+			try (ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM written")) {
+				rs.next();
+				assertThat(rs.getInt(1)).isZero();
+			}
+			assertThat(connection.isReadOnly()).isFalse();
+		}
+	}
+
+	private static Connection open() throws Exception {
+		return DriverManager.getConnection(
+				"jdbc:mysql://" + MySqlContainers.sandboxHost() + ":" + MySqlContainers.sandboxPort() + "/rewrite_check?allowPublicKeyRetrieval=true&useSSL=false",
+				"root", "root");
 	}
 
 	@ParameterizedTest
@@ -56,9 +84,7 @@ class RewriteCheckTests {
 			DIFFERENT | SELECT paid_at FROM orders ORDER BY paid_at DESC LIMIT 3 | SELECT paid_at FROM orders WHERE paid_at >= (SELECT MAX(paid_at) - INTERVAL 10 DAY FROM orders) ORDER BY paid_at DESC LIMIT 3
 			""")
 	void edgesAreCompared(Result expected, String original, String rewritten) throws Exception {
-		try (Connection connection = DriverManager.getConnection(
-				"jdbc:mysql://" + MySqlContainers.sandboxHost() + ":" + MySqlContainers.sandboxPort() + "/rewrite_check?allowPublicKeyRetrieval=true&useSSL=false",
-				"root", "root")) {
+		try (Connection connection = open()) {
 			assertThat(RewriteCheck.compare(connection, "rewrite_check", List.of("users", "orders"), original, rewritten, 30)).isEqualTo(expected);
 		}
 	}

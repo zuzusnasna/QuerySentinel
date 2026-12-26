@@ -72,6 +72,36 @@ class DefaultTeamConnectionTests {
 		send("PUT", "/api/teams/1/alert", Map.of("webhookUrl", "https://hooks.example.com/x"), 409);
 	}
 
+	/** 과한 권한 계정은 저장하지 않는다. README의 권장 계정은 위 테스트에서 통과한다. */
+	@Test
+	void excessivePrivilegesAreRejected() throws Exception {
+		assertThat(connect("root", "root", "root", "root", 400)).contains("권한이 과합니다");
+
+		MySqlContainers.rootSql("""
+				CREATE USER qs_writer IDENTIFIED BY 'writer-pw'; GRANT SELECT ON sample.* TO qs_writer;
+				GRANT SELECT ON performance_schema.events_statements_history TO qs_writer;
+				CREATE ROLE qs_write_role; GRANT UPDATE ON sample.* TO qs_write_role""");
+		try {
+			// 대상 스키마에 쓰기
+			MySqlContainers.rootSql("GRANT UPDATE (status) ON sample.orders TO qs_writer");
+			assertThat(connect("qs_writer", "writer-pw", "qs_sandbox", "sandbox", 400)).contains("권한이 과합니다", "UPDATE");
+			assertThat(connect("qs_target", "target'pw", "qs_writer", "writer-pw", 400)).contains("샌드박스", "UPDATE");
+			MySqlContainers.rootSql("REVOKE UPDATE (status) ON sample.orders FROM qs_writer");
+			// 기본으로 켜지 않은 역할에 숨긴 쓰기 권한
+			MySqlContainers.rootSql("GRANT qs_write_role TO qs_writer");
+			assertThat(connect("qs_writer", "writer-pw", "qs_sandbox", "sandbox", 400)).contains("권한이 과합니다", "UPDATE");
+		}
+		finally {
+			MySqlContainers.rootSql("DROP USER qs_writer; DROP ROLE qs_write_role");
+		}
+	}
+
+	private String connect(String target, String targetPassword, String sandbox, String sandboxPassword, int status) throws Exception {
+		return send("PUT", "/api/teams/1/connection", Map.of("host", MySqlContainers.sandboxHost(), "port", MySqlContainers.sandboxPort(),
+				"schema", "sample", "targetUsername", target, "targetPassword", targetPassword, "sandboxUsername", sandbox,
+				"sandboxPassword", sandboxPassword), status).toString();
+	}
+
 	private JsonNode send(String method, String path, Object body, int status) throws Exception {
 		var request = MockMvcRequestBuilders.request(HttpMethod.valueOf(method), URI.create(path))
 			.with(user(accounts.loadUserByUsername("admin")))

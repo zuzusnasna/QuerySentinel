@@ -7,10 +7,12 @@ import com.querysentinel.sandbox.RewriteCheck;
 import com.querysentinel.sandbox.RewriteCheck.Result;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.testcontainers.containers.GenericContainer;
@@ -41,6 +43,27 @@ class PostgresRewriteCheckTests {
 					INSERT INTO users SELECT md5(i::text)::uuid, 'kim' FROM generate_series(1, 300) i;
 					INSERT INTO orders (user_id, paid_at, on_day, small, price, amount, code, flag, state, tags, meta)
 					  SELECT md5('1')::uuid, '2026-06-01', '2026-06-01', 1, 1, 10, 'A', true, 'open', '{a}', '{"a": 1}' FROM generate_series(1, 300);""");
+		}
+	}
+
+	/** 원래 쿼리가 부르는 함수가 비교용 행에서만 쓰기를 할 수 있다. 읽기 전용이라 막혀야 한다. */
+	@Test
+	void queriesCannotWriteWhileBeingCompared() throws Exception {
+		try (Connection connection = open(); Statement statement = connection.createStatement()) {
+			statement.execute("SET search_path = edge");
+			statement.execute("CREATE TABLE written (id int)");
+			statement.execute("CREATE FUNCTION touch(x timestamptz) RETURNS int LANGUAGE plpgsql AS "
+					+ "'BEGIN IF x IS NULL THEN INSERT INTO edge.written VALUES (1); END IF; RETURN 1; END'");
+			String sql = "SELECT id FROM orders WHERE touch(paid_at) = 1";
+
+			assertThat(RewriteCheck.compare(connection, "edge", List.of("users", "orders"), sql, sql, 30)).isEqualTo(Result.UNKNOWN);
+
+			try (ResultSet rs = statement.executeQuery("SELECT count(*) FROM written")) {
+				rs.next();
+				assertThat(rs.getInt(1)).isZero();
+			}
+			assertThat(connection.isReadOnly()).isFalse();
+			assertThat(connection.getAutoCommit()).isTrue();
 		}
 	}
 

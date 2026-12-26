@@ -126,11 +126,16 @@ public final class RewriteCheck {
 				ResultFingerprint expected;
 				ResultFingerprint actual;
 				try {
+					// 원래 쿼리가 부르는 함수가 쓰기를 할 수 있어 비교하는 동안은 읽기 전용이다
+					connection.setReadOnly(true);
 					expected = ResultFingerprint.of(connection, before, timeoutSeconds);
 					actual = ResultFingerprint.of(connection, after, timeoutSeconds);
 				}
 				catch (SQLException e) {
 					return Result.UNKNOWN;
+				}
+				finally {
+					makeWritable(connection);
 				}
 				// 순위가 같은 행 중 어느 것이 나올지는 정해지지 않아도 몇 행이 나오는지는 정해진다
 				if (picksRows && !fixedRows ? expected.rows() != actual.rows() : !expected.hasSameRows(actual)) {
@@ -141,6 +146,15 @@ public final class RewriteCheck {
 			}
 		}
 		return seen && !undecided ? Result.SAME : Result.UNKNOWN;
+	}
+
+	private static void makeWritable(Connection connection) throws SQLException {
+		// PostgreSQL은 결과를 나눠 읽느라 연 트랜잭션 안에서는 읽기 전용을 풀 수 없다
+		if (!connection.getAutoCommit()) {
+			connection.rollback();
+			connection.setAutoCommit(true);
+		}
+		connection.setReadOnly(false);
 	}
 
 	/** 원래 없던 LIMIT으로 일부만 읽는지. 작은 비교 데이터로는 큰 LIMIT의 차이가 드러나지 않는다. 최신 한 행을 찾는 LIMIT 1은 비교로 가린다. */

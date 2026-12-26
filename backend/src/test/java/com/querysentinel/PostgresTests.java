@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
@@ -206,6 +207,29 @@ class PostgresTests {
 			send(ADMIN, "POST", "/api/queries", Map.of("name", "차단 " + sql.hashCode(), "sql", sql), 400);
 		}
 		send("admin", "PUT", "/api/teams/" + team + "/connection", connection("no-such-db"), 400);
+	}
+
+	/** 과한 권한 계정은 저장하지 않는다. README의 권장 계정은 처음 연결에서 통과한다. */
+	@Test
+	void excessivePrivilegesAreRejected() throws Exception {
+		assertThat(connect("postgres", "root", "postgres", "root")).contains("권한이 과합니다", "postgres");
+		psql("CREATE ROLE qs_writer LOGIN PASSWORD 'writer-pw'; GRANT SELECT ON ALL TABLES IN SCHEMA public TO qs_writer");
+		try {
+			psql("GRANT UPDATE (status) ON orders TO qs_writer");
+			assertThat(connect("qs_writer", "writer-pw", "qs_box", "box-pw")).contains("권한이 과합니다", "public.orders");
+			psql("REVOKE UPDATE (status) ON orders FROM qs_writer; GRANT pg_write_all_data TO qs_writer");
+			assertThat(connect("qs_read", "read-pw", "qs_writer", "writer-pw")).contains("샌드박스", "pg_write_all_data");
+		}
+		finally {
+			psql("DROP OWNED BY qs_writer; DROP ROLE qs_writer");
+		}
+	}
+
+	private String connect(String target, String targetPassword, String sandbox, String sandboxPassword) throws Exception {
+		Map<String, Object> body = new HashMap<>(connection("shop"));
+		body.putAll(Map.of("targetUsername", target, "targetPassword", targetPassword, "sandboxUsername", sandbox,
+				"sandboxPassword", sandboxPassword));
+		return send("admin", "PUT", "/api/teams/" + team + "/connection", body, 400).toString();
 	}
 
 	@Test

@@ -1,0 +1,96 @@
+package com.querysentinel.team;
+
+import com.querysentinel.common.ApiException;
+import com.querysentinel.common.Engine;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * 팀 화면에서 저장하는 계정이 읽기보다 많은 권한을 가졌는지 본다. 샌드박스 계정은 sandbox_* 안에서는 무엇이든 할 수 있다.
+ * 역할(role)로 받은 권한은 켜지 않았어도 계정이 켤 수 있으므로 함께 본다.
+ */
+final class AccountPrivileges {
+
+	private static final Set<String> MYSQL_READ_ONLY = Set.of("USAGE", "SELECT", "SHOW VIEW", "SHOW DATABASES", "PROCESS",
+			"REPLICATION CLIENT");
+
+	private static final Pattern MYSQL_GRANT = Pattern.compile("^GRANT (.*?) ON (?:TABLE |FUNCTION |PROCEDURE )?(.*?) TO [`'\"]");
+
+	private static final Pattern MYSQL_ROLES = Pattern.compile("^GRANT ([`\"].*[`\"]) TO ");
+
+	private static final Pattern COLUMNS = Pattern.compile("\\s*\\((?:`[^`]*`|[^)`])*\\)");
+
+	private static final String POSTGRES_ROLE = "SELECT r.rolname FROM pg_roles r WHERE pg_has_role(current_user, r.oid, 'MEMBER') "
+			+ "AND (r.rolsuper OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR r.rolname IN "
+			+ "('pg_write_all_data', 'pg_execute_server_program', 'pg_write_server_files', 'pg_read_server_files')) "
+			+ "ORDER BY r.rolname = current_user DESC LIMIT 1";
+
+	// CREATE ON SCHEMA는 보지 않는다. PostgreSQL 14까지는 public 스키마에 모든 계정이 만들 수 있다
+	private static final String POSTGRES_WRITABLE = "SELECT n.nspname || '.' || t.relname FROM pg_roles r CROSS JOIN pg_class t "
+			+ "JOIN pg_namespace n ON n.oid = t.relnamespace WHERE pg_has_role(current_user, r.oid, 'MEMBER') "
+			+ "AND t.relkind IN ('r', 'p', 'v', 'm', 'f') AND n.nspname !~ '^(pg_|sandbox_)' AND n.nspname <> 'information_schema' "
+			+ "AND has_schema_privilege(r.oid, n.oid, 'USAGE') AND (has_table_privilege(r.oid, t.oid, 'INSERT,UPDATE,DELETE,TRUNCATE') "
+			+ "OR has_any_column_privilege(r.oid, t.oid, 'INSERT,UPDATE')) LIMIT 1";
+
+	private AccountPrivileges() {
+	}
+
+	static void requireReadOnly(Connection connection, String account, boolean sandbox) throws SQLException {
+		String excess = Engine.of(connection) == Engine.POSTGRES ? postgres(connection) : mysql(connection, sandbox);
+		if (excess != null) {
+			throw ApiException.badRequest(account + " 계정의 권한이 과합니다: " + excess
+					+ ". 읽기 전용 계정을 쓰세요. 쓰기는 샌드박스 계정의 sandbox_* 스키마에만 줄 수 있습니다.");
+		}
+	}
+
+	private static String postgres(Connection connection) throws SQLException {
+		List<String> role = column(connection, POSTGRES_ROLE);
+		if (!role.isEmpty()) {
+			return "관리 권한이 있는 역할 " + role.getFirst();
+		}
+		List<String> table = column(connection, POSTGRES_WRITABLE);
+		return table.isEmpty() ? null : table.getFirst() + " 테이블에 쓰기";
+	}
+
+	private static String mysql(Connection connection, boolean sandbox) throws SQLException {
+		List<String> grants = column(connection, "SHOW GRANTS FOR CURRENT_USER()");
+		List<String> roles = grants.stream().map(MYSQL_ROLES::matcher).filter(Matcher::find).map(match -> match.group(1)).toList();
+		if (!roles.isEmpty()) {
+			grants = column(connection, "SHOW GRANTS FOR CURRENT_USER() USING " + String.join(", ", roles));
+		}
+		for (String grant : grants) {
+			Matcher match = MYSQL_GRANT.matcher(grant);
+			if (!match.find()) {
+				continue;
+			}
+			String scope = match.group(2).replace('"', '`');
+			if (sandbox && scope.startsWith("`sandbox\\_")) {
+				continue;
+			}
+			for (String privilege : COLUMNS.matcher(match.group(1)).replaceAll("").split(",")) {
+				if (!MYSQL_READ_ONLY.contains(privilege.strip())) {
+					return scope + "에 " + privilege.strip();
+				}
+			}
+		}
+		return null;
+	}
+
+	private static List<String> column(Connection connection, String sql) throws SQLException {
+		List<String> values = new ArrayList<>();
+		try (Statement statement = connection.createStatement(); ResultSet rs = statement.executeQuery(sql)) {
+			while (rs.next()) {
+				values.add(rs.getString(1));
+			}
+		}
+		return values;
+	}
+
+}
