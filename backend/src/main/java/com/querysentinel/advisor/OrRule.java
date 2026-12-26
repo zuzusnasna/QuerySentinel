@@ -5,15 +5,26 @@ import com.querysentinel.measure.PlanRow;
 import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.SelectParser;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.Function;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
+import net.sf.jsqlparser.expression.BinaryExpression;
+import net.sf.jsqlparser.expression.operators.relational.Between;
+import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
+import net.sf.jsqlparser.expression.operators.relational.InExpression;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.schema.Column;
+import net.sf.jsqlparser.schema.Table;
+import net.sf.jsqlparser.statement.select.Join;
+import net.sf.jsqlparser.statement.select.SelectItem;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.Select;
 
@@ -32,7 +43,81 @@ final class OrRule {
 			.stream()
 			.filter(usage -> usage.ors.size() == 1)
 			.flatMap(usage -> advise(input, select, usage).stream())
-			.findFirst();
+			.findFirst()
+			.or(() -> unionAcrossJoin(select, input.schema()).map(rewritten -> new Draft("SPLIT_OR", Type.REWRITE, null, rewritten, null,
+					"OR의 조건이 서로 다른 테이블에 걸려 있어 조인한 뒤에야 거를 수 있습니다. 조건별로 나눠 각 테이블의 인덱스로 시작하고 UNION으로 합칩니다. 결과에 기본 키가 있어 겹치는 행만 합쳐집니다.",
+					RowPrediction.describe(input, null), null)));
+	}
+
+	/**
+	 * {@code a JOIN b ON b.유니크키 = a.fk WHERE a.x = 1 OR b.y = 2}. a의 행마다 짝이 하나뿐이고 결과에 a의 기본 키가 있으면,
+	 * 조건별 조회의 UNION과 행이 같다.
+	 */
+	static Optional<String> unionAcrossJoin(Select select, Map<String, TableInfo> schema) {
+		if (!(select instanceof PlainSelect plain) || plain.getJoins() == null || plain.getWhere() == null || plain.getDistinct() != null || plain.getGroupBy() != null
+				|| plain.getHaving() != null || plain.getOrderByElements() != null || plain.getLimit() != null || plain.getOffset() != null || plain.getFetch() != null
+				|| plain.getWithItemsList() != null || !(plain.getFromItem() instanceof Table from) || !plain.getJoins().stream().allMatch(RelationRule::isInner)) {
+			return Optional.empty();
+		}
+		Map<String, TableInfo> tables = new LinkedHashMap<>();
+		if (!RelationRule.add(tables, from, schema)) {
+			return Optional.empty();
+		}
+		for (Join join : plain.getJoins()) {
+			Table table = (Table) join.getFromItem();
+			Set<String> before = new HashSet<>(tables.keySet());
+			if (!RelationRule.add(tables, table, schema) || join.getOnExpressions().size() != 1
+					|| !(join.getOnExpressions().iterator().next() instanceof EqualsTo on) || !(on.getLeftExpression() instanceof Column left)
+					|| !(on.getRightExpression() instanceof Column right)) {
+				return Optional.empty();
+			}
+			String added = RelationRule.alias(table);
+			Column own = added.equals(RelationRule.owner(left, tables)) ? left : right;
+			Column other = own == left ? right : left;
+			String key = QueryShapeAnalyzer.clean(own.getColumnName());
+			if (!added.equals(RelationRule.owner(own, tables)) || !before.contains(RelationRule.owner(other, tables))
+					|| tables.get(added).indexes().stream().noneMatch(index -> index.unique() && !index.isPartial() && index.columns().equals(List.of(key)))) {
+				return Optional.empty();
+			}
+		}
+		String driving = RelationRule.alias(from);
+		List<String> primary = RelationRule.primaryKey(tables.get(driving));
+		Set<String> selected = plain.getSelectItems().stream().map(SelectItem::getExpression).filter(Column.class::isInstance).map(Column.class::cast)
+			.filter(column -> driving.equals(RelationRule.owner(column, tables))).map(column -> QueryShapeAnalyzer.clean(column.getColumnName())).collect(Collectors.toSet());
+		if (primary.isEmpty() || !selected.containsAll(primary) || !plain.getSelectItems().stream().allMatch(item -> item.getExpression() instanceof Column)) {
+			return Optional.empty();
+		}
+		List<Expression> conditions = split(plain.getWhere(), false);
+		List<Expression> ors = conditions.stream().filter(each -> unwrap(each) instanceof OrExpression).toList();
+		if (ors.size() != 1) {
+			return Optional.empty();
+		}
+		List<Expression> branches = split(unwrap(ors.getFirst()), true);
+		Set<String> filtered = new HashSet<>();
+		for (Expression branch : branches) {
+			Expression test = unwrap(branch);
+			Expression left = test instanceof BinaryExpression comparison ? comparison.getLeftExpression()
+					: test instanceof InExpression in ? in.getLeftExpression() : test instanceof Between between ? between.getLeftExpression() : null;
+			Set<String> used = RelationRule.owners(test, tables);
+			// 갈래마다 인덱스로 시작하지 못하면 나눈 만큼 더 읽는다
+			if (!(left instanceof Column column) || used == null || used.size() != 1 || tables.get(used.iterator().next()).indexes().stream()
+				.noneMatch(index -> index.columns().getFirst().equals(QueryShapeAnalyzer.clean(column.getColumnName())))) {
+				return Optional.empty();
+			}
+			filtered.add(used.iterator().next());
+		}
+		if (filtered.size() < 2) {
+			return Optional.empty();
+		}
+		String rest = conditions.stream().filter(each -> each != ors.getFirst()).map(each -> " AND " + each).collect(Collectors.joining());
+		Expression where = plain.getWhere();
+		List<String> parts = new ArrayList<>();
+		for (Expression branch : branches) {
+			plain.setWhere(ConditionRewriter.parse("(" + branch + ")" + rest));
+			parts.add(plain.toString());
+		}
+		plain.setWhere(where);
+		return Optional.of(String.join(" UNION ", parts));
 	}
 
 	private static Optional<Draft> advise(AdvisorInput input, Select select, TableUsage usage) {

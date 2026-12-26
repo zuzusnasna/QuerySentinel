@@ -19,6 +19,7 @@ import net.sf.jsqlparser.expression.ExpressionVisitorAdapter;
 import net.sf.jsqlparser.expression.Function;
 import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.NotExpression;
+import net.sf.jsqlparser.expression.NullValue;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
 import net.sf.jsqlparser.expression.operators.relational.Between;
@@ -123,6 +124,10 @@ class QueryShapeAnalyzer {
 			withoutGroupBy(select, own.getFirst(), scope);
 		}
 		references(select, own, scope);
+		boolean aggregated = select.getGroupBy() != null || select.getSelectItems().stream()
+			.anyMatch(item -> item.getExpression() instanceof Function function
+					&& Set.of("COUNT", "SUM", "AVG", "MIN", "MAX").contains(function.getName().toUpperCase(Locale.ROOT)));
+		own.forEach(usage -> usage.aggregated |= aggregated);
 
 		for (SelectItem<?> item : select.getSelectItems()) {
 			Expression value = item.getExpression() instanceof ExistsExpression exists ? exists.getRightExpression() : item.getExpression();
@@ -150,7 +155,7 @@ class QueryShapeAnalyzer {
 				&& Set.of("MIN", "MAX").contains(function.getName().toUpperCase(Locale.ROOT)) && function.getParameters() != null) {
 			Resolved column = resolve(function.getParameters().get(0), scope);
 			if (column != null && column.usage() == usage) {
-				usage.sort.add(new SortColumn(column.name(), false));
+				usage.sort.add(new SortColumn(column.name(), false, ""));
 				usage.extreme = true;
 			}
 		}
@@ -176,6 +181,13 @@ class QueryShapeAnalyzer {
 		own.stream().filter(usage -> schema.get(usage.table).columns().containsKey(column)).forEach(usage -> usage.join.add(column));
 	}
 
+	private void weak(Expression side, List<TableUsage> own, List<TableUsage> scope) {
+		Resolved column = resolve(side, scope);
+		if (column != null && own.contains(column.usage()) && !column.usage().nullable) {
+			column.usage().weak.add(column.name());
+		}
+	}
+
 	private void condition(Expression expression, List<TableUsage> own, List<TableUsage> scope) {
 		switch (expression) {
 			case null -> {
@@ -189,7 +201,8 @@ class QueryShapeAnalyzer {
 				nullMatches(equals, own, scope);
 				equality(equals, own, scope);
 			}
-			case IsNullExpression isNull when !isNull.isNot() -> {
+			case IsNullExpression isNull when isNull.isNot() -> weak(isNull.getLeftExpression(), own, scope);
+			case IsNullExpression isNull -> {
 				Resolved column = resolve(isNull.getLeftExpression(), scope);
 				// 외부 조인에서 짝이 없는 행을 고르는 IS NULL은 인덱스로 찾을 수 없다
 				if (column != null && own.contains(column.usage()) && !column.usage().nullable) {
@@ -202,22 +215,40 @@ class QueryShapeAnalyzer {
 				nullMatches(e, own, scope);
 				range(e.getLeftExpression(), e.getRightExpression(), own, scope);
 			}
+			case Between between when !between.isNot() && containsColumn(between.getBetweenExpressionStart()) -> {
+				Resolved column = resolve(between.getLeftExpression(), scope);
+				if (column != null && own.contains(column.usage())) {
+					column.usage().joinRange.add(column.name());
+				}
+			}
 			case Between between when !between.isNot() && !containsColumn(between.getBetweenExpressionStart())
 					&& !containsColumn(between.getBetweenExpressionEnd()) ->
 				range(between.getLeftExpression(), null, own, scope);
-			case LikeExpression like when !like.isNot() && like.getLikeKeyWord() == LikeExpression.KeyWord.LIKE && isPrefixPattern(like.getRightExpression()) ->
+			case LikeExpression like when !like.isNot() && like.getLikeKeyWord() == LikeExpression.KeyWord.LIKE && isPrefixPattern(like.getRightExpression()) -> {
 				range(like.getLeftExpression(), null, own, scope);
+				Optional.ofNullable(resolve(like.getLeftExpression(), scope)).filter(column -> own.contains(column.usage()))
+					.ifPresent(column -> column.usage().liked.add(column.name()));
+			}
+			case InExpression in when !in.isNot() && in.getLeftExpression() instanceof ParenthesedExpressionList<?> row && row.size() > 1
+					&& !(in.getRightExpression() instanceof Select) -> {
+				// (a, b) IN ((1, 2), ...)는 컬럼마다 정확한 값을 찾는다
+				row.stream().map(each -> resolve(each, scope)).filter(column -> column != null && own.contains(column.usage())).forEach(column -> {
+					column.usage().range.add(column.name());
+					column.usage().listed.add(column.name());
+				});
+			}
 			case InExpression in -> {
+				if (in.isNot() && !(in.getRightExpression() instanceof Select)) {
+					weak(in.getLeftExpression(), own, scope);
+				}
 				if (in.getRightExpression() instanceof Select subquery) {
 					comparedWithSubquery(in.isNot() ? null : resolve(in.getLeftExpression(), scope), subquery, own, scope);
 				}
 				else if (!in.isNot()) {
 					// IN 목록은 여러 지점을 찾으므로 뒤 컬럼의 정렬에 쓸 수 없다. 범위로 다룬다
 					range(in.getLeftExpression(), null, own, scope);
-					// (a, b) IN ((1, 2), ...)는 컬럼마다 정확한 값을 찾는다
-					List<?> compared = in.getLeftExpression() instanceof ParenthesedExpressionList<?> row ? row : List.of(in.getLeftExpression());
-					compared.stream().map(each -> resolve(each, scope)).filter(column -> column != null && own.contains(column.usage()))
-						.forEach(column -> column.usage().listed.add(column.name()));
+					Optional.ofNullable(resolve(in.getLeftExpression(), scope)).filter(column -> own.contains(column.usage()))
+						.ifPresent(column -> column.usage().listed.add(column.name()));
 				}
 			}
 			case ExistsExpression exists when exists.getRightExpression() instanceof Select subquery -> {
@@ -230,6 +261,13 @@ class QueryShapeAnalyzer {
 					.forEach(usage -> usage.correlated = false);
 			}
 			case NotExpression not when not.getExpression() instanceof ExistsExpression -> condition(not.getExpression(), own, scope);
+			// <=> 상수는 NULL 상수가 아니면 = 과 같은 범위를 찾는다
+			case BinaryExpression same when same.getStringExpression().equals("<=>") && !(same.getRightExpression() instanceof NullValue) -> {
+				Resolved column = resolve(same.getLeftExpression(), scope);
+				if (column != null && own.contains(column.usage()) && !containsColumn(same.getRightExpression())) {
+					column.usage().equality.add(column.name());
+				}
+			}
 			case Column flag -> Optional.ofNullable(resolve(flag, own)).ifPresent(column -> column.usage().truthy.add(column.name()));
 			default -> {
 			}
@@ -393,8 +431,8 @@ class QueryShapeAnalyzer {
 		}
 		visitSubquery(value, scope);
 		// 다른 컬럼과 비교하면 찾을 범위가 정해지지 않는다
-		if (column != null && own.contains(column.usage()) && (value == null || !containsColumn(value))) {
-			column.usage().range.add(column.name());
+		if (column != null && own.contains(column.usage())) {
+			(value == null || !containsColumn(value) ? column.usage().range : column.usage().joinRange).add(column.name());
 		}
 	}
 
@@ -416,11 +454,19 @@ class QueryShapeAnalyzer {
 				return;
 			}
 			owner = column.usage();
-			columns.add(new SortColumn(column.name(), !element.isAsc()));
+			columns.add(new SortColumn(column.name(), !element.isAsc(), nulls(element, column)));
 		}
 		if (owner != null) {
 			owner.sort.addAll(columns);
 		}
+	}
+
+	private String nulls(OrderByElement element, Resolved column) {
+		OrderByElement.NullOrdering order = element.getNullOrdering();
+		// PostgreSQL의 기본은 ASC NULLS LAST, DESC NULLS FIRST다
+		boolean other = order != null && (order == OrderByElement.NullOrdering.NULLS_LAST) != element.isAsc();
+		return !other || schema.get(column.usage().table).clustered() ? ""
+				: order == OrderByElement.NullOrdering.NULLS_LAST ? " NULLS LAST" : " NULLS FIRST";
 	}
 
 	private void references(PlainSelect select, List<TableUsage> own, List<TableUsage> scope) {

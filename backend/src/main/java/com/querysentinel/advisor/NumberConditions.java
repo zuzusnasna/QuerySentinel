@@ -23,7 +23,7 @@ final class NumberConditions {
 
 	static final List<Function<Condition, String>> RULES = List.of(NumberConditions::added, NumberConditions::subtracted, NumberConditions::multiplied,
 			NumberConditions::divided, NumberConditions::integerDivided, NumberConditions::floored, NumberConditions::ceiled, NumberConditions::truncated,
-			NumberConditions::absolute, NumberConditions::negated, NumberConditions::signed, NumberConditions::greatest, NumberConditions::least,
+			NumberConditions::rounded, NumberConditions::absolute, NumberConditions::negated, NumberConditions::signed, NumberConditions::greatest, NumberConditions::least,
 			NumberConditions::writtenAsText, NumberConditions::padded, NumberConditions::formatted, NumberConditions::castToNumber, NumberConditions::address);
 
 	private NumberConditions() {
@@ -37,7 +37,7 @@ final class NumberConditions {
 		Long right = Condition.number(Condition.plain(sum.getRightExpression()));
 		Long amount = right == null ? Condition.number(Condition.plain(sum.getLeftExpression())) : right;
 		Expression rest = right == null ? sum.getRightExpression() : sum.getLeftExpression();
-		return amount == null ? null : compare(condition, rest, condition.operator(), condition.number() - amount);
+		return amount == null ? null : shifted(condition, rest, condition.operator(), condition.number() - amount);
 	}
 
 	private static String subtracted(Condition condition) {
@@ -46,7 +46,7 @@ final class NumberConditions {
 		}
 		Long right = Condition.number(Condition.plain(difference.getRightExpression()));
 		Long left = Condition.number(Condition.plain(difference.getLeftExpression()));
-		return right != null ? compare(condition, difference.getLeftExpression(), condition.operator(), condition.number() + right)
+		return right != null ? shifted(condition, difference.getLeftExpression(), condition.operator(), condition.number() + right)
 				: left != null ? compare(condition, difference.getRightExpression(), Condition.FLIPPED.get(condition.operator()), left - condition.number()) : null;
 	}
 
@@ -150,6 +150,24 @@ final class NumberConditions {
 				: range(column, condition.operator(), condition.number(), condition.number() + 1);
 	}
 
+	/** {@code ROUND(금액) = 100} → {@code 금액 >= 99.5 AND 금액 < 100.5}. DECIMAL은 0에서 먼 쪽으로 반올림하므로 양수만 바꾼다. */
+	private static String rounded(Condition condition) {
+		List<Expression> arguments = condition.arguments("ROUND", 1);
+		if (arguments.isEmpty() || !isDecimal(condition, arguments.getFirst()) || condition.number() == null || condition.number() < 1) {
+			return null;
+		}
+		Expression column = arguments.getFirst();
+		String below = (condition.number() - 1) + ".5";
+		String above = condition.number() + ".5";
+		return switch (condition.operator()) {
+			case "=" -> "%s >= %s AND %s < %s".formatted(column, below, column, above);
+			case ">" -> column + " >= " + above;
+			case ">=" -> column + " >= " + below;
+			case "<" -> column + " < " + below;
+			default -> column + " < " + above;
+		};
+	}
+
 	/** {@code ABS(컬럼 - 100) <= 5} → {@code 컬럼 >= 95 AND 컬럼 <= 105} */
 	private static String absolute(Condition condition) {
 		List<Expression> arguments = condition.arguments("ABS", 1);
@@ -247,6 +265,11 @@ final class NumberConditions {
 		return !arguments.isEmpty() && condition.isEquality() && condition.columns().isInteger(arguments.getFirst()) && condition.text() != null
 				&& condition.text().matches("(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(?:\\.|$)){4}(?<!\\.)")
 						? "%s = INET_ATON('%s')".formatted(arguments.getFirst(), condition.text()) : null;
+	}
+
+	/** 더하고 빼기는 DECIMAL에서도 오차가 없다. */
+	private static String shifted(Condition condition, Expression column, String operator, long value) {
+		return isDecimal(condition, Condition.plain(column)) ? "%s %s %d".formatted(Condition.plain(column), operator, value) : compare(condition, column, operator, value);
 	}
 
 	private static String compare(Condition condition, Expression column, String operator, long value) {

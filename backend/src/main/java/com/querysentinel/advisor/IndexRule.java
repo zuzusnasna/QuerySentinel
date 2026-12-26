@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.sf.jsqlparser.statement.select.Select;
 
 /** 인덱스 추가 규칙: 기준 시점에 있다가 사라진 인덱스 복구, 조건에 맞는 새 복합 인덱스. */
@@ -65,10 +66,21 @@ final class IndexRule {
 		List<Draft> drafts = new ArrayList<>();
 		for (TableUsage usage : usages) {
 			PlanRow row = planRow(input.current().getPlan(), usage.alias).orElse(null);
-			if (row == null || !needsIndex(row) || alreadyReadsFew(input, row)) {
+			if (row == null || alreadyReadsFew(input, row)) {
 				continue;
 			}
 			TableInfo table = schema.get(usage.table);
+			Optional<List<String>> wider = widened(table, usage, row);
+			if (wider.isPresent()) {
+				// 읽는 행은 같고 본문을 읽지 않게 되는 것이라 행 수로 거르지 않는다. 빨라지는지는 실측이 정한다
+				drafts.add(new Draft("ADD_INDEX", Type.INDEX, IndexDdl.create(table, wider.get()), null, null,
+						usage.table + " 테이블은 지금 인덱스로 찾은 행마다 본문을 읽습니다. 쿼리가 쓰는 컬럼을 모두 담으면 인덱스만 읽고 답합니다. 인덱스가 늘면 쓰기 비용과 디스크 사용량도 늘어납니다.",
+						RowPrediction.describe(input, null), null));
+				continue;
+			}
+			if (!needsIndex(row)) {
+				continue;
+			}
 			// 키로 한 행씩 찾는 테이블은, 조건의 인덱스로 이 테이블부터 읽게 할 때만 이득이다
 			if ("eq_ref".equals(row.accessType()) && (usage.nullable || usage.isIndexed(table))) {
 				continue;
@@ -79,20 +91,57 @@ final class IndexRule {
 			}
 			boolean driving = "eq_ref".equals(row.accessType()) || isDriving(input.current().getPlan(), row, usage)
 					&& !couldBeLookedUp(usage, usages);
+			addIndex(input, select, usage, table, row, driving, drafts);
+			// 범위 조건이 여럿이면 어느 것이 더 거르는지 모르므로 다음 것도 내고 실측으로 고른다
+			if (usage.equality.isEmpty() && usage.range.size() > 1) {
+				String first = usage.range.iterator().next();
+				usage.range.remove(first);
+				usage.range.add(first);
+				addIndex(input, select, usage, table, row, driving, drafts);
+			}
+		}
+		return drafts;
+	}
+
+	private static void addIndex(AdvisorInput input, Select select, TableUsage usage, TableInfo table, PlanRow row, boolean driving,
+			List<Draft> drafts) {
 			candidate(table, usage, driving).ifPresent(columns -> {
 				String ddl = IndexDdl.create(table, columns);
 				boolean sorted = usage.range.isEmpty() && !usage.sort.isEmpty();
 				Long predicted = usage.extreme && sorted ? input.matchingRows() == null ? null : Long.valueOf(1)
 						: RowPrediction.rows(input, select, sorted);
-				if (readsTooMuch(input, row, predicted, covers(table, usage, columns))) {
-					return;
+				List<String> chosen = columns;
+				if (readsTooMuch(input, row, predicted, covers(table, usage, chosen))) {
+					chosen = covering(table, usage, columns).orElse(null);
+					if (chosen == null || readsTooMuch(input, row, predicted, true)) {
+						return;
+					}
+					ddl = IndexDdl.create(table, chosen);
+				}
+				if (!table.clustered()) {
+					ddl = IndexDdl.forPostgresLike(ddl, input.sql(), table);
 				}
 				drafts.add(new Draft("ADD_INDEX", Type.INDEX, ddl, null, null,
 						reason(usage, row, columns, driving) + " 인덱스가 늘면 이 테이블의 쓰기 비용과 디스크 사용량도 늘어납니다.",
 						RowPrediction.describe(input, predicted), predicted));
 			});
+	}
+
+	/** 범위를 인덱스로 찾아 집계하지만 다른 컬럼을 읽으러 본문에 가는 경우, 그 컬럼까지 담은 인덱스 */
+	private static Optional<List<String>> widened(TableInfo table, TableUsage usage, PlanRow row) {
+		if (!usage.aggregated || usage.referenced == null || usage.referenced.size() > MAX_WIDE_COVERING_COLUMNS
+				|| !("ref".equals(row.accessType()) || "range".equals(row.accessType()))
+				|| usage.equality.isEmpty() && usage.range.isEmpty()) {
+			return Optional.empty();
 		}
-		return drafts;
+		List<String> columns = new ArrayList<>(usage.equality);
+		usage.range.stream().findFirst().ifPresent(columns::add);
+		usage.referenced.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
+		boolean useful = columns.size() > 1 && columns.size() <= MAX_WIDE_COVERING_COLUMNS
+				&& columns.stream().noneMatch(column -> NOT_INDEXABLE.contains(table.columns().get(column)))
+				&& table.indexes().stream().noneMatch(index -> covers(table, usage, index.columns())
+						&& (usage.equality.contains(index.columns().getFirst()) || usage.range.contains(index.columns().getFirst())));
+		return useful ? Optional.of(columns) : Optional.empty();
 	}
 
 	/** 조건에 맞는 행이 너무 많으면, 정렬 순서로 읽다가 LIMIT에서 멈추는 편이 빠르다. */
@@ -122,9 +171,29 @@ final class IndexRule {
 		return row.isFullTableScan() || "index".equals(row.accessType());
 	}
 
+	private static final int MAX_WIDE_COVERING_COLUMNS = 4;
+
+	/** 행을 하나씩 찾기에는 너무 많아도, 쓰는 컬럼이 몇 개뿐이면 인덱스만 읽어 답할 수 있다. */
+	private static Optional<List<String>> covering(TableInfo table, TableUsage usage, List<String> columns) {
+		if (usage.referenced == null || usage.referenced.size() > MAX_WIDE_COVERING_COLUMNS) {
+			return Optional.empty();
+		}
+		List<String> wide = new ArrayList<>(columns);
+		usage.referenced.stream().filter(column -> wide.stream().noneMatch(each -> name(each).equals(column))).forEach(wide::add);
+		boolean useful = wide.size() > columns.size() && wide.size() <= MAX_WIDE_COVERING_COLUMNS && covers(table, usage, wide)
+				&& wide.stream().noneMatch(column -> NOT_INDEXABLE.contains(table.columns().get(name(column))));
+		return useful ? Optional.of(wide) : Optional.empty();
+	}
+
+	/** 정렬 방향 같은 뒤에 붙인 말을 뗀 컬럼 이름 */
+	private static String name(String column) {
+		int space = column.indexOf(' ');
+		return space < 0 ? column : column.substring(0, space);
+	}
+
 	/** 본문을 읽지 않고 인덱스만으로 답할 수 있는지. 보조 인덱스 끝에는 기본 키가 붙어 있다. */
 	private static boolean covers(TableInfo table, TableUsage usage, List<String> columns) {
-		List<String> stored = new ArrayList<>(columns.stream().map(column -> column.replace(" DESC", "")).toList());
+		List<String> stored = new ArrayList<>(columns.stream().map(IndexRule::name).toList());
 		table.indexes().stream().filter(index -> table.clustered() && index.name().equals("PRIMARY")).forEach(index -> stored.addAll(index.columns()));
 		return usage.referenced != null && stored.containsAll(usage.referenced);
 	}
@@ -132,8 +201,16 @@ final class IndexRule {
 	/** 등치(조인 포함) → 정렬 또는 범위 순으로 컬럼을 놓는다. 이미 같은 앞부분을 가진 인덱스가 있으면 비운다. */
 	static Optional<List<String>> candidate(TableInfo table, TableUsage usage, boolean driving) {
 		List<String> columns = new ArrayList<>(usage.equality);
+		usage.truthy.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
 		if (!driving) {
 			usage.join.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
+			if (!usage.join.isEmpty() && usage.range.isEmpty()) {
+				usage.joinRange.stream().filter(column -> !columns.contains(column)).findFirst().ifPresent(columns::add);
+			}
+		}
+		// IN 목록은 값마다 범위를 찾으므로, 그 뒤에 범위 컬럼을 하나 더 쓸 수 있다
+		if (usage.listed.size() > 1 || usage.range.stream().anyMatch(column -> !usage.listed.contains(column))) {
+			usage.listed.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
 		}
 		int matched = columns.size();
 		// 유니크 컬럼으로 묶으면 한 행이 한 묶음이라 인덱스로 모을 것이 없다
@@ -141,6 +218,10 @@ final class IndexRule {
 		List<String> group = eachRow ? List.of() : usage.group.stream().filter(column -> !columns.contains(column)).toList();
 		List<SortColumn> sort = usage.sort.stream().filter(column -> !columns.contains(column.column())).toList();
 		String range = usage.range.stream().filter(column -> !columns.contains(column)).findFirst().orElse(null);
+		// 다른 조건이 없으면, 계산한 값이나 서브쿼리의 결과로 찾는 컬럼이 유일한 길이다
+		if (columns.isEmpty() && range == null) {
+			Stream.concat(usage.derivedJoin.stream(), usage.weak.stream()).findFirst().ifPresent(columns::add);
+		}
 
 		if (range != null) {
 			columns.add(range);
@@ -154,13 +235,17 @@ final class IndexRule {
 		}
 		else {
 			boolean mixed = sort.stream().map(SortColumn::descending).distinct().count() > 1;
-			sort.forEach(column -> columns.add(column.column() + (mixed && column.descending() ? " DESC" : "")));
+			// NULL 순서를 적으면 방향도 함께 적어야 그 순서가 된다
+			boolean ordered = sort.stream().anyMatch(column -> !column.nulls().isEmpty());
+			sort.forEach(column -> columns.add(column.column() + ((mixed || ordered) && column.descending() ? " DESC" : "") + column.nulls()));
 		}
 
 		boolean indexable = columns.stream()
-			.map(column -> table.columns().get(column.replace(" DESC", "")))
+			.map(column -> table.columns().get(name(column)))
 			.noneMatch(type -> type == null || NOT_INDEXABLE.contains(type));
-		boolean exists = table.indexes().stream().anyMatch(index -> serves(index, columns, matched));
+		// PostgreSQL의 보통 인덱스는 LIKE에 못 쓸 수 있다. 계획이 안 쓰고 있으면 연산자 클래스를 붙인 것을 따로 낸다
+		boolean exists = table.indexes().stream().anyMatch(index -> serves(index, columns, matched))
+				&& (table.clustered() || range == null || !usage.liked.contains(range));
 		return columns.isEmpty() || !indexable || exists ? Optional.empty() : Optional.of(columns);
 	}
 

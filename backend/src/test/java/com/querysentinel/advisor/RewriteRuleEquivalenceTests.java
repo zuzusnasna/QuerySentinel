@@ -174,19 +174,67 @@ class RewriteRuleEquivalenceTests {
 
 	@ParameterizedTest
 	@ValueSource(strings = { "SELECT i, COUNT(*) FROM r GROUP BY i HAVING COUNT(*) > 5", "SELECT i, COUNT(*) FROM r GROUP BY i HAVING MAX(i) > 5", "SELECT j AS i, COUNT(*) FROM r GROUP BY i HAVING i > 5",
-			"SELECT DISTINCT i FROM r", "SELECT DISTINCT a.id FROM r a JOIN r b ON b.i = a.i", "SELECT COUNT(DISTINCT i) FROM r", "SELECT id FROM r ORDER BY f + 1", "SELECT id FROM r ORDER BY 1 - id",
+			"SELECT DISTINCT i FROM r", "SELECT COUNT(DISTINCT i) FROM r", "SELECT id FROM r ORDER BY f + 1", "SELECT id FROM r ORDER BY 1 - id",
 			"SELECT a.id FROM r a LEFT JOIN r b ON b.id = a.j WHERE b.i = 5", "SELECT a.id FROM r a LEFT JOIN r b ON b.i = a.j", "SELECT a.id FROM r a JOIN r b ON b.id = a.j",
 			"SELECT a.* FROM r a LEFT JOIN r b ON b.id = a.j", "SELECT a.id FROM r a LEFT JOIN r b ON b.id = a.j LEFT JOIN r c ON c.id = b.j WHERE c.i = 1",
 			"SELECT id FROM r WHERE i = 5 UNION SELECT id FROM r ORDER BY id LIMIT 3", "SELECT id, i AS x FROM r UNION ALL SELECT id, j FROM r ORDER BY x LIMIT 3",
-			"SELECT COUNT(*) FROM (SELECT id FROM r ORDER BY t LIMIT 5) x" })
+			"SELECT COUNT(*) FROM (SELECT id FROM r ORDER BY t LIMIT 5) x",
+			"SELECT DISTINCT a.i FROM r a JOIN r b ON b.i = a.j", "SELECT DISTINCT a.id, b.i FROM r a JOIN r b ON b.i = a.j", "SELECT DISTINCT a.id FROM r a LEFT JOIN r b ON b.i = a.j",
+			"SELECT DISTINCT a.id, a.i FROM r a JOIN r b ON b.i = a.j ORDER BY a.i LIMIT 3",
+			"SELECT x.id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY i ORDER BY j DESC) AS rn FROM r) x WHERE x.rn = 1",
+			"SELECT x.id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY i ORDER BY id DESC) AS rn FROM r) x WHERE x.rn <= 2",
+			"SELECT x.id, x.rn FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY i ORDER BY id DESC) AS rn FROM r) x WHERE x.rn = 1",
+			"SELECT x.id FROM (SELECT id, RANK() OVER (PARTITION BY i ORDER BY id DESC) AS rn FROM r) x WHERE x.rn = 1",
+			"SELECT a.id, b.total FROM r a JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i) b ON b.i = a.id",
+			"SELECT a.id, b.total FROM r a JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i) b ON b.i = a.j WHERE a.i > 5",
+			"SELECT a.id, b.total FROM r a LEFT JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i) b ON b.i = a.id WHERE a.i > 5",
+			"SELECT a.id, b.total FROM r a JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i HAVING SUM(j) > 1) b ON b.i = a.id WHERE a.i > 5",
+			"SELECT a.id, b.total FROM r a JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i) b ON b.i = a.id WHERE a.i > 5 AND b.total > 1",
+			"SELECT a.s FROM r a JOIN r b ON b.id = a.j WHERE a.i = 5 OR b.i = 6", "SELECT a.id FROM r a JOIN r b ON b.i = a.j WHERE a.i = 5 OR b.i = 6",
+			"SELECT a.id FROM r a JOIN r b ON b.id = a.j WHERE a.i = 5 OR b.j = 6", "SELECT a.id FROM r a JOIN r b ON b.id = a.j WHERE a.i = 5 OR b.i = 6 ORDER BY a.id",
+			"SELECT id FROM r ORDER BY t, DATE(t), id",
+			"SELECT x.id FROM (SELECT ROW_NUMBER() OVER (PARTITION BY i ORDER BY id) AS rn FROM r) x WHERE x.rn = 1", "SELECT id FROM r ORDER BY DATE(t), id, t", "SELECT id FROM r ORDER BY DATE(t) DESC, t, id" })
 	void leavesOtherStructuresAlone(String sql) {
 		Select select = SelectParser.parse(sql).select();
+		assertThat(OrRule.unionAcrossJoin(select, Map.of("r", table(Engine.MYSQL)))).isEmpty();
 		assertThat(StructureRule.simplify(select, Map.of("r", table(Engine.MYSQL)))).isEmpty();
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			BOTH  | SELECT DISTINCT a.id, a.s FROM r a JOIN r b ON b.i = a.j WHERE a.i > 5 AND b.d > 10                                   | EXISTS (SELECT 1 FROM r
+			BOTH  | SELECT DISTINCT a.* FROM r a INNER JOIN r b ON b.id = a.j AND b.i > 3 WHERE a.i < 40                                  | EXISTS (SELECT 1 FROM r
+			BOTH  | SELECT DISTINCT a.id FROM r a JOIN r b ON b.i = a.j WHERE a.i > 5 ORDER BY a.id LIMIT 9                              | EXISTS (SELECT 1 FROM r
+			BOTH  | SELECT x.id, x.i FROM (SELECT id, i, ROW_NUMBER() OVER (PARTITION BY i ORDER BY id DESC) AS rn FROM r) x WHERE x.rn = 1 | MAX(id)
+			BOTH  | SELECT x.id FROM (SELECT t.id, t.i, ROW_NUMBER() OVER (PARTITION BY t.i ORDER BY t.id) AS rn FROM r t WHERE t.j > 5) x WHERE x.rn = 1 | MIN(t.id)
+			BOTH  | SELECT a.id, a.i, b.total, b.c FROM r a JOIN (SELECT i, SUM(j) AS total, COUNT(*) AS c FROM r GROUP BY i) b ON b.i = a.id WHERE a.i > 5 ORDER BY a.id | GROUP BY a.id
+			BOTH  | WITH b AS (SELECT i, MAX(j) AS top FROM r WHERE d > 10 GROUP BY i) SELECT a.id, b.top FROM r a JOIN b ON b.i = a.id WHERE a.i > 5 | GROUP BY a.id
+			BOTH  | SELECT a.id, b.id FROM r a JOIN r b ON b.id = a.j WHERE a.i = 5 OR b.i = 6                                            | UNION SELECT
+			BOTH  | SELECT a.id, a.s FROM r a JOIN r b ON a.j = b.id WHERE (a.i = 5 OR b.i = 6) AND a.d > 0                               | UNION SELECT
+			BOTH  | SELECT DISTINCT a.id FROM r a JOIN r b ON b.i = a.i                                                                 | EXISTS (SELECT 1 FROM r
+			MYSQL | SELECT id, i FROM r HAVING i = 5                                                                               | WHERE i = 5
+			MYSQL | SELECT id, t FROM r ORDER BY DATE(t), t, id LIMIT 20                                                                  | ORDER BY t, id LIMIT 20
+			MYSQL | SELECT id, t FROM r ORDER BY YEAR(t) DESC, t DESC, id LIMIT 20                                                        | ORDER BY t DESC, id LIMIT 20
+			""")
+	void keepsRowsWhenRestructured(String engines, String sql, String expected) throws Exception {
+		for (Engine engine : engines.equals("BOTH") ? List.of(Engine.MYSQL, Engine.POSTGRES) : List.of(Engine.valueOf(engines))) {
+			String rewritten = simplified(engine, sql);
+			assertThat(rewritten.replace("`", "")).contains(expected);
+			assertThat(rows(engine, rewritten)).as(rewritten).isNotEmpty().containsExactlyInAnyOrderElementsOf(rows(engine, sql));
+		}
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "SELECT id FROM r ORDER BY DATE(tz), tz, id" })
+	void keepsCoarseSortOnPostgres(String sql) {
+		assertThat(StructureRule.simplify(SelectParser.parse(sql).select(), Map.of("r", table(Engine.POSTGRES)))).isEmpty();
 	}
 
 	private static String simplified(Engine engine, String sql) {
 		Select select = SelectParser.parse(engine.read(sql)).select();
-		assertThat(StructureRule.simplify(select, Map.of("r", table(engine)))).isNotEmpty();
+		if (StructureRule.simplify(select, Map.of("r", table(engine))).isEmpty()) {
+			return engine.write(OrRule.unionAcrossJoin(select, Map.of("r", table(engine))).orElseThrow());
+		}
 		return engine.write(select.toString());
 	}
 
@@ -205,7 +253,7 @@ class RewriteRuleEquivalenceTests {
 	}
 
 	private static TableInfo table(Engine engine) {
-		return new TableInfo("r", 6000, COLUMNS, List.of(new IndexInfo("r", "PRIMARY", true, List.of("id"))), Map.of(), engine == Engine.MYSQL,
+		return new TableInfo("r", 6000, COLUMNS, List.of(new IndexInfo("r", "PRIMARY", true, List.of("id")), new IndexInfo("r", "ri", false, List.of("i"))), Map.of(), engine == Engine.MYSQL,
 				engine == Engine.MYSQL ? Set.of("s", "c") : Set.of());
 	}
 

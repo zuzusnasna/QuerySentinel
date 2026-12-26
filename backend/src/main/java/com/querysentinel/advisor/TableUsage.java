@@ -11,7 +11,8 @@ import java.util.ArrayList;
 /** 쿼리에서 테이블 하나(별칭 기준)의 컬럼이 어떻게 쓰이는지. 컬럼 이름은 소문자다. */
 class TableUsage {
 
-	record SortColumn(String column, boolean descending) {
+	/** @param nulls PostgreSQL에서 기본과 다른 NULL 순서({@code " NULLS LAST"}). 그 밖에는 빈 문자열 */
+	record SortColumn(String column, boolean descending, String nulls) {
 	}
 
 	final String alias;
@@ -25,6 +26,18 @@ class TableUsage {
 	final Set<String> range = new LinkedHashSet<>();
 
 	final Set<String> group = new LinkedHashSet<>();
+
+	/** range 중 앞부분 LIKE로 찾는 것 */
+	final Set<String> liked = new LinkedHashSet<>();
+
+	/** 고른 행이 많은 조건({@code IS NOT NULL}, {@code NOT IN}). 다른 조건이 없을 때만 쓴다 */
+	final Set<String> weak = new LinkedHashSet<>();
+
+	/** 다른 테이블 컬럼 사이의 범위로 찾는 컬럼. 조인 컬럼 뒤에 놓는다 */
+	final Set<String> joinRange = new LinkedHashSet<>();
+
+	/** 집계하거나 묶는 SELECT의 테이블. 인덱스만 읽고 답하면 빨라진다 */
+	boolean aggregated;
 
 	/** 함수나 연산으로 감싸 인덱스로 찾을 수 없는 컬럼 → 그 표현식들 */
 	final Map<String, Set<String>> wrapped = new LinkedHashMap<>();

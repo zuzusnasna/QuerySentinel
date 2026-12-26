@@ -1,0 +1,114 @@
+"""LLM 없이 규칙만으로 잰다. 규칙이 낸 수정안을 모두 적용해 재고, 서비스처럼 검증을 통과한 것 가운데 맞은 것이 있는지 본다.
+
+사용: python run_rules.py 이름 cases_dev.json [cases_pg_dev.json ...]     (결과가 있는 문제는 건너뛴다)
+      python run_rules.py 이름 --report
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE))
+from bridge import Bridge  # noqa: E402
+from db import SqlError, connect, explain, measure, read_tables, tables_of  # noqa: E402
+from judge import apply_and_measure, helps, is_correct, refresh  # noqa: E402
+from run_live import mismatch  # noqa: E402
+
+
+TABLES = ["customers", "products", "orders", "order_items", "reviews", "shipments", "vehicles", "drivers", "trips", "pings", "service_logs",
+          "workspaces", "members", "tickets", "ticket_events", "invoices", "articles", "patients", "doctors", "visits", "prescriptions", "lab_results", "appointments", "bills"]
+
+
+def judge_draft(bridge, s, case, draft):
+    if not draft.get("ddl") and not draft.get("sql"):
+        return {"outcome": "ADVICE"}
+    try:
+        after = apply_and_measure(s, case, draft)
+        problem = mismatch(bridge, s, case, draft["sql"], after) if draft.get("sql") else None
+    except SqlError as e:
+        return {"outcome": "ERROR", "problem": str(e)}
+    if problem:
+        return {"outcome": "DIFFERENT", "problem": problem, "after": after}
+    ok = after["used"] and helps(case["before"], after)
+    return {"outcome": "VERIFIED" if ok else "NO_IMPROVEMENT", "correct": ok and (not case["good"] or is_correct(case, after)), "after": after}
+
+
+def prepare(s, case):
+    """정답안 없이 쿼리만 적은 문제는 지금 DB에서 스키마, 실행 계획, 적용 전 측정값을 읽는다."""
+    if "tables" in case:
+        return refresh(s, case)
+    names = tables_of(case["query"], TABLES)
+    before = measure(s, case["query"])
+    plan = explain(s, case["query"])
+    return {**case, "tables": read_tables(s, "live_" + case["domain"], names), "plan": plan, "good": [], "before": {**before, "plan": plan}}
+
+
+def run(bridge, case):
+    s = connect(case["domain"])
+    try:
+        case = prepare(s, case)
+        current = {k: case["before"][k] for k in ("ms", "examined", "rows")}
+        found = bridge.call("rules", case, **current, matching=None)
+        matching = None
+        if found.get("countSql"):
+            try:
+                matching = int(s.run(found["countSql"])[0][0])
+                found = bridge.call("rules", case, **current, matching=matching)
+            except SqlError:
+                pass
+        drafts = [{**d, **judge_draft(bridge, s, case, d)} for d in found["drafts"]]
+    finally:
+        s.close()
+    verified = [d for d in drafts if d["outcome"] == "VERIFIED"]
+    solved = not verified if case["group"] == "none" else any(d.get("correct") for d in verified)
+    return {"id": case["id"], "kind": case["kind"], "group": case["group"], "domain": case["domain"], "query": case["query"],
+            "solved": solved, "different": any(d["outcome"] == "DIFFERENT" for d in drafts), "drafts": drafts}
+
+
+def report(folder):
+    rows = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(folder.glob("*/*.json"))]
+    for name in sorted({p.parent.name for p in folder.glob("*/*.json")}):
+        some = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((folder / name).glob("*.json"))]
+        fixable = [r for r in some if r["group"] != "none"]
+        print(f"{name:24} 고칠 수 있는 문제 {sum(r['solved'] for r in fixable)}/{len(fixable)}  "
+              f"none {sum(r['solved'] for r in some if r['group'] == 'none')}/{len(some) - len(fixable)}  결과 다름 {sum(r['different'] for r in some)}")
+    for r in rows:
+        if not r["solved"] or r["different"]:
+            print(f"  {'DIFF' if r['different'] else 'miss'} {r['id']:28} {r['query'][:140]}")
+            for d in r["drafts"]:
+                print(f"        {d['rule']} {d['outcome']} {(d.get('ddl') or d.get('sql') or '')[:130]}")
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("label")
+    ap.add_argument("cases", nargs="*")
+    ap.add_argument("--report", action="store_true")
+    ap.add_argument("--only", help="쉼표로 나눈 id 접두사")
+    args = ap.parse_args()
+    folder = HERE / "results" / args.label
+    if args.report:
+        return report(folder)
+    bridge = Bridge()
+    for name in args.cases:
+        out = folder / Path(name).stem
+        out.mkdir(parents=True, exist_ok=True)
+        for case in json.loads((HERE / name).read_text(encoding="utf-8")):
+            path = out / f"{case['id']}.json"
+            if path.exists() or args.only and not any(case["id"].startswith(p) for p in args.only.split(",")):
+                continue
+            try:
+                result = run(bridge, case)
+            except (RuntimeError, SqlError) as e:
+                # 재지 못한 문제는 풀지 못한 것으로 센다
+                result = {"id": case["id"], "kind": case["kind"], "group": case["group"], "domain": case["domain"], "query": case["query"],
+                          "solved": False, "different": False, "drafts": [], "error": str(e)}
+            path.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+            print(name, case["id"], "O" if result["solved"] else ".", "DIFF" if result["different"] else "", result.get("error", "")[:120], flush=True)
+    bridge.close()
+
+
+if __name__ == "__main__":
+    main()
