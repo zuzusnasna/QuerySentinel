@@ -7,6 +7,7 @@ import com.querysentinel.query.SelectParser;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -24,6 +25,7 @@ import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionLi
 import net.sf.jsqlparser.schema.Column;
 import net.sf.jsqlparser.schema.Table;
 import net.sf.jsqlparser.statement.select.Join;
+import net.sf.jsqlparser.statement.select.OrderByElement;
 import net.sf.jsqlparser.statement.select.SelectItem;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.Select;
@@ -44,8 +46,9 @@ final class OrRule {
 			.filter(usage -> usage.ors.size() == 1)
 			.flatMap(usage -> advise(input, select, usage).stream())
 			.findFirst()
-			.or(() -> unionAcrossJoin(select, input.schema()).map(rewritten -> new Draft("SPLIT_OR", Type.REWRITE, null, rewritten, null,
-					"OR의 조건이 서로 다른 테이블에 걸려 있어 조인한 뒤에야 거를 수 있습니다. 조건별로 나눠 각 테이블의 인덱스로 시작하고 UNION으로 합칩니다. 결과에 기본 키가 있어 겹치는 행만 합쳐집니다.",
+			.or(() -> unionAcrossJoin(select, input.schema()).map(union -> new Draft("SPLIT_OR", Type.REWRITE, union.ddl(), union.sql(), null,
+					"OR의 조건이 서로 다른 테이블에 걸려 있어 조인한 뒤에야 거를 수 있습니다. 조건별로 나눠 각 테이블의 인덱스로 시작하고 UNION으로 합칩니다. 결과에 기본 키가 있어 겹치는 행만 합쳐집니다."
+							+ (union.ddl() == null ? "" : " 갈래가 쓸 인덱스가 없어 함께 추가합니다."),
 					RowPrediction.describe(input, null), null)));
 	}
 
@@ -53,16 +56,22 @@ final class OrRule {
 	 * {@code a JOIN b ON b.유니크키 = a.fk WHERE a.x = 1 OR b.y = 2}. a의 행마다 짝이 하나뿐이고 결과에 a의 기본 키가 있으면,
 	 * 조건별 조회의 UNION과 행이 같다.
 	 */
-	static Optional<String> unionAcrossJoin(Select select, Map<String, TableInfo> schema) {
+	record Union(String sql, String ddl) {
+	}
+
+	static Optional<Union> unionAcrossJoin(Select select, Map<String, TableInfo> schema) {
 		if (!(select instanceof PlainSelect plain) || plain.getJoins() == null || plain.getWhere() == null || plain.getDistinct() != null || plain.getGroupBy() != null
-				|| plain.getHaving() != null || plain.getOrderByElements() != null || plain.getLimit() != null || plain.getOffset() != null || plain.getFetch() != null
+				|| plain.getHaving() != null || plain.getLimit() != null || plain.getOffset() != null || plain.getFetch() != null
 				|| plain.getWithItemsList() != null || !(plain.getFromItem() instanceof Table from) || !plain.getJoins().stream().allMatch(RelationRule::isInner)) {
 			return Optional.empty();
 		}
+		String order = unionOrder(plain);
 		Map<String, TableInfo> tables = new LinkedHashMap<>();
-		if (!RelationRule.add(tables, from, schema)) {
+		if (order == null || !RelationRule.add(tables, from, schema)) {
 			return Optional.empty();
 		}
+		// 조인한 테이블 별칭 → 앞 테이블에서 짝을 찾는 컬럼
+		Map<String, Column> links = new LinkedHashMap<>();
 		for (Join join : plain.getJoins()) {
 			Table table = (Table) join.getFromItem();
 			Set<String> before = new HashSet<>(tables.keySet());
@@ -79,6 +88,7 @@ final class OrRule {
 					|| tables.get(added).indexes().stream().noneMatch(index -> index.unique() && !index.isPartial() && index.columns().equals(List.of(key)))) {
 				return Optional.empty();
 			}
+			links.put(added, other);
 		}
 		String driving = RelationRule.alias(from);
 		List<String> primary = RelationRule.primaryKey(tables.get(driving));
@@ -94,30 +104,74 @@ final class OrRule {
 		}
 		List<Expression> branches = split(unwrap(ors.getFirst()), true);
 		Set<String> filtered = new HashSet<>();
+		// 갈래가 인덱스로 시작하는 데 모자란 것. 테이블 별칭 → 컬럼들
+		Map<String, Set<String>> missing = new LinkedHashMap<>();
 		for (Expression branch : branches) {
 			Expression test = unwrap(branch);
 			Expression left = test instanceof BinaryExpression comparison ? comparison.getLeftExpression()
 					: test instanceof InExpression in ? in.getLeftExpression() : test instanceof Between between ? between.getLeftExpression() : null;
 			Set<String> used = RelationRule.owners(test, tables);
-			// 갈래마다 인덱스로 시작하지 못하면 나눈 만큼 더 읽는다
-			if (!(left instanceof Column column) || used == null || used.size() != 1 || tables.get(used.iterator().next()).indexes().stream()
-				.noneMatch(index -> index.columns().getFirst().equals(QueryShapeAnalyzer.clean(column.getColumnName())))) {
+			if (!(left instanceof Column column) || used == null || used.size() != 1) {
 				return Optional.empty();
 			}
-			filtered.add(used.iterator().next());
+			String owner = used.iterator().next();
+			// 갈래마다 인덱스로 시작하지 못하면 나눈 만큼 더 읽는다
+			require(missing, tables, owner, column);
+			// 조인한 테이블에서 시작하면 앞 테이블도 조인 컬럼으로 찾아야 한다
+			for (Column link = links.get(owner); link != null; link = links.get(RelationRule.owner(link, tables))) {
+				require(missing, tables, RelationRule.owner(link, tables), link);
+			}
+			filtered.add(owner);
 		}
-		if (filtered.size() < 2) {
+		// 수정안 하나는 테이블 하나에만 인덱스를 만들 수 있다
+		if (filtered.size() < 2 || missing.size() > 1) {
 			return Optional.empty();
 		}
 		String rest = conditions.stream().filter(each -> each != ors.getFirst()).map(each -> " AND " + each).collect(Collectors.joining());
 		Expression where = plain.getWhere();
+		var sorted = plain.getOrderByElements();
+		plain.setOrderByElements(null);
 		List<String> parts = new ArrayList<>();
 		for (Expression branch : branches) {
 			plain.setWhere(ConditionRewriter.parse("(" + branch + ")" + rest));
 			parts.add(plain.toString());
 		}
 		plain.setWhere(where);
-		return Optional.of(String.join(" UNION ", parts));
+		plain.setOrderByElements(sorted);
+		String ddl = missing.entrySet().stream().findFirst()
+			.map(entry -> IndexDdl.addAll(tables.get(entry.getKey()), entry.getValue().stream().map(List::of).toList())).orElse(null);
+		return Optional.of(new Union(String.join(" UNION ", parts) + order, ddl));
+	}
+
+	private static void require(Map<String, Set<String>> missing, Map<String, TableInfo> tables, String owner, Column column) {
+		String name = QueryShapeAnalyzer.clean(column.getColumnName());
+		if (tables.get(owner).indexes().stream().noneMatch(index -> index.columns().getFirst().equals(name))) {
+			missing.computeIfAbsent(owner, key -> new LinkedHashSet<>()).add(name);
+		}
+	}
+
+	/** UNION 전체에 붙일 ORDER BY. 정렬 컬럼이 결과에 이름 그대로 있어야 한다. 정렬이 없으면 빈 문자열, 옮길 수 없으면 null */
+	private static String unionOrder(PlainSelect plain) {
+		if (plain.getOrderByElements() == null) {
+			return "";
+		}
+		List<String> terms = new ArrayList<>();
+		for (OrderByElement element : plain.getOrderByElements()) {
+			SelectItem<?> found = plain.getSelectItems().stream()
+				.filter(item -> item.getAlias() == null && item.getExpression() instanceof Column && element.getExpression() instanceof Column
+						&& item.getExpression().toString().equals(element.getExpression().toString()))
+				.findFirst().orElse(null);
+			if (found == null) {
+				return null;
+			}
+			String name = ((Column) found.getExpression()).getColumnName();
+			// 같은 이름이 둘이면 UNION 뒤에서 어느 것인지 알 수 없다
+			if (plain.getSelectItems().stream().filter(item -> item.getExpression() instanceof Column column && column.getColumnName().equalsIgnoreCase(name)).count() != 1) {
+				return null;
+			}
+			terms.add(element.toString().replace(element.getExpression().toString(), name));
+		}
+		return " ORDER BY " + String.join(", ", terms);
 	}
 
 	private static Optional<Draft> advise(AdvisorInput input, Select select, TableUsage usage) {

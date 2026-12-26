@@ -1,0 +1,59 @@
+{
+ "id": "d-recent-product-ranking",
+ "kind": "aggregate-join",
+ "group": "index",
+ "domain": "mall",
+ "query": "select oi.product_id, sum(oi.quantity) q from orders o join order_items oi on oi.order_id=o.id where o.created_at>='2025-12-25' group by oi.product_id order by q desc, oi.product_id limit 10",
+ "solved": true,
+ "before_ms": 146.28,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_orders_created_at` ON `orders` (`created_at`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 27.3,
+    "min_ms": 27.29,
+    "max_ms": 28.44,
+    "reads": 70608,
+    "examined": 28780,
+    "rows": 10,
+    "result": [
+     10,
+     "874b1e7c1122a641",
+     "e197a0ca13a21114"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY,idx_orders_created_at",
+      "key": "idx_orders_created_at",
+      "rows": 14794,
+      "filtered": 100.0,
+      "extra": "Using where; Using index; Using temporary; Using filesort"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "oi",
+      "accessType": "ref",
+      "possibleKeys": "idx_order_items_order",
+      "key": "idx_order_items_order",
+      "rows": 2,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

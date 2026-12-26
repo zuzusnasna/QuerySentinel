@@ -1,0 +1,49 @@
+{
+ "id": "d-payments-by-method-day",
+ "kind": "aggregate-range",
+ "group": "index",
+ "domain": "mall",
+ "query": "select method, count(*), sum(amount) from payments where paid_at>='2025-10-10' and paid_at<'2025-10-11' and status='DONE' group by method order by method",
+ "solved": true,
+ "before_ms": 143.83,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_payments_status_paid_at` ON `payments` (`status`, `paid_at`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 1.51,
+    "min_ms": 1.46,
+    "max_ms": 1.66,
+    "reads": 2502,
+    "examined": 1252,
+    "rows": 4,
+    "result": [
+     4,
+     "2cb711fb17d87060",
+     "ce2af0a10a389dd0"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "payments",
+      "accessType": "range",
+      "possibleKeys": "idx_payments_status_paid_at",
+      "key": "idx_payments_status_paid_at",
+      "rows": 1248,
+      "filtered": 100.0,
+      "extra": "Using index condition; Using temporary; Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

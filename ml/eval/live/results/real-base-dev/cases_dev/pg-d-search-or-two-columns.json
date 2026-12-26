@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-search-or-two-columns",
+ "kind": "or-across-columns",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select id, order_no, coupon_code, total_amount from orders where order_no='ORD0000777777' or coupon_code='CPN77' order by id limit 50",
+ "solved": true,
+ "before_ms": 35.645,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "OR_INDEXES",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_orders_order_no\" ON \"orders\" (\"order_no\");\nCREATE INDEX \"idx_orders_coupon_code\" ON \"orders\" (\"coupon_code\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.27899999999999997,
+    "min_ms": 0.254,
+    "max_ms": 0.31,
+    "examined": 198,
+    "reads": 198,
+    "rows": 50,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "index_merge",
+      "possibleKeys": null,
+      "key": "idx_orders_order_no,idx_orders_coupon_code",
+      "rows": 197,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=749.86..749.99 rows=50 width=34) (actual time=0.211..0.215 rows=50 loops=1)\n  Buffers: shared hit=204\n  ->  Sort  (cost=749.86..750.35 rows=197 width=34) (actual time=0.210..0.212 rows=50 loops=1)\n        Sort Key: id\n        Sort Method: top-N heapsort  Memory: 28kB\n        Buffers: shared hit=204\n        ->  Bitmap Heap Scan on orders  (cost=10.43..743.32 rows=197 width=34) (actual time=0.032..0.190 rows=198 loops=1)\n              Recheck Cond: (((order_no)::text = 'ORD0000777777'::text) OR ((coupon_code)::text = 'CPN77'::text))\n              Heap Blocks: exact=198\n              Buffers: shared hit=204\n              ->  BitmapOr  (cost=10.43..10.43 rows=197 width=0) (actual time=0.018..0.018 rows=0 loops=1)\n                    Buffers: shared hit=6\n                    ->  Bitmap Index Scan on idx_orders_order_no  (cost=0.00..4.43 rows=1 width=0) (actual time=0.009..0.010 rows=1 loops=1)\n                          Index Cond: ((order_no)::text = 'ORD0000777777'::text)\n                          Buffers: shared hit=3\n                    ->  Bitmap Index Scan on idx_orders_coupon_code  (cost=0.00..5.89 rows=196 width=0) (actual time=0.008..0.008 rows=197 loops=1)\n                          Index Cond: ((coupon_code)::text = 'CPN77'::text)\n                          Buffers: shared hit=3\nPlanning Time: 0.035 ms\nExecution Time: 0.224 ms",
+    "result": [
+     50,
+     "c55d3ebc839adb32",
+     "c202654a65a54ac7"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

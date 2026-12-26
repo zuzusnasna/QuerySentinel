@@ -1,0 +1,92 @@
+{
+ "id": "pg-d-yearly-posts",
+ "kind": "function-on-column",
+ "group": "rewrite",
+ "domain": "pg_forum",
+ "query": "select count(*) from posts where board_id=5 and extract(year from created_at)=2025 and extract(month from created_at)=6",
+ "solved": false,
+ "before_ms": 23.243000000000002,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "UNWRAP_CONDITION",
+   "type": "REWRITE",
+   "ddl": null,
+   "sql": "SELECT count(*) FROM posts WHERE created_at >= '2025-06-01 00:00:00' AND created_at < '2025-07-01 00:00:00' AND board_id = 5",
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 17.999,
+    "min_ms": 17.147000000000002,
+    "max_ms": 18.739,
+    "examined": 21049,
+    "reads": 21049,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "posts",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_posts_board",
+      "rows": 854,
+      "filtered": 4.06,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Aggregate  (cost=43659.57..43659.58 rows=1 width=8) (actual time=18.508..18.510 rows=1 loops=1)\n  Buffers: shared hit=18140\n  ->  Bitmap Heap Scan on posts  (cost=236.44..43657.44 rows=854 width=0) (actual time=13.689..18.476 rows=855 loops=1)\n        Recheck Cond: (board_id = 5)\n        Filter: ((created_at >= '2025-06-01 00:00:00'::timestamp without time zone) AND (created_at < '2025-07-01 00:00:00'::timestamp without time zone))\n        Rows Removed by Filter: 20194\n        Heap Blocks: exact=18119\n        Buffers: shared hit=18140\n        ->  Bitmap Index Scan on idx_posts_board  (cost=0.00..236.23 rows=21307 width=0) (actual time=0.971..0.972 rows=21049 loops=1)\n              Index Cond: (board_id = 5)\n              Buffers: shared hit=21\nPlanning Time: 0.068 ms\nExecution Time: 18.539 ms",
+    "result": [
+     1,
+     "c498cf8a5af0ed98",
+     "c498cf8a5af0ed98"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_posts_board_id_created_at\" ON \"posts\" (\"board_id\", \"created_at\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": false,
+   "after": {
+    "ms": 2.77,
+    "min_ms": 2.723,
+    "max_ms": 3.3819999999999997,
+    "examined": 21049,
+    "reads": 21049,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "posts",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_posts_board_id_created_at",
+      "rows": 1,
+      "filtered": 4.06,
+      "extra": "Using where; Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Aggregate  (cost=884.37..884.38 rows=1 width=8) (actual time=3.073..3.074 rows=1 loops=1)\n  Buffers: shared hit=85\n  ->  Index Only Scan using idx_posts_board_id_created_at on posts  (cost=0.42..884.37 rows=1 width=0) (actual time=2.098..3.045 rows=855 loops=1)\n        Index Cond: (board_id = 5)\n        Filter: ((EXTRACT(year FROM created_at) = '2025'::numeric) AND (EXTRACT(month FROM created_at) = '6'::numeric))\n        Rows Removed by Filter: 20194\n        Heap Fetches: 0\n        Buffers: shared hit=85\nPlanning Time: 0.041 ms\nExecution Time: 3.084 ms",
+    "result": [
+     1,
+     "c498cf8a5af0ed98",
+     "c498cf8a5af0ed98"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

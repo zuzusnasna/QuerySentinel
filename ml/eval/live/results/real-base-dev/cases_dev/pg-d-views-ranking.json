@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-views-ranking",
+ "kind": "filter-sort",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select id, title, view_count from posts where status='PUBLISHED' order by view_count desc, id desc limit 10",
+ "solved": true,
+ "before_ms": 61.691,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_posts_status_view_count_id\" ON \"posts\" (\"status\", \"view_count\", \"id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.062,
+    "min_ms": 0.057999999999999996,
+    "max_ms": 0.081,
+    "examined": 10,
+    "reads": 10,
+    "rows": 10,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "posts",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_posts_status_view_count_id",
+      "rows": 744942,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=0.42..3.02 rows=10 width=39) (actual time=0.011..0.022 rows=10 loops=1)\n  Buffers: shared hit=13\n  ->  Index Scan Backward using idx_posts_status_view_count_id on posts  (cost=0.42..193362.19 rows=744942 width=39) (actual time=0.011..0.022 rows=10 loops=1)\n        Index Cond: ((status)::text = 'PUBLISHED'::text)\n        Buffers: shared hit=13\nPlanning Time: 0.032 ms\nExecution Time: 0.028 ms",
+    "result": [
+     10,
+     "929f4ac8418a601b",
+     "9c023a9740316769"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

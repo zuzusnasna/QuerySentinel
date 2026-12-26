@@ -1,0 +1,106 @@
+{
+ "id": "d-orders-without-payment-done",
+ "kind": "not-in",
+ "group": "rewrite",
+ "domain": "mall",
+ "query": "select count(*) from orders o where o.created_at>='2025-12-25' and o.id not in (select p.order_id from payments p where p.status='DONE')",
+ "solved": false,
+ "before_ms": 690.2,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_orders_created_at` ON `orders` (`created_at`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": false,
+   "after": {
+    "ms": 585.53,
+    "min_ms": 581.9,
+    "max_ms": 594.07,
+    "reads": 1269122,
+    "examined": 8220,
+    "rows": 1,
+    "result": [
+     1,
+     "79ae2d2760f03b4c",
+     "79ae2d2760f03b4c"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "o",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_created_at",
+      "key": "idx_orders_created_at",
+      "rows": 14794,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "p",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 994223,
+      "filtered": 10.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_payments_status` ON `payments` (`status`)",
+   "sql": null,
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 1246.85,
+    "min_ms": 1241.26,
+    "max_ms": 1267.2,
+    "reads": 2180570,
+    "examined": 1000000,
+    "rows": 1,
+    "result": [
+     1,
+     "79ae2d2760f03b4c",
+     "79ae2d2760f03b4c"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "o",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 990888,
+      "filtered": 33.33,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_payments_status",
+      "key": "idx_payments_status",
+      "rows": 497111,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+{
+ "id": "d-unread-coalesce",
+ "kind": "expression",
+ "group": "rewrite",
+ "domain": "forum",
+ "query": "select count(*) from notifications where user_id=3 and coalesce(read_at,'1970-01-01')='1970-01-01'",
+ "solved": false,
+ "before_ms": 20.83,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_notifications_user_id_read_at` ON `notifications` (`user_id`, `read_at`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": false,
+   "after": {
+    "ms": 1.25,
+    "min_ms": 1.14,
+    "max_ms": 1.71,
+    "reads": 11879,
+    "examined": 11878,
+    "rows": 1,
+    "result": [
+     1,
+     "66f9163e5a049138",
+     "66f9163e5a049138"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "notifications",
+      "accessType": "ref",
+      "possibleKeys": "idx_notifications_user,idx_notifications_user_id_read_at",
+      "key": "idx_notifications_user_id_read_at",
+      "rows": 22712,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

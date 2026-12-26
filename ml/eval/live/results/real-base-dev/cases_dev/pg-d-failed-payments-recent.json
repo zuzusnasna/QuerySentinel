@@ -1,0 +1,76 @@
+{
+ "id": "pg-d-failed-payments-recent",
+ "kind": "filter-sort",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select p.id, p.order_id, p.amount, o.order_no, c.email from payments p join orders o on o.id=p.order_id join customers c on c.id=o.customer_id where p.status='READY' order by p.paid_at desc, p.id desc limit 30",
+ "solved": true,
+ "before_ms": 19.798,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_payments_status_paid_at_id\" ON \"payments\" (\"status\", \"paid_at\", \"id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.303,
+    "min_ms": 0.283,
+    "max_ms": 0.351,
+    "examined": 90,
+    "reads": 90,
+    "rows": 30,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_payments_status_paid_at_id",
+      "rows": 2000,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "eq_ref",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "eq_ref",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=1.27..297.76 rows=30 width=66) (actual time=0.014..0.123 rows=30 loops=1)\n  Buffers: shared hit=269\n  ->  Nested Loop  (cost=1.27..19767.03 rows=2000 width=66) (actual time=0.013..0.121 rows=30 loops=1)\n        Buffers: shared hit=269\n        ->  Nested Loop  (cost=0.85..18867.87 rows=2000 width=52) (actual time=0.011..0.069 rows=30 loops=1)\n              Buffers: shared hit=149\n              ->  Index Scan Backward using idx_payments_status_paid_at_id on payments p  (cost=0.42..4490.87 rows=2000 width=30) (actual time=0.007..0.023 rows=30 loops=1)\n                    Index Cond: ((status)::text = 'READY'::text)\n                    Buffers: shared hit=29\n              ->  Index Scan using orders_pkey on orders o  (cost=0.42..7.19 rows=1 width=30) (actual time=0.001..0.001 rows=1 loops=30)\n                    Index Cond: (id = p.order_id)\n                    Buffers: shared hit=120\n        ->  Index Scan using customers_pkey on customers c  (cost=0.42..0.45 rows=1 width=30) (actual time=0.002..0.002 rows=1 loops=30)\n              Index Cond: (id = o.customer_id)\n              Buffers: shared hit=120\nPlanning:\n  Buffers: shared hit=24\nPlanning Time: 0.136 ms\nExecution Time: 0.133 ms",
+    "result": [
+     30,
+     "0c098e8539dcf61f",
+     "86707c0e1a108aa7"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

@@ -1,0 +1,64 @@
+{
+ "id": "pg-d-shipment-stuck",
+ "kind": "filter",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select s.id, s.tracking_no, o.order_no from shipments s join orders o on o.id=s.order_id where s.status='RETURNED' and s.shipped_at>='2025-10-01' order by s.id",
+ "solved": true,
+ "before_ms": 18.220000000000002,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_shipments_status_shipped_at\" ON \"shipments\" (\"status\", \"shipped_at\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 1.365,
+    "min_ms": 1.224,
+    "max_ms": 1.502,
+    "examined": 1110,
+    "reads": 1110,
+    "rows": 555,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "s",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_shipments_status_shipped_at",
+      "rows": 551,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "eq_ref",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Sort  (cost=5570.42..5571.80 rows=551 width=35) (actual time=1.162..1.176 rows=555 loops=1)\n  Sort Key: s.id\n  Sort Method: quicksort  Memory: 55kB\n  Buffers: shared hit=2677\n  ->  Nested Loop  (cost=0.85..5545.33 rows=551 width=35) (actual time=0.013..1.107 rows=555 loops=1)\n        Buffers: shared hit=2677\n        ->  Index Scan using idx_shipments_status_shipped_at on shipments s  (cost=0.42..1121.51 rows=551 width=29) (actual time=0.009..0.273 rows=555 loops=1)\n              Index Cond: (((status)::text = 'RETURNED'::text) AND (shipped_at >= '2025-10-01 00:00:00'::timestamp without time zone))\n              Buffers: shared hit=457\n        ->  Index Scan using orders_pkey on orders o  (cost=0.42..8.03 rows=1 width=22) (actual time=0.001..0.001 rows=1 loops=555)\n              Index Cond: (id = s.order_id)\n              Buffers: shared hit=2220\nPlanning:\n  Buffers: shared hit=4\nPlanning Time: 0.080 ms\nExecution Time: 1.198 ms",
+    "result": [
+     555,
+     "0f32d239ff3cd693",
+     "19e54f54a9383dfe"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

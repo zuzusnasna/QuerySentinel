@@ -1,0 +1,86 @@
+{
+ "id": "d-yearly-posts",
+ "kind": "function-on-column",
+ "group": "rewrite",
+ "domain": "forum",
+ "query": "select count(*) from posts where board_id=5 and year(created_at)=2025 and month(created_at)=6",
+ "solved": false,
+ "before_ms": 30.49,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "UNWRAP_CONDITION",
+   "type": "REWRITE",
+   "ddl": null,
+   "sql": "SELECT count(*) FROM posts WHERE created_at >= '2025-06-01 00:00:00' AND created_at < '2025-07-01 00:00:00' AND board_id = 5",
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 30.56,
+    "min_ms": 29.79,
+    "max_ms": 30.79,
+    "reads": 21050,
+    "examined": 21049,
+    "rows": 1,
+    "result": [
+     1,
+     "9c3216eee97ab540",
+     "9c3216eee97ab540"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "posts",
+      "accessType": "ref",
+      "possibleKeys": "idx_posts_board",
+      "key": "idx_posts_board",
+      "rows": 38442,
+      "filtered": 11.11,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_posts_board_id_created_at` ON `posts` (`board_id`, `created_at`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": false,
+   "after": {
+    "ms": 1.98,
+    "min_ms": 1.92,
+    "max_ms": 2.0,
+    "reads": 21050,
+    "examined": 21049,
+    "rows": 1,
+    "result": [
+     1,
+     "9c3216eee97ab540",
+     "9c3216eee97ab540"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "posts",
+      "accessType": "ref",
+      "possibleKeys": "idx_posts_board,idx_posts_board_id_created_at",
+      "key": "idx_posts_board_id_created_at",
+      "rows": 42826,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

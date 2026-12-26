@@ -1,0 +1,59 @@
+{
+ "id": "d-top-customers",
+ "kind": "aggregate-then-join",
+ "group": "index",
+ "domain": "mall",
+ "query": "select c.id, c.name, c.email, sum(o.total_amount) s from orders o join customers c on c.id=o.customer_id where o.created_at>='2025-12-01' group by c.id, c.name, c.email order by s desc, c.id limit 10",
+ "solved": true,
+ "before_ms": 221.01,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_orders_created_at` ON `orders` (`created_at`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 112.13,
+    "min_ms": 107.85,
+    "max_ms": 116.28,
+    "reads": 153101,
+    "examined": 82202,
+    "rows": 10,
+    "result": [
+     10,
+     "508a4da20c96d142",
+     "3cce7b2e20fd9d7e"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_customer,idx_orders_created_at",
+      "key": "idx_orders_created_at",
+      "rows": 82636,
+      "filtered": 100.0,
+      "extra": "Using index condition; Using where; Using temporary; Using filesort"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

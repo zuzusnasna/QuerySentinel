@@ -1,0 +1,64 @@
+{
+ "id": "pg-d-recent-product-ranking",
+ "kind": "aggregate-join",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select oi.product_id, sum(oi.quantity) q from orders o join order_items oi on oi.order_id=o.id where o.created_at>='2025-12-25' group by oi.product_id order by q desc, oi.product_id limit 10",
+ "solved": false,
+ "before_ms": 32.894999999999996,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_orders_created_at\" ON \"orders\" (\"created_at\")",
+   "sql": null,
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 54.793,
+    "min_ms": 50.946,
+    "max_ms": 62.748,
+    "examined": 2524659,
+    "reads": 2524659,
+    "rows": 10,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "oi",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 1041667,
+      "filtered": 100.0,
+      "extra": "Using temporary; Using filesort",
+      "derived": false,
+      "fullTableScan": true
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_created_at",
+      "rows": 8587,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=38209.31..38209.33 rows=10 width=16) (actual time=88.966..89.036 rows=10 loops=1)\n  Buffers: shared hit=21427\n  ->  Sort  (cost=38209.31..38262.98 rows=21468 width=16) (actual time=88.964..89.033 rows=10 loops=1)\n        Sort Key: (sum(oi.quantity)) DESC, oi.product_id\n        Sort Method: top-N heapsort  Memory: 25kB\n        Buffers: shared hit=21427\n        ->  Finalize HashAggregate  (cost=37530.71..37745.39 rows=21468 width=16) (actual time=87.213..88.216 rows=13066 loops=1)\n              Group Key: oi.product_id\n              Batches: 1  Memory Usage: 1809kB\n              Buffers: shared hit=21427\n              ->  Gather  (cost=35562.81..37441.26 rows=17890 width=16) (actual time=83.048..84.520 rows=15874 loops=1)\n                    Workers Planned: 2\n                    Workers Launched: 2\n                    Buffers: shared hit=21427\n                    ->  Partial HashAggregate  (cost=34562.81..34652.26 rows=8945 width=16) (actual time=81.063..81.556 rows=5291 loops=3)\n                          Group Key: oi.product_id\n                          Batches: 1  Memory Usage: 913kB\n                          Buffers: shared hit=21427\n                          Worker 0:  Batches: 1  Memory Usage: 913kB\n                          Worker 1:  Batches: 1  Memory Usage: 913kB\n                          ->  Hash Join  (cost=533.04..34518.09 rows=8945 width=12) (actual time=78.332..79.690 rows=6850 loops=3)\n                                Hash Cond: (oi.order_id = o.id)\n                                Buffers: shared hit=21427\n                                ->  Parallel Seq Scan on order_items oi  (cost=0.00..31250.67 rows=1041667 width=20) (actual time=0.006..34.494 rows=833333 loops=3)\n                                      Buffers: shared hit=20834\n                                ->  Hash  (cost=425.70..425.70 rows=8587 width=8) (actual time=1.421..1.422 rows=8220 loops=3)\n                                      Buckets: 16384  Batches: 1  Memory Usage: 450kB\n                                      Buffers: shared hit=587\n                                      ->  Index Scan using idx_orders_created_at on orders o  (cost=0.42..425.70 rows=8587 width=8) (actual time=0.015..0.799 rows=8220 loops=3)\n                                            Index Cond: (created_at >= '2025-12-25 00:00:00'::timestamp without time zone)\n                                            Buffers: shared hit=587\nPlanning:\n  Buffers: shared hit=20\nPlanning Time: 0.188 ms\nExecution Time: 89.459 ms",
+    "result": [
+     10,
+     "86fca138459ad4cd",
+     "5d701ad8105bea82"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

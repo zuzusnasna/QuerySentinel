@@ -1,0 +1,49 @@
+{
+ "id": "d-daily-sales-date-func",
+ "kind": "function-on-column",
+ "group": "rewrite",
+ "domain": "mall",
+ "query": "select count(*), sum(total_amount) from orders where date(created_at)='2025-05-05' and status<>'CANCELLED'",
+ "solved": true,
+ "before_ms": 116.41,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "UNWRAP_CONDITION",
+   "type": "REWRITE",
+   "ddl": "CREATE INDEX `idx_orders_created_at` ON `orders` (`created_at`)",
+   "sql": "SELECT count(*), sum(total_amount) FROM orders WHERE created_at >= '2025-05-05 00:00:00' AND created_at < '2025-05-06 00:00:00' AND status <> 'CANCELLED'",
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 1.25,
+    "min_ms": 1.23,
+    "max_ms": 1.55,
+    "reads": 1371,
+    "examined": 1370,
+    "rows": 1,
+    "result": [
+     1,
+     "8d0fd29dd06febad",
+     "8d0fd29dd06febad"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_created_at",
+      "key": "idx_orders_created_at",
+      "rows": 1370,
+      "filtered": 90.0,
+      "extra": "Using index condition; Using where"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

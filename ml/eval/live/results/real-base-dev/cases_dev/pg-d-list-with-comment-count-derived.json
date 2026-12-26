@@ -1,0 +1,64 @@
+{
+ "id": "pg-d-list-with-comment-count-derived",
+ "kind": "aggregate-whole-table",
+ "group": "rewrite",
+ "domain": "pg_forum",
+ "query": "select p.id, p.title, coalesce(x.cnt,0) from posts p left join (select post_id, count(*) cnt from comments group by post_id) x on x.post_id=p.id where p.author_id=77 order by p.id",
+ "solved": true,
+ "before_ms": 451.317,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_posts_author_id_id\" ON \"posts\" (\"author_id\", \"id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 191.92100000000002,
+    "min_ms": 188.616,
+    "max_ms": 194.826,
+    "examined": 1995148,
+    "reads": 1995148,
+    "rows": 269,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_posts_author_id_id",
+      "rows": 400,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "comments",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_comments_post",
+      "rows": 2000129,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Merge Left Join  (cost=0.85..61673.02 rows=400 width=43) (actual time=11.115..290.175 rows=269 loops=1)\n  Merge Cond: (p.id = comments.post_id)\n  Buffers: shared hit=653744\n  ->  Index Scan using idx_posts_author_id_id on posts p  (cost=0.42..1611.40 rows=400 width=35) (actual time=0.015..0.541 rows=269 loops=1)\n        Index Cond: (author_id = 77)\n        Buffers: shared hit=272\n  ->  GroupAggregate  (cost=0.43..56545.77 rows=281076 width=16) (actual time=0.168..269.933 rows=611532 loops=1)\n        Group Key: comments.post_id\n        Buffers: shared hit=653472\n        ->  Index Only Scan using idx_comments_post on comments  (cost=0.43..43734.36 rows=2000129 width=8) (actual time=0.006..135.206 rows=1994879 loops=1)\n              Heap Fetches: 0\n              Buffers: shared hit=653472\nPlanning Time: 0.119 ms\nExecution Time: 290.221 ms",
+    "result": [
+     269,
+     "1d89f95603f12f1d",
+     "16f5781aa404da6e"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

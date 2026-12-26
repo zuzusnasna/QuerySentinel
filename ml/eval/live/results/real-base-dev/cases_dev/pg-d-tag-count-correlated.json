@@ -1,0 +1,64 @@
+{
+ "id": "pg-d-tag-count-correlated",
+ "kind": "scalar-subquery",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select t.id, t.name, (select count(*) from post_tags pt where pt.tag_id=t.id) from tags t where t.id between 100 and 130 order by t.id",
+ "solved": true,
+ "before_ms": 704.678,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_post_tags_tag_id\" ON \"post_tags\" (\"tag_id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 1.119,
+    "min_ms": 1.043,
+    "max_ms": 1.149,
+    "examined": 31062,
+    "reads": 31062,
+    "rows": 31,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 31,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "pt",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_post_tags_tag_id",
+      "rows": 248,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using tags_pkey on tags t  (cost=0.28..300.22 rows=31 width=23) (actual time=0.090..2.265 rows=31 loops=1)\n  Index Cond: ((id >= 100) AND (id <= 130))\n  Buffers: shared hit=122\n  SubPlan 1\n    ->  Aggregate  (cost=9.39..9.40 rows=1 width=8) (actual time=0.072..0.072 rows=1 loops=31)\n          Buffers: shared hit=119\n          ->  Index Only Scan using idx_post_tags_tag_id on post_tags pt  (cost=0.43..8.77 rows=248 width=0) (actual time=0.002..0.041 rows=1001 loops=31)\n                Index Cond: (tag_id = t.id)\n                Heap Fetches: 0\n                Buffers: shared hit=119\nPlanning Time: 0.043 ms\nExecution Time: 2.278 ms",
+    "result": [
+     31,
+     "c95246767ae17c18",
+     "414a5496ef0978c0"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

@@ -1,0 +1,64 @@
+{
+ "id": "pg-d-latest-post-per-board",
+ "kind": "latest-per-group",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select b.id, b.name, (select max(p.created_at) from posts p where p.board_id=b.id and p.status='PUBLISHED') from boards b order by b.id",
+ "solved": true,
+ "before_ms": 682.468,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_posts_status_board_id_created_at\" ON \"posts\" (\"status\", \"board_id\", \"created_at\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.6799999999999999,
+    "min_ms": 0.672,
+    "max_ms": 0.7270000000000001,
+    "examined": 200,
+    "reads": 200,
+    "rows": 100,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "b",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 100,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": true
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_posts_status_board_id_created_at",
+      "rows": 7457,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Sort  (cost=53.49..53.74 rows=100 width=24) (actual time=0.662..0.665 rows=100 loops=1)\n  Sort Key: b.id\n  Sort Method: quicksort  Memory: 29kB\n  Buffers: shared hit=302\n  ->  Seq Scan on boards b  (cost=0.00..50.16 rows=100 width=24) (actual time=0.018..0.650 rows=100 loops=1)\n        Buffers: shared hit=302\n        SubPlan 2\n          ->  Result  (cost=0.47..0.48 rows=1 width=8) (actual time=0.006..0.006 rows=1 loops=100)\n                Buffers: shared hit=301\n                InitPlan 1\n                  ->  Limit  (cost=0.42..0.47 rows=1 width=8) (actual time=0.006..0.006 rows=1 loops=100)\n                        Buffers: shared hit=301\n                        ->  Index Only Scan Backward using idx_posts_status_board_id_created_at on posts p  (cost=0.42..348.21 rows=7457 width=8) (actual time=0.006..0.006 rows=1 loops=100)\n                              Index Cond: ((status = 'PUBLISHED'::text) AND (board_id = b.id) AND (created_at IS NOT NULL))\n                              Heap Fetches: 0\n                              Buffers: shared hit=301\nPlanning Time: 0.055 ms\nExecution Time: 0.677 ms",
+    "result": [
+     100,
+     "aa7dfa8c0125392d",
+     "5b9f76051bc1f089"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

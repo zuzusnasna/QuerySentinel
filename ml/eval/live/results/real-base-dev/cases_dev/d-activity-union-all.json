@@ -1,0 +1,126 @@
+{
+ "id": "d-activity-union-all",
+ "kind": "union-sort",
+ "group": "index",
+ "domain": "forum",
+ "query": "select 'P' k, id, created_at from posts where author_id=9 union all select 'C', id, created_at from comments where author_id=9 order by created_at desc, k, id desc limit 20",
+ "solved": true,
+ "before_ms": 293.86,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_posts_author_id` ON `posts` (`author_id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": false,
+   "after": {
+    "ms": 195.62,
+    "min_ms": 191.15,
+    "max_ms": 197.0,
+    "reads": 2004929,
+    "examined": 2004944,
+    "rows": 20,
+    "result": [
+     20,
+     "c25102a5ff051997",
+     "306d0028c5dfdfff"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "posts",
+      "accessType": "ref",
+      "possibleKeys": "idx_posts_author_id",
+      "key": "idx_posts_author_id",
+      "rows": 1090,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "UNION",
+      "table": "comments",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 1930120,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "UNION RESULT",
+      "table": "<union1,2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Using temporary; Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_comments_author_id` ON `comments` (`author_id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 110.5,
+    "min_ms": 108.15,
+    "max_ms": 113.28,
+    "reads": 806583,
+    "examined": 806598,
+    "rows": 20,
+    "result": [
+     20,
+     "c25102a5ff051997",
+     "306d0028c5dfdfff"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "posts",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 749714,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "UNION",
+      "table": "comments",
+      "accessType": "ref",
+      "possibleKeys": "idx_comments_author_id",
+      "key": "idx_comments_author_id",
+      "rows": 2744,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "UNION RESULT",
+      "table": "<union1,2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Using temporary; Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

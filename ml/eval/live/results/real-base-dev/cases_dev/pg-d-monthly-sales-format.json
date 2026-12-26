@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-monthly-sales-format",
+ "kind": "function-on-column",
+ "group": "rewrite",
+ "domain": "pg_mall",
+ "query": "select count(*), sum(total_amount) from orders where to_char(created_at,'YYYY-MM')='2025-02'",
+ "solved": true,
+ "before_ms": 74.902,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "UNWRAP_CONDITION",
+   "type": "REWRITE",
+   "ddl": "CREATE INDEX \"idx_orders_created_at\" ON \"orders\" (\"created_at\")",
+   "sql": "SELECT count(*), sum(total_amount) FROM orders WHERE created_at >= '2025-02-01 00:00:00' AND created_at < '2025-03-01 00:00:00'",
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 4.622,
+    "min_ms": 4.307,
+    "max_ms": 5.346,
+    "examined": 38356,
+    "reads": 38356,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_created_at",
+      "rows": 37278,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Aggregate  (cost=2108.38..2108.39 rows=1 width=40) (actual time=5.896..5.897 rows=1 loops=1)\n  Buffers: shared hit=892\n  ->  Index Scan using idx_orders_created_at on orders  (cost=0.42..1921.98 rows=37278 width=6) (actual time=0.008..3.140 rows=38356 loops=1)\n        Index Cond: ((created_at >= '2025-02-01 00:00:00'::timestamp without time zone) AND (created_at < '2025-03-01 00:00:00'::timestamp without time zone))\n        Buffers: shared hit=892\nPlanning Time: 0.033 ms\nExecution Time: 5.908 ms",
+    "result": [
+     1,
+     "b73ddd2b315d9b0c",
+     "b73ddd2b315d9b0c"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

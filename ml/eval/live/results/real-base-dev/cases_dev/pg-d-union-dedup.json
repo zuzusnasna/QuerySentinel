@@ -1,0 +1,64 @@
+{
+ "id": "pg-d-union-dedup",
+ "kind": "union",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select id, created_at from orders where status='PENDING' and created_at>='2025-01-01' union select id, created_at from orders where status='SHIPPED' and created_at>='2025-12-01' order by created_at, id limit 100",
+ "solved": true,
+ "before_ms": 47.174,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_orders_status_created_at\" ON \"orders\" (\"status\", \"created_at\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 2.527,
+    "min_ms": 2.423,
+    "max_ms": 2.95,
+    "examined": 3525,
+    "reads": 3525,
+    "rows": 100,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_status_created_at",
+      "rows": 2809,
+      "filtered": 100.0,
+      "extra": "Using temporary; Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "orders_1",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_status_created_at",
+      "rows": 1043,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=10580.43..10580.68 rows=100 width=16) (actual time=2.813..2.821 rows=100 loops=1)\n  Buffers: shared hit=2866\n  ->  Sort  (cost=10580.43..10590.06 rows=3852 width=16) (actual time=2.812..2.816 rows=100 loops=1)\n        Sort Key: orders.created_at, orders.id\n        Sort Method: top-N heapsort  Memory: 31kB\n        Buffers: shared hit=2866\n        ->  HashAggregate  (cost=10394.69..10433.21 rows=3852 width=16) (actual time=2.371..2.584 rows=3525 loops=1)\n              Group Key: orders.id, orders.created_at\n              Batches: 1  Memory Usage: 465kB\n              Buffers: shared hit=2866\n              ->  Append  (cost=0.42..10375.43 rows=3852 width=16) (actual time=0.040..1.999 rows=3525 loops=1)\n                    Buffers: shared hit=2866\n                    ->  Index Scan using idx_orders_status_created_at on orders  (cost=0.42..7463.90 rows=2809 width=16) (actual time=0.039..1.495 rows=2511 loops=1)\n                          Index Cond: (((status)::text = 'PENDING'::text) AND (created_at >= '2025-01-01 00:00:00'::timestamp without time zone))\n                          Buffers: shared hit=2242\n                    ->  Index Scan using idx_orders_status_created_at on orders orders_1  (cost=0.42..2892.27 rows=1043 width=16) (actual time=0.009..0.303 rows=1014 loops=1)\n                          Index Cond: (((status)::text = 'SHIPPED'::text) AND (created_at >= '2025-12-01 00:00:00'::timestamp without time zone))\n                          Buffers: shared hit=624\nPlanning Time: 0.069 ms\nExecution Time: 2.840 ms",
+    "result": [
+     100,
+     "550bcbf7facfc696",
+     "afc8f9e100d38211"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-ref-notifications",
+ "kind": "missing-index",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select id, user_id, type from notifications where ref_id=12345 and type='LIKE' order by id",
+ "solved": true,
+ "before_ms": 37.395,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_notifications_ref_id_type_id\" ON \"notifications\" (\"ref_id\", \"type\", \"id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.043000000000000003,
+    "min_ms": 0.04,
+    "max_ms": 0.044,
+    "examined": 1,
+    "reads": 1,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "notifications",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_notifications_ref_id_type_id",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_notifications_ref_id_type_id on notifications  (cost=0.43..8.45 rows=1 width=22) (actual time=0.007..0.007 rows=1 loops=1)\n  Index Cond: ((ref_id = 12345) AND ((type)::text = 'LIKE'::text))\n  Buffers: shared hit=4\nPlanning Time: 0.029 ms\nExecution Time: 0.012 ms",
+    "result": [
+     1,
+     "fd9def9cbda4ff39",
+     "fd9def9cbda4ff39"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

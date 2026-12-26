@@ -1,0 +1,126 @@
+{
+ "id": "d-customer-last-order",
+ "kind": "latest-per-group",
+ "group": "index",
+ "domain": "mall",
+ "query": "select c.id, c.email, o.id, o.created_at from customers c join orders o on o.customer_id=c.id where c.grade='VIP' and o.created_at=(select max(o2.created_at) from orders o2 where o2.customer_id=c.id) order by c.id, o.id",
+ "solved": false,
+ "before_ms": 273.71,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_customers_grade` ON `customers` (`grade`)",
+   "sql": null,
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 249.16,
+    "min_ms": 248.39,
+    "max_ms": 252.74,
+    "reads": 290501,
+    "examined": 284994,
+    "rows": 909,
+    "result": [
+     909,
+     "1bae4dcb87d581ab",
+     "7ad95d5136ef5870"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "c",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_customers_grade",
+      "key": "idx_customers_grade",
+      "rows": 987,
+      "filtered": 100.0,
+      "extra": "Using temporary; Using filesort"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "o",
+      "accessType": "ref",
+      "possibleKeys": "idx_orders_customer",
+      "key": "idx_orders_customer",
+      "rows": 5,
+      "filtered": 100.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "o2",
+      "accessType": "ref",
+      "possibleKeys": "idx_orders_customer",
+      "key": "idx_orders_customer",
+      "rows": 5,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_orders_customer_id_created_at` ON `orders` (`customer_id`, `created_at`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": false,
+   "after": {
+    "ms": 33.51,
+    "min_ms": 32.49,
+    "max_ms": 34.45,
+    "reads": 220910,
+    "examined": 218102,
+    "rows": 909,
+    "result": [
+     909,
+     "1bae4dcb87d581ab",
+     "7ad95d5136ef5870"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "c",
+      "accessType": "ALL",
+      "possibleKeys": "PRIMARY",
+      "key": null,
+      "rows": 199010,
+      "filtered": 10.0,
+      "extra": "Using where; Using temporary; Using filesort"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "o",
+      "accessType": "ref",
+      "possibleKeys": "idx_orders_customer,idx_orders_customer_id_created_at",
+      "key": "idx_orders_customer_id_created_at",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "o2",
+      "accessType": "ref",
+      "possibleKeys": "idx_orders_customer,idx_orders_customer_id_created_at",
+      "key": "idx_orders_customer_id_created_at",
+      "rows": 5,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

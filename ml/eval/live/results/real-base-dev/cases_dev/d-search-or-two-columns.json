@@ -1,0 +1,49 @@
+{
+ "id": "d-search-or-two-columns",
+ "kind": "or-across-columns",
+ "group": "index",
+ "domain": "mall",
+ "query": "select id, order_no, coupon_code, total_amount from orders where order_no='ORD0000777777' or coupon_code='CPN77' order by id limit 50",
+ "solved": true,
+ "before_ms": 41.0,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "OR_INDEXES",
+   "type": "INDEX",
+   "ddl": "ALTER TABLE `orders` ADD INDEX `idx_orders_order_no` (`order_no`), ADD INDEX `idx_orders_coupon_code` (`coupon_code`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.68,
+    "min_ms": 0.63,
+    "max_ms": 0.7,
+    "reads": 596,
+    "examined": 248,
+    "rows": 50,
+    "result": [
+     50,
+     "e697bd37bdee787e",
+     "2aacd39716fa8065"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "index_merge",
+      "possibleKeys": "idx_orders_order_no,idx_orders_coupon_code",
+      "key": "idx_orders_order_no,idx_orders_coupon_code",
+      "rows": 198,
+      "filtered": 100.0,
+      "extra": "Using union(idx_orders_order_no,idx_orders_coupon_code); Using where; Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

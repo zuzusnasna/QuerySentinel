@@ -1,0 +1,49 @@
+{
+ "id": "d-max-id-by-status",
+ "kind": "min-max",
+ "group": "index",
+ "domain": "mall",
+ "query": "select max(created_at) from orders where status='PENDING'",
+ "solved": true,
+ "before_ms": 97.89,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_orders_status_created_at` ON `orders` (`status`, `created_at`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.08,
+    "min_ms": 0.08,
+    "max_ms": 0.09,
+    "reads": 1,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "33e8f60e8815bc75",
+     "33e8f60e8815bc75"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": null,
+      "accessType": null,
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Select tables optimized away"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

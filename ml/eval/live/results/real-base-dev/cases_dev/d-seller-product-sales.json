@@ -1,0 +1,106 @@
+{
+ "id": "d-seller-product-sales",
+ "kind": "scalar-subquery",
+ "group": "index",
+ "domain": "mall",
+ "query": "select p.id, p.name, (select coalesce(sum(oi.quantity),0) from order_items oi where oi.product_id=p.id) sold from products p where p.seller_id=300 order by p.id",
+ "solved": true,
+ "before_ms": 4064.75,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_products_seller_id_id` ON `products` (`seller_id`, `id`)",
+   "sql": null,
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 4150.71,
+    "min_ms": 4150.71,
+    "max_ms": 4150.71,
+    "reads": 57500093,
+    "examined": 57500023,
+    "rows": 23,
+    "result": [
+     23,
+     "4fa1284d080e4d16",
+     "30baccd6ca904571"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_products_seller_id_id",
+      "key": "idx_products_seller_id_id",
+      "rows": 23,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "oi",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 2491758,
+      "filtered": 10.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_order_items_product_id` ON `order_items` (`product_id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 6.48,
+    "min_ms": 6.32,
+    "max_ms": 6.85,
+    "reads": 50644,
+    "examined": 50619,
+    "rows": 23,
+    "result": [
+     23,
+     "4fa1284d080e4d16",
+     "30baccd6ca904571"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "p",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 48248,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "oi",
+      "accessType": "ref",
+      "possibleKeys": "idx_order_items_product_id",
+      "key": "idx_order_items_product_id",
+      "rows": 50,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

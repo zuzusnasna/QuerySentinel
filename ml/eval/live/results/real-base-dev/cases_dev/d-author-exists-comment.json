@@ -1,0 +1,163 @@
+{
+ "id": "d-author-exists-comment",
+ "kind": "join-duplicates",
+ "group": "rewrite",
+ "domain": "forum",
+ "query": "select distinct u.id, u.nickname from users u join comments c on c.author_id=u.id where u.status='BANNED' order by u.id",
+ "solved": true,
+ "before_ms": 2074.77,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "SIMPLIFY_QUERY",
+   "type": "REWRITE",
+   "ddl": null,
+   "sql": "SELECT u.id, u.nickname FROM users u WHERE u.status = 'BANNED' AND EXISTS (SELECT 1 FROM comments c WHERE c.author_id = u.id) ORDER BY u.id",
+   "outcome": "VERIFIED",
+   "correct": false,
+   "after": {
+    "ms": 591.78,
+    "min_ms": 584.08,
+    "max_ms": 667.08,
+    "reads": 2201059,
+    "examined": 2201045,
+    "rows": 1045,
+    "result": [
+     1045,
+     "978be0cf37df0fd6",
+     "df62385c979ff01a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "u",
+      "accessType": "index",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 198990,
+      "filtered": 10.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "<subquery2>",
+      "accessType": "eq_ref",
+      "possibleKeys": "<auto_distinct_key>",
+      "key": "<auto_distinct_key>",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "MATERIALIZED",
+      "table": "c",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 1928988,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_users_status_id` ON `users` (`status`, `id`)",
+   "sql": null,
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 2060.04,
+    "min_ms": 2044.8,
+    "max_ms": 2060.04,
+    "reads": 4000286,
+    "examined": 4001045,
+    "rows": 1045,
+    "result": [
+     1045,
+     "978be0cf37df0fd6",
+     "df62385c979ff01a"
+    ],
+    "used": false,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 1928988,
+      "filtered": 100.0,
+      "extra": "Using where; Using temporary; Using filesort"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "u",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY,idx_users_status_id",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 5.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_comments_author_id` ON `comments` (`author_id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 26.32,
+    "min_ms": 25.68,
+    "max_ms": 27.56,
+    "reads": 202102,
+    "examined": 201045,
+    "rows": 1045,
+    "result": [
+     1045,
+     "978be0cf37df0fd6",
+     "df62385c979ff01a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "u",
+      "accessType": "index",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 199260,
+      "filtered": 10.0,
+      "extra": "Using where; Using temporary"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "ref",
+      "possibleKeys": "idx_comments_author_id",
+      "key": "idx_comments_author_id",
+      "rows": 9,
+      "filtered": 100.0,
+      "extra": "Using index; Distinct"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

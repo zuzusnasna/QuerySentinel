@@ -1,0 +1,64 @@
+{
+ "id": "pg-d-board-list-deep",
+ "kind": "deep-offset",
+ "group": "rewrite",
+ "domain": "pg_forum",
+ "query": "select p.id, p.title, p.body, p.view_count, p.created_at from posts p where p.board_id=1 and p.status='PUBLISHED' order by p.id desc limit 20 offset 100000",
+ "solved": false,
+ "before_ms": 65.09700000000001,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "DEFER_OFFSET",
+   "type": "REWRITE",
+   "ddl": null,
+   "sql": "SELECT p.id, p.title, p.body, p.view_count, p.created_at FROM posts p JOIN (SELECT \"id\" FROM posts p WHERE p.board_id = 1 AND p.status = 'PUBLISHED' ORDER BY p.id DESC LIMIT 20 OFFSET 100000) AS qs_page USING (\"id\") ORDER BY p.id DESC",
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 60.777,
+    "min_ms": 59.62,
+    "max_ms": 62.681999999999995,
+    "examined": 498364,
+    "reads": 498364,
+    "rows": 20,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p_1",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 159540,
+      "filtered": 20.07,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "eq_ref",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Nested Loop  (cost=54106.49..54285.74 rows=20 width=511) (actual time=66.324..66.357 rows=20 loops=1)\n  Buffers: shared hit=41143\n  ->  Limit  (cost=54106.07..54116.89 rows=20 width=8) (actual time=66.305..66.320 rows=20 loops=1)\n        Buffers: shared hit=41063\n        ->  Index Scan Backward using posts_pkey on posts p_1  (cost=0.42..86320.57 rows=159540 width=8) (actual time=0.014..63.965 rows=100020 loops=1)\n              Filter: ((board_id = 1) AND ((status)::text = 'PUBLISHED'::text))\n              Rows Removed by Filter: 398324\n              Buffers: shared hit=41063\n  ->  Index Scan using posts_pkey on posts p  (cost=0.42..8.44 rows=1 width=511) (actual time=0.001..0.001 rows=1 loops=20)\n        Index Cond: (id = p_1.id)\n        Buffers: shared hit=80\nPlanning:\n  Buffers: shared hit=8\nPlanning Time: 0.264 ms\nExecution Time: 66.381 ms",
+    "result": [
+     20,
+     "bd578fcf72b39dcd",
+     "8dc124deee4017c9"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

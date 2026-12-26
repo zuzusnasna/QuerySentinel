@@ -1,0 +1,49 @@
+{
+ "id": "d-two-tags",
+ "kind": "intersect-by-group",
+ "group": "index",
+ "domain": "forum",
+ "query": "select post_id from post_tags where tag_id in (10,11) group by post_id having count(distinct tag_id)=2 order by post_id",
+ "solved": true,
+ "before_ms": 807.08,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_post_tags_tag_id` ON `post_tags` (`tag_id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 15.98,
+    "min_ms": 15.78,
+    "max_ms": 17.11,
+    "reads": 9846,
+    "examined": 19688,
+    "rows": 12,
+    "result": [
+     12,
+     "e1c98146cafb2683",
+     "7e317bbe9edfaec9"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "post_tags",
+      "accessType": "range",
+      "possibleKeys": "idx_post_tags_post,idx_post_tags_tag_id",
+      "key": "idx_post_tags_tag_id",
+      "rows": 9844,
+      "filtered": 100.0,
+      "extra": "Using index condition; Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

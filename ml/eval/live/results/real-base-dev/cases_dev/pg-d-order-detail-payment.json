@@ -1,0 +1,64 @@
+{
+ "id": "pg-d-order-detail-payment",
+ "kind": "missing-join-index",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select o1_0.id, o1_0.channel, o1_0.coupon_code, o1_0.created_at, o1_0.customer_id, o1_0.deleted_at, o1_0.memo, o1_0.order_no, o1_0.status, o1_0.total_amount, o1_0.updated_at, p2_0.id, p2_0.method, p2_0.status, p2_0.amount from orders o1_0 left join payments p2_0 on p2_0.order_id=o1_0.id where o1_0.customer_id=15",
+ "solved": true,
+ "before_ms": 25.599,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_payments_order_id\" ON \"payments\" (\"order_id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 5.31,
+    "min_ms": 5.130999999999999,
+    "max_ms": 6.0040000000000004,
+    "examined": 1964,
+    "reads": 1964,
+    "rows": 982,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o1_0",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer",
+      "rows": 706,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p2_0",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_payments_order_id",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Gather  (cost=1018.15..10313.57 rows=1200 width=164) (actual time=0.498..4.980 rows=982 loops=1)\n  Workers Planned: 1\n  Workers Launched: 1\n  Buffers: shared hit=4888\n  ->  Nested Loop Left Join  (cost=18.15..9193.57 rows=706 width=164) (actual time=0.208..2.431 rows=491 loops=2)\n        Buffers: shared hit=4888\n        ->  Parallel Bitmap Heap Scan on orders o1_0  (cost=17.73..3854.45 rows=706 width=140) (actual time=0.191..0.938 rows=491 loops=2)\n              Recheck Cond: (customer_id = 15)\n              Heap Blocks: exact=790\n              Buffers: shared hit=959\n              ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..17.43 rows=1200 width=0) (actual time=0.264..0.265 rows=982 loops=1)\n                    Index Cond: (customer_id = 15)\n                    Buffers: shared hit=4\n        ->  Index Scan using idx_payments_order_id on payments p2_0  (cost=0.42..7.55 rows=1 width=32) (actual time=0.003..0.003 rows=1 loops=982)\n              Index Cond: (order_id = o1_0.id)\n              Buffers: shared hit=3929\nPlanning:\n  Buffers: shared hit=16\nPlanning Time: 0.125 ms\nExecution Time: 5.029 ms",
+    "result": [
+     982,
+     "81ca7ca76d460818",
+     "3023f2dc5dda4344"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

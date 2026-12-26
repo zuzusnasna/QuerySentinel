@@ -1,0 +1,49 @@
+{
+ "id": "d-exists-by-count",
+ "kind": "count-as-exists",
+ "group": "index",
+ "domain": "mall",
+ "query": "select case when count(*)>0 then 1 else 0 end from orders where coupon_code='CPN7'",
+ "solved": true,
+ "before_ms": 82.49,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_orders_coupon_code` ON `orders` (`coupon_code`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.13,
+    "min_ms": 0.12,
+    "max_ms": 0.14,
+    "reads": 202,
+    "examined": 201,
+    "rows": 1,
+    "result": [
+     1,
+     "e0bc614e4fd035a4",
+     "e0bc614e4fd035a4"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": "idx_orders_coupon_code",
+      "key": "idx_orders_coupon_code",
+      "rows": 201,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+{
+ "id": "d-my-posts",
+ "kind": "filter-sort",
+ "group": "index",
+ "domain": "forum",
+ "query": "select id, title, created_at from posts where author_id=5 order by created_at desc, id desc limit 30",
+ "solved": true,
+ "before_ms": 107.06,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_posts_author_id_created_at_id` ON `posts` (`author_id`, `created_at`, `id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.46,
+    "min_ms": 0.44,
+    "max_ms": 0.48,
+    "reads": 30,
+    "examined": 30,
+    "rows": 30,
+    "result": [
+     30,
+     "fb9b5b65a388b7a0",
+     "4fedf7b6015013c7"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "posts",
+      "accessType": "ref",
+      "possibleKeys": "idx_posts_author_id_created_at_id",
+      "key": "idx_posts_author_id_created_at_id",
+      "rows": 1597,
+      "filtered": 100.0,
+      "extra": "Backward index scan"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

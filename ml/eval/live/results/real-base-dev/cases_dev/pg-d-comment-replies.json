@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-comment-replies",
+ "kind": "missing-index",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select id, body, created_at from comments where parent_id=877236 order by id",
+ "solved": true,
+ "before_ms": 46.537000000000006,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_comments_parent_id_id\" ON \"comments\" (\"parent_id\", \"id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.039,
+    "min_ms": 0.038,
+    "max_ms": 0.108,
+    "examined": 1,
+    "reads": 1,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "comments",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_comments_parent_id_id",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_comments_parent_id_id on comments  (cost=0.43..8.45 rows=1 width=137) (actual time=0.007..0.007 rows=1 loops=1)\n  Index Cond: (parent_id = 877236)\n  Buffers: shared hit=4\nPlanning Time: 0.025 ms\nExecution Time: 0.012 ms",
+    "result": [
+     1,
+     "0e0fbd89c7486948",
+     "0e0fbd89c7486948"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

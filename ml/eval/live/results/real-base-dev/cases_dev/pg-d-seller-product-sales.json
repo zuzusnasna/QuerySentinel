@@ -1,0 +1,116 @@
+{
+ "id": "pg-d-seller-product-sales",
+ "kind": "scalar-subquery",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select p.id, p.name, (select coalesce(sum(oi.quantity),0) from order_items oi where oi.product_id=p.id) sold from products p where p.seller_id=300 order by p.id",
+ "solved": true,
+ "before_ms": 1169.863,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_products_seller_id_id\" ON \"products\" (\"seller_id\", \"id\")",
+   "sql": null,
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 1219.608,
+    "min_ms": 1210.657,
+    "max_ms": 1223.031,
+    "examined": 57500023,
+    "reads": 57500023,
+    "rows": 23,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_products_seller_id_id",
+      "rows": 17,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "oi",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 88,
+      "filtered": 0.0,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Index Scan using idx_products_seller_id_id on products p  (cost=0.29..885504.49 rows=17 width=38) (actual time=98.244..1216.339 rows=23 loops=1)\n  Index Cond: (seller_id = 300)\n  Buffers: shared hit=479207\n  SubPlan 1\n    ->  Aggregate  (cost=52084.22..52084.23 rows=1 width=8) (actual time=50.725..50.725 rows=1 loops=23)\n          Buffers: shared hit=479182\n          ->  Seq Scan on order_items oi  (cost=0.00..52084.00 rows=88 width=4) (actual time=2.168..50.702 rows=27 loops=23)\n                Filter: (product_id = p.id)\n                Rows Removed by Filter: 2499973\n                Buffers: shared hit=479182\nPlanning Time: 0.136 ms\nJIT:\n  Functions: 11\n  Options: Inlining true, Optimization true, Expressions true, Deforming true\n  Timing: Generation 0.611 ms (Deform 0.285 ms), Inlining 5.895 ms, Optimization 26.309 ms, Emission 17.113 ms, Total 49.928 ms\nExecution Time: 1217.319 ms",
+    "result": [
+     23,
+     "93d8b60803a0a79b",
+     "6e83a6f3385343c9"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_order_items_product_id\" ON \"order_items\" (\"product_id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 2.4130000000000003,
+    "min_ms": 2.185,
+    "max_ms": 2.605,
+    "examined": 50621,
+    "reads": 50621,
+    "rows": 23,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 17,
+      "filtered": 0.05,
+      "extra": "Using where; Using filesort",
+      "derived": false,
+      "fullTableScan": true
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "oi",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_order_items_product_id",
+      "rows": 89,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Sort  (cost=7242.58..7242.62 rows=17 width=38) (actual time=2.207..2.208 rows=23 loops=1)\n  Sort Key: p.id\n  Sort Method: quicksort  Memory: 26kB\n  Buffers: shared hit=1439\n  ->  Seq Scan on products p  (cost=0.00..7242.23 rows=17 width=38) (actual time=0.347..2.201 rows=23 loops=1)\n        Filter: (seller_id = 300)\n        Rows Removed by Filter: 49977\n        Buffers: shared hit=1439\n        SubPlan 1\n          ->  Aggregate  (cost=345.00..345.01 rows=1 width=8) (actual time=0.025..0.025 rows=1 loops=23)\n                Buffers: shared hit=687\n                ->  Bitmap Heap Scan on order_items oi  (cost=5.12..344.78 rows=89 width=4) (actual time=0.005..0.023 rows=27 loops=23)\n                      Recheck Cond: (product_id = p.id)\n                      Heap Blocks: exact=618\n                      Buffers: shared hit=687\n                      ->  Bitmap Index Scan on idx_order_items_product_id  (cost=0.00..5.10 rows=89 width=0) (actual time=0.002..0.002 rows=27 loops=23)\n                            Index Cond: (product_id = p.id)\n                            Buffers: shared hit=69\nPlanning Time: 0.049 ms\nExecution Time: 2.222 ms",
+    "result": [
+     23,
+     "93d8b60803a0a79b",
+     "6e83a6f3385343c9"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

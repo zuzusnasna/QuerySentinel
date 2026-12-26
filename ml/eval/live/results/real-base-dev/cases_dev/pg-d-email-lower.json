@@ -1,0 +1,19 @@
+{
+ "id": "pg-d-email-lower",
+ "kind": "function-on-column",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select c1_0.id, c1_0.created_at, c1_0.deleted_at, c1_0.email, c1_0.grade, c1_0.name, c1_0.phone from customers c1_0 where lower(c1_0.email)='user98765@example.com'",
+ "solved": false,
+ "before_ms": 21.232999999999997,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "CACHE_RESULT",
+   "type": "CACHE",
+   "ddl": null,
+   "sql": null,
+   "outcome": "ADVICE"
+  }
+ ]
+}

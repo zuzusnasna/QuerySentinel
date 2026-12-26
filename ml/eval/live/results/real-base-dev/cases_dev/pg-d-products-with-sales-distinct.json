@@ -1,0 +1,116 @@
+{
+ "id": "pg-d-products-with-sales-distinct",
+ "kind": "distinct-join",
+ "group": "rewrite",
+ "domain": "pg_mall",
+ "query": "select distinct p1_0.id, p1_0.category_id, p1_0.created_at, p1_0.deleted_at, p1_0.name, p1_0.price, p1_0.seller_id, p1_0.sku, p1_0.status from products p1_0 join order_items oi on oi.product_id=p1_0.id where p1_0.category_id=17 order by p1_0.id",
+ "solved": true,
+ "before_ms": 51.815,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "SIMPLIFY_QUERY",
+   "type": "REWRITE",
+   "ddl": null,
+   "sql": "SELECT p1_0.id, p1_0.category_id, p1_0.created_at, p1_0.deleted_at, p1_0.name, p1_0.price, p1_0.seller_id, p1_0.sku, p1_0.status FROM products p1_0 WHERE p1_0.category_id = 17 AND EXISTS (SELECT 1 FROM order_items oi WHERE oi.product_id = p1_0.id) ORDER BY p1_0.id",
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 226.269,
+    "min_ms": 223.739,
+    "max_ms": 228.707,
+    "examined": 2500248,
+    "reads": 2500248,
+    "rows": 248,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "oi",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 2500000,
+      "filtered": 100.0,
+      "extra": "Using temporary; Using filesort",
+      "derived": false,
+      "fullTableScan": true
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p1_0",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_products_category",
+      "rows": 272,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Sort  (cost=53173.74..53174.12 rows=153 width=88) (actual time=339.725..339.743 rows=248 loops=1)\n  Sort Key: p1_0.id\n  Sort Method: quicksort  Memory: 52kB\n  Buffers: shared hit=21050\n  ->  Hash Join  (cost=52637.11..53168.19 rows=153 width=88) (actual time=334.516..339.666 rows=248 loops=1)\n        Hash Cond: (oi.product_id = p1_0.id)\n        Buffers: shared hit=21050\n        ->  HashAggregate  (cost=52084.00..52365.25 rows=28125 width=8) (actual time=334.067..336.993 rows=50000 loops=1)\n              Group Key: oi.product_id\n              Batches: 1  Memory Usage: 3601kB\n              Buffers: shared hit=20834\n              ->  Seq Scan on order_items oi  (cost=0.00..45834.00 rows=2500000 width=8) (actual time=0.012..95.785 rows=2500000 loops=1)\n                    Buffers: shared hit=20834\n        ->  Hash  (cost=549.71..549.71 rows=272 width=88) (actual time=0.432..0.434 rows=248 loops=1)\n              Buckets: 1024  Batches: 1  Memory Usage: 39kB\n              Buffers: shared hit=216\n              ->  Bitmap Heap Scan on products p1_0  (cost=6.40..549.71 rows=272 width=88) (actual time=0.029..0.337 rows=248 loops=1)\n                    Recheck Cond: (category_id = 17)\n                    Heap Blocks: exact=214\n                    Buffers: shared hit=216\n                    ->  Bitmap Index Scan on idx_products_category  (cost=0.00..6.33 rows=272 width=0) (actual time=0.011..0.012 rows=248 loops=1)\n                          Index Cond: (category_id = 17)\n                          Buffers: shared hit=2\nPlanning:\n  Buffers: shared hit=6\nPlanning Time: 0.143 ms\nExecution Time: 340.130 ms",
+    "result": [
+     248,
+     "e6b0d40939b12598",
+     "49b5002ce8d42d19"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_order_items_product_id\" ON \"order_items\" (\"product_id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 3.33,
+    "min_ms": 3.1439999999999997,
+    "max_ms": 3.507,
+    "examined": 10416,
+    "reads": 10416,
+    "rows": 248,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p1_0",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_products_category",
+      "rows": 272,
+      "filtered": 100.0,
+      "extra": "Using temporary; Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "oi",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_order_items_product_id",
+      "rows": 88,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Sort  (cost=2638.63..2639.31 rows=272 width=88) (actual time=3.847..3.855 rows=248 loops=1)\n  Sort Key: p1_0.id\n  Sort Method: quicksort  Memory: 52kB\n  Buffers: shared hit=962\n  ->  HashAggregate  (cost=2624.91..2627.63 rows=272 width=88) (actual time=3.784..3.807 rows=248 loops=1)\n        Group Key: p1_0.id, p1_0.created_at, p1_0.deleted_at, p1_0.name, p1_0.price, p1_0.seller_id, p1_0.sku, p1_0.status\n        Batches: 1  Memory Usage: 101kB\n        Buffers: shared hit=962\n        ->  Nested Loop  (cost=6.83..2352.91 rows=13600 width=88) (actual time=0.026..1.394 rows=10109 loops=1)\n              Buffers: shared hit=962\n              ->  Bitmap Heap Scan on products p1_0  (cost=6.40..549.71 rows=272 width=88) (actual time=0.022..0.124 rows=248 loops=1)\n                    Recheck Cond: (category_id = 17)\n                    Heap Blocks: exact=214\n                    Buffers: shared hit=216\n                    ->  Bitmap Index Scan on idx_products_category  (cost=0.00..6.33 rows=272 width=0) (actual time=0.008..0.008 rows=248 loops=1)\n                          Index Cond: (category_id = 17)\n                          Buffers: shared hit=2\n              ->  Index Only Scan using idx_order_items_product_id on order_items oi  (cost=0.43..5.75 rows=88 width=8) (actual time=0.001..0.003 rows=41 loops=248)\n                    Index Cond: (product_id = p1_0.id)\n                    Heap Fetches: 0\n                    Buffers: shared hit=746\nPlanning:\n  Buffers: shared hit=14\nPlanning Time: 0.102 ms\nExecution Time: 3.877 ms",
+    "result": [
+     248,
+     "e6b0d40939b12598",
+     "49b5002ce8d42d19"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

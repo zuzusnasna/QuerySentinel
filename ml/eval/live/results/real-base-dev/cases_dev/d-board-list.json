@@ -1,0 +1,59 @@
+{
+ "id": "d-board-list",
+ "kind": "filter-sort",
+ "group": "index",
+ "domain": "forum",
+ "query": "select p1_0.id, p1_0.author_id, p1_0.board_id, p1_0.body, p1_0.created_at, p1_0.deleted_at, p1_0.is_notice, p1_0.like_count, p1_0.status, p1_0.title, p1_0.view_count, u1_0.nickname from posts p1_0 left join users u1_0 on u1_0.id=p1_0.author_id where p1_0.board_id=1 and p1_0.status='PUBLISHED' and p1_0.deleted_at is null order by p1_0.created_at desc, p1_0.id desc limit 20",
+ "solved": true,
+ "before_ms": 209.84,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_posts_board_id_status_deleted_at_created_at_id` ON `posts` (`board_id`, `status`, `deleted_at`, `created_at`, `id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.24,
+    "min_ms": 0.22,
+    "max_ms": 0.34,
+    "reads": 40,
+    "examined": 40,
+    "rows": 20,
+    "result": [
+     20,
+     "306c17427b6ca77e",
+     "ce6d02b5d0fa7263"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p1_0",
+      "accessType": "ref",
+      "possibleKeys": "idx_posts_board,idx_posts_board_id_status_deleted_at_created_at_id",
+      "key": "idx_posts_board_id_status_deleted_at_created_at_id",
+      "rows": 323340,
+      "filtered": 100.0,
+      "extra": "Using where; Backward index scan"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "u1_0",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

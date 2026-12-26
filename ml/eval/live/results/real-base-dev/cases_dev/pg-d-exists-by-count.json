@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-exists-by-count",
+ "kind": "count-as-exists",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select case when count(*)>0 then 1 else 0 end from orders where coupon_code='CPN7'",
+ "solved": true,
+ "before_ms": 23.977,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_orders_coupon_code\" ON \"orders\" (\"coupon_code\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.052000000000000005,
+    "min_ms": 0.05,
+    "max_ms": 0.053,
+    "examined": 201,
+    "reads": 201,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_coupon_code",
+      "rows": 197,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Aggregate  (cost=8.37..8.38 rows=1 width=4) (actual time=0.024..0.025 rows=1 loops=1)\n  Buffers: shared hit=4\n  ->  Index Only Scan using idx_orders_coupon_code on orders  (cost=0.42..7.87 rows=197 width=0) (actual time=0.009..0.017 rows=201 loops=1)\n        Index Cond: (coupon_code = 'CPN7'::text)\n        Heap Fetches: 0\n        Buffers: shared hit=4\nPlanning Time: 0.024 ms\nExecution Time: 0.032 ms",
+    "result": [
+     1,
+     "ffb75a5395606c9d",
+     "ffb75a5395606c9d"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

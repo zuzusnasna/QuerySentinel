@@ -1,0 +1,49 @@
+{
+ "id": "d-recent-comments",
+ "kind": "missing-index",
+ "group": "index",
+ "domain": "forum",
+ "query": "select id, post_id, author_id, created_at from comments order by created_at desc, id desc limit 20",
+ "solved": true,
+ "before_ms": 360.76,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_comments_created_at_id` ON `comments` (`created_at`, `id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.12,
+    "min_ms": 0.11,
+    "max_ms": 0.25,
+    "reads": 21,
+    "examined": 20,
+    "rows": 20,
+    "result": [
+     20,
+     "6a4eab7659c7e7fe",
+     "e735552dcbc14ef6"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "comments",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_comments_created_at_id",
+      "rows": 20,
+      "filtered": 100.0,
+      "extra": "Backward index scan"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

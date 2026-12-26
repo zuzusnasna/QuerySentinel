@@ -1,11 +1,12 @@
 """임시 MySQL 8.4 컨테이너에 붙어 실제로 재는 도구. 사용자의 querysentinel-* 컨테이너는 쓰지 않는다."""
 import hashlib
 import io
+import os
 import re
 import subprocess
 import sys
 
-CONTAINER = "qs-eval-mysql"
+CONTAINER = os.environ.get("QS_EVAL_MYSQL", "qs-eval-mysql")
 MARK = "@@end@@"
 TIMEOUT_MS = 30000
 USED_MS = 2500  # 느린 쿼리는 합계가 이만큼 되면 더 반복하지 않는다

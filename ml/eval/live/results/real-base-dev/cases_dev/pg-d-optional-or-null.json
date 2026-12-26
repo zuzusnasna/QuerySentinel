@@ -1,0 +1,19 @@
+{
+ "id": "pg-d-optional-or-null",
+ "kind": "optional-filter",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select o.id, o.order_no, o.total_amount from orders o where ('ORD0000123456' is null or o.order_no='ORD0000123456') and (null is null or o.channel=null)",
+ "solved": false,
+ "before_ms": 24.346,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "CACHE_RESULT",
+   "type": "CACHE",
+   "ddl": null,
+   "sql": null,
+   "outcome": "ADVICE"
+  }
+ ]
+}

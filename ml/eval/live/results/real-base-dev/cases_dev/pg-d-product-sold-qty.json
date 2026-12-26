@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-product-sold-qty",
+ "kind": "missing-join-index",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select sum(oi.quantity), sum(oi.quantity*oi.unit_price) from order_items oi where oi.product_id=4321",
+ "solved": true,
+ "before_ms": 33.552,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_order_items_product_id\" ON \"order_items\" (\"product_id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.17,
+    "min_ms": 0.09799999999999999,
+    "max_ms": 0.176,
+    "examined": 90,
+    "reads": 90,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "oi",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_order_items_product_id",
+      "rows": 78,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Aggregate  (cost=304.47..304.48 rows=1 width=40) (actual time=0.185..0.185 rows=1 loops=1)\n  Buffers: shared hit=93\n  ->  Bitmap Heap Scan on order_items oi  (cost=5.03..303.69 rows=78 width=10) (actual time=0.020..0.166 rows=90 loops=1)\n        Recheck Cond: (product_id = 4321)\n        Heap Blocks: exact=90\n        Buffers: shared hit=93\n        ->  Bitmap Index Scan on idx_order_items_product_id  (cost=0.00..5.01 rows=78 width=0) (actual time=0.010..0.010 rows=90 loops=1)\n              Index Cond: (product_id = 4321)\n              Buffers: shared hit=3\nPlanning Time: 0.036 ms\nExecution Time: 0.197 ms",
+    "result": [
+     1,
+     "3d7f61fb303432d3",
+     "3d7f61fb303432d3"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}
