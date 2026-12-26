@@ -6,6 +6,8 @@ import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import { formatCount, formatTime } from '../format.js'
 import { TableHeader, TableBody, TableRow, TableHeaderCell, TableCell, Table } from '@astryxdesign/core/Table'
 import { Card } from '@astryxdesign/core/Card'
+import { Banner } from '@astryxdesign/core/Banner'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
 
 export default function IndexesPage() {
   const tables = useQuery({ queryKey: ['indexes'], queryFn: api.indexes })
@@ -100,7 +102,7 @@ function Usage() {
   return (
     <section>
       <h2>사용 통계로 본 인덱스</h2>
-      {unavailable ? <p className="notice warn" role="status">{unavailable}</p> : (
+      {unavailable ? <Banner status="warning" role="status" title={unavailable} /> : (
         <>
           <aside className="notes" aria-label="사용 통계의 한계">
             <ul>
@@ -108,9 +110,9 @@ function Usage() {
               <li>{caution}</li>
             </ul>
           </aside>
-          {unused.length === 0 && merges.length === 0 && <p className="empty">통계에서 쓰이지 않거나 합칠 만한 인덱스를 찾지 못했습니다.</p>}
+          {unused.length === 0 && merges.length === 0 && <EmptyState title="통계에서 쓰이지 않거나 합칠 만한 인덱스를 찾지 못했습니다." />}
           {unused.map((index) => (
-            <article className="suggestion" key={`${index.table}.${index.name}`}>
+            <Card className="suggestion" padding={6} key={`${index.table}.${index.name}`}>
               <h3>쓰인 기록 없음: {index.table}.{index.name}</h3>
               <p className="prose">
                 <code>({index.columns.join(', ')})</code>를 읽은 기록이 없습니다.
@@ -120,10 +122,10 @@ function Usage() {
               {index.cleanup.showDdl && <CodeBlock label={`${index.name} 되돌리는 DDL`} code={`${index.cleanup.showDdl};`} />}
               <CodeBlock label={`${index.name} 지우는 DDL`} code={`${index.cleanup.dropDdl};`} />
               <Link to={`/simulate?ddl=${encodeURIComponent(index.cleanup.hideDdl ?? index.cleanup.dropDdl)}`}>샌드박스에서 먼저 시험하기</Link>
-            </article>
+            </Card>
           ))}
           {merges.map((merge) => (
-            <article className="suggestion" key={`${merge.table}.${merge.indexes[0].name}`}>
+            <Card className="suggestion" padding={6} key={`${merge.table}.${merge.indexes[0].name}`}>
               <h3>합칠 수 있는 후보: {merge.table}.{merge.indexes.map(({ name }) => name).join(' + ')}</h3>
               <p className="prose">
                 {merge.indexes.map(({ name, columns, reads }) => `${name}(${columns.join(', ')}) ${formatCount(reads)}회 읽음`).join(', ')}.
@@ -132,7 +134,7 @@ function Usage() {
               <CodeBlock label="합친 인덱스를 만드는 DDL" code={`${merge.createDdl};`} />
               <CodeBlock label="확인 뒤 기존 인덱스를 지우는 DDL" code={merge.dropDdls.map((ddl) => `${ddl};`).join('\n')} />
               <Link to={`/simulate?ddl=${encodeURIComponent(merge.createDdl)}`}>샌드박스에서 먼저 시험하기</Link>
-            </article>
+            </Card>
           ))}
           <p className="muted">이 도구는 위 DDL을 실행하지 않습니다.</p>
         </>

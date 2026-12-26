@@ -5,6 +5,10 @@ import { useAction } from '../api/useAction.js'
 import CopyButton from '../components/CopyButton.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import { formatTime } from '../format.js'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { TableHeader, TableBody, TableRow, TableHeaderCell, TableCell, Table } from '@astryxdesign/core/Table'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import Button from '../components/Button.jsx'
 
 export default function TokensPage() {
   return (
@@ -33,10 +37,7 @@ function IssueForm() {
 
   return (
     <form className="form" onSubmit={submit}>
-      <label>
-        이름 (어디에서 쓰는지)
-        <input value={name} onChange={(event) => setName(event.target.value)} maxLength={30} autoComplete="off" required />
-      </label>
+      <TextInput label="이름 (어디에서 쓰는지)" value={name} onChange={setName} maxLength={30} autoComplete="off" required htmlName="name" />
       <label>
         만료
         <select value={days} onChange={(event) => setDays(event.target.value)}>
@@ -47,7 +48,7 @@ function IssueForm() {
         </select>
       </label>
       <div className="row start">
-        <button type="submit" className="primary" disabled={issue.isPending}>{issue.isPending ? '발급하는 중' : '토큰 발급'}</button>
+        <Button type="submit" variant="primary" disabled={issue.isPending} label={issue.isPending ? '발급하는 중' : '토큰 발급'} />
       </div>
       {issue.data && (
         <div role="status">
@@ -81,39 +82,37 @@ function Tokens() {
       {list.isPending && <Loading />}
       <ErrorMessage error={list.error} onRetry={list.refetch} />
       <ErrorMessage error={revoke.error} />
-      {list.data?.length === 0 && <p className="empty">발급한 토큰이 없습니다.</p>}
+      {list.data?.length === 0 && <EmptyState title="발급한 토큰이 없습니다." />}
       {list.data?.length > 0 && (
-        <div className="table-scroll">
-          <table className="stack">
-            <thead>
-              <tr>
-                <th scope="col">이름</th>
-                <th scope="col">발급한 사람</th>
-                <th scope="col">발급</th>
-                <th scope="col">만료</th>
-                <th scope="col">상태</th>
-                <th scope="col"><span className="visually-hidden">작업</span></th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table className="stack">
+            <TableHeader>
+              <TableRow>
+                <TableHeaderCell scope="col">이름</TableHeaderCell>
+                <TableHeaderCell scope="col">발급한 사람</TableHeaderCell>
+                <TableHeaderCell scope="col">발급</TableHeaderCell>
+                <TableHeaderCell scope="col">만료</TableHeaderCell>
+                <TableHeaderCell scope="col">상태</TableHeaderCell>
+                <TableHeaderCell scope="col"><span className="visually-hidden">작업</span></TableHeaderCell>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {list.data.map((token) => (
-                <tr key={token.id}>
-                  <td data-label="이름"><strong>{token.name}</strong> <span className="muted">#{token.id}</span></td>
-                  <td data-label="발급한 사람">{token.createdBy}</td>
-                  <td data-label="발급" className="nowrap">{formatTime(token.createdAt)}</td>
-                  <td data-label="만료" className="nowrap">{token.expiresAt ? formatTime(token.expiresAt) : '없음'}</td>
-                  <td data-label="상태" className="nowrap">{state(token)}</td>
-                  <td>
+                <TableRow key={token.id}>
+                  <TableCell data-label="이름"><strong>{token.name}</strong> <span className="muted">#{token.id}</span></TableCell>
+                  <TableCell data-label="발급한 사람">{token.createdBy}</TableCell>
+                  <TableCell data-label="발급" className="nowrap">{formatTime(token.createdAt)}</TableCell>
+                  <TableCell data-label="만료" className="nowrap">{token.expiresAt ? formatTime(token.expiresAt) : '없음'}</TableCell>
+                  <TableCell data-label="상태" className="nowrap">{state(token)}</TableCell>
+                  <TableCell>
                     {!token.revokedAt && (
-                      <button type="button" className="small" aria-label={`${token.name} 폐기`} disabled={revoke.isPending}
-                        onClick={() => confirmRevoke(token)}>폐기</button>
+                      <Button size="sm" variant="secondary" label={`${token.name} 폐기`} disabled={revoke.isPending}
+                        onClick={() => confirmRevoke(token)}>폐기</Button>
                     )}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
       )}
     </section>
   )
