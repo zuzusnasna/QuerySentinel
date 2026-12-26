@@ -63,18 +63,28 @@ def run(bridge, case):
     verified = [d for d in drafts if d["outcome"] == "VERIFIED"]
     solved = not verified if case["group"] == "none" else any(d.get("correct") for d in verified)
     return {"id": case["id"], "kind": case["kind"], "group": case["group"], "domain": case["domain"], "query": case["query"],
-            "solved": solved, "different": any(d["outcome"] == "DIFFERENT" for d in drafts), "drafts": drafts}
+            "solved": solved, "before_ms": case["before"]["ms"], "different": any(d["outcome"] == "DIFFERENT" for d in drafts), "drafts": drafts}
 
 
-def report(folder):
+def slower(row, draft):
+    """측정 잡음을 넘어 원래보다 느려진 수정안인지: 20% 넘게, 1ms 넘게"""
+    after = (draft.get("after") or {}).get("ms")
+    before = row.get("before_ms")
+    return after is not None and before is not None and after > before * 1.2 and after - before > 1
+
+
+def report(folder, hidden=()):
     rows = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(folder.glob("*/*.json"))]
     for name in sorted({p.parent.name for p in folder.glob("*/*.json")}):
         some = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((folder / name).glob("*.json"))]
         fixable = [r for r in some if r["group"] != "none"]
         print(f"{name:24} 고칠 수 있는 문제 {sum(r['solved'] for r in fixable)}/{len(fixable)}  "
-              f"none {sum(r['solved'] for r in some if r['group'] == 'none')}/{len(some) - len(fixable)}  결과 다름 {sum(r['different'] for r in some)}")
+              f"none {sum(r['solved'] for r in some if r['group'] == 'none')}/{len(some) - len(fixable)}  결과 다름 {sum(r['different'] for r in some)}  "
+              f"느려진 안 {sum(slower(r, d) for r in some for d in r['drafts'])}"
+              f"(채택 {sum(slower(r, d) and d['outcome'] == 'VERIFIED' for r in some for d in r['drafts'])})")
     for r in rows:
-        if not r["solved"] or r["different"]:
+        # 보류 세트는 건수만 본다. 실패 사례를 보고 규칙을 맞추지 않는다
+        if (not r["solved"] or r["different"]) and not r["id"].startswith(hidden):
             print(f"  {'DIFF' if r['different'] else 'miss'} {r['id']:28} {r['query'][:140]}")
             for d in r["drafts"]:
                 print(f"        {d['rule']} {d['outcome']} {(d.get('ddl') or d.get('sql') or '')[:130]}")
@@ -90,7 +100,7 @@ def main():
     args = ap.parse_args()
     folder = HERE / "results" / args.label
     if args.report:
-        return report(folder)
+        return report(folder, ("h1-", "pg-h1-"))
     bridge = Bridge()
     for name in args.cases:
         out = folder / Path(name).stem
