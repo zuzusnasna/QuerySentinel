@@ -137,6 +137,48 @@ class StaticReviewTests {
 		assertThat(StaticReview.review(sql, schema(StaticReview.UNKNOWN_ROWS)).getFirst().severity()).isEqualTo(Severity.HIGH);
 	}
 
+	/** 벤치마크에 없는 스키마로, 효과 없는 인덱스를 빼는 규칙이 필요한 것까지 빼지 않는지 본다. */
+	private static Map<String, TableInfo> shop(long customers, long orders) {
+		return Map.of("customers",
+				new TableInfo("customers", customers, Map.of("id", "bigint", "grade", "varchar"),
+						List.of(new IndexInfo("customers", "PRIMARY", true, List.of("id")))),
+				"orders",
+				new TableInfo("orders", orders,
+						Map.of("id", "bigint", "customer_id", "bigint", "state", "varchar", "paid_at", "datetime", "deleted_at", "datetime",
+								"coupon", "varchar"),
+						List.of(new IndexInfo("orders", "PRIMARY", true, List.of("id")),
+								new IndexInfo("orders", "idx_customer", false, List.of("customer_id")),
+								new IndexInfo("orders", "idx_state", false, List.of("state")))));
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = {
+			// 고객 한 명의 주문이 몇 건인지 모르거나 적으면 컬럼을 덧붙이지 않는다
+			"-1|-1|SELECT id FROM orders WHERE customer_id = ? AND coupon = ?|false",
+			"1000000|3000000|SELECT id FROM orders WHERE customer_id = ? AND coupon = ?|false",
+			// 고객 한 명에 주문이 많으면 덧붙인다
+			"100|5000000|SELECT id FROM orders WHERE customer_id = ? AND coupon = ?|true",
+			// 값 종류가 적은 컬럼의 인덱스는 뒤 컬럼이 거른다
+			"-1|-1|SELECT id FROM orders WHERE state = ? AND paid_at > ?|true",
+			// 기본 키로 찾아 들어오는 조인은 한 행이다
+			"-1|-1|SELECT o.id FROM customers c JOIN orders o ON o.id = c.id WHERE c.grade = ? AND o.coupon = ? AND o.state = ?|false" })
+	void columnsAreAddedOnlyWhereTheExistingIndexLeavesManyRows(long customers, long orders, String sql, boolean expected) {
+		assertThat(StaticReview.review(sql, shop(customers, orders)).stream()
+			.filter(issue -> issue.table() != null && issue.table().equals("orders"))
+			.anyMatch(issue -> !issue.indexColumns().isEmpty())).isEqualTo(expected);
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = { "SELECT coupon FROM orders WHERE deleted_at IS NULL ORDER BY id|false",
+			"SELECT coupon FROM orders WHERE deleted_at >= ?|true", "SELECT coupon FROM orders WHERE deleted_at IS NULL AND coupon = ?|true" })
+	void softDeleteFlagAloneDoesNotNarrow(String sql, boolean expected) {
+		Map<String, TableInfo> schema = Map.of("orders",
+				new TableInfo("orders", 1_000_000, Map.of("id", "bigint", "deleted_at", "datetime", "coupon", "varchar"),
+						List.of(new IndexInfo("orders", "PRIMARY", true, List.of("id")))));
+
+		assertThat(StaticReview.review(sql, schema).stream().anyMatch(issue -> issue.code().equals("MISSING_INDEX"))).isEqualTo(expected);
+	}
+
 	private static List<String> postgresCodes(String sql) {
 		List<IndexInfo> indexes = List.of(new IndexInfo("users", "PRIMARY", true, List.of("id")),
 				new IndexInfo("users", "idx_unpurged", false, List.of("deleted_at"),

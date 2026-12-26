@@ -12,10 +12,12 @@ python measure.py 23 J2                                              # 일부 �
 
 | 파일 | 내용 |
 |---|---|
-| `diag5.json` | 수정 전 QuerySentinel의 진단 결과 102건(입력) |
+| `diag5.json` | 수정 전 QuerySentinel의 진단 결과 102건. 쿼리에 넣을 값을 찾는 데도 쓴다 |
+| `diag6.json`, `diag7.json` | 2026-12-27 규칙 수정 전후의 진단 결과. `measure.py`의 입력(`DIAG`, 기본 `diag7.json`) |
+| `holdout.py` | 벤치에 없는 스키마로 규칙을 확인하는 별도 사례 |
 | `gen.py`, `fix.sql` | 데이터 생성과 분포 보정 |
 | `measure.py` | 항목별 쿼리 값, 전후 측정, 판정 기준 |
-| `results.md`, `results.json` | 새 컨테이너에서 처음부터 돌린 결과 93건 |
+| `results.md`, `results.json` | `diag7.json`의 측정 결과 |
 | `judgment-before-run.md` | 도구를 돌리기 전에 사람이 낸 판정 |
 | `sort_without_limit.sql` | `LIMIT` 없는 정렬에 정렬 인덱스가 쓰이는지 보는 대조 실험 |
 
@@ -30,6 +32,33 @@ python measure.py 23 J2                                              # 일부 �
 
 미측정은 0건이다. 인덱스를 만들지 않는 13건(`FUNCTION_ON_COLUMN`, `VARIABLE_OFFSET` 등)은 재지 않았다. `DROP INDEX` 3건은
 측정하지 않고 `pg_indexes`로 같은 컬럼으로 시작하는 유니크 인덱스가 있음을 확인했다.
+
+## 효과 없는 권장을 줄인 뒤 (2026-12-27)
+
+아래 표의 "전"은 규칙을 고치기 직전 main(435131b)으로 다시 진단해 잰 값이다(`diag6.json`). "후"는 고친 코드의
+진단(`diag7.json`)이고 `results.json`, `results.md`가 이 결과다. 같은 컨테이너와 데이터로 쟀다. 위의 "항목별 결과" 표는 2026-12-26의 값이다.
+
+| 효과 있음/측정한 권장 | 전 | 후 |
+|---|---|---|
+| `REFERENCE_WITHOUT_INDEX` | 9/9 | 9/9 |
+| `MISSING_INDEX` | 29/39 | 29/38 |
+| `PARTIAL_INDEX` | 5/19 | 1/3 |
+| `SORT_WITHOUT_INDEX` | 0/1 | 0/1 |
+| 합계(1ms 미만 포함) | 43/68 | 39/51 |
+| 그중 1ms 넘게 아낀 것 | 35 | 35 (같은 DDL) |
+
+- 빠진 것: ID 컬럼 인덱스가 이미 있는데 컬럼을 덧붙이던 권장, 지우지 않음(`deleted_at IS NULL`) 조건만의 권장.
+- 잃은 것: 효과가 1ms 미만이던 4건.
+- 두 진단 모두 `chunks` 1건은 마이그레이션에 테이블이 없어 재지 못했다.
+- 규칙은 이 벤치를 보고 만들었다. 그래서 다른 스키마의 사례를 `holdout.py`로 따로 쟀다(`QS_BENCH=이름 python holdout.py`).
+
+| 별도 사례 | 권장 | 시간(ms) 전→후 |
+|---|---|---|
+| ID 하나에 3건, 컬럼 덧붙이기 | 안 함 | 0.02 → 0.02 |
+| ID 하나에 3만 건, 행 수를 앎 | 함 | 51.47 → 1.52 |
+| ID 하나에 3만 건, 행 수를 모름 | 안 함(놓침) | 50.41 → 1.58 |
+| 값 종류가 적은 인덱스에 덧붙이기 | 함 | 74.62 → 0.09 |
+| 지우지 않음 조건만 | 안 함 | 389.36 → 390.85 |
 
 ## 사람 판정과 도구 판정
 
