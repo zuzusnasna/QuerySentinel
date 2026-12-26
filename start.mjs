@@ -1,9 +1,10 @@
 // DB, 백엔드, 프론트를 한 번에 켠다. Windows에서는 start.cmd를 더블클릭하거나 IntelliJ 터미널에서 .\start.cmd
 // 이미 켜져 있는 것은 건너뛴다. 끌 때는 Ctrl+C (DB 컨테이너는 계속 떠 있다).
 import { spawn, spawnSync } from 'node:child_process'
-import { constants, copyFileSync, existsSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { newEnv } from './env.mjs'
 
 const root = import.meta.dirname
 const frontend = join(root, 'frontend')
@@ -41,6 +42,25 @@ async function startDocker() {
   say('Docker Desktop을 켭니다. 1~2분 걸릴 수 있습니다.')
   spawn(app, { detached: true, stdio: 'ignore' }).unref()
   if (!(await until(dockerReady, 240))) fail('Docker가 켜지지 않습니다. Docker Desktop 창에 오류가 있는지 확인하세요.')
+}
+
+function volumeExists(name) {
+  const { status, stdout } = spawnSync('docker', ['volume', 'ls', '-q', '--filter', `name=${name}`], { encoding: 'utf8' })
+  if (status !== 0) fail('docker 볼륨 목록을 읽지 못했습니다.')
+  return stdout.trim() !== ''
+}
+
+/** 이미 있는 .env는 건드리지 않는다 */
+function createEnv() {
+  const env = join(root, '.env')
+  if (existsSync(env)) return
+  const toolVolume = volumeExists('querysentinel_mysql_data')
+  const sampleVolume = volumeExists('querysentinel_sandbox_mysql_data')
+  writeFileSync(env, newEnv(readFileSync(join(root, '.env.example'), 'utf8'), { toolVolume, sampleVolume }), { flag: 'wx' })
+  say('.env를 만들었습니다. 로그인 비밀번호는 .env의 QS_PASSWORD입니다.')
+  if (toolVolume || sampleVolume) {
+    say('기존 DB 볼륨이 있어 그 볼륨의 비밀번호는 .env.example 값을 그대로 넣었습니다. 볼륨을 만들 때 다른 값을 썼다면 .env를 그 값으로 고치세요.')
+  }
 }
 
 async function startDatabase() {
@@ -92,13 +112,8 @@ process.on('SIGINT', () => {
   closing = true
 })
 
-try {
-  copyFileSync(join(root, '.env.example'), join(root, '.env'), constants.COPYFILE_EXCL)
-  say('.env가 없어 .env.example을 복사했습니다. 로그인 비밀번호는 .env의 QS_PASSWORD입니다.')
-} catch (error) {
-  if (error.code !== 'EEXIST') throw error
-}
 await startDocker()
+createEnv()
 await startDatabase()
 installPackages()
 await startBackend()

@@ -165,7 +165,7 @@ QuerySentinel/
 ```
 
 - 처음에는 연결된 DB가 없습니다. **팀** 화면에서 연결하며, 데모용 샘플 DB는 따로 띄웁니다.
-- `qs_target`은 감시할 스키마를 읽기만 합니다. `qs_sandbox`는 그 스키마를 읽고 `sandbox_*`에만 쓸 수 있습니다. 수정안이 대상 스키마를 바꾸는 경로는 권한에서 막혀 있습니다.
+- `qs_target`은 감시할 스키마를 읽기만 합니다. `qs_sandbox`는 그 스키마를 읽고 `sandbox_*`에만 쓸 수 있습니다. **팀** 화면은 저장할 때 이보다 많은 권한(MySQL의 `sandbox_*` 밖 쓰기·관리 권한, PostgreSQL의 superuser 같은 관리 역할이나 테이블 쓰기 권한)이 있는 계정을 거부합니다. 환경변수로 정한 기본 팀의 계정과 저장한 뒤에 늘린 권한은 검사하지 않으므로, 계정은 아래 "우리 DB에 연결하기"대로 만드세요.
 - 수정안은 실행 직전에 허용 목록 검사(`SuggestionGuard`)를 거칩니다. 원래 쿼리에 있는 테이블에 인덱스를 추가하는 문장 하나와 단일 `SELECT`만 통과합니다.
 - `/api`는 로그인해야 쓸 수 있고, 상태를 바꾸는 요청에는 CSRF 토큰이 필요합니다. 비밀번호를 1분에 한 주소에서 한 계정에 10번, 한 주소에서 50번, 한 계정에 100번 틀리면 잠시 로그인을 막습니다. 기본은 `127.0.0.1`에서만 접속을 받습니다.
 - 데이터는 팀별로 나뉘고, 서버가 요청에 적힌 값이 아니라 로그인 정보의 팀으로 찾습니다. 다른 팀의 번호를 넣으면 없는 것으로 답합니다. 번호를 받는 모든 주소가 이렇게 답하는지 `TeamIsolationTests`가 확인하므로, 주소를 추가하면 이 테스트도 통과해야 합니다.
@@ -205,13 +205,13 @@ cd QuerySentinel
 
 ## 3. 환경변수 설정
 
-실제 비밀번호가 포함된 `.env`는 Git에 올리지 않습니다. 프로젝트 루트에서 `.env.example`을 복사해 `.env`를 만듭니다.
+실제 비밀번호가 포함된 `.env`는 Git에 올리지 않습니다. 프로젝트 루트에서 `.env.example`을 복사해 `.env`를 만듭니다. `start.cmd`(`node start.mjs`)로 시작하면 `.env`가 없을 때 비밀번호와 `QS_SECRET_KEY`를 난수로 채워 만들어 주므로 이 단계는 건너뜁니다. 이미 있는 `.env`는 바꾸지 않고, DB 볼륨이 남아 있으면 그 DB의 비밀번호는 예시 값을 넣습니다.
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-`.env`를 열고 비밀번호를 본인이 쓸 값으로 바꿉니다.
+`.env`를 열고 비밀번호를 본인이 쓸 값으로 바꾸고, **팀** 화면에서 DB를 연결하려면 `QS_SECRET_KEY`의 주석을 풀고 값을 넣습니다.
 
 | 변수 | 용도 |
 |---|---|
@@ -315,14 +315,14 @@ GitHub에 푸시하면 백엔드 테스트와 프론트 검사·테스트·빌�
 .\start.cmd
 ```
 
-Docker Desktop, DB, 백엔드, 프론트를 차례로 켜고 브라우저를 엽니다. 이미 켜진 것은 건너뛰므로, 백엔드를 IntelliJ에서 디버그로 먼저 켜 두고 실행해도 됩니다. `Ctrl+C`로 끄면 백엔드와 프론트가 꺼지고 DB 컨테이너는 남습니다. Windows가 아니면 `node start.mjs`로 실행합니다.
+`.env`가 없으면 먼저 만듭니다(3번 참고). 로그인 비밀번호는 `.env`의 `QS_PASSWORD`입니다. Docker Desktop, DB, 백엔드, 프론트를 차례로 켜고 브라우저를 엽니다. 이미 켜진 것은 건너뛰므로, 백엔드를 IntelliJ에서 디버그로 먼저 켜 두고 실행해도 됩니다. `Ctrl+C`로 끄면 백엔드와 프론트가 꺼지고 DB 컨테이너는 남습니다. Windows가 아니면 `node start.mjs`로 실행합니다.
 
 하나씩 켤 때의 순서:
 
 ```text
 1. Git clone
       ↓
-2. .env.example → .env 복사 후 비밀번호 설정
+2. .env.example → .env 복사 후 비밀번호와 QS_SECRET_KEY 설정
       ↓
 3. Docker Desktop 실행
       ↓
@@ -373,6 +373,8 @@ docker compose -f docker/docker-compose.yml --profile app up -d --build
 
  다른 PC에 열 때는 HTTPS를 처리하는 리버스 프록시를 앞에 두고 `X-Forwarded-Proto`를 넘깁니다. 이 헤더가 있어야 세션 쿠키에 `Secure`가 붙습니다.
 
+접속 주소 헤더(`X-Forwarded-For`)는 지어낼 수 있어 기본으로는 읽지 않습니다. 이대로면 프록시 뒤의 모든 사용자가 한 주소로 보여 로그인 실패 제한을 함께 쓰고 작업 기록에도 프록시 주소가 남습니다. 프록시가 `X-Forwarded-For`를 덧붙이지 않고 **덮어쓰게** 한 뒤(nginx는 `proxy_set_header X-Forwarded-For $remote_addr;`), 앱에는 프록시로만 접속할 수 있게 하고 `QS_CLIENT_IP_HEADER=X-Forwarded-For`를 넣습니다.
+
 | 환경변수 | 기본값(컨테이너) | 용도 |
 |---|---|---|
 | `QS_CHECK_CRON` | `0 7 * * * *` | 정기 점검 시각(초 분 시 일 월 요일, 한국 시간). `-`이면 끔. IDE로 실행할 때는 꺼져 있음 |
@@ -384,6 +386,7 @@ docker compose -f docker/docker-compose.yml --profile app up -d --build
 | `QS_RESET_ADMIN` | `false` | `admin` 비밀번호를 `QS_PASSWORD`로 되돌림 |
 | `QS_SECRET_KEY` | 없음 | 팀의 DB 비밀번호와 웹훅 주소를 암호화하는 열쇠(32자 이상). 아래 "팀 나누기" 참고 |
 | `QS_SSO_*` | 없음 | 아래 "SSO 연결" 참고 |
+| `QS_CLIENT_IP_HEADER` | 없음 | 리버스 프록시가 사용자 주소를 담아 보내는 헤더. 위 설명 참고 |
 | `QS_BIND`, `QS_PORT` | `127.0.0.1`, `8080` | 접속을 받을 주소와 포트 |
 | `QS_TARGET_URL`, `QS_TARGET_SCHEMA`, `QS_SANDBOX_URL` | 없음, `sample`, 샘플 DB | 기본 팀의 DB를 화면 대신 환경변수로 정할 때 셋을 함께 씀. MySQL 8.4나 PostgreSQL의 JDBC 주소와 스키마이고, 샌드박스 주소는 **같은 인스턴스**여야 함. `QS_TARGET_URL`이 비어 있으면 **팀** 화면에서 연결. 컨테이너에서 샘플 DB를 쓰려면 주소를 `jdbc:mysql://sandbox-mysql:3306/sample`로 함 |
 
@@ -464,7 +467,7 @@ GRANT pg_read_all_stats TO qs_target;
 
 - 읽은 행과 시간은 `EXPLAIN (ANALYZE)`의 값입니다. 대상 계정의 접속은 모두 읽기 전용으로 엽니다.
 - 샌드박스는 같은 데이터베이스에 `sandbox_*` 스키마로 만들고, 검증이 끝나면 지웁니다.
-- 재작성한 쿼리는 지금 있는 데이터로만 결과를 비교합니다. MySQL에서 하는 경계값과 NULL 비교는 하지 않습니다.
+- 재작성한 쿼리는 MySQL처럼 지금 있는 데이터와, 조건의 경계값과 NULL로 채운 작은 테이블에서 결과를 비교합니다. 모든 경우를 증명하는 것은 아닙니다.
 - 할 수 없는 것: 로그 파일 가져오기, 파티션 테이블의 검증, `$$`나 `E''` 문자열이 있는 쿼리, 대문자가 섞인 이름의 테이블. GIN 같은 btree가 아닌 인덱스는 중복이나 수정안을 따질 때 보지 않습니다.
 
 ### 백업과 복구
