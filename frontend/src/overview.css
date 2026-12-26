@@ -127,21 +127,14 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 .impact + .impact { padding-top: 16px; border-top: 1px solid var(--line); }
 
 /* 로그인 */
-.login { display: flex; flex-direction: column; min-height: 100vh; }
-.login-night {
-  --sky: #0b1220; --star: #cfe3d4; --moon: #f4f1e4; --wood: #6b4a2b;
-  position: relative; flex: 1 0 clamp(260px, 100vh - 500px, 560px); overflow: clip;
-  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 24px;
-  background: var(--sky); border-bottom: 4px solid var(--line);
-}
-.login-night::before { content: ''; position: absolute; left: 0; top: 0; width: 4px; height: 4px; box-shadow: 8vw 40px 0 var(--star), 16vw 120px 0 var(--star), 27vw 24px 0 var(--star), 38vw 90px 0 var(--star), 61vw 32px 0 var(--star), 69vw 150px 0 var(--star), 88vw 130px 0 var(--star), 95vw 44px 0 var(--star), 12vw 180px 0 var(--star), 80vw 176px 0 var(--star); }
-.moon { position: absolute; top: 12%; right: 14%; width: 80px; height: 80px; border-radius: 50%; background: var(--moon); box-shadow: inset -22px 0 0 -6px var(--sky); }
-.login-night .owl { position: relative; z-index: 1; flex: none; margin-bottom: -4px; }
-.branch { position: relative; width: min(520px, 90%); height: 16px; background: var(--wood); }
-.branch::after { content: ''; position: absolute; left: 62%; top: 16px; width: 34%; height: 8px; background: var(--wood); }
-.login main { max-width: 460px; margin: 0 auto; padding: 24px 24px 40px; align-items: stretch; gap: 16px; }
-.login .brand { justify-content: center; padding: 0; font-size: 28px; }
-.login .tagline { margin-top: -12px; text-align: center; color: var(--muted); }
+.login { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100vh; }
+.login > main { justify-content: center; align-items: center; padding-block: 24px; }
+.term { width: min(720px, 100%); border: 1px solid var(--field); }
+.term-bar { padding: 8px 16px; border-bottom: 1px solid var(--field); color: var(--muted); }
+.term-body { display: flex; flex-direction: column; gap: 16px; padding: clamp(16px, 4vw, 32px); }
+.term-head { display: flex; align-items: center; gap: 20px; }
+.term-head > .owl { flex: none; }
+.login .brand { padding: 0; font-size: 28px; }
 .login form.form { padding: 0; border: 0; }
 
 @media (max-width: 1180px) {
@@ -150,10 +143,6 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 @media (max-width: 960px) {
   .finding { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
   .overview, .inputs { grid-template-columns: minmax(0, 1fr); }
-  /* 좁은 화면에서는 밤하늘을 낮춰 입력칸이 먼저 보이게 한다 */
-  .login-night { flex: none; height: 200px; padding-bottom: 16px; }
-  .login-night .owl { width: 140px; height: 140px; }
-  .moon { width: 44px; height: 44px; }
 }
 @media (max-width: 640px) {
   .fixes li { grid-template-columns: minmax(0, 1fr); }

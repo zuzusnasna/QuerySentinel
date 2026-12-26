@@ -54,15 +54,17 @@ export default function LoginPage({ session: { ssoName } }) {
 
   return (
     <div className="login">
-      {/* 밤하늘과 가지에 앉은 파수꾼. 장식이며 테마와 상관없이 밤이다 */}
-      <div className="login-night" aria-hidden="true">
-        <i className="moon" />
-        <Owl kind="ok" size={220} />
-        <i className="branch" />
-      </div>
       <main>
-      <h1 className="brand">QuerySentinel</h1>
-      <p className="tagline">밤에도 느려진 쿼리를 지켜봅니다</p>
+      <div className="term">
+      <p className="term-bar" aria-hidden="true">querysentinel — login</p>
+      <div className="term-body">
+      <div className="term-head">
+        <Owl kind="ok" size={72} />
+        <div>
+          <h1 className="brand">QuerySentinel</h1>
+          <p className="muted">느린 쿼리를 지키는 파수꾼</p>
+        </div>
+      </div>
       {notice && <p role="status">{notice}</p>}
       {ssoReason !== null && (
         <Banner status={ssoReason === 'pending' ? 'warning' : 'error'} role="alert" title={SSO_ERRORS.get(ssoReason) ?? SSO_ERRORS.get('failed')} />
@@ -78,6 +80,8 @@ export default function LoginPage({ session: { ssoName } }) {
       </form>
       {ssoLabel && <Button href="/api/sso" label={`${withParticle(ssoLabel)} 로그인`} />}
       <ThemeSwitch />
+      </div>
+      </div>
       </main>
     </div>
   )
