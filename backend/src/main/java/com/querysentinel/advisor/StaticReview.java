@@ -162,12 +162,15 @@ public final class StaticReview {
 
 	private void indexes(Select select) {
 		List<TableUsage> usages = QueryShapeAnalyzer.analyze(select, schema);
+		// LIMIT이 없으면 맞는 행을 모두 읽으므로, 정렬 순서의 인덱스가 있어도 읽는 양은 같다
+		boolean limited = select.getLimit() != null || ConditionScan.of(select).selects.stream()
+			.anyMatch(plain -> plain.getLimit() != null || plain.getFetch() != null || plain.getTop() != null);
 		for (TableUsage usage : usages) {
 			TableInfo table = schema.get(usage.table);
 			boolean otherFilter = usages.stream().anyMatch(other -> other != usage && (other.hasFilter() || !other.ors.isEmpty()));
 			boolean lookedUp = !usage.join.isEmpty() && (otherFilter || usage.nullable || usage.correlated);
 			if (usage.hasFilter()) {
-				filtered(table, usage, lookedUp);
+				filtered(table, usage, lookedUp, limited);
 			}
 			else if (!usage.join.isEmpty() && otherFilter) {
 				joined(table, usage);
@@ -196,7 +199,7 @@ public final class StaticReview {
 	}
 
 	/** @param lookedUp 다른 테이블의 행마다 조인 컬럼으로 찾는 테이블인지 */
-	private void filtered(TableInfo table, TableUsage usage, boolean lookedUp) {
+	private void filtered(TableInfo table, TableUsage usage, boolean lookedUp, boolean limited) {
 		Set<String> searched = new LinkedHashSet<>(usage.equality);
 		searched.addAll(usage.range);
 		List<String> candidate = IndexRule.candidate(table, usage, !lookedUp).orElse(List.of());
@@ -214,7 +217,7 @@ public final class StaticReview {
 		if (candidate.isEmpty() || findsOneRow(table, usage)) {
 			return;
 		}
-		if (!usage.sort.isEmpty() && !usage.extreme && usage.range.isEmpty() && !sortedByPrimaryKey(table, usage)) {
+		if (limited && !usage.sort.isEmpty() && !usage.extreme && usage.range.isEmpty() && !sortedByPrimaryKey(table, usage)) {
 			issues.add(new StaticIssue(bySize(Severity.MEDIUM, table), "SORT_WITHOUT_INDEX", "찾은 행을 매번 다시 정렬합니다", table.name(),
 					"조건에 맞는 인덱스는 있지만 " + sortColumns(usage) + " 순서가 들어 있지 않아, 맞는 행을 모두 읽어 정렬한 뒤 잘라 냅니다.",
 					"조건 컬럼 뒤에 정렬 컬럼을 붙인 인덱스를 쓰면 필요한 만큼만 읽고 멈춥니다.", candidate, null));
