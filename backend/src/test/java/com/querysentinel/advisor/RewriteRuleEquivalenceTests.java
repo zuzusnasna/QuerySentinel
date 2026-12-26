@@ -212,6 +212,7 @@ class RewriteRuleEquivalenceTests {
 			BOTH  | SELECT a.id, b.id FROM r a JOIN r b ON b.id = a.j WHERE a.i = 5 OR b.i = 6                                            | UNION SELECT
 			BOTH  | SELECT a.id, a.s FROM r a JOIN r b ON a.j = b.id WHERE (a.i = 5 OR b.i = 6) AND a.d > 0                               | UNION SELECT
 			BOTH  | SELECT DISTINCT a.id FROM r a JOIN r b ON b.i = a.i                                                                 | EXISTS (SELECT 1 FROM r
+			MYSQL | SELECT id, i FROM r HAVING i = 5                                                                               | WHERE i = 5
 			MYSQL | SELECT id, t FROM r ORDER BY DATE(t), t, id LIMIT 20                                                                  | ORDER BY t, id LIMIT 20
 			MYSQL | SELECT id, t FROM r ORDER BY YEAR(t) DESC, t DESC, id LIMIT 20                                                        | ORDER BY t DESC, id LIMIT 20
 			""")

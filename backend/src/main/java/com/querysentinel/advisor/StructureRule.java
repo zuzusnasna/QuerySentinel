@@ -73,6 +73,7 @@ final class StructureRule {
 
 	/** {@code GROUP BY a HAVING a = 1}: 묶는 컬럼의 조건은 묶기 전에 걸어도 결과가 같다. */
 	private static void filterBeforeGrouping(PlainSelect select, List<String> changes) {
+		havingWithoutGroups(select, changes);
 		if (select.getHaving() == null || select.getGroupBy() == null || select.getGroupBy().toString().toUpperCase().matches("(?s).*(ROLLUP|CUBE|GROUPING SETS).*")) {
 			return;
 		}
@@ -95,6 +96,20 @@ final class StructureRule {
 		select.setWhere(Stream.concat(select.getWhere() == null ? Stream.empty() : Stream.of(select.getWhere()), moved.stream()).map(StructureRule::grouped).reduce(AndExpression::new).orElseThrow());
 		select.setHaving(kept.stream().map(StructureRule::grouped).reduce(AndExpression::new).orElse(null));
 		changes.add("묶는 컬럼에 건 HAVING 조건 `" + moved.stream().map(Object::toString).collect(Collectors.joining(" AND ")) + "`를 WHERE로 옮겨, 묶기 전에 행을 거릅니다.");
+	}
+
+	/** 묶지도 집계하지도 않는 HAVING은 WHERE와 같은 행을 고르지만, 읽은 뒤에야 거른다. */
+	private static void havingWithoutGroups(PlainSelect select, List<String> changes) {
+		if (select.getHaving() == null || select.getGroupBy() != null || select.getWhere() != null || select.getDistinct() != null
+				|| !select.getSelectItems().stream().allMatch(item -> item.getExpression() instanceof Column && item.getAlias() == null)
+				|| functions(select.getHaving()).stream().anyMatch(AGGREGATES::contains) || select.getHaving().toString().toUpperCase().contains("SELECT")
+				|| !columns(select.getHaving()).stream().allMatch(column -> select.getSelectItems().stream()
+					.anyMatch(item -> item.getExpression().toString().equals(column.toString())))) {
+			return;
+		}
+		select.setWhere(select.getHaving());
+		select.setHaving(null);
+		changes.add("묶지 않는 HAVING 조건을 WHERE로 옮겨, 읽을 때 바로 거릅니다.");
 	}
 
 	private static Expression grouped(Expression condition) {

@@ -84,8 +84,13 @@ final class IndexRule {
 				boolean sorted = usage.range.isEmpty() && !usage.sort.isEmpty();
 				Long predicted = usage.extreme && sorted ? input.matchingRows() == null ? null : Long.valueOf(1)
 						: RowPrediction.rows(input, select, sorted);
-				if (readsTooMuch(input, row, predicted, covers(table, usage, columns))) {
-					return;
+				List<String> chosen = columns;
+				if (readsTooMuch(input, row, predicted, covers(table, usage, chosen))) {
+					chosen = covering(table, usage, columns).orElse(null);
+					if (chosen == null || readsTooMuch(input, row, predicted, true)) {
+						return;
+					}
+					ddl = IndexDdl.create(table, chosen);
 				}
 				drafts.add(new Draft("ADD_INDEX", Type.INDEX, ddl, null, null,
 						reason(usage, row, columns, driving) + " 인덱스가 늘면 이 테이블의 쓰기 비용과 디스크 사용량도 늘어납니다.",
@@ -122,6 +127,20 @@ final class IndexRule {
 		return row.isFullTableScan() || "index".equals(row.accessType());
 	}
 
+	private static final int MAX_WIDE_COVERING_COLUMNS = 4;
+
+	/** 행을 하나씩 찾기에는 너무 많아도, 쓰는 컬럼이 몇 개뿐이면 인덱스만 읽어 답할 수 있다. */
+	private static Optional<List<String>> covering(TableInfo table, TableUsage usage, List<String> columns) {
+		if (usage.referenced == null || usage.referenced.size() > MAX_WIDE_COVERING_COLUMNS) {
+			return Optional.empty();
+		}
+		List<String> wide = new ArrayList<>(columns);
+		usage.referenced.stream().filter(column -> !wide.contains(column) && !wide.contains(column + " DESC")).forEach(wide::add);
+		boolean useful = wide.size() > columns.size() && wide.size() <= MAX_WIDE_COVERING_COLUMNS && covers(table, usage, wide)
+				&& wide.stream().noneMatch(column -> NOT_INDEXABLE.contains(table.columns().get(column.replace(" DESC", ""))));
+		return useful ? Optional.of(wide) : Optional.empty();
+	}
+
 	/** 본문을 읽지 않고 인덱스만으로 답할 수 있는지. 보조 인덱스 끝에는 기본 키가 붙어 있다. */
 	private static boolean covers(TableInfo table, TableUsage usage, List<String> columns) {
 		List<String> stored = new ArrayList<>(columns.stream().map(column -> column.replace(" DESC", "")).toList());
@@ -132,11 +151,12 @@ final class IndexRule {
 	/** 등치(조인 포함) → 정렬 또는 범위 순으로 컬럼을 놓는다. 이미 같은 앞부분을 가진 인덱스가 있으면 비운다. */
 	static Optional<List<String>> candidate(TableInfo table, TableUsage usage, boolean driving) {
 		List<String> columns = new ArrayList<>(usage.equality);
+		usage.truthy.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
 		if (!driving) {
 			usage.join.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
 		}
 		// IN 목록은 값마다 범위를 찾으므로, 그 뒤에 범위 컬럼을 하나 더 쓸 수 있다
-		if (usage.range.stream().anyMatch(column -> !usage.listed.contains(column))) {
+		if (usage.listed.size() > 1 || usage.range.stream().anyMatch(column -> !usage.listed.contains(column))) {
 			usage.listed.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
 		}
 		int matched = columns.size();
@@ -145,6 +165,10 @@ final class IndexRule {
 		List<String> group = eachRow ? List.of() : usage.group.stream().filter(column -> !columns.contains(column)).toList();
 		List<SortColumn> sort = usage.sort.stream().filter(column -> !columns.contains(column.column())).toList();
 		String range = usage.range.stream().filter(column -> !columns.contains(column)).findFirst().orElse(null);
+		// 다른 조건이 없으면, 계산한 값이나 서브쿼리의 결과로 찾는 컬럼이 유일한 길이다
+		if (columns.isEmpty() && range == null) {
+			usage.derivedJoin.stream().findFirst().ifPresent(columns::add);
+		}
 
 		if (range != null) {
 			columns.add(range);

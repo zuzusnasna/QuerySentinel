@@ -16,6 +16,8 @@ import java.util.stream.Stream;
 import net.sf.jsqlparser.expression.CastExpression;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.ExtractExpression;
+import net.sf.jsqlparser.expression.LongValue;
+import net.sf.jsqlparser.expression.SignedExpression;
 import net.sf.jsqlparser.expression.operators.arithmetic.Division;
 import net.sf.jsqlparser.schema.Column;
 
@@ -23,7 +25,7 @@ import net.sf.jsqlparser.schema.Column;
 final class TimeConditions {
 
 	static final List<Function<Condition, String>> RULES = List.of(TimeConditions::period, TimeConditions::samePeriodAsNow, TimeConditions::monthsAgo,
-			TimeConditions::daysApart, TimeConditions::zoned, TimeConditions::epoch, TimeConditions::postgresEpoch, TimeConditions::existing);
+			TimeConditions::daysApart, TimeConditions::daysAround, TimeConditions::zoned, TimeConditions::epoch, TimeConditions::postgresEpoch, TimeConditions::existing);
 
 	/** 구간 하나. 끝은 들어가지 않는다. */
 	record Period(LocalDateTime start, ChronoUnit unit, int count) {
@@ -419,6 +421,18 @@ final class TimeConditions {
 		}
 		long after = past ? -condition.number() : condition.number();
 		return range(column.toString(), past ? Condition.FLIPPED.get(condition.operator()) : condition.operator(), moved("DATE(" + other + ")", after, "DAY"), moved("DATE(" + other + ")", after + 1, "DAY"));
+	}
+
+	/** {@code ABS(DATEDIFF(c, '2026-03-01')) <= 3}은 앞뒤 3일 사이다. */
+	private static String daysAround(Condition condition) {
+		List<Expression> absolute = condition.arguments("ABS", 1);
+		if (absolute.isEmpty() || !condition.operator().startsWith("<") || condition.number() == null || condition.number() < 1
+				|| Condition.arguments(absolute.getFirst(), "DATEDIFF", 2).isEmpty()) {
+			return null;
+		}
+		String from = daysApart(condition.with(absolute.getFirst(), condition.operator().replace('<', '>'), new SignedExpression('-', new LongValue(condition.number()))));
+		String to = daysApart(condition.with(absolute.getFirst(), condition.operator(), condition.right()));
+		return from == null || to == null ? null : from + " AND " + to;
 	}
 
 	static String moved(String moment, long count, String unit) {

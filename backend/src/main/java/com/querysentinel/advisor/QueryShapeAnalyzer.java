@@ -207,6 +207,14 @@ class QueryShapeAnalyzer {
 				range(between.getLeftExpression(), null, own, scope);
 			case LikeExpression like when !like.isNot() && like.getLikeKeyWord() == LikeExpression.KeyWord.LIKE && isPrefixPattern(like.getRightExpression()) ->
 				range(like.getLeftExpression(), null, own, scope);
+			case InExpression in when !in.isNot() && in.getLeftExpression() instanceof ParenthesedExpressionList<?> row && row.size() > 1
+					&& !(in.getRightExpression() instanceof Select) -> {
+				// (a, b) IN ((1, 2), ...)는 컬럼마다 정확한 값을 찾는다
+				row.stream().map(each -> resolve(each, scope)).filter(column -> column != null && own.contains(column.usage())).forEach(column -> {
+					column.usage().range.add(column.name());
+					column.usage().listed.add(column.name());
+				});
+			}
 			case InExpression in -> {
 				if (in.getRightExpression() instanceof Select subquery) {
 					comparedWithSubquery(in.isNot() ? null : resolve(in.getLeftExpression(), scope), subquery, own, scope);
@@ -214,10 +222,8 @@ class QueryShapeAnalyzer {
 				else if (!in.isNot()) {
 					// IN 목록은 여러 지점을 찾으므로 뒤 컬럼의 정렬에 쓸 수 없다. 범위로 다룬다
 					range(in.getLeftExpression(), null, own, scope);
-					// (a, b) IN ((1, 2), ...)는 컬럼마다 정확한 값을 찾는다
-					List<?> compared = in.getLeftExpression() instanceof ParenthesedExpressionList<?> row ? row : List.of(in.getLeftExpression());
-					compared.stream().map(each -> resolve(each, scope)).filter(column -> column != null && own.contains(column.usage()))
-						.forEach(column -> column.usage().listed.add(column.name()));
+					Optional.ofNullable(resolve(in.getLeftExpression(), scope)).filter(column -> own.contains(column.usage()))
+						.ifPresent(column -> column.usage().listed.add(column.name()));
 				}
 			}
 			case ExistsExpression exists when exists.getRightExpression() instanceof Select subquery -> {

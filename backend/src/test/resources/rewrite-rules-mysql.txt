@@ -258,6 +258,9 @@
 + NOT (DATE(t) > '2026-03-15')
 + NOT (YEAR(t) < 2026 OR DATE(t) >= '2026-03-15')
 + NOT (i + 5 >= 20 AND i > 0)
++ ABS(DATEDIFF(dt, '2026-03-01')) <= 3
++ ABS(DATEDIFF('2026-03-01', t)) <= 3
+- ABS(DATEDIFF(dt, '2026-03-01')) >= 3
 - NOT (i < 5)
 - NOT (DATE(t) <> '2026-03-15')
 + CASE WHEN i IS NULL THEN 0 ELSE i END > 5

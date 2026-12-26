@@ -38,6 +38,8 @@ class RuleAdvisorTests {
 			SELECT DISTINCT status FROM orders                                                 | (`status`)
 			SELECT MAX(user_id) FROM orders WHERE status = 'PAID'                              | (`status`, `user_id`)
 			SELECT id FROM orders WHERE id = (SELECT id2 FROM orders WHERE status = 'PAID')    | (`status`)
+			SELECT * FROM orders WHERE user_id                                                 | (`user_id`)
+			SELECT * FROM orders WHERE (user_id, status) IN ((1, 'A'), (2, 'B'))               | (`user_id`, `status`)
 			WITH paid AS (SELECT id FROM orders WHERE status = 'PAID') SELECT id FROM paid     | (`status`)
 			""")
 	void suggestsCompositeIndex(String sql, String columns) {
@@ -289,6 +291,24 @@ class RuleAdvisorTests {
 		assertThat(RowPrediction.countSql(select("SELECT p.id, (SELECT COUNT(*) FROM items i WHERE i.id = p.id) c FROM products p WHERE p.id < 9")))
 			.isNull();
 		assertThat(RowPrediction.countSql(select("SELECT o.id FROM orders o JOIN items i ON i.order_id = o.id WHERE o.id = 1"))).isNull();
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			SELECT i.id FROM items i WHERE i.order_id IN (SELECT o.id FROM orders o WHERE o.status = 'PAID')       | (`order_id`)
+			SELECT o.id FROM orders o WHERE NOT EXISTS (SELECT 1 FROM items i WHERE i.order_id = o.id + 500000)    | (`order_id`)
+			WITH RECURSIVE t AS (SELECT id FROM items WHERE id = 1 UNION ALL SELECT i.id FROM items i JOIN t ON i.order_id = t.id) SELECT id FROM t | (`order_id`)
+			""")
+	void indexesColumnLookedUpFromComputedValues(String sql, String columns) {
+		assertThat(advise(sql, List.of(fullScan("i")), null)).extracting(Draft::ddl).anySatisfy(ddl -> assertThat(ddl).endsWith("ON `items` " + columns));
+	}
+
+	/** 범위에 맞는 행이 많아 하나씩 찾기는 느려도, 인덱스만 읽으면 빠르다. */
+	@Test
+	void coversQueryWhenRangeIsTooWideForLookups() {
+		var drafts = advisor.advise(new AdvisorInput("SELECT status, COUNT(*) FROM orders WHERE created_at >= '2026-01-01' GROUP BY status", schema(), null,
+				measurement(List.of(fullScan("orders")), List.of()), 500L));
+		assertThat(drafts).extracting(Draft::ddl).containsExactly("CREATE INDEX `idx_orders_created_at_status` ON `orders` (`created_at`, `status`)");
 	}
 
 	private static Select select(String sql) {
