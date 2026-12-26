@@ -23,11 +23,12 @@ export default function TokensPage() {
 
 function IssueForm() {
   const [name, setName] = useState('')
+  const [days, setDays] = useState('90')
   const issue = useAction(api.issueToken, { onSuccess: () => setName('') })
 
   function submit(event) {
     event.preventDefault()
-    issue.mutate(name.trim())
+    issue.mutate({ name: name.trim(), ...(days ? { expiresInDays: Number(days) } : { neverExpires: true }) })
   }
 
   return (
@@ -35,6 +36,15 @@ function IssueForm() {
       <label>
         이름 (어디에서 쓰는지)
         <input value={name} onChange={(event) => setName(event.target.value)} maxLength={30} autoComplete="off" required />
+      </label>
+      <label>
+        만료
+        <select value={days} onChange={(event) => setDays(event.target.value)}>
+          <option value="30">30일 뒤</option>
+          <option value="90">90일 뒤</option>
+          <option value="365">1년 뒤</option>
+          <option value="">만료 없음 (권장하지 않음)</option>
+        </select>
       </label>
       <div className="row start">
         <button type="submit" className="primary" disabled={issue.isPending}>{issue.isPending ? '발급하는 중' : '토큰 발급'}</button>
@@ -49,6 +59,12 @@ function IssueForm() {
       <ErrorMessage error={issue.error} />
     </form>
   )
+}
+
+function state({ revokedAt, expiresAt, issuerAllowed }) {
+  if (revokedAt) return `${formatTime(revokedAt)} 폐기`
+  if (expiresAt && new Date(expiresAt) <= new Date()) return '만료'
+  return issuerAllowed ? '사용 중' : '막힘 (발급한 계정의 권한 없음)'
 }
 
 function Tokens() {
@@ -74,6 +90,7 @@ function Tokens() {
                 <th scope="col">이름</th>
                 <th scope="col">발급한 사람</th>
                 <th scope="col">발급</th>
+                <th scope="col">만료</th>
                 <th scope="col">상태</th>
                 <th scope="col"><span className="visually-hidden">작업</span></th>
               </tr>
@@ -84,7 +101,8 @@ function Tokens() {
                   <td data-label="이름"><strong>{token.name}</strong> <span className="muted">#{token.id}</span></td>
                   <td data-label="발급한 사람">{token.createdBy}</td>
                   <td data-label="발급" className="nowrap">{formatTime(token.createdAt)}</td>
-                  <td data-label="상태" className="nowrap">{token.revokedAt ? `${formatTime(token.revokedAt)} 폐기` : '사용 중'}</td>
+                  <td data-label="만료" className="nowrap">{token.expiresAt ? formatTime(token.expiresAt) : '없음'}</td>
+                  <td data-label="상태" className="nowrap">{state(token)}</td>
                   <td>
                     {!token.revokedAt && (
                       <button type="button" className="small" aria-label={`${token.name} 폐기`} disabled={revoke.isPending}

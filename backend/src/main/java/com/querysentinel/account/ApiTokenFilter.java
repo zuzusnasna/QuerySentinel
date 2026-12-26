@@ -16,7 +16,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Authorization: Bearer 토큰을 확인한다. 틀리거나 폐기한 토큰은 여기서 끝낸다. */
+/** Authorization: Bearer 토큰을 확인한다. 쓸 수 없는 토큰은 여기서 끝내고, 한 주소에서 연달아 틀리면 잠시 막는다. */
 public class ApiTokenFilter extends OncePerRequestFilter {
 
 	private static final String BEARER = "Bearer ";
@@ -25,7 +25,10 @@ public class ApiTokenFilter extends OncePerRequestFilter {
 
 	private final AuditLog audit;
 
-	public ApiTokenFilter(ApiTokens tokens, AuditLog audit) {
+	private final LoginLimiter limiter;
+
+	public ApiTokenFilter(ApiTokens tokens, LoginLimiter limiter, AuditLog audit) {
+		this.limiter = limiter;
 		this.tokens = tokens;
 		this.audit = audit;
 	}
@@ -40,17 +43,22 @@ public class ApiTokenFilter extends OncePerRequestFilter {
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
+		if (limiter.isTokenBlocked(request.getRemoteAddr())) {
+			Problems.write(response, HttpStatus.TOO_MANY_REQUESTS, "토큰을 여러 번 틀렸습니다. 1분 뒤에 다시 시도하세요.");
+			return;
+		}
 		String token = request.getHeader(HttpHeaders.AUTHORIZATION).substring(BEARER.length()).strip();
 		ApiTokens.Found found = tokens.find(token).orElse(null);
-		if (found == null || found.revoked()) {
+		if (found == null || found.problem() != null) {
+			limiter.tokenFailed(request.getRemoteAddr());
 			// 모르는 값은 남기지 않는다. 아무나 작업 기록을 채울 수 있기 때문이다
 			if (found != null) {
 				String action = request.getMethod() + " " + request.getRequestURI();
 				// 작업 기록의 action 칸은 100자다
-				audit.record(found.teamId(), found.user().getName(), action.substring(0, Math.min(action.length(), 100)), "폐기한 토큰",
+				audit.record(found.teamId(), found.user().getName(), action.substring(0, Math.min(action.length(), 100)), found.problem(),
 						HttpStatus.UNAUTHORIZED.value(), request.getRemoteAddr());
 			}
-			Problems.write(response, HttpStatus.UNAUTHORIZED, "토큰이 맞지 않거나 폐기됐습니다.");
+			Problems.write(response, HttpStatus.UNAUTHORIZED, "토큰이 맞지 않거나 쓸 수 없습니다(폐기, 만료, 발급한 계정의 권한).");
 			return;
 		}
 		SecurityContext context = SecurityContextHolder.createEmptyContext();

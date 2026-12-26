@@ -1,9 +1,13 @@
 package com.querysentinel.account;
 
 import com.querysentinel.audit.AuditLog;
+import com.querysentinel.common.ApiException;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.time.Duration;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,6 +25,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/tokens")
 class ApiTokenController {
 
+	private static final int DEFAULT_DAYS = 90;
+
 	private final ApiTokens tokens;
 
 	ApiTokenController(ApiTokens tokens) {
@@ -35,8 +41,14 @@ class ApiTokenController {
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	ApiTokens.Issued issue(@AuthenticationPrincipal LoginUser actor, @Valid @RequestBody NewToken request) {
-		AuditLog.note(request.name().strip());
-		return tokens.issue(actor.getTeamId(), request.name().strip(), actor.getUsername());
+		boolean forever = Boolean.TRUE.equals(request.neverExpires());
+		if (forever && request.expiresInDays() != null) {
+			throw ApiException.badRequest("만료 기간과 무기한 중 하나만 고르세요.");
+		}
+		String name = request.name().strip();
+		AuditLog.note(forever ? name + " (무기한)" : name);
+		int days = request.expiresInDays() == null ? DEFAULT_DAYS : request.expiresInDays();
+		return tokens.issue(actor.getTeamId(), name, actor.getUsername(), forever ? null : Duration.ofDays(days));
 	}
 
 	@DeleteMapping("/{id}")
@@ -45,7 +57,9 @@ class ApiTokenController {
 		AuditLog.note(tokens.revoke(actor.getTeamId(), id));
 	}
 
-	record NewToken(@NotBlank @Size(max = 30) String name) {
+	/** @param expiresInDays 비우면 90일. 만료 없이 쓰려면 neverExpires를 true로 준다 */
+	record NewToken(@NotBlank @Size(max = 30) String name, @Min(1) @Max(365) Integer expiresInDays,
+			Boolean neverExpires) {
 	}
 
 }

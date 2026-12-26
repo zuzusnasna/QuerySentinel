@@ -5,7 +5,10 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import com.querysentinel.account.AccountService;
+import com.querysentinel.account.LoginLimiter;
 import java.net.URI;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
@@ -51,6 +54,9 @@ class ApiTokenTests {
 
 	@Autowired
 	JdbcClient jdbc;
+
+	@Autowired
+	LoginLimiter limiter;
 
 	private long query;
 
@@ -131,6 +137,81 @@ class ApiTokenTests {
 		call("api-editor", "POST", "/api/tokens", Map.of("name", "mine"), 403);
 		call("api-admin", "POST", "/api/tokens", Map.of("name", " "), 400);
 		call("api-admin", "POST", "/api/tokens", Map.of("name", "x".repeat(31)), 400);
+	}
+
+	/** 발급한 사람이 더는 토큰을 만들 수 없게 되면 그 사람의 토큰도 막힌다. */
+	@Test
+	void tokenDiesWithItsIssuersPermission() throws Exception {
+		long team = jdbc.sql("SELECT team_id FROM account WHERE username = 'api-admin'").query(Long.class).single();
+		long id = send("admin", "POST", "/api/users",
+				Map.of("username", "api-leaver", "password", PASSWORD, "role", "ADMIN", "teamId", team), 201)
+			.get("id")
+			.asLong();
+		jdbc.sql("UPDATE account SET must_change_password = 0 WHERE username = 'api-leaver'").update();
+		String token = issue("api-leaver", "leaver").get("token").asString();
+		withToken(token, "POST", "/api/checks/run", 200);
+
+		for (var change : List.of(Map.of("role", "EDITOR", "active", true), Map.of("role", "ADMIN", "active", false),
+				Map.of("role", "ADMIN", "active", true, "teamId", 1))) {
+			send("admin", "PUT", "/api/users/" + id, change, 200);
+			withToken(token, "POST", "/api/checks/run", 401);
+		}
+		assertThat(send("api-admin", "GET", "/api/tokens", null, 200).toString()).contains("\"issuerAllowed\":false");
+		// 운영 권한은 어느 팀의 토큰이든 만들 수 있던 사람이다
+		send("admin", "PUT", "/api/users/" + id, Map.of("role", "OPERATOR", "active", true, "teamId", 1), 200);
+		withToken(token, "POST", "/api/checks/run", 200);
+		send("admin", "PUT", "/api/users/" + id, Map.of("role", "VIEWER", "active", false), 200);
+		assertThat(jdbc.sql("SELECT detail FROM audit_log WHERE status = 401 AND username LIKE '% leaver'")
+			.query(String.class)
+			.list()).contains("발급한 계정의 권한 없음");
+	}
+
+	@Test
+	void tokensExpireUnlessAskedNotTo() throws Exception {
+		JsonNode byDefault = issue("api-admin", "default");
+		assertThat(daysLeft(byDefault)).isEqualTo(90);
+		assertThat(daysLeft(send("api-admin", "POST", "/api/tokens", Map.of("name", "short", "expiresInDays", 7), 201)))
+			.isEqualTo(7);
+		JsonNode forever = send("api-admin", "POST", "/api/tokens", Map.of("name", "forever", "neverExpires", true), 201);
+		assertThat(forever.get("expiresAt").isNull()).isTrue();
+		withToken(forever.get("token").asString(), "POST", "/api/checks/run", 200);
+
+		for (var wrong : List.of(Map.of("name", "a", "expiresInDays", 0), Map.of("name", "a", "expiresInDays", 366),
+				Map.of("name", "a", "expiresInDays", 7, "neverExpires", true))) {
+			call("api-admin", "POST", "/api/tokens", wrong, 400);
+		}
+
+		jdbc.sql("UPDATE api_token SET expires_at = ? WHERE id = ?")
+			.params(LocalDateTime.now().minusSeconds(1), byDefault.get("id").asLong())
+			.update();
+		withToken(byDefault.get("token").asString(), "POST", "/api/checks/run", 401);
+	}
+
+	@Test
+	void wrongTokensAreLimitedPerAddress() throws Exception {
+		String token = issue("api-admin", "limited").get("token").asString();
+		for (int attempt = 0; attempt < 20; attempt++) {
+			fromAddress("203.0.113.9", "qs_wrong" + attempt, 401);
+		}
+		// 막힌 주소에서는 맞는 토큰인지도 알려 주지 않는다. 다른 주소와 로그인은 그대로다
+		fromAddress("203.0.113.9", "qs_wrong", 429);
+		fromAddress("203.0.113.9", token, 429);
+		fromAddress("203.0.113.10", token, 200);
+		assertThat(limiter.isBlocked("admin", "203.0.113.9")).isFalse();
+	}
+
+	private static long daysLeft(JsonNode issued) {
+		return Math.round(Duration.between(LocalDateTime.now(), LocalDateTime.parse(issued.get("expiresAt").asString()))
+			.toMinutes() / 1440.0);
+	}
+
+	private void fromAddress(String address, String token, int status) throws Exception {
+		perform(MockMvcRequestBuilders.request(HttpMethod.POST, URI.create("/api/checks/run"))
+			.header("Authorization", "Bearer " + token)
+			.with(request -> {
+				request.setRemoteAddr(address);
+				return request;
+			}), status);
 	}
 
 	private JsonNode issue(String username, String name) throws Exception {

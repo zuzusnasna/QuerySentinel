@@ -48,7 +48,8 @@ class SecurityConfig {
 	/** API 토큰은 점검 실행 하나만 할 수 있다. 쿠키를 쓰지 않으므로 CSRF 토큰도, 세션도 없다. */
 	@Bean
 	@Order(1)
-	SecurityFilterChain tokenChain(HttpSecurity http, ApiTokens tokens, AuditLog audit) throws Exception {
+	SecurityFilterChain tokenChain(HttpSecurity http, ApiTokens tokens, LoginLimiter limiter, AuditLog audit)
+			throws Exception {
 		return http.securityMatcher(ApiTokenFilter::carriesToken)
 			.authorizeHttpRequests(requests -> requests.requestMatchers(HttpMethod.POST, "/api/checks/run")
 				.hasRole("CI")
@@ -60,7 +61,7 @@ class SecurityConfig {
 			.sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.exceptionHandling(errors -> errors.accessDeniedHandler((request, response, denied) -> Problems.write(response,
 					HttpStatus.FORBIDDEN, "API 토큰으로는 점검 실행만 할 수 있습니다.")))
-			.addFilterBefore(new ApiTokenFilter(tokens, audit), UsernamePasswordAuthenticationFilter.class)
+			.addFilterBefore(new ApiTokenFilter(tokens, limiter, audit), UsernamePasswordAuthenticationFilter.class)
 			.addFilterBefore(new AuditFilter(audit), ExceptionTranslationFilter.class)
 			.build();
 	}
