@@ -85,6 +85,17 @@ class DiagnosisTests {
 		}
 	}
 
+	/** 드라이버와 도구가 보내는 SELECT @@..., SELECT 1처럼 테이블을 읽지 않는 문장은 진단 대상이 아니다. */
+	@Test
+	void statementsThatReadNoTableAreNotCountedAsUnreadable() throws Exception {
+		MySqlContainers.rootSql("TRUNCATE TABLE performance_schema.events_statements_summary_by_digest; "
+				+ "USE sample; SELECT 1; SELECT DATABASE(); SELECT @@server_uuid; SELECT id FROM orders WHERE id = 1;");
+
+		JsonNode report = send(MockMvcRequestBuilders.post("/api/diagnoses/database"), 200).get("report");
+		assertThat(report.get("unsupported").asInt()).as(report.toString()).isZero();
+		assertThat(report.get("queries").asInt()).isPositive();
+	}
+
 	@Test
 	void projectUsesTheConnectedSchemaWhenItMatches() throws Exception {
 		JsonNode report = upload("shop.zip", zip(Map.of("src/OrderDao.java", """

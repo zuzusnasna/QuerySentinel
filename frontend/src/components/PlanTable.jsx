@@ -5,7 +5,7 @@ import { TableHeader, TableBody, TableRow, TableHeaderCell, TableCell, Table } f
 /** EXPLAIN 표. compareTo를 주면 같은 테이블의 값과 달라진 칸을 강조한다. */
 export default function PlanTable({ plan, compareTo, caption }) {
   return (
-    <Table className="plan">
+    <Table className="plan stack">
         <caption>{caption}</caption>
         <TableHeader>
           <TableRow>
@@ -22,11 +22,11 @@ export default function PlanTable({ plan, compareTo, caption }) {
             const changed = (field) => (compareTo && other?.[field] !== row[field] ? 'changed' : undefined)
             return (
               <TableRow key={index}>
-                <TableCell>{row.table ?? '-'}</TableCell>
-                <TableCell className="nowrap"><AccessGlyph type={row.accessType} /><span className={changed('accessType')}>{row.accessType ?? '-'}</span></TableCell>
-                <TableCell><span className={changed('key')}>{row.key ?? '없음'}</span></TableCell>
-                <TableCell className="number">{formatCount(row.rows)}</TableCell>
-                <TableCell><span className={changed('extra')}>{row.extra ?? '-'}</span></TableCell>
+                <TableCell data-label="테이블">{row.table ?? '-'}</TableCell>
+                <TableCell data-label="접근" className="nowrap"><span><AccessGlyph type={row.accessType} /><span className={changed('accessType')}>{row.accessType ?? '-'}</span></span></TableCell>
+                <TableCell data-label="사용 인덱스"><span className={changed('key')}>{row.key ?? '없음'}</span></TableCell>
+                <TableCell data-label="예상 행" className="number">{formatCount(row.rows)}</TableCell>
+                <TableCell data-label="Extra"><span className={changed('extra')}>{row.extra ?? '-'}</span></TableCell>
               </TableRow>
             )
           })}

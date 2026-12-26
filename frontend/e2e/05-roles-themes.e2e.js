@@ -117,6 +117,14 @@ for (const width of [375, 768]) {
           .slice(0, 4).map((element) => `${element.tagName}.${element.className}`))
         wide.push(`${path} +${over}px ${culprits.join(' | ')}`)
       }
+      // 표가 자기 안에서 옆으로 밀려도 문서는 넘치지 않는다. 실행 계획의 칸은 따로 본다
+      const cut = await page.evaluate(() => {
+        document.querySelectorAll('details').forEach((details) => { details.open = true })
+        return [...document.querySelectorAll('table.plan td')]
+          .filter((cell) => cell.getBoundingClientRect().right > document.documentElement.clientWidth || cell.scrollWidth > cell.clientWidth + 1)
+          .map((cell) => cell.textContent)
+      })
+      if (cut.length) wide.push(`${path} 잘린 실행 계획: ${cut.slice(0, 4).join(' | ')}`)
       // 눈으로 확인할 수 있게 남긴다
       await page.screenshot({ path: `test-results/shots/${width}${path.replace(/[/?=]/g, '_')}.png`, fullPage: true })
     }
