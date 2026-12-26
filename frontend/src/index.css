@@ -237,4 +237,6 @@ form.form { padding: 20px 0 0; border: 0; border-top: 1px solid var(--ink); }
   .stack td::before { content: attr(data-label); flex: none; font-size: 15px; font-weight: 400; color: var(--muted); }
   .stack td:not([data-label]) { justify-content: flex-start; }
   .stack td:not([data-label])::before, .stack td:empty { display: none; }
+  /* 긴 인덱스 이름은 옆으로 밀지 않고 접는다 */
+  .plan.stack td { padding-inline: 12px; white-space: normal; overflow-wrap: anywhere; }
 }

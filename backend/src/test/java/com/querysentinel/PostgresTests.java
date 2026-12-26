@@ -239,9 +239,13 @@ class PostgresTests {
 
 	@Test
 	void databaseDiagnosisReadsStatementsAndSchema() throws Exception {
+		psql("SELECT pg_stat_statements_reset()");
+		psql("SELECT 1");
+		psql("SELECT current_database()");
 		psql("SELECT id FROM public.orders WHERE \"order\" = 5");
 		JsonNode report = send(ADMIN, "POST", "/api/diagnoses/database", null, 200).get("report");
 		assertThat(report.get("tables").asInt()).isEqualTo(2);
+		assertThat(report.get("unsupported").asInt()).as(report.toString()).isZero();
 		assertThat(report.get("findings").toString()).contains("CREATE INDEX \\\"idx_orders_order\\\" ON \\\"orders\\\" (\\\"order\\\")")
 			.contains("실행 통계");
 	}

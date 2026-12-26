@@ -26,7 +26,7 @@ final class DigestReader {
 	private DigestReader() {
 	}
 
-	/** 많은 시간을 쓴 순서. 권한이 없으면 null */
+	/** 많은 시간을 쓴 순서. 권한이 없으면 null. 테이블을 읽지 않는 문장(SELECT 1, SELECT @@...)은 진단 대상이 아니다. */
 	static List<FoundQuery> read(Connection connection, String schema) throws SQLException {
 		if (Engine.of(connection) == Engine.POSTGRES) {
 			return readPostgres(connection, schema);
@@ -37,6 +37,7 @@ final class DigestReader {
 				FROM performance_schema.events_statements_summary_by_digest
 				WHERE SCHEMA_NAME = ? AND COUNT_STAR > 0
 				  AND (DIGEST_TEXT LIKE 'SELECT %' OR DIGEST_TEXT LIKE 'WITH %' OR DIGEST_TEXT LIKE '( SELECT %')
+				  AND DIGEST_TEXT LIKE '% FROM %'
 				  AND DIGEST_TEXT NOT LIKE '%information_schema%' AND DIGEST_TEXT NOT LIKE '%performance_schema%'
 				ORDER BY SUM_TIMER_WAIT DESC LIMIT ?""";
 		try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -74,7 +75,7 @@ final class DigestReader {
 				SELECT query, sum(calls), sum(total_exec_time) / sum(calls), sum(total_exec_time), sum(rows) / sum(calls)
 				FROM %s.pg_stat_statements
 				WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database()) AND calls > 0
-				  AND query ~* '^\\s*\\(?\\s*(SELECT|WITH)\\s' AND query !~* '\\m(pg_\\w+|information_schema)\\M'
+				  AND query ~* '^\\s*\\(?\\s*(SELECT|WITH)\\s' AND query ~* '\\mFROM\\M' AND query !~* '\\m(pg_\\w+|information_schema)\\M'
 				  AND query <> '<insufficient privilege>'
 				GROUP BY query ORDER BY 4 DESC LIMIT ?""".formatted(extension);
 		List<FoundQuery> found = new ArrayList<>();
