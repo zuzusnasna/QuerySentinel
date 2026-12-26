@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
 import { pollWhile } from '../api/polling.js'
+import { useNoDatabase } from '../api/useHealth.js'
 import { useCanEdit } from '../api/useSession.js'
 import { isInProgress } from '../api/verification.js'
 import CodeBlock from '../components/CodeBlock.jsx'
@@ -32,6 +33,7 @@ export default function SimulatePage() {
     refetchInterval,
   })
   const canEdit = useCanEdit()
+  const noDatabase = useNoDatabase()
   const running = recent.data?.some(isInProgress) ?? false
 
   return (
@@ -43,7 +45,8 @@ export default function SimulatePage() {
           {Object.entries(KINDS).map(([key, label]) => <ToggleButton key={key} value={key} label={label} />)}
         </ToggleButtonGroup>
       </header>
-      {!canEdit ? <p className="muted">보기 권한이라 지난 시험 결과만 볼 수 있습니다.</p> : kind === 'DDL'
+      {!canEdit ? <p className="muted">보기 권한이라 지난 시험 결과만 볼 수 있습니다.</p>
+        : noDatabase ? <p className="muted">DB를 연결하면 시험할 수 있습니다.</p> : kind === 'DDL'
         ? <DdlForm key={params.get('ddl')} initial={params.get('ddl') ?? ''} running={running} />
         : <GrowthForm running={running} />}
       <section>

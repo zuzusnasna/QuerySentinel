@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
+import { useNoDatabase } from '../api/useHealth.js'
 import { useCanEdit } from '../api/useSession.js'
 import CheckStrip from '../components/CheckStrip.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
@@ -53,22 +54,24 @@ function Overview({ summary }) {
   const { warn, fail, unchecked, queries } = summary
   const checkAll = useAction(api.checkAll)
   const canEdit = useCanEdit()
+  const noDatabase = useNoDatabase()
   const checkedAt = queries.map((query) => query.checkedAt).filter(Boolean).toSorted().at(-1)
 
   const attention = fail + warn
   const slow = slowest(queries)
   return (
     <header className="hero">
-      <Owl kind={fail ? 'fail' : warn ? 'warn' : unchecked === queries.length ? 'idle' : 'ok'} size={112} />
+      <Owl kind={noDatabase ? 'idle' : fail ? 'fail' : warn ? 'warn' : unchecked === queries.length ? 'idle' : 'ok'} size={112} />
       <div className="say">
         <p className="prompt" aria-hidden="true">querysentinel $ check --all</p>
-        <h1>{attention ? `쿼리 ${queries.length}개 중 ${attention}개가 느려졌습니다` : unchecked === queries.length ? '점검을 시작하세요' : '느려진 쿼리가 없습니다'}</h1>
+        <h1>{noDatabase ? 'DB가 연결되지 않아 점검할 수 없습니다' : attention ? `쿼리 ${queries.length}개 중 ${attention}개가 느려졌습니다` : unchecked === queries.length ? '점검을 시작하세요' : '느려진 쿼리가 없습니다'}</h1>
+        {noDatabase && <p>아래 수치는 DB 연결이 없어지기 전의 결과입니다. 지금 상태가 아닙니다.</p>}
         <p className="muted">{checkedAt ? `마지막 점검 ${formatTime(checkedAt)}` : '점검 전'}. 실패 {fail}, 경고 {warn}, 정상 {summary.ok}</p>
-        <dl className={`bubble ${fail ? 'fail' : warn ? 'warn' : ''}`}><dt className="visually-hidden">요약</dt><dd><Opinion summary={summary} /></dd></dl>
+        {!noDatabase && <dl className={`bubble ${fail ? 'fail' : warn ? 'warn' : ''}`}><dt className="visually-hidden">요약</dt><dd><Opinion summary={summary} /></dd></dl>}
         <div className="row start">
           {slow.length > 0 && <Button variant="primary" label="원인과 수정안" href={`/queries/${slow[0].id}`} />}
           {canEdit && <Button variant={slow.length ? 'secondary' : 'primary'} label={checkAll.isPending ? '점검 중' : '전체 다시 점검'} onClick={() => checkAll.mutate()}
-            disabled={checkAll.isPending || queries.every((query) => query.state === 'NO_BASELINE')} />}
+            disabled={noDatabase || checkAll.isPending || queries.every((query) => query.state === 'NO_BASELINE')} />}
         </div>
         <ErrorMessage error={checkAll.error} />
       </div>

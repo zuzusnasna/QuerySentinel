@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { api } from '../api/client.js'
 import { pollWhile } from '../api/polling.js'
 import { useAction } from '../api/useAction.js'
+import { useNoDatabase } from '../api/useHealth.js'
 import { useCanEdit } from '../api/useSession.js'
 import { isInProgress } from '../api/verification.js'
 import Button from '../components/Button.jsx'
@@ -17,7 +18,9 @@ import { Card } from '@astryxdesign/core/Card'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 
 export default function IndexesPage() {
-  const tables = useQuery({ queryKey: ['indexes'], queryFn: api.indexes })
+  const noDatabase = useNoDatabase()
+  const tables = useQuery({ queryKey: ['indexes'], queryFn: api.indexes, enabled: !noDatabase })
+  if (noDatabase) return <EmptyState title="연결된 DB가 없어 인덱스를 점검할 수 없습니다." headingLevel={1} />
   if (tables.isPending) return <Loading />
   if (tables.isError) return <ErrorMessage error={tables.error} onRetry={tables.refetch} />
 

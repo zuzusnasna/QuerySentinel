@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api } from '../api/client.js'
 import { registerWithBaseline } from '../api/register.js'
 import { useAction } from '../api/useAction.js'
+import { useNoDatabase } from '../api/useHealth.js'
 import { ErrorMessage } from '../components/Feedback.jsx'
 import { formatCount, formatMs } from '../format.js'
 import { TableHeader, TableBody, TableRow, TableHeaderCell, TableCell, Table } from '@astryxdesign/core/Table'
@@ -15,6 +16,7 @@ const MAX_BYTES = 50 * 1024 * 1024
 
 export default function SlowLogPage() {
   const [file, setFile] = useState(null)
+  const noDatabase = useNoDatabase()
   const read = useAction(async (each) => {
     if (each.size > MAX_BYTES) throw new Error('50MB까지 읽을 수 있습니다. 최근 기록만 잘라서 올리세요.')
     return api.readSlowLog(each)
@@ -41,9 +43,10 @@ export default function SlowLogPage() {
             <input type="file" onChange={(event) => setFile(event.target.files[0] ?? null)} />
           </label>
           <div className="row start">
-            <Button type="submit" variant="primary" disabled={!file || read.isPending} label={read.isPending ? '읽는 중' : '파일 읽기'} />
+            <Button type="submit" variant="primary" disabled={noDatabase || !file || read.isPending} label={read.isPending ? '읽는 중' : '파일 읽기'} />
           </div>
           {read.isPending && <ProgressBar className="progress" label="진행 중" isLabelHidden isIndeterminate />}
+          {noDatabase && <p className="muted">DB를 연결하면 읽을 수 있습니다.</p>}
           <ErrorMessage error={read.error} />
         </form>
       </div>
