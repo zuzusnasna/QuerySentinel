@@ -26,6 +26,9 @@ public final class SelectParser {
 					+ "|(?<!<)@(?!>)|<@(?!\\s)",
 			Pattern.CASE_INSENSITIVE);
 
+	/** 사람이 쓴 SQL은 괄호를 이만큼 겹치지 않는다. 깊은 괄호는 파서가 오래 붙잡는다 */
+	private static final int MAX_DEPTH = 100;
+
 	private SelectParser() {
 	}
 
@@ -48,7 +51,31 @@ public final class SelectParser {
 		if (forbidden.find()) {
 			throw new InvalidSqlException("허용하지 않는 구문입니다: " + forbidden.group().strip());
 		}
+		if (depth(masked) > MAX_DEPTH) {
+			throw new InvalidSqlException("괄호가 너무 깊게 겹쳤습니다.");
+		}
 		sql = SqlText.normalizeQuotes(sql);
+		// 파서와 트리 순회는 재귀라서 아주 긴 OR이나 연산은 스택을 넘긴다
+		try {
+			return select(sql);
+		}
+		catch (StackOverflowError e) {
+			throw new InvalidSqlException("SQL이 너무 길거나 복잡해 해석할 수 없습니다.");
+		}
+	}
+
+	private static int depth(String masked) {
+		int depth = 0;
+		int deepest = 0;
+		for (int i = 0; i < masked.length(); i++) {
+			char c = masked.charAt(i);
+			depth += c == '(' ? 1 : c == ')' ? -1 : 0;
+			deepest = Math.max(deepest, depth);
+		}
+		return deepest;
+	}
+
+	private static Parsed select(String sql) {
 		if (!(parseStatement(sql) instanceof Select select)) {
 			throw new InvalidSqlException("SELECT 문만 등록할 수 있습니다.");
 		}
