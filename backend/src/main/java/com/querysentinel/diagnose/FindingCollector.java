@@ -7,7 +7,7 @@ import com.querysentinel.common.Engine;
 import com.querysentinel.diagnose.Finding.Place;
 import com.querysentinel.diagnose.FoundQuery.Stats;
 import com.querysentinel.measure.TableInfo;
-import com.querysentinel.query.InvalidSqlException;
+import com.querysentinel.common.InvalidSqlException;
 import com.querysentinel.query.SelectParser;
 import java.util.ArrayList;
 import java.util.Collection;

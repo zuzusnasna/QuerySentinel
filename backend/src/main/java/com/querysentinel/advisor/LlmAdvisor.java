@@ -7,7 +7,7 @@ import com.querysentinel.measure.IndexInfo;
 import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.PlanRow;
 import com.querysentinel.measure.TableInfo;
-import com.querysentinel.query.InvalidSqlException;
+import com.querysentinel.common.InvalidSqlException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;

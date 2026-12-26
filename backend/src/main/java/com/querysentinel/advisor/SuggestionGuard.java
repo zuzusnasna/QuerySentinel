@@ -1,7 +1,7 @@
 package com.querysentinel.advisor;
 
 import com.querysentinel.common.DdlSyntax;
-import com.querysentinel.query.InvalidSqlException;
+import com.querysentinel.common.InvalidSqlException;
 import com.querysentinel.query.SelectParser;
 import java.util.List;
 import java.util.Set;

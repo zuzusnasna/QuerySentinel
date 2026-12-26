@@ -10,7 +10,7 @@ import com.querysentinel.experiment.Experiment.Status;
 import com.querysentinel.judge.RegressionJudge;
 import com.querysentinel.measure.SchemaReader;
 import com.querysentinel.measure.TableInfo;
-import com.querysentinel.query.InvalidSqlException;
+import com.querysentinel.common.InvalidSqlException;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
 import com.querysentinel.sandbox.ImpactProbe;

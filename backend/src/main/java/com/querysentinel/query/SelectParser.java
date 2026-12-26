@@ -1,5 +1,6 @@
 package com.querysentinel.query;
 
+import com.querysentinel.common.InvalidSqlException;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
