@@ -361,6 +361,8 @@ docker exec querysentinel-sandbox-mysql sh /sample-app/apply.sh restore-index
 
 ## 8. 서비스로 띄우기
 
+HTTPS 프록시, 지표, 백업·복구는 [docs/operations.md](docs/operations.md)를 봅니다.
+
 `.env`를 채운 뒤 프로젝트 루트에서 실행합니다. 화면과 API가 한 컨테이너로 뜹니다.
 
 ```bash

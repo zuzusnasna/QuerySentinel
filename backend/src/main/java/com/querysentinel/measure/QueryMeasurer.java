@@ -7,6 +7,8 @@ import com.querysentinel.common.Engine;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.common.SqlDatabase;
 import com.querysentinel.query.SelectParser;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -49,7 +51,10 @@ public class QueryMeasurer {
 
 	private final QsProperties.Measure settings;
 
-	QueryMeasurer(ClusterLock locks, SchemaReader schemaReader, QsProperties properties) {
+	private final MeterRegistry meters;
+
+	QueryMeasurer(ClusterLock locks, SchemaReader schemaReader, QsProperties properties, MeterRegistry meters) {
+		this.meters = meters;
 		this.locks = locks;
 		this.schemaReader = schemaReader;
 		this.settings = properties.measure();
@@ -61,7 +66,17 @@ public class QueryMeasurer {
 			if (turn == null) {
 				throw ApiException.conflict("다른 측정이 끝나지 않습니다. 잠시 뒤 다시 실행하세요.");
 			}
-			return measureAlone(database, schema, parsed);
+			// 차례를 기다린 시간은 빼고 잰다
+			Timer.Sample sample = Timer.start(meters);
+			String outcome = "failure";
+			try {
+				MeasuredValues values = measureAlone(database, schema, parsed);
+				outcome = "success";
+				return values;
+			}
+			finally {
+				sample.stop(meters.timer("querysentinel.measure", "outcome", outcome));
+			}
 		}
 	}
 

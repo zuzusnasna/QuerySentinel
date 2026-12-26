@@ -34,3 +34,7 @@ __pycache__/
 
 # 학습 데이터 생성 결과(재생성 가능)
 ml/train/data/
+
+# 도구 DB 백업과 TLS 인증서·개인 키
+backups/
+docker/certs/
