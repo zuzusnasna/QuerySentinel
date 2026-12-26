@@ -64,7 +64,6 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 .drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 230px; padding: 24px; text-align: center; border: 1px dashed var(--field); border-radius: var(--radius); background: var(--bg); }
 .drop.over { border-color: var(--action); background: var(--action-tint); }
 .drop .icon { width: 40px; height: 40px; color: var(--action); }
-.progress { width: 100%; max-width: 420px; }
 
 /* 진단 결과 작업 화면 */
 .notes { padding: 12px 0; border-block: 1px solid var(--line); }
