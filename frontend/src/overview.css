@@ -59,7 +59,9 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 
 /* 진단 입력 */
 .inputs { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; }
+.input-card { padding-top: 16px; border-top: 1px solid var(--ink); }
 .input-card > * + * { margin-top: 16px; }
+.input-card > button { align-self: flex-start; }
 .drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 230px; padding: 24px; text-align: center; border: 1px dashed var(--field); border-radius: var(--radius); background: var(--bg); }
 .drop.over { border-color: var(--action); background: var(--action-tint); }
 .drop .icon { width: 40px; height: 40px; color: var(--action); }

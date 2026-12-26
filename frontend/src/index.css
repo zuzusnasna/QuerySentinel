@@ -52,8 +52,8 @@ h1 { font-size: 28px; }
 h2 { font-size: 18px; }
 h3 { font-size: 17px; }
 h4 { font-size: 16px; }
-a:not([class]) { color: var(--link); text-decoration: underline; text-underline-offset: 4px; }
-a:not([class]):hover { text-decoration-thickness: 2px; }
+a:where(:not([class*='astryx'])) { color: var(--link); text-decoration: underline; text-underline-offset: 4px; }
+a:where(:not([class*='astryx'])):hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* Astryx 입력칸은 테두리를 바깥 상자가 그린다. 초점 표시도 상자에 둔다 */
 .astryx-text-input:has(input:focus-visible), .astryx-text-area:has(textarea:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -170,7 +170,7 @@ fieldset { margin: 14px 0 0; padding: 0; border: 0; }
 input[type='checkbox']:not([class]) { flex: none; width: 22px; min-height: 22px; height: 22px; margin: 2px 0; accent-color: var(--action); }
 
 .llm-switch { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; color: var(--ink); background: none; border: 0; }
+.switch { font: inherit; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; color: var(--ink); background: none; border: 0; }
 .switch:hover:not(:disabled) { background: none; }
 .switch:disabled { color: var(--muted); }
 .track { flex: none; width: 44px; height: 24px; border: 2px solid var(--muted); border-radius: 12px; }
@@ -182,7 +182,7 @@ input[type='checkbox']:not([class]) { flex: none; width: 22px; min-height: 22px;
 .astryx-button { font-weight: 700; }
 .astryx-button[data-variant='secondary']:not(.astryx-toggle-button) { background: var(--card); border: 1px solid var(--ink); }
 .astryx-button[data-variant='secondary']:disabled { border-color: var(--line); }
-.astryx-button[data-variant='secondary'][data-size='sm'] { background: none; border-color: transparent; }
+.astryx-button[data-variant='secondary'][data-size='sm'] { background: none; border-color: transparent; padding-inline: 4px; }
 .astryx-field-label, .astryx-field-label * { color: var(--ink); font-weight: 700; }
 input:not([class]), select { width: 100%; min-height: 46px; padding: 10px 12px; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--field); border-radius: var(--radius); }
 textarea { font-family: var(--mono); resize: vertical; }

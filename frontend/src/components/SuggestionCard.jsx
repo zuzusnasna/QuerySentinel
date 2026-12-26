@@ -27,7 +27,7 @@ export default function SuggestionCard({ suggestion }) {
   const usable = type !== 'CACHE' && !rejected
 
   return (
-    <Card className="suggestion">
+    <Card className="suggestion" padding={6}>
       <header className="row">
         <h3>{suggestionTitle(suggestion)}</h3>
         {verification && !running && <Badge {...RESULTS[verification.status]} />}

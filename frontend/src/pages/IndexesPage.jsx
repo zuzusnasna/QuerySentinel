@@ -24,7 +24,7 @@ export default function IndexesPage() {
       </section>
 
       {redundant.map((index) => (
-        <Card className="suggestion" key={`${index.table}.${index.name}`}>
+        <Card className="suggestion" padding={6} key={`${index.table}.${index.name}`}>
           <h3>{index.table}.{index.name}</h3>
           <p className="prose">
             <code>({index.columns.join(', ')})</code>는 <code>{index.coveredBy}</code>의 앞부분에 이미 들어 있습니다.

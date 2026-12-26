@@ -12,7 +12,6 @@ import { formatCount, formatTime } from '../format.js'
 import { TableHeader, TableBody, TableRow, TableHeaderCell, TableCell, Table } from '@astryxdesign/core/Table'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { Card } from '@astryxdesign/core/Card'
 import Button from '../components/Button.jsx'
 
 const MAX_BYTES = 50 * 1024 * 1024
@@ -52,19 +51,19 @@ function Inputs() {
 
   return (
     <div className="inputs">
-      <Card className="input-card">
+      <section className="input-card">
         <h2>프로젝트나 스키마 파일</h2>
         <DropZone busy={busy} pending={project.isPending} onFile={project.mutate} />
         <ErrorMessage error={project.error} />
         <p className="muted">Java·Kotlin(JPA, MyBatis), Python, JavaScript·TypeScript, PHP, Go, Ruby, C#의 SQL과 DDL을 읽습니다. 올린 파일은 저장하지 않고, 결과에 담긴 쿼리만 남깁니다.</p>
-      </Card>
-      <Card className="input-card">
+      </section>
+      <section className="input-card">
         <h2>연결된 DB</h2>
         <p>팀에 연결된 DB의 테이블과 인덱스, 쿼리 실행 통계를 읽어 시간을 많이 쓴 문제부터 보여줍니다.</p>
         <Button variant="primary" disabled={busy} onClick={() => database.mutate()} label={database.isPending ? '분석 중' : 'DB 진단하기'} />
         {database.isPending && <ProgressBar className="progress" label="진행 중" isLabelHidden isIndeterminate />}
         <ErrorMessage error={database.error} />
-      </Card>
+      </section>
     </div>
   )
 }
