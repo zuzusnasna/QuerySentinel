@@ -1,4 +1,4 @@
-// start.mjs가 .env를 처음 만들 때 .env.example의 자리표시 값을 난수로 채운다.
+// start.mjs와 docker/make-env.mjs가 .env를 처음 만들 때 .env.example의 자리표시 값을 난수로 채운다.
 import { randomBytes } from 'node:crypto'
 
 const random = () => randomBytes(24).toString('hex')

@@ -92,7 +92,7 @@ sh docker/restore.sh --yes backups/업그레이드-전-백업.sql.gz
 docker compose -f docker/docker-compose.yml --env-file .env --profile app up -d --no-build app
 ```
 
-`start.cmd`나 IDE로 띄운다면 이미지 대신 이전 커밋으로 돌아갑니다(`git log`로 확인해 `git switch --detach 커밋`). 백엔드를 끈 상태에서 같은 `restore.sh`를 씁니다.
+`node start.mjs`나 IDE로 띄운다면 이미지 대신 이전 커밋으로 돌아갑니다(`git log`로 확인해 `git switch --detach 커밋`). 백엔드를 끈 상태에서 같은 `restore.sh`를 씁니다.
 
 ### 콜드 백업 (볼륨 통째)
 

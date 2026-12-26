@@ -207,6 +207,16 @@ QuerySentinel/
 
 확인한 경고나 실패는 알림을 1~30일 동안 끌 수 있습니다. 화면의 판정은 그대로이고, 더 나빠지면 끈 동안에도 알립니다. 정기 점검에서 정상으로 돌아오면 풀립니다. 알림 주소가 맞는지는 시험 알림으로 확인합니다.
 
+## 바로 쓰기
+
+Docker Desktop만 있으면 됩니다. 프로젝트 루트의 `start.cmd`를 더블클릭하면 `.env`를 만들고(있으면 그대로 둠), 화면과 API를 컨테이너로 빌드해 띄운 뒤 `http://localhost:8080`을 엽니다. 코드를 받은 뒤 다시 실행하면 새 코드로 다시 빌드합니다. 끌 때는 창에 표시되는 `docker compose ... down` 명령을 씁니다.
+
+Windows가 아니면 `.env.example`을 `.env`로 복사해 값을 채운 뒤 "8. 서비스로 띄우기"의 명령을 씁니다.
+
+컨테이너로 띄운 앱에서 이 PC의 DB를 연결할 때는 주소에 `localhost` 대신 `host.docker.internal`을 씁니다.
+
+아래 1~7은 코드를 고치는 개발용 실행 방법입니다.
+
 ## 1. Prerequisites
 
 - Java 21
@@ -224,7 +234,7 @@ cd QuerySentinel
 
 ## 3. 환경변수 설정
 
-실제 비밀번호가 포함된 `.env`는 Git에 올리지 않습니다. 프로젝트 루트에서 `.env.example`을 복사해 `.env`를 만듭니다. `start.cmd`(`node start.mjs`)로 시작하면 `.env`가 없을 때 비밀번호와 `QS_SECRET_KEY`를 난수로 채워 만들어 주므로 이 단계는 건너뜁니다. 이미 있는 `.env`는 바꾸지 않고, DB 볼륨이 남아 있으면 그 DB의 비밀번호는 예시 값을 넣습니다.
+실제 비밀번호가 포함된 `.env`는 Git에 올리지 않습니다. 프로젝트 루트에서 `.env.example`을 복사해 `.env`를 만듭니다. `start.cmd`나 `node start.mjs`로 시작하면 `.env`가 없을 때 비밀번호와 `QS_SECRET_KEY`를 난수로 채워 만들어 주므로 이 단계는 건너뜁니다. 이미 있는 `.env`는 바꾸지 않고, DB 볼륨이 남아 있으면 그 DB의 비밀번호는 예시 값을 넣습니다.
 
 ```powershell
 Copy-Item .env.example .env
@@ -330,13 +340,13 @@ GitHub에 푸시하면 백엔드 테스트와 프론트 검사·테스트·빌�
 
 ## 7. 전체 실행 순서
 
-한 번에 켜려면 프로젝트 루트의 `start.cmd`를 더블클릭하거나 IntelliJ 터미널에서 실행합니다.
+개발 서버를 한 번에 켜려면 프로젝트 루트에서 실행합니다. JDK 21과 Node.js가 필요합니다.
 
 ```powershell
-.\start.cmd
+node start.mjs
 ```
 
-`.env`가 없으면 먼저 만듭니다(3번 참고). 로그인 비밀번호는 `.env`의 `QS_PASSWORD`입니다. Docker Desktop, DB, 백엔드, 프론트를 차례로 켜고 브라우저를 엽니다. 이미 켜진 것은 건너뛰므로, 백엔드를 IntelliJ에서 디버그로 먼저 켜 두고 실행해도 됩니다. `Ctrl+C`로 끄면 백엔드와 프론트가 꺼지고 DB 컨테이너는 남습니다. Windows가 아니면 `node start.mjs`로 실행합니다.
+`.env`가 없으면 먼저 만듭니다(3번 참고). 로그인 비밀번호는 `.env`의 `QS_PASSWORD`입니다. Docker Desktop, DB, 백엔드, 프론트를 차례로 켜고 브라우저를 엽니다. 이미 켜진 것은 건너뛰므로, 백엔드를 IntelliJ에서 디버그로 먼저 켜 두고 실행해도 됩니다. `Ctrl+C`로 끄면 백엔드와 프론트가 꺼지고 DB 컨테이너는 남습니다.
 
 하나씩 켤 때의 순서:
 
