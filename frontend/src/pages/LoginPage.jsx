@@ -54,26 +54,15 @@ export default function LoginPage({ session: { ssoName } }) {
 
   return (
     <div className="login">
-      <div className="login-art">
-        <div className="login-hello">
-          <Owl kind="fail" size={96} />
-          <p>200,000행을 읽고 10행을 쓰는 쿼리를 찾아냅니다</p>
-        </div>
-        {/* 무엇을 해 주는 도구인지 보이는 예시. 실제 데이터가 아니라고 함께 적는다 */}
-        <figure className="demo">
-          <figcaption>점검 결과 예시</figcaption>
-          <pre>
-            <b>querysentinel $ check</b>{'\n'}
-            <span className="fail">실패</span> 회원별 최근 주문  <span className="fail">0.2 → 61 ms</span>{'\n'}
-            <span className="muted">     orders 전체 읽기, 200,000행 읽고 10행 사용</span>{'\n\n'}
-            <b>$ fix</b>{'\n'}
-            <span className="ok">+ CREATE INDEX idx_orders_user{'\n'}+   ON orders (user_id, created_at);</span>
-          </pre>
-        </figure>
+      {/* 밤하늘과 가지에 앉은 파수꾼. 장식이며 테마와 상관없이 밤이다 */}
+      <div className="login-night" aria-hidden="true">
+        <i className="moon" />
+        <Owl kind="ok" size={220} />
+        <i className="branch" />
       </div>
       <main>
-      <p className="prompt" aria-hidden="true">querysentinel $ login</p>
       <h1 className="brand">QuerySentinel</h1>
+      <p className="tagline">밤에도 느려진 쿼리를 지켜봅니다</p>
       {notice && <p role="status">{notice}</p>}
       {ssoReason !== null && (
         <Banner status={ssoReason === 'pending' ? 'warning' : 'error'} role="alert" title={SSO_ERRORS.get(ssoReason) ?? SSO_ERRORS.get('failed')} />
