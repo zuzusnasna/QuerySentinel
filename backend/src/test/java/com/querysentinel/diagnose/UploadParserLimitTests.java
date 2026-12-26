@@ -94,7 +94,19 @@ class UploadParserLimitTests {
 				source("prefixOverrides의 긴 공백", "a.xml", "<mapper namespace=\"m\"><select id=\"q\">SELECT a FROM t <trim prefixOverrides=\"a"
 						+ " ".repeat(1_000_000) + "b\">x</trim></select></mapper>"),
 				source("별칭 뒤의 긴 경로", "A.java", ENTITY
-						+ "interface R { @Query(\"SELECT o FROM Order o WHERE o." + "a.".repeat(100_000) + "B = 1\") void q(); }"));
+						+ "interface R { @Query(\"SELECT o FROM Order o WHERE o." + "a.".repeat(100_000) + "B = 1\") void q(); }"),
+				source("닫지 않은 for", "A.java", "for (".repeat(300_000)),
+				source("닫지 않은 @Query", "A.java", "@Query( String a = \"SELECT a FROM t\";\n".repeat(20_000)),
+				source("닫지 않은 파생 메서드", "A.java",
+						ENTITY + "interface OrderRepository extends JpaRepository<Order, Long> {" + "void findByState(\n".repeat(50_000) + "}"),
+				source("본문이 없는 for", "A.java", "for () ".repeat(300_000) + ";"),
+				source("닫지 않은 엔티티", "A.java", "import jakarta.persistence.Entity;\n" + "@Entity class A {\n".repeat(50_000)),
+				source("두 번씩 겹친 include", "a.xml", "<mapper namespace=\"m\">" + IntStream.range(0, 29)
+						.mapToObj(i -> "<sql id=\"s" + i + "\"><include refid=\"s" + (i + 1) + "\"/><include refid=\"s" + (i + 1) + "\"/></sql>")
+						.collect(Collectors.joining()) + "<sql id=\"s29\">a,</sql><select id=\"q\">SELECT <include refid=\"s0\"/> a FROM t</select></mapper>"),
+				source("큰 조각을 여러 select가 include", "a.xml", "<mapper namespace=\"m\"><sql id=\"s\">" + "a,".repeat(200_000) + "</sql>"
+						+ IntStream.range(0, 2_000).mapToObj(i -> "<select id=\"q" + i + "\">SELECT <include refid=\"s\"/> a FROM t</select>")
+							.collect(Collectors.joining()) + "</mapper>"));
 	}
 
 	private static Arguments source(String name, String path, String text) {

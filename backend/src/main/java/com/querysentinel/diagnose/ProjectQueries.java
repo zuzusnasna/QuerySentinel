@@ -30,6 +30,8 @@ final class ProjectQueries {
 
 	private static final Pattern SCHEMA_NAME = Pattern.compile("\\b(FROM|JOIN)\\s+`?\\w+`?\\.(?=[`\\w])", Pattern.CASE_INSENSITIVE);
 
+	private static final int MAX_PARAMETERS = 2_000;
+
 	private final JpaModel model;
 
 	private final List<FoundQuery> found = new ArrayList<>();
@@ -79,12 +81,13 @@ final class ProjectQueries {
 	private void literals(SourceFile file) {
 		boolean jvm = file.hasExtension("java", "kt");
 		String text = jvm ? JavaText.withoutComments(file.text()) : file.text();
+		int[] closings = jvm ? JavaText.closings(text) : null;
 		for (Literal literal : LiteralSqlScanner.scan(file)) {
 			if (literal.partial()) {
 				unsupported++;
 				continue;
 			}
-			if (jvm && isJpql(text, literal.offset())) {
+			if (jvm && isJpql(text, closings, literal.offset())) {
 				JpqlConverter.convert(literal.text(), model)
 					.ifPresentOrElse(sql -> found.add(new FoundQuery(sql, file.path(), file.lineAt(literal.offset()), true, null)),
 							() -> unsupported++);
@@ -97,13 +100,13 @@ final class ProjectQueries {
 		}
 	}
 
-	private static boolean isJpql(String text, int offset) {
+	private static boolean isJpql(String text, int[] closings, int offset) {
 		if (JPQL_CALL.matcher(text.substring(Math.max(0, offset - 60), offset)).find()) {
 			return true;
 		}
 		Matcher annotation = JPQL_ANNOTATION.matcher(text).region(Math.max(0, offset - 4000), offset);
 		while (annotation.find()) {
-			int end = JavaText.closing(text, annotation.end() - 1);
+			int end = closings[annotation.end() - 1];
 			if (end > offset) {
 				return !text.substring(annotation.start(), end).matches("(?s).*\\bnativeQuery\\s*=\\s*true.*");
 			}
@@ -113,25 +116,53 @@ final class ProjectQueries {
 
 	private void derived(SourceFile file) {
 		String text = JavaText.withoutComments(file.text());
+		int[] closings = JavaText.closings(text);
 		Matcher repository = REPOSITORY.matcher(text);
 		while (repository.find()) {
 			String name = repository.group(1);
 			JpaModel.Entity entity = model.entity(name.substring(name.lastIndexOf('.') + 1));
-			int end = JavaText.closing(text, repository.end() - 1);
+			int end = closings[repository.end() - 1];
 			if (entity == null || end < 0) {
 				continue;
 			}
-			Matcher method = METHOD.matcher(text).region(repository.end(), end);
+			int from = repository.end();
+			String declarations = withoutBlocks(text, closings, from, end);
+			Matcher method = METHOD.matcher(declarations);
 			while (method.find()) {
-				int close = JavaText.closing(text, method.end() - 1);
-				if (close < 0 || isAnnotated(text.substring(Math.max(repository.end(), method.start() - 4000), method.start()))) {
+				int open = from + method.end() - 1;
+				int close = closings[open];
+				// 파라미터 목록이 이보다 길 일은 없고, 뒤에 본문이 있으면 직접 구현한 default 메서드다
+				if (close < 0 || close - open > MAX_PARAMETERS || hasBody(text, close)
+						|| isAnnotated(declarations.substring(Math.max(0, method.start() - 4000), method.start()))) {
 					continue;
 				}
-				DerivedQuery.convert(method.group(1), text.substring(method.end(), close), entity, model)
-					.ifPresentOrElse(sql -> found.add(new FoundQuery(sql, file.path(), file.lineAt(method.start()), true, null)),
+				DerivedQuery.convert(method.group(1), text.substring(open + 1, close), entity, model)
+					.ifPresentOrElse(sql -> found.add(new FoundQuery(sql, file.path(), file.lineAt(from + method.start()), true, null)),
 							() -> unsupported++);
 			}
 		}
+	}
+
+	/** 인터페이스 본문에서 중괄호 안을 지운다. default 메서드가 부르는 것은 선언이 아니다. 위치는 유지한다. */
+	private static String withoutBlocks(String text, int[] closings, int from, int to) {
+		StringBuilder plain = new StringBuilder(text.substring(from, to));
+		for (int i = from; i < to; i++) {
+			if (text.charAt(i) == '{' && closings[i] > i && closings[i] < to) {
+				for (int at = i + 1; at < closings[i]; at++) {
+					plain.setCharAt(at - from, ' ');
+				}
+				i = closings[i];
+			}
+		}
+		return plain.toString();
+	}
+
+	private static boolean hasBody(String text, int close) {
+		int next = close + 1;
+		while (next < text.length() && Character.isWhitespace(text.charAt(next))) {
+			next++;
+		}
+		return next < text.length() && text.charAt(next) == '{';
 	}
 
 	/** 쿼리를 직접 적은 메서드는 이름으로 만들지 않는다. */

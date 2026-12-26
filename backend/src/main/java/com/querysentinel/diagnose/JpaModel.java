@@ -46,7 +46,7 @@ final class JpaModel {
 	}
 
 	private static final Pattern CLASS = Pattern.compile(
-			"@(Entity|MappedSuperclass|Embeddable)\\b((?:(?!\\bclass\\b|\\brecord\\b)[\\s\\S]){0,4000}?)\\b(?:class|record)\\s+(\\w+)");
+			"@(Entity|MappedSuperclass|Embeddable)\\b((?:(?!(?<!\\.)\\bclass\\b|\\brecord\\b)[\\s\\S]){0,4000}?)\\b(?<!\\.)(?:class|record)\\s+(\\w+)");
 
 	private static final Pattern FIELD = Pattern.compile(
 			"^((?:(?:private|protected|public|final|open|override|lateinit|internal)\\s+)*)(?:(?:val|var)\\s+(\\w+)\\s*:\\s*([\\w.<>?, ]+)|([\\w.]+(?:<[\\w.<>?, ]+>)?(?:\\[])?)\\s+(\\w+))\\s*(?:[=;,].*)?$",
@@ -92,6 +92,7 @@ final class JpaModel {
 	}
 
 	private void read(String text) {
+		int[] closings = JavaText.closings(text);
 		Matcher found = CLASS.matcher(text);
 		int from = 0;
 		while (found.find(from)) {
@@ -101,7 +102,7 @@ final class JpaModel {
 			StringBuilder header = new StringBuilder();
 			while (at < text.length() && text.charAt(at) != '{' && text.charAt(at) != ';') {
 				if (text.charAt(at) == '(') {
-					int end = JavaText.closing(text, at);
+					int end = closings[at];
 					if (end < 0) {
 						break;
 					}
@@ -112,7 +113,7 @@ final class JpaModel {
 				}
 				header.append(text.charAt(at++));
 			}
-			int end = at < text.length() && text.charAt(at) == '{' ? JavaText.closing(text, at) : -1;
+			int end = at < text.length() && text.charAt(at) == '{' ? closings[at] : -1;
 			if (end > 0) {
 				body.append(text, at + 1, end);
 			}

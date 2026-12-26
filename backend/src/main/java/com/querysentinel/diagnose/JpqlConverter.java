@@ -21,7 +21,7 @@ final class JpqlConverter {
 			Pattern.CASE_INSENSITIVE);
 
 	/** {@code FROM A a, B b}의 뒤쪽 엔티티 */
-	private static final Pattern NEXT_SOURCE = Pattern.compile(",\\s*([A-Z]\\w*)\\s+(?:(?i:AS)\\s+)?(\\w+)(?=\\s*(?:,|\\)|$)|\\s+(?i:WHERE|JOIN|LEFT|INNER|ORDER|GROUP)\\b)");
+	private static final Pattern NEXT_SOURCE = Pattern.compile(",\\s*((?:[a-z_]\\w*\\.)*+[A-Z]\\w*)\\s+(?:(?i:AS)\\s+)?(\\w+)(?=\\s*(?:,|\\)|$)|\\s+(?i:WHERE|JOIN|LEFT|INNER|ORDER|GROUP)\\b)");
 
 	private static final Pattern PATH = Pattern.compile("(?<![\\w.'])([A-Za-z_]\\w*)((?:\\.\\w+)+)");
 
@@ -35,6 +35,10 @@ final class JpqlConverter {
 	/** 이미 컬럼 이름으로 바꾼 곳의 표시. 속성으로 다시 해석하지 않는다 */
 	private static final String CONVERTED = "\u0001";
 
+	/** FROM 절의 끝을 찾을 때 지나가며 보는 것. 따옴표 안은 건너뛴다 */
+	private static final Pattern CLAUSE = Pattern.compile("'[^']*'|\\(|\\)|\\b(?:WHERE|GROUP\\s+BY|HAVING|ORDER\\s+BY)\\b",
+			Pattern.CASE_INSENSITIVE);
+
 	private final JpaModel model;
 
 	private final Map<String, Entity> aliases = new LinkedHashMap<>();
@@ -42,7 +46,11 @@ final class JpqlConverter {
 	/** 경로를 따라가며 저절로 생긴 조인. "별칭.경로" → 조인한 별칭 */
 	private final Map<String, String> implicit = new HashMap<>();
 
-	private final StringBuilder joins = new StringBuilder();
+	/** 원래 쿼리에 적은 별칭 → 그 별칭이 있는 FROM 절에 붙일 조인 */
+	private final Map<String, StringBuilder> joins = new LinkedHashMap<>();
+
+	/** 저절로 생긴 별칭 → 그 시작이 된 별칭 */
+	private final Map<String, String> roots = new HashMap<>();
 
 	private JpqlConverter(JpaModel model) {
 		this.model = model;
@@ -64,7 +72,7 @@ final class JpqlConverter {
 		if (sql.regionMatches(true, 0, "FROM", 0, 4)) {
 			sql = "SELECT * " + sql;
 		}
-		sql = NEXT_SOURCE.matcher(sql).replaceAll(found -> model.entity(found.group(1)) == null ? Matcher.quoteReplacement(found.group())
+		sql = NEXT_SOURCE.matcher(sql).replaceAll(found -> model.entity(found.group(1).substring(found.group(1).lastIndexOf('.') + 1)) == null ? Matcher.quoteReplacement(found.group())
 				: " CROSS JOIN " + found.group(1) + " " + found.group(2));
 		Matcher source = SOURCE.matcher(sql);
 		StringBuilder replaced = new StringBuilder();
@@ -154,7 +162,10 @@ final class JpqlConverter {
 			}
 			String joined = implicit.computeIfAbsent(alias + "." + head.name(), key -> {
 				String name = alias + "_" + head.name().replace('.', '_');
-				joins.append(" JOIN ").append(target.table).append(' ').append(name).append(" ON ")
+				String root = roots.getOrDefault(alias, alias);
+				roots.put(name, root);
+				joins.computeIfAbsent(root, each -> new StringBuilder())
+					.append(" JOIN ").append(target.table).append(' ').append(name).append(" ON ")
 					.append(joinCondition(alias, entity, head, name, target));
 				return name;
 			});
@@ -178,16 +189,40 @@ final class JpqlConverter {
 		return result;
 	}
 
+	/** 조인은 별칭을 선언한 FROM 절의 끝에 붙인다. 서브쿼리의 별칭이면 서브쿼리 안이다. */
 	private String withImplicitJoins(String sql) {
-		if (joins.isEmpty()) {
-			return sql;
+		String result = sql;
+		for (Map.Entry<String, StringBuilder> join : joins.entrySet()) {
+			Matcher declared = Pattern.compile("\\b(?:FROM|JOIN)\\s+\\w+\\s+" + Pattern.quote(join.getKey()) + "\\b",
+					Pattern.CASE_INSENSITIVE).matcher(result);
+			if (!declared.find()) {
+				return null;
+			}
+			int at = clauseEnd(result, declared.end());
+			result = result.substring(0, at).stripTrailing() + join.getValue() + (at < result.length() && result.charAt(at) != ')' ? " " : "")
+					+ result.substring(at);
 		}
-		Matcher after = Pattern.compile("\\b(WHERE|GROUP\\s+BY|HAVING|ORDER\\s+BY)\\b", Pattern.CASE_INSENSITIVE).matcher(sql);
-		// 서브쿼리가 있으면 어느 FROM에 붙일지 알 수 없다
-		if (Pattern.compile("\\(\\s*SELECT\\b", Pattern.CASE_INSENSITIVE).matcher(sql).find()) {
-			return null;
+		return result;
+	}
+
+	private static int clauseEnd(String sql, int from) {
+		Matcher next = CLAUSE.matcher(sql).region(from, sql.length());
+		int depth = 0;
+		while (next.find()) {
+			String found = next.group();
+			if (found.equals("(")) {
+				depth++;
+			}
+			else if (found.equals(")")) {
+				if (depth-- == 0) {
+					return next.start();
+				}
+			}
+			else if (depth == 0 && found.charAt(0) != '\'') {
+				return next.start();
+			}
 		}
-		return after.find() ? sql.substring(0, after.start()).stripTrailing() + joins + " " + sql.substring(after.start()) : sql + joins;
+		return sql.length();
 	}
 
 }

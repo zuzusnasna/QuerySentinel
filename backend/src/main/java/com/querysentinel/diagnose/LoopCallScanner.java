@@ -23,10 +23,34 @@ final class LoopCallScanner {
 				continue;
 			}
 			String text = JavaText.withoutComments(file.text());
+			int[] closings = JavaText.closings(text);
 			Matcher loop = LOOP.matcher(text);
 			int covered = 0;
+			int semicolon = -1;
 			while (loop.find()) {
-				int[] body = body(text, loop.end() - 1, loop.group(1) != null);
+				int open = loop.end() - 1;
+				int close = closings[open];
+				if (close < 0) {
+					continue;
+				}
+				int[] body;
+				if (loop.group(1) != null) {
+					body = new int[] { open, close };
+				}
+				else {
+					// for (... : repository.findAll())의 괄호 안은 한 번만 실행된다
+					int start = close + 1;
+					while (start < text.length() && Character.isWhitespace(text.charAt(start))) {
+						start++;
+					}
+					boolean block = start < text.length() && text.charAt(start) == '{';
+					if (!block && semicolon < start) {
+						int next = text.indexOf(';', start);
+						semicolon = next < 0 ? text.length() : next;
+					}
+					int end = block ? closings[start] : semicolon < text.length() ? semicolon : -1;
+					body = end < 0 ? null : new int[] { start, end };
+				}
 				if (body == null || body[1] <= covered) {
 					continue;
 				}
@@ -38,24 +62,6 @@ final class LoopCallScanner {
 			}
 		}
 		return found;
-	}
-
-	/** 반복하는 부분의 시작과 끝. {@code for (... : repository.findAll())}의 괄호 안은 한 번만 실행된다. */
-	private static int[] body(String text, int open, boolean lambda) {
-		int close = JavaText.closing(text, open);
-		if (close < 0 || lambda) {
-			return close < 0 ? null : new int[] { open, close };
-		}
-		int start = close + 1;
-		while (start < text.length() && Character.isWhitespace(text.charAt(start))) {
-			start++;
-		}
-		if (start < text.length() && text.charAt(start) == '{') {
-			int end = JavaText.closing(text, start);
-			return end < 0 ? null : new int[] { start, end };
-		}
-		int end = text.indexOf(';', start);
-		return end < 0 ? null : new int[] { start, end };
 	}
 
 }

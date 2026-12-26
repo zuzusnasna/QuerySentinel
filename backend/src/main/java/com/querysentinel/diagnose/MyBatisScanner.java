@@ -27,6 +27,15 @@ final class MyBatisScanner {
 
 	private static final int MAX_DEPTH = 30;
 
+	/** include를 펼친 문장 하나와 전체의 상한(글자와 요소 수). 겹친 include는 기하급수로 커진다 */
+	private static final int MAX_STATEMENT = 1_000_000;
+
+	private static final int MAX_RENDERED = 5_000_000;
+
+	private int total = MAX_RENDERED;
+
+	private int left = MAX_STATEMENT;
+
 	/** "네임스페이스.번호" → 재사용하는 조각 */
 	private final Map<String, Element> fragments = new HashMap<>();
 
@@ -56,8 +65,10 @@ final class MyBatisScanner {
 			Map<String, Integer> offsets = new HashMap<>();
 			SELECT.matcher(file.text()).results().forEach(tag -> offsets.putIfAbsent(tag.group(1), tag.start()));
 			for (Element select : elements(mapper, "select")) {
-				found.add(FoundQuery.inFile(render(select, mapper.getAttribute("namespace"), 0), file,
-						offsets.getOrDefault(select.getAttribute("id"), 0)));
+				left = MAX_STATEMENT;
+				String sql = render(select, mapper.getAttribute("namespace"), 0);
+				// 상한을 넘은 문장은 잘린 채로 분석하지 않고 해석하지 못한 것으로 센다
+				found.add(FoundQuery.inFile(left < 0 || total < 0 ? "" : sql, file, offsets.getOrDefault(select.getAttribute("id"), 0)));
 			}
 		}
 		return found;
@@ -77,6 +88,10 @@ final class MyBatisScanner {
 		NodeList children = parent.getChildNodes();
 		for (int i = 0; i < children.getLength(); i++) {
 			Node child = children.item(i);
+			int cost = child instanceof Element ? 1 : String.valueOf(child.getNodeValue()).length() + 1;
+			if (left < 0 || total < 0 || (left -= cost) < 0 || (total -= cost) < 0) {
+				break;
+			}
 			if (child.getNodeType() == Node.TEXT_NODE || child.getNodeType() == Node.CDATA_SECTION_NODE) {
 				sql.append(child.getNodeValue());
 			}
