@@ -29,6 +29,8 @@ class RuleAdvisorTests {
 			SELECT * FROM orders WHERE status = 'PAID' ORDER BY created_at DESC LIMIT 5        | (`status`, `created_at`)
 			SELECT * FROM orders WHERE status = 'PAID' ORDER BY created_at DESC, id            | (`status`, `created_at` DESC, `id`)
 			SELECT * FROM orders o WHERE (o.status = 'PAID') AND o.user_id IN (1, 2)           | (`status`, `user_id`)
+			SELECT * FROM orders WHERE user_id IN (1, 2) AND status = 'PAID' AND created_at >= '2026-01-01' | (`status`, `user_id`, `created_at`)
+			SELECT * FROM orders WHERE user_id IN (1, 2) AND status IN ('PAID', 'NEW') AND created_at >= '2026-01-01' | (`user_id`, `status`, `created_at`)
 			SELECT status, SUM(user_id) FROM orders GROUP BY status                            | (`status`, `user_id`)
 			SELECT * FROM orders WHERE order_no LIKE 'A%'                                      | (`order_no`)
 			SELECT * FROM orders WHERE status IS NULL AND user_id = 1                          | (`status`, `user_id`)

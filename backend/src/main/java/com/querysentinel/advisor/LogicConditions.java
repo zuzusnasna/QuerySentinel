@@ -10,6 +10,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import net.sf.jsqlparser.expression.BinaryExpression;
 import net.sf.jsqlparser.expression.CaseExpression;
+import net.sf.jsqlparser.expression.CastExpression;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.NullValue;
@@ -52,6 +53,11 @@ final class LogicConditions {
 		if (arguments.isEmpty() && !choice.isEmpty() && choice.get(0) instanceof IsNullExpression missing && !missing.isNot()
 				&& missing.getLeftExpression().toString().equals(choice.get(2).toString())) {
 			arguments = List.of(choice.get(2), choice.get(1));
+		}
+		if (arguments.isEmpty() && condition.left() instanceof CaseExpression each && each.getSwitchExpression() == null && each.getWhenClauses().size() == 1
+				&& each.getWhenClauses().getFirst().getWhenExpression() instanceof IsNullExpression missing && !missing.isNot() && each.getElseExpression() != null
+				&& missing.getLeftExpression().toString().equals(each.getElseExpression().toString())) {
+			arguments = List.of(each.getElseExpression(), each.getWhenClauses().getFirst().getThenExpression());
 		}
 		if (arguments.isEmpty() || !(arguments.get(0) instanceof Column column)) {
 			return null;
@@ -291,14 +297,18 @@ final class LogicConditions {
 
 	/** {@code created_at LIKE '2026-03%'}. 날짜를 글자로 바꿔 검색하므로 인덱스를 쓰지 못한다. */
 	private static String timePattern(Expression expression, Condition.Columns columns) {
-		if (!(expression instanceof LikeExpression like) || like.isNot() || !like.getLikeKeyWord().name().equals("LIKE") || columns.isPostgres() || !columns.isTime(like.getLeftExpression())
-				|| !(Condition.text(like.getRightExpression()) instanceof String text) || !text.matches("[^%_]+[-: ]?%")) {
+		if (!(expression instanceof LikeExpression like) || like.isNot() || !like.getLikeKeyWord().name().equals("LIKE") || columns.isPostgres()) {
+			return null;
+		}
+		Expression column = like.getLeftExpression() instanceof CastExpression cast && cast.getColDataType() != null && "char".equalsIgnoreCase(cast.getColDataType().toString())
+				? cast.getLeftExpression() : like.getLeftExpression();
+		if (!columns.isTime(column) || !(Condition.text(like.getRightExpression()) instanceof String text) || !text.matches("[^%_]+[-: ]?%")) {
 			return null;
 		}
 		TimeConditions.Period period = TimeConditions.written(text.replaceFirst("[-: ]?%$", ""));
-		boolean date = "date".equals(columns.type(like.getLeftExpression()));
+		boolean date = "date".equals(columns.type(column));
 		return period == null || date && text.length() > 11 ? null
-				: TimeConditions.range(new Condition(like.getLeftExpression(), "=", new StringValue(text), columns), like.getLeftExpression(), period);
+				: TimeConditions.range(new Condition(column, "=", new StringValue(text), columns), column, period);
 	}
 
 	/** {@code id LIKE '123'}. 숫자를 글자로 바꿔 비교한다. */

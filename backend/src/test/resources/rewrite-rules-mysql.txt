@@ -255,3 +255,28 @@
 - (i = 5) IS NOT TRUE
 - i = 5
 - s = 'AB'
++ NOT (DATE(t) > '2026-03-15')
++ NOT (YEAR(t) < 2026 OR DATE(t) >= '2026-03-15')
++ NOT (i + 5 >= 20 AND i > 0)
+- NOT (i < 5)
+- NOT (DATE(t) <> '2026-03-15')
++ CASE WHEN i IS NULL THEN 0 ELSE i END > 5
++ CASE WHEN i IS NULL THEN 0 ELSE i END = 0
+- CASE WHEN j IS NULL THEN 0 ELSE i END > 5
++ ROUND(d) = 100
++ ROUND(d) > 100
++ ROUND(d) >= 100
++ ROUND(d) < 100
++ ROUND(d) <= 100
+- ROUND(d) = -5
+- ROUND(f) = 100
++ d + 5 > 100
++ d - 5 <= 95
+- d * 3 > 100
++ CAST(t AS CHAR) LIKE '2026-03-15%'
++ CAST(dt AS CHAR) LIKE '2026-03%'
+- CAST(t AS CHAR) LIKE '%03-15'
++ ADDDATE(t, 3) < '2026-03-18'
++ SUBDATE(t, 3) >= '2026-03-15'
++ ADDDATE(t, INTERVAL 1 HOUR) >= '2026-03-15 09:00:00'
+- CAST(t AS CHAR(4)) LIKE '2026-03%'

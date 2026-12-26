@@ -17,6 +17,7 @@ import net.sf.jsqlparser.expression.BinaryExpression;
 import net.sf.jsqlparser.expression.CastExpression;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.LongValue;
+import net.sf.jsqlparser.expression.NotExpression;
 import net.sf.jsqlparser.expression.StringValue;
 import net.sf.jsqlparser.expression.operators.arithmetic.Addition;
 import net.sf.jsqlparser.expression.operators.arithmetic.Division;
@@ -80,8 +81,35 @@ class ConditionRewriter {
 		if (expression instanceof ParenthesedExpressionList<?> group && group.size() == 1 && !(group.get(0) instanceof Column)) {
 			return new ParenthesedExpressionList<>(rewrite(group.get(0)));
 		}
+		if (expression instanceof NotExpression not && negated(not.getExpression()) instanceof Expression opposite) {
+			// 풀 것이 있을 때만 바꾼다. 컬럼만 있는 NOT은 DB가 스스로 뒤집는다
+			int before = changes.size();
+			Expression rewritten = rewrite(opposite);
+			return changes.size() == before ? expression : rewritten instanceof OrExpression ? new ParenthesedExpressionList<>(rewritten) : rewritten;
+		}
 		String replaced = replacement(expression);
 		return replaced == null ? expression : changed(List.of(expression), replaced);
+	}
+
+	private static final Map<String, String> OPPOSITE = Map.of("<", ">=", ">=", "<", ">", "<=", "<=", ">");
+
+	/** NOT을 비교 연산자에 넣은 조건. NULL은 뒤집어도 NULL이라 고르는 행이 같다. 뒤집을 수 없으면 null */
+	private static Expression negated(Expression expression) {
+		Expression plain = Condition.plain(expression);
+		if (plain instanceof NotExpression not) {
+			return not.getExpression();
+		}
+		if (plain instanceof AndExpression || plain instanceof OrExpression) {
+			BinaryExpression both = (BinaryExpression) plain;
+			Expression left = negated(both.getLeftExpression());
+			Expression right = negated(both.getRightExpression());
+			if (left == null || right == null) {
+				return null;
+			}
+			return plain instanceof AndExpression ? new ParenthesedExpressionList<>(new OrExpression(left, right)) : new AndExpression(left, right);
+		}
+		return plain instanceof BinaryExpression comparison && OPPOSITE.containsKey(comparison.getStringExpression())
+				? parse(comparison.getLeftExpression() + " " + OPPOSITE.get(comparison.getStringExpression()) + " " + comparison.getRightExpression()) : null;
 	}
 
 	private Expression conjunction(List<Expression> conditions) {

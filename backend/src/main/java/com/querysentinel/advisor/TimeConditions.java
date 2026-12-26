@@ -431,7 +431,10 @@ final class TimeConditions {
 		if (column == null || !condition.columns().isTime(column) || !Condition.isFixed(condition.right())) {
 			return null;
 		}
-		String text = condition.left() + " " + condition.operator() + " " + condition.right();
+		// ADDDATE와 SUBDATE는 DATE_ADD, DATE_SUB와 같다. 숫자만 주면 일 수다
+		String left = condition.left().toString().replaceFirst("(?i)^(ADD|SUB)DATE\\(([\\w.`]+), (\\d{1,6})\\)$", "DATE_$1($2, INTERVAL $3 DAY)")
+			.replaceFirst("(?i)^(ADD|SUB)DATE\\(([\\w.`]+), INTERVAL ", "DATE_$1($2, INTERVAL ");
+		String text = left + " " + condition.operator() + " " + condition.right();
 		Expression whole = ConditionRewriter.parse(text);
 		if (condition.columns().isPostgres()) {
 			return LlmPostgresHints.same(whole, new HashMap<>(Map.of("only", condition.columns().table(column))));

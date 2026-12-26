@@ -65,6 +65,7 @@ final class StructureRule {
 			sortedBeforeCounting(each, changes);
 			emptyOffset(each, postgres, changes);
 		}
+		RelationRule.apply(select, schema, changes);
 		materialized(select, postgres, changes);
 		limitedUnion(select, changes);
 		return changes;
@@ -134,6 +135,16 @@ final class StructureRule {
 		}
 		Condition.Columns columns = new Condition.Columns(Map.of(QueryShapeAnalyzer.clean(((Table) select.getFromItem()).getAlias() == null ? ((Table) select.getFromItem()).getName()
 				: select.getFromItem().getAlias().getName()), table));
+		for (int i = select.getOrderByElements().size() - 2; i >= 0; i--) {
+			OrderByElement coarse = select.getOrderByElements().get(i);
+			OrderByElement fine = select.getOrderByElements().get(i + 1);
+			if (fine.getExpression() instanceof Column column && !columns.isPostgres() && columns.isTime(column) && coarse.isAsc() == fine.isAsc()
+					&& coarse.getNullOrdering() == fine.getNullOrdering() && coarsens(coarse.getExpression(), column)
+					&& select.getSelectItems().stream().noneMatch(item -> item.getAlias() != null)) {
+				changes.add("`" + coarse.getExpression() + "` 순서는 `" + column + "` 순서에 이미 들어 있어 뺍니다.");
+				select.getOrderByElements().remove(i);
+			}
+		}
 		for (OrderByElement order : select.getOrderByElements()) {
 			Expression sorted = Condition.plain(order.getExpression());
 			if ((sorted instanceof Addition || sorted instanceof Subtraction) && ((BinaryExpression) sorted).getRightExpression() instanceof LongValue
@@ -143,6 +154,12 @@ final class StructureRule {
 				order.setExpression(column);
 			}
 		}
+	}
+
+	/** 시각을 날짜나 연도로 자른 값은 시각이 커질수록 줄어들지 않는다. */
+	private static boolean coarsens(Expression coarse, Column column) {
+		String shape = coarse.toString().replace(column.toString(), "@").toUpperCase();
+		return shape.equals("DATE(@)") || shape.equals("YEAR(@)") || shape.equals("CAST(@ AS DATE)") || shape.equals("@::DATE");
 	}
 
 	/** 유니크 키로 붙인 LEFT JOIN은 행을 늘리거나 줄이지 않는다. 쓰는 곳이 없으면 뺀다. PostgreSQL은 스스로 뺀다. */

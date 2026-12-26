@@ -135,6 +135,10 @@ final class IndexRule {
 		if (!driving) {
 			usage.join.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
 		}
+		// IN 목록은 값마다 범위를 찾으므로, 그 뒤에 범위 컬럼을 하나 더 쓸 수 있다
+		if (usage.range.stream().anyMatch(column -> !usage.listed.contains(column))) {
+			usage.listed.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
+		}
 		int matched = columns.size();
 		// 유니크 컬럼으로 묶으면 한 행이 한 묶음이라 인덱스로 모을 것이 없다
 		boolean eachRow = table.indexes().stream().anyMatch(index -> index.unique() && usage.group.containsAll(index.columns()));

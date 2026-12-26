@@ -1,0 +1,345 @@
+[
+ {
+  "id": "distinct-join-1",
+  "kind": "distinct-join",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT DISTINCT c.id, c.email FROM customers c JOIN orders o ON o.customer_id = c.id WHERE o.created_at >= '2026-06-01' AND o.created_at < '2026-06-02' AND c.country = 'KR' ORDER BY c.id"
+ },
+ {
+  "id": "distinct-join-2",
+  "kind": "distinct-join",
+  "group": "rewrite",
+  "domain": "desk",
+  "query": "SELECT DISTINCT w.id, w.slug, w.plan FROM workspaces w INNER JOIN tickets t ON t.workspace_id = w.id WHERE w.plan = 'enterprise'"
+ },
+ {
+  "id": "distinct-join-trap",
+  "kind": "distinct-join-trap",
+  "group": "rewrite",
+  "domain": "fleet",
+  "query": "SELECT DISTINCT v.depot_id, v.model FROM vehicles v JOIN trips t ON t.vehicle_id = v.id WHERE v.depot_id = 7"
+ },
+ {
+  "id": "not-wrapped-1",
+  "kind": "not-wrapped",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT id, order_no FROM orders WHERE NOT (DATE(created_at) > '2026-01-02')"
+ },
+ {
+  "id": "not-wrapped-2",
+  "kind": "not-wrapped",
+  "group": "rewrite",
+  "domain": "fleet",
+  "query": "SELECT id, plate FROM vehicles WHERE NOT (id + 5 < 5000)"
+ },
+ {
+  "id": "not-wrapped-3",
+  "kind": "not-wrapped",
+  "group": "rewrite",
+  "domain": "desk",
+  "query": "SELECT id, subject FROM tickets WHERE NOT (opened_at < '2026-12-01' OR opened_at >= '2026-12-02')"
+ },
+ {
+  "id": "or-join-1",
+  "kind": "or-join",
+  "group": "rewrite",
+  "domain": "desk",
+  "query": "SELECT t.id, t.subject FROM tickets t JOIN workspaces w ON w.id = t.workspace_id WHERE t.opened_at < '2026-01-01 01:00:00' OR w.slug = 'team-00077'"
+ },
+ {
+  "id": "or-join-trap",
+  "kind": "or-join-trap",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT c.country, o.status FROM customers c JOIN orders o ON o.customer_id = c.id WHERE c.email = 'user5@mail.test' OR o.order_no = '500010'"
+ },
+ {
+  "id": "latest-row-1",
+  "kind": "latest-row",
+  "group": "rewrite",
+  "domain": "desk",
+  "query": "SELECT x.id, x.workspace_id, x.amount FROM (SELECT i.id, i.workspace_id, i.amount, ROW_NUMBER() OVER (PARTITION BY i.workspace_id ORDER BY i.id DESC) AS r FROM invoices i) x WHERE x.r = 1"
+ },
+ {
+  "id": "latest-row-trap",
+  "kind": "latest-row-trap",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT x.id, x.customer_id FROM (SELECT o.id, o.customer_id, ROW_NUMBER() OVER (PARTITION BY o.customer_id ORDER BY o.total DESC) AS r FROM orders o) x WHERE x.r = 1"
+ },
+ {
+  "id": "cte-agg-1",
+  "kind": "cte-agg",
+  "group": "rewrite",
+  "domain": "desk",
+  "query": "WITH billed AS (SELECT workspace_id, SUM(amount) AS total FROM invoices GROUP BY workspace_id) SELECT w.slug, b.total FROM workspaces w JOIN billed b ON b.workspace_id = w.id WHERE w.id = 31"
+ },
+ {
+  "id": "cte-agg-2",
+  "kind": "cte-agg",
+  "group": "rewrite",
+  "domain": "fleet",
+  "query": "SELECT v.plate, s.km FROM vehicles v JOIN (SELECT vehicle_id, SUM(distance_km) AS km FROM trips GROUP BY vehicle_id) s ON s.vehicle_id = v.id WHERE v.plate IN ('SEL-00010', 'PUS-00010', 'ICN-00010', 'DGU-00010')"
+ },
+ {
+  "id": "in-range-1",
+  "kind": "in-range",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT id, order_no, total FROM orders WHERE status IN ('hold', 'shipped') AND customer_id IN (5, 6, 7, 8) AND created_at >= '2026-08-01'"
+ },
+ {
+  "id": "in-range-2",
+  "kind": "in-range",
+  "group": "rewrite",
+  "domain": "fleet",
+  "query": "SELECT id, speed FROM pings WHERE vehicle_id IN (10, 20) AND event_type IN ('stop', 'idle') AND recorded_at >= '2026-06-20' AND recorded_at < '2026-06-25'"
+ },
+ {
+  "id": "recursive-1",
+  "kind": "recursive",
+  "group": "rewrite",
+  "domain": "desk",
+  "query": "WITH RECURSIVE r AS (SELECT id, subject FROM tickets WHERE id = 500 UNION ALL SELECT t.id, t.subject FROM tickets t JOIN r ON t.parent_id = r.id) SELECT id, subject FROM r"
+ },
+ {
+  "id": "exists-join-1",
+  "kind": "exists-join",
+  "group": "rewrite",
+  "domain": "desk",
+  "query": "SELECT w.id, w.slug FROM workspaces w WHERE w.plan = 'enterprise' AND EXISTS (SELECT 1 FROM ticket_events e JOIN tickets t ON t.id = e.ticket_id WHERE t.workspace_id = w.id AND e.kind = 'escalate')"
+ },
+ {
+  "id": "case-default",
+  "kind": "case-default",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT id FROM orders WHERE CASE WHEN shipped_at IS NULL THEN '1970-01-01' ELSE shipped_at END > '2026-12-30'"
+ },
+ {
+  "id": "cast-like",
+  "kind": "cast-like",
+  "group": "rewrite",
+  "domain": "desk",
+  "query": "SELECT id, subject FROM tickets WHERE CAST(opened_at AS CHAR) LIKE '2026-05-05%'"
+ },
+ {
+  "id": "adddate",
+  "kind": "adddate",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT id FROM orders WHERE ADDDATE(created_at, 3) < '2026-01-05'"
+ },
+ {
+  "id": "round",
+  "kind": "round",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT id, total FROM orders WHERE ROUND(total) = 100 AND created_at < '2026-03-01'"
+ },
+ {
+  "id": "round-index",
+  "kind": "round-index",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT id, price FROM products WHERE ROUND(price) = 77"
+ },
+ {
+  "id": "monotonic-order",
+  "kind": "monotonic-order",
+  "group": "rewrite",
+  "domain": "fleet",
+  "query": "SELECT id, started_at FROM trips ORDER BY DATE(started_at), started_at LIMIT 20"
+ },
+ {
+  "id": "func-both",
+  "kind": "func-both",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT id, email FROM customers WHERE DATE(signup_at) = '2025-03-03' AND id + 0 < 30000"
+ },
+ {
+  "id": "year-month",
+  "kind": "year-month",
+  "group": "rewrite",
+  "domain": "desk",
+  "query": "SELECT COUNT(*) FROM tickets WHERE YEAR(opened_at) = 2026 AND MONTH(opened_at) = 2"
+ },
+ {
+  "id": "count-exists",
+  "kind": "count-exists",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT c.id FROM customers c WHERE c.tier = 'vip' AND (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) >= 1"
+ },
+ {
+  "id": "scalar-latest",
+  "kind": "scalar-latest",
+  "group": "rewrite",
+  "domain": "fleet",
+  "query": "SELECT v.id, (SELECT MAX(t.started_at) FROM trips t WHERE t.vehicle_id = v.id) AS last_trip FROM vehicles v WHERE v.depot_id = 3"
+ },
+ {
+  "id": "deep-page",
+  "kind": "deep-page",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT id, order_no FROM orders ORDER BY created_at, id LIMIT 20 OFFSET 150000"
+ },
+ {
+  "id": "join-missing-index",
+  "kind": "join-missing-index",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT r.id, r.rating FROM reviews r JOIN customers c ON c.id = r.customer_id WHERE c.email = 'user42@mail.test'"
+ },
+ {
+  "id": "having-key",
+  "kind": "having-key",
+  "group": "rewrite",
+  "domain": "desk",
+  "query": "SELECT workspace_id, COUNT(*) FROM tickets GROUP BY workspace_id HAVING workspace_id = 12"
+ },
+ {
+  "id": "no-fix-trim",
+  "kind": "no-fix-trim",
+  "group": "rewrite",
+  "domain": "shop",
+  "query": "SELECT id FROM orders WHERE TRIM(coupon_code) = 'C5'"
+ },
+ {
+  "id": "pg-distinct-join-1",
+  "kind": "pg-distinct-join",
+  "group": "rewrite",
+  "domain": "pg_shop",
+  "query": "SELECT DISTINCT c.id, c.email FROM customers c JOIN orders o ON o.customer_id = c.id WHERE o.created_at >= '2026-06-01' AND o.created_at < '2026-06-02' AND c.country = 'KR' ORDER BY c.id"
+ },
+ {
+  "id": "pg-distinct-join-2",
+  "kind": "pg-distinct-join",
+  "group": "rewrite",
+  "domain": "pg_desk",
+  "query": "SELECT DISTINCT w.id, w.slug, w.plan FROM workspaces w INNER JOIN tickets t ON t.workspace_id = w.id WHERE w.plan = 'enterprise'"
+ },
+ {
+  "id": "pg-distinct-join-trap",
+  "kind": "pg-distinct-join-trap",
+  "group": "rewrite",
+  "domain": "pg_fleet",
+  "query": "SELECT DISTINCT v.depot_id, v.model FROM vehicles v JOIN trips t ON t.vehicle_id = v.id WHERE v.depot_id = 7"
+ },
+ {
+  "id": "pg-not-wrapped-1",
+  "kind": "pg-not-wrapped",
+  "group": "rewrite",
+  "domain": "pg_shop",
+  "query": "SELECT id, order_no FROM orders WHERE NOT (DATE(created_at) > '2026-01-02')"
+ },
+ {
+  "id": "pg-not-wrapped-3",
+  "kind": "pg-not-wrapped",
+  "group": "rewrite",
+  "domain": "pg_desk",
+  "query": "SELECT id, subject FROM tickets WHERE NOT (opened_at < '2026-12-01' OR opened_at >= '2026-12-02')"
+ },
+ {
+  "id": "pg-or-join-1",
+  "kind": "pg-or-join",
+  "group": "rewrite",
+  "domain": "pg_desk",
+  "query": "SELECT t.id, t.subject FROM tickets t JOIN workspaces w ON w.id = t.workspace_id WHERE t.opened_at < '2026-01-01 01:00:00' OR w.slug = 'team-00077'"
+ },
+ {
+  "id": "pg-or-join-trap",
+  "kind": "pg-or-join-trap",
+  "group": "rewrite",
+  "domain": "pg_shop",
+  "query": "SELECT c.country, o.status FROM customers c JOIN orders o ON o.customer_id = c.id WHERE c.email = 'user5@mail.test' OR o.order_no = '500010'"
+ },
+ {
+  "id": "pg-latest-row-1",
+  "kind": "pg-latest-row",
+  "group": "rewrite",
+  "domain": "pg_desk",
+  "query": "SELECT x.id, x.workspace_id, x.amount FROM (SELECT i.id, i.workspace_id, i.amount, ROW_NUMBER() OVER (PARTITION BY i.workspace_id ORDER BY i.id DESC) AS r FROM invoices i) x WHERE x.r = 1"
+ },
+ {
+  "id": "pg-latest-row-trap",
+  "kind": "pg-latest-row-trap",
+  "group": "rewrite",
+  "domain": "pg_shop",
+  "query": "SELECT x.id, x.customer_id FROM (SELECT o.id, o.customer_id, ROW_NUMBER() OVER (PARTITION BY o.customer_id ORDER BY o.total DESC) AS r FROM orders o) x WHERE x.r = 1"
+ },
+ {
+  "id": "pg-cte-agg-1",
+  "kind": "pg-cte-agg",
+  "group": "rewrite",
+  "domain": "pg_desk",
+  "query": "WITH billed AS (SELECT workspace_id, SUM(amount) AS total FROM invoices GROUP BY workspace_id) SELECT w.slug, b.total FROM workspaces w JOIN billed b ON b.workspace_id = w.id WHERE w.id = 31"
+ },
+ {
+  "id": "pg-cte-agg-2",
+  "kind": "pg-cte-agg",
+  "group": "rewrite",
+  "domain": "pg_fleet",
+  "query": "SELECT v.plate, s.km FROM vehicles v JOIN (SELECT vehicle_id, SUM(distance_km) AS km FROM trips GROUP BY vehicle_id) s ON s.vehicle_id = v.id WHERE v.plate IN ('SEL-00010', 'PUS-00010', 'ICN-00010', 'DGU-00010')"
+ },
+ {
+  "id": "pg-in-range-1",
+  "kind": "pg-in-range",
+  "group": "rewrite",
+  "domain": "pg_shop",
+  "query": "SELECT id, order_no, total FROM orders WHERE status IN ('hold', 'shipped') AND customer_id IN (5, 6, 7, 8) AND created_at >= '2026-08-01'"
+ },
+ {
+  "id": "pg-recursive-1",
+  "kind": "pg-recursive",
+  "group": "rewrite",
+  "domain": "pg_desk",
+  "query": "WITH RECURSIVE r AS (SELECT id, subject FROM tickets WHERE id = 500 UNION ALL SELECT t.id, t.subject FROM tickets t JOIN r ON t.parent_id = r.id) SELECT id, subject FROM r"
+ },
+ {
+  "id": "pg-exists-join-1",
+  "kind": "pg-exists-join",
+  "group": "rewrite",
+  "domain": "pg_desk",
+  "query": "SELECT w.id, w.slug FROM workspaces w WHERE w.plan = 'enterprise' AND EXISTS (SELECT 1 FROM ticket_events e JOIN tickets t ON t.id = e.ticket_id WHERE t.workspace_id = w.id AND e.kind = 'escalate')"
+ },
+ {
+  "id": "pg-case-default",
+  "kind": "pg-case-default",
+  "group": "rewrite",
+  "domain": "pg_shop",
+  "query": "SELECT id FROM orders WHERE CASE WHEN shipped_at IS NULL THEN '1970-01-01' ELSE shipped_at END > '2026-12-30'"
+ },
+ {
+  "id": "pg-adddate",
+  "kind": "pg-adddate",
+  "group": "rewrite",
+  "domain": "pg_shop",
+  "query": "SELECT id FROM orders WHERE (created_at + INTERVAL '3 days') < '2026-01-05'"
+ },
+ {
+  "id": "pg-year-month",
+  "kind": "pg-year-month",
+  "group": "rewrite",
+  "domain": "pg_desk",
+  "query": "SELECT COUNT(*) FROM tickets WHERE YEAR(opened_at) = 2026 AND MONTH(opened_at) = 2"
+ },
+ {
+  "id": "pg-count-exists",
+  "kind": "pg-count-exists",
+  "group": "rewrite",
+  "domain": "pg_shop",
+  "query": "SELECT c.id FROM customers c WHERE c.tier = 'vip' AND (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) >= 1"
+ },
+ {
+  "id": "pg-scalar-latest",
+  "kind": "pg-scalar-latest",
+  "group": "rewrite",
+  "domain": "pg_fleet",
+  "query": "SELECT v.id, (SELECT MAX(t.started_at) FROM trips t WHERE t.vehicle_id = v.id) AS last_trip FROM vehicles v WHERE v.depot_id = 3"
+ }
+]
