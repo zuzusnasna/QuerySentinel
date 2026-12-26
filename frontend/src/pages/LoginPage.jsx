@@ -5,7 +5,6 @@ import { api } from '../api/client.js'
 import { useSignOutStore } from '../api/signOutStore.js'
 import { ErrorMessage } from '../components/Feedback.jsx'
 import Owl from '../components/Owl.jsx'
-import RowField from '../components/RowField.jsx'
 import ThemeSwitch from '../components/ThemeSwitch.jsx'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { Banner } from '@astryxdesign/core/Banner'
@@ -56,12 +55,25 @@ export default function LoginPage({ session: { ssoName } }) {
   return (
     <div className="login">
       <div className="login-art">
-        <Owl size={96} />
-        <p>200,000행을 읽고 10행을 쓰는 쿼리를 찾아냅니다</p>
-        <RowField read={200_000} returned={10} />
+        <div className="login-hello">
+          <Owl kind="fail" size={96} />
+          <p>200,000행을 읽고 10행을 쓰는 쿼리를 찾아냅니다</p>
+        </div>
+        {/* 무엇을 해 주는 도구인지 보이는 예시. 실제 데이터가 아니라고 함께 적는다 */}
+        <figure className="demo">
+          <figcaption>점검 결과 예시</figcaption>
+          <pre>
+            <b>querysentinel $ check</b>{'\n'}
+            <span className="fail">실패</span> 회원별 최근 주문  <span className="fail">0.2 → 61 ms</span>{'\n'}
+            <span className="muted">     orders 전체 읽기, 200,000행 읽고 10행 사용</span>{'\n\n'}
+            <b>$ fix</b>{'\n'}
+            <span className="ok">+ CREATE INDEX idx_orders_user{'\n'}+   ON orders (user_id, created_at);</span>
+          </pre>
+        </figure>
       </div>
       <main>
-      <h1 className="brand"><img src="/favicon.svg" alt="" width="40" height="40" />QuerySentinel</h1>
+      <p className="prompt" aria-hidden="true">querysentinel $ login</p>
+      <h1 className="brand">QuerySentinel</h1>
       {notice && <p role="status">{notice}</p>}
       {ssoReason !== null && (
         <Banner status={ssoReason === 'pending' ? 'warning' : 'error'} role="alert" title={SSO_ERRORS.get(ssoReason) ?? SSO_ERRORS.get('failed')} />
