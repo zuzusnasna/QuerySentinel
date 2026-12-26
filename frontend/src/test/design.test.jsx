@@ -9,6 +9,7 @@ import { renderApp } from './renderApp.jsx'
 describe('화면 모드', () => {
   afterEach(() => {
     delete document.documentElement.dataset.theme
+    delete document.documentElement.dataset.palette
     localStorage.clear()
   })
 
@@ -18,6 +19,8 @@ describe('화면 모드', () => {
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(localStorage.getItem('theme')).toBe('dark')
     expect(screen.getByRole('button', { name: '다크' }).getAttribute('aria-pressed')).toBe('true')
+    await userEvent.click(screen.getByRole('button', { name: '초록' }))
+    expect(document.documentElement.dataset.palette).toBe('green')
     await userEvent.click(screen.getByRole('button', { name: '자동' }))
     expect(document.documentElement.dataset.theme).toBeUndefined()
   })

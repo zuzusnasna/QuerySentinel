@@ -5,6 +5,7 @@ import Icon from './Icon.jsx'
 const THEMES = [
   { key: 'light', label: '라이트', icon: 'sun' },
   { key: 'dark', label: '다크', icon: 'moon' },
+  { key: 'green', label: '초록', icon: 'terminal' },
   { key: 'auto', label: '자동', icon: 'device' },
 ]
 
