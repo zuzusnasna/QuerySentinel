@@ -283,7 +283,7 @@ function ResetForm({ user, onClose }) {
   return (
     <form className="form narrow" onSubmit={submit}>
       <TextInput label={`${user.username}의 새 임시 비밀번호 (12자 이상)`} type="password" value={password} onChange={setPassword}
-        minLength={12} autoComplete="new-password" required autoFocus />
+        minLength={12} autoComplete="new-password" required hasAutoFocus />
       <div className="row start">
         <Button type="submit" variant="primary" disabled={reset.isPending} label="재설정" />
         <Button label="취소" onClick={onClose} />

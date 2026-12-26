@@ -66,7 +66,7 @@ export default function LoginPage({ session: { ssoName } }) {
       )}
       <form className="form" onSubmit={submit}>
         <TextInput label="아이디" htmlName="username" value={form.username} onChange={change('username')} autoComplete="username"
-          autoCapitalize="none" spellCheck={false} required autoFocus />
+          autoCapitalize="none" spellCheck={false} required hasAutoFocus />
         <TextInput label="비밀번호" type="password" htmlName="password" value={form.password} onChange={change('password')}
           autoComplete="current-password" required />
         <Button type="submit" variant="primary" disabled={login.isPending} label={login.isPending ? '로그인 중' : '로그인'} />

@@ -126,7 +126,7 @@ function RenameForm({ team, onSaved, onClose }) {
 
   return (
     <form className="form narrow" onSubmit={submit}>
-      <TextInput label={`${team.name}의 새 이름`} value={name} onChange={setName} autoComplete="off" required autoFocus />
+      <TextInput label={`${team.name}의 새 이름`} value={name} onChange={setName} autoComplete="off" required hasAutoFocus />
       <Buttons label="이름 바꾸기" action={rename} onClose={onClose} />
     </form>
   )
@@ -198,7 +198,7 @@ function AlertForm({ team, onSaved, onClose }) {
   return (
     <form className="form narrow" onSubmit={submit}>
       <TextInput label={`${team.name}의 웹훅 주소`} type="url" value={webhookUrl} onChange={setWebhookUrl} pattern="https://.+" title="https://로 시작하는 주소"
-        placeholder="https://" autoComplete="off" required autoFocus />
+        placeholder="https://" autoComplete="off" required hasAutoFocus />
       <Buttons label="알림 저장" action={alert} onClose={onClose}>
         {team.alertSet && <Button label="알림 끄기" disabled={alert.isPending} onClick={() => alert.mutate({ id: team.id, webhookUrl: '' })} />}
       </Buttons>

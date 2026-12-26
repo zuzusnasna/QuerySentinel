@@ -44,6 +44,9 @@ body, h1, h2, h3, h4, p, dl, dd, figure { margin: 0; }
 body { margin: 0; background: var(--bg); color: var(--ink); overflow-x: clip; word-break: keep-all; overflow-wrap: anywhere; }
 
 h1, h2, h3, h4, strong, b { font-weight: 700; }
+body { line-height: 1.6; }
+/* Astryx 표에는 바깥 테두리가 없다. 마지막 행 아래 선을 되살린다 */
+table.stack, table.plan { border-bottom: 1px solid var(--line); }
 h1, h2, h3, h4 { line-height: 1.35; letter-spacing: -0.02em; }
 h1 { font-size: 28px; }
 h2 { font-size: 18px; }
@@ -52,6 +55,9 @@ h4 { font-size: 16px; }
 a:not([class]) { color: var(--link); text-decoration: underline; text-underline-offset: 4px; }
 a:not([class]):hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* Astryx 입력칸은 테두리를 바깥 상자가 그린다. 초점 표시도 상자에 둔다 */
+.astryx-text-input:has(input:focus-visible), .astryx-text-area:has(textarea:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.astryx-text-input input:focus-visible, .astryx-text-area textarea:focus-visible { outline: none; }
 
 /* 메뉴 */
 .topbar { display: flex; align-items: center; gap: 0 28px; min-height: 56px; padding-inline: var(--pad); border-bottom: 1px solid var(--line); }
@@ -59,6 +65,10 @@ a:not([class]):hover { text-decoration-thickness: 2px; }
 .icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .topbar nav { display: flex; gap: 0 22px; white-space: nowrap; }
 .topbar nav a { flex: none; }
+/* 항목 사이는 nav의 gap이 띄우므로 Astryx의 좌우 여백을 뺀다. 지금 화면은 밑줄로 보인다 */
+.topbar nav .astryx-top-nav-item { padding-inline: 0; min-height: 44px; border-radius: 0; background: none; }
+.topbar nav .astryx-top-nav-item[aria-current='page'] { font-weight: 700; box-shadow: inset 0 -2px 0 var(--ink); }
+.me .astryx-button { flex: none; }
 .me { margin-left: auto; display: flex; align-items: center; gap: 4px 16px; font-size: 15px; white-space: nowrap; }
 .who a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
 .who { display: flex; align-items: center; gap: 0 8px; color: var(--muted); }
@@ -110,6 +120,8 @@ section, .verification, .form, .page-head, .trend { display: flex; flex-directio
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 
+.points { list-style: disc; }
+.steps { list-style: decimal; }
 .points, .steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; max-width: 76ch; }
 .steps { gap: 24px; }
 .steps li > * + * { margin-top: 10px; }
@@ -166,6 +178,12 @@ input[type='checkbox']:not([class]) { flex: none; width: 22px; min-height: 22px;
 .switch[aria-checked='true'] .track { background: var(--ink); border-color: var(--ink); }
 .switch[aria-checked='true'] .track::before { margin-left: 23px; background: var(--card); }
 
+/* Astryx 기본 버튼과 라벨은 옅어서 누를 곳이 잘 안 보인다. 굵기와 테두리를 되살린다 */
+.astryx-button { font-weight: 700; }
+.astryx-button[data-variant='secondary']:not(.astryx-toggle-button) { background: var(--card); border: 1px solid var(--ink); }
+.astryx-button[data-variant='secondary']:disabled { border-color: var(--line); }
+.astryx-button[data-variant='secondary'][data-size='sm'] { background: none; border-color: transparent; }
+.astryx-field-label, .astryx-field-label * { color: var(--ink); font-weight: 700; }
 input:not([class]), select { width: 100%; min-height: 46px; padding: 10px 12px; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--field); border-radius: var(--radius); }
 textarea { font-family: var(--mono); resize: vertical; }
 .row > select, td select, [role='search'] select { width: auto; min-width: 88px; }
@@ -193,6 +211,9 @@ form.form { padding: 20px 0 0; border: 0; border-top: 1px solid var(--ink); }
   .topbar { gap: 0 8px; }
   .topbar nav { gap: 0 20px; }
   .me { gap: 0 10px; }
+  /* 한 줄에 로고, 화면 모드, 계정이 들어가게 좁힌다. 누르는 높이 44px은 남긴다 */
+  .me .theme .astryx-button { width: 32px; min-width: 32px; }
+  .me .astryx-button[data-variant='ghost'] { padding-inline: 0; }
   .sheet > div { display: block; padding: 12px 16px; }
   .sheet dt, .sheet dd { padding: 0; }
   .stack, .stack tbody, .stack caption { display: block; }

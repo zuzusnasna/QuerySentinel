@@ -33,6 +33,9 @@ export const theme = defineTheme({
     '--font-family-body': "'Gothic A1', 'Malgun Gothic', system-ui, sans-serif",
     '--font-family-heading': "'Gothic A1', 'Malgun Gothic', system-ui, sans-serif",
     '--font-family-code': 'var(--mono)',
+    // 본문 16px, 보조 15px. Astryx 기본값(14px, 12px)은 한글이 작다
+    '--font-size-base': '1rem',
+    '--font-size-sm': '0.9375rem',
     // 누르는 자리는 44px을 지킨다
     '--size-element-sm': '44px',
     '--size-element-md': '44px',
