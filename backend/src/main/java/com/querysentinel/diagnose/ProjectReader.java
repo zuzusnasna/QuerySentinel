@@ -68,7 +68,7 @@ final class ProjectReader {
 					throw ApiException.badRequest("파일이 너무 많습니다. 소스 폴더만 압축하세요.");
 				}
 				String path = decode(entry.getName()).replace('\\', '/');
-				if (entry.isDirectory() || SKIPPED.matcher(path).find() || !WANTED.matcher(path).matches()) {
+				if (entry.isDirectory() || SKIPPED.matcher(path).find() || !(WANTED.matcher(path).matches() || UploadedStats.isStatsFile(path))) {
 					inflated.transferTo(java.io.OutputStream.nullOutputStream());
 					continue;
 				}

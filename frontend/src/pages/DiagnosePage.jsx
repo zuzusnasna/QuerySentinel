@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
 import { useCanEdit } from '../api/useSession.js'
+import CodeBlock from '../components/CodeBlock.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import Icon from '../components/Icon.jsx'
 import SeverityBar from '../components/SeverityBar.jsx'
@@ -56,6 +57,7 @@ function Inputs() {
         <DropZone busy={busy} pending={project.isPending} onFile={project.mutate} />
         <ErrorMessage error={project.error} />
         <p className="muted">Java·Kotlin(JPA, MyBatis), Python, JavaScript·TypeScript, PHP, Go, Ruby, C#의 SQL과 DDL을 읽습니다. 올린 파일은 저장하지 않고, 결과에 담긴 쿼리만 남깁니다.</p>
+        <DbFiles />
       </section>
       <section className="input-card">
         <h2>연결된 DB</h2>
@@ -65,6 +67,22 @@ function Inputs() {
         <ErrorMessage error={database.error} />
       </section>
     </div>
+  )
+}
+
+/** DB에 접속하지 않고 크기와 실행 시간을 알려주는 방법. 담당자가 직접 실행해 파일로 만든다. */
+function DbFiles() {
+  return (
+    <details>
+      <summary>DB 접속 없이 크기와 실행 시간 반영하기</summary>
+      <p className="muted">DB 담당자가 아래를 직접 실행해 나온 파일을 소스와 함께 zip에 넣으세요. 접속 정보와 테이블 안의 데이터는 필요 없습니다. 쉼표나 탭으로 구분한 파일이면 됩니다.</p>
+      <p>rowcounts.csv: 작은 테이블의 문제를 낮춥니다.</p>
+      <CodeBlock label="PostgreSQL (psql)" code={"\\copy (SELECT c.relname, c.reltuples::bigint FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.reltuples >= 0) TO 'rowcounts.csv' CSV"} />
+      <CodeBlock label="MySQL (mysql -B -N)" code="SELECT TABLE_NAME, TABLE_ROWS FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE';" />
+      <p>querystats.csv: 오래 걸리는 문제를 위로 올립니다.</p>
+      <CodeBlock label="PostgreSQL (psql, pg_stat_statements)" code={"\\copy (SELECT query, calls, total_exec_time AS total_ms, rows AS rows_sent FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 200) TO 'querystats.csv' CSV HEADER"} />
+      <CodeBlock label="MySQL (mysql -B)" code="SELECT DIGEST_TEXT AS query, COUNT_STAR AS calls, SUM_TIMER_WAIT / 1e9 AS total_ms, SUM_ROWS_EXAMINED AS rows_examined, SUM_ROWS_SENT AS rows_sent FROM performance_schema.events_statements_summary_by_digest WHERE SCHEMA_NAME = DATABASE() ORDER BY SUM_TIMER_WAIT DESC LIMIT 200;" />
+    </details>
   )
 }
 
