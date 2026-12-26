@@ -305,6 +305,8 @@ Vite 개발 서버: `http://localhost:5173` (`/api` 요청은 백엔드로 전�
 
 테스트와 검사: `npm test`, `npm run lint`
 
+화면 E2E: `npm run e2e`. Docker와 Chrome이 필요합니다. 임시 MySQL을 띄운 백엔드(8091)와 화면(5174)을 따로 켜므로 개발 서버와 겹치지 않습니다. 다른 브라우저는 `QS_E2E_CHANNEL=msedge`처럼 지정합니다.
+
 GitHub에 푸시하면 백엔드 테스트와 프론트 검사·테스트·빌드가 자동으로 돕니다(`.github/workflows/test.yml`).
 
 ## 7. 전체 실행 순서
