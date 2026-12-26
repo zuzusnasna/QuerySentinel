@@ -105,7 +105,8 @@ class AccountController {
 	@PostMapping("/api/users/{id}/password")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void resetPassword(@AuthenticationPrincipal LoginUser actor, @PathVariable long id, @Valid @RequestBody NewPassword request) {
-		AuditLog.note(service.resetPassword(actor, id, request.password()).getUsername());
+		AccountService.PasswordReset reset = service.resetPassword(actor, id, request.password());
+		AuditLog.note(reset.username() + (reset.revokedTokens() == 0 ? "" : ", 토큰 " + reset.revokedTokens() + "개 폐기"));
 	}
 
 	/** @param ssoName 로그인하기 전이고 SSO를 쓸 수 있을 때, 버튼에 적을 이름 */

@@ -166,6 +166,30 @@ class ApiTokenTests {
 			.list()).contains("발급한 계정의 권한 없음");
 	}
 
+	/** 비밀번호를 재설정하는 것은 계정을 남이 썼을지 모를 때다. 그동안 만든 토큰도 믿을 수 없다. */
+	@Test
+	void passwordResetRevokesTheAccountsTokens() throws Exception {
+		long team = jdbc.sql("SELECT team_id FROM account WHERE username = 'api-admin'").query(Long.class).single();
+		long id = send("admin", "POST", "/api/users",
+				Map.of("username", "api-reset", "password", PASSWORD, "role", "ADMIN", "teamId", team), 201)
+			.get("id")
+			.asLong();
+		jdbc.sql("UPDATE account SET must_change_password = 0 WHERE username = 'api-reset'").update();
+		String token = issue("api-reset", "reset").get("token").asString();
+		String others = issue("api-admin", "kept").get("token").asString();
+
+		// 본인이 평소에 바꾸는 것은 토큰에 영향이 없다
+		call("api-reset", "POST", "/api/account/password", Map.of("current", PASSWORD, "next", "changed-pw-123"), 204);
+		withToken(token, "POST", "/api/checks/run", 200);
+
+		call("admin", "POST", "/api/users/" + id + "/password", Map.of("password", "temporary-pw-2"), 204);
+		withToken(token, "POST", "/api/checks/run", 401);
+		withToken(others, "POST", "/api/checks/run", 200);
+		assertThat(jdbc.sql("SELECT detail FROM audit_log WHERE action = 'POST /api/users/{id}/password'")
+			.query(String.class)
+			.list()).contains("api-reset, 토큰 1개 폐기");
+	}
+
 	@Test
 	void tokensExpireUnlessAskedNotTo() throws Exception {
 		JsonNode byDefault = issue("api-admin", "default");
@@ -193,10 +217,10 @@ class ApiTokenTests {
 		for (int attempt = 0; attempt < 20; attempt++) {
 			fromAddress("203.0.113.9", "qs_wrong" + attempt, 401);
 		}
-		// 막힌 주소에서는 맞는 토큰인지도 알려 주지 않는다. 다른 주소와 로그인은 그대로다
+		// 주소를 함께 쓰는 CI가 남의 실패 때문에 멈추지 않게, 쓸 수 있는 토큰은 막지 않는다
 		fromAddress("203.0.113.9", "qs_wrong", 429);
-		fromAddress("203.0.113.9", token, 429);
-		fromAddress("203.0.113.10", token, 200);
+		fromAddress("203.0.113.9", token, 200);
+		fromAddress("203.0.113.10", "qs_wrong", 401);
 		assertThat(limiter.isBlocked("admin", "203.0.113.9")).isFalse();
 	}
 

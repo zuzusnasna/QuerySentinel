@@ -36,7 +36,10 @@ public class AccountService implements UserDetailsService {
 
 	private final TeamService teams;
 
-	AccountService(AccountRepository accounts, PasswordEncoder encoder, TeamService teams) {
+	private final ApiTokens tokens;
+
+	AccountService(AccountRepository accounts, PasswordEncoder encoder, TeamService teams, ApiTokens tokens) {
+		this.tokens = tokens;
 		this.teams = teams;
 		this.accounts = accounts;
 		this.encoder = encoder;
@@ -53,6 +56,7 @@ public class AccountService implements UserDetailsService {
 		if (admin.isPresent()) {
 			admin.get().changePassword(hash, false);
 			admin.get().change(admin.get().getTeamId(), Role.OPERATOR, true);
+			tokens.revokeIssuedBy(FIRST_ADMIN);
 		}
 		else {
 			accounts.save(new Account(TeamService.DEFAULT_TEAM, FIRST_ADMIN, hash, Role.OPERATOR, false));
@@ -131,12 +135,16 @@ public class AccountService implements UserDetailsService {
 		return account;
 	}
 
+	record PasswordReset(String username, int revokedTokens) {
+	}
+
+	/** 재설정은 남이 계정을 썼을지 모를 때 하므로, 그 계정이 발급한 API 토큰도 함께 폐기한다. */
 	@Transactional
-	Account resetPassword(LoginUser actor, long id, String password) {
+	PasswordReset resetPassword(LoginUser actor, long id, String password) {
 		Account account = manageable(actor, id);
 		requirePassword(account);
 		account.changePassword(encode(account.getUsername(), password), true);
-		return account;
+		return new PasswordReset(account.getUsername(), tokens.revokeIssuedBy(account.getUsername()));
 	}
 
 	/** @return 지금 비밀번호가 맞지 않으면 false */

@@ -31,7 +31,9 @@ class AccountServiceTests {
 
 	private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
 
-	private final AccountService service = new AccountService(accounts, encoder, teams);
+	private final ApiTokens tokens = mock();
+
+	private final AccountService service = new AccountService(accounts, encoder, teams, tokens);
 
 	@Test
 	void restartDoesNotChangeAdminUnlessResetIsAsked() {
@@ -42,11 +44,13 @@ class AccountServiceTests {
 
 		service.prepareAdmin(PASSWORD, false);
 		assertThat(admin.getPasswordHash()).isEqualTo("old");
+		verify(tokens, never()).revokeIssuedBy("admin");
 
 		service.prepareAdmin(PASSWORD, true);
 		assertThat(encoder.matches(PASSWORD, admin.getPasswordHash())).isTrue();
 		assertThat(admin.isActive()).isTrue();
 		assertThat(admin.getRole()).isEqualTo(Role.OPERATOR);
+		verify(tokens).revokeIssuedBy("admin");
 	}
 
 	@Test

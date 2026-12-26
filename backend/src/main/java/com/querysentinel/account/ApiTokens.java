@@ -92,6 +92,13 @@ public class ApiTokens {
 		return name;
 	}
 
+	/** @return 이번에 폐기한 수 */
+	int revokeIssuedBy(String username) {
+		return jdbc.sql("UPDATE api_token SET revoked_at = ? WHERE created_by = ? AND revoked_at IS NULL")
+			.params(LocalDateTime.now(), username)
+			.update();
+	}
+
 	Optional<Found> find(String token) {
 		return jdbc.sql("""
 				SELECT t.id, t.team_id, t.name,
