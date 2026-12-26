@@ -13,16 +13,16 @@ describe('화면 모드', () => {
     localStorage.clear()
   })
 
-  it('고른 모드를 적용하고 기억하며, 자동이면 기기 설정에 맡긴다', async () => {
+  it('고른 모드를 적용하고 기억하며, 고르기 전에는 기기 설정의 모드를 눌러 보인다', async () => {
     renderApp('/account', {})
-    await userEvent.click(await screen.findByRole('button', { name: '다크' }))
+    expect((await screen.findByRole('button', { name: '라이트' })).getAttribute('aria-pressed')).toBe('true')
+    await userEvent.click(screen.getByRole('button', { name: '다크' }))
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(localStorage.getItem('theme')).toBe('dark')
     expect(screen.getByRole('button', { name: '다크' }).getAttribute('aria-pressed')).toBe('true')
     await userEvent.click(screen.getByRole('button', { name: '초록' }))
     expect(document.documentElement.dataset.palette).toBe('green')
-    await userEvent.click(screen.getByRole('button', { name: '자동' }))
-    expect(document.documentElement.dataset.theme).toBeUndefined()
+    expect(screen.queryByRole('button', { name: '자동' })).toBeNull()
   })
 })
 

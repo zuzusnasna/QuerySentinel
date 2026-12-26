@@ -33,6 +33,7 @@ export default function WorstQuery({ id, name }) {
         </div>
       )}
       {fix?.ddl && <CodeBlock label="수정 SQL" code={`${fix.ddl};`} />}
+      {fix?.rewrittenSql && <CodeBlock label="바꾼 쿼리" code={`${fix.rewrittenSql};`} />}
       <Link to={`/queries/${id}`}>{fix ? '검증과 다른 수정안 보기' : '원인과 수정안 만들기'}</Link>
     </section>
   )
