@@ -11,8 +11,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@astryxdesign/core": "^0.7.36",
+    "@astryxdesign/theme-neutral": "^0.7.36",
     "@fontsource/gothic-a1": "^5.3.1",
     "@fontsource/nanum-gothic-coding": "^5.3.1",
+    "@stylexjs/stylex": "^0.19.2",
     "@tanstack/react-query": "^5.108.9",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -21,6 +24,7 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "^0.7.36",
     "@eslint/js": "^10.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
