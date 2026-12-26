@@ -40,7 +40,7 @@ final class LogicConditions {
 
 	/** 비교 연산자가 없거나 다른 꼴인 조건 */
 	static final List<BiFunction<Expression, Condition.Columns, String>> WHOLE = List.of(LogicConditions::isTrue, LogicConditions::nullOrValue, LogicConditions::sameAsConstant,
-			LogicConditions::functionAsCondition, LogicConditions::pattern, LogicConditions::postgresPattern, LogicConditions::caseless, LogicConditions::timePattern,
+			LogicConditions::optionalValue, LogicConditions::functionAsCondition, LogicConditions::pattern, LogicConditions::postgresPattern, LogicConditions::caseless, LogicConditions::timePattern,
 			LogicConditions::numberPattern);
 
 	/** 앞에서부터 글자 그대로 맞아야 하는 부분 */
@@ -64,6 +64,12 @@ final class LogicConditions {
 		}
 		if (arguments.isEmpty() || !(arguments.get(0) instanceof Column column)) {
 			return null;
+		}
+		String missing = Condition.text(arguments.get(1));
+		// MySQL은 datetime과 날짜 글자를 COALESCE하면 글자로 비교한다. 값이 있는 행은 시각이 붙어 같을 수 없다
+		if (!condition.columns().isPostgres() && condition.isEquality() && missing != null && missing.matches("\\d{4}-\\d{2}-\\d{2}") && missing.equals(condition.text())
+				&& condition.columns().isTime(column) && !"date".equals(condition.columns().type(column))) {
+			return column + " IS NULL";
 		}
 		Boolean matches = compare(condition, column, arguments.get(1));
 		String same = "%s %s %s".formatted(column, condition.operator(), condition.right());
@@ -245,6 +251,26 @@ final class LogicConditions {
 		return !arguments.isEmpty() && arguments.get(0) instanceof Column && Condition.isConstant(arguments.get(1))
 				&& (Condition.text(arguments.get(1)) == null ? columns.isInteger(arguments.get(0)) : columns.isText(arguments.get(0)))
 						? "(%s IS NULL OR %s = %s)".formatted(arguments.get(0), arguments.get(0), arguments.get(1)) : null;
+	}
+
+	/** 검색 값이 없으면 컬럼 자신과 비교하게 만든 선택 조건. {@code c = COALESCE(5, c)} → {@code c = 5}, {@code c = COALESCE(NULL, c)} → {@code c IS NOT NULL} */
+	private static String optionalValue(Expression expression, Condition.Columns columns) {
+		if (!(expression instanceof BinaryExpression comparison) || !comparison.getStringExpression().equals("=")) {
+			return null;
+		}
+		boolean left = comparison.getLeftExpression() instanceof Column;
+		Expression column = left ? comparison.getLeftExpression() : comparison.getRightExpression();
+		Expression other = Condition.plain(left ? comparison.getRightExpression() : comparison.getLeftExpression());
+		List<Expression> arguments = Condition.arguments(other, "COALESCE", 2).isEmpty() ? Condition.arguments(other, "IFNULL", 2) : Condition.arguments(other, "COALESCE", 2);
+		if (!(column instanceof Column) || arguments.isEmpty() || !arguments.get(1).toString().equals(column.toString())) {
+			return null;
+		}
+		Expression value = arguments.get(0);
+		if (value instanceof NullValue) {
+			return column + " IS NOT NULL";
+		}
+		boolean fits = Condition.number(value) != null ? columns.isInteger(column) : TextConditions.isSearchable(columns, column) && TextConditions.isSafe(Condition.text(value));
+		return fits ? column + " = " + value : null;
 	}
 
 	/** PostgreSQL은 IS NOT DISTINCT FROM으로 인덱스를 찾지 않는다. */

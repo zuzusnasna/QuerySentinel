@@ -73,7 +73,7 @@ public class TeamDatabases {
 		}
 		Team team = teams.findById(teamId)
 			.filter(found -> found.getHost() != null)
-			.orElseThrow(() -> ApiException.conflict("이 팀에 연결된 DB가 없습니다. 운영 담당자에게 DB 연결을 요청하세요."));
+			.orElseThrow(() -> ApiException.conflict("이 팀에 연결된 DB가 없습니다. 운영 권한 계정이 팀 화면에서 연결할 수 있습니다."));
 		return current(team);
 	}
 

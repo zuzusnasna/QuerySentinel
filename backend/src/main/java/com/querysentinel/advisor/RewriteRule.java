@@ -94,10 +94,8 @@ final class RewriteRule {
 				"SELECT %s FROM %s JOIN (SELECT `%s` FROM %s%s ORDER BY %s LIMIT %d OFFSET %d) AS qs_page USING (`%s`) ORDER BY %s",
 				items, source, key, source, where, orderBy, rowCount(select), offset(select), key, orderBy);
 
-		String ddl = usages.getFirst().sort.getFirst().column().equals(key) ? null
-				: IndexRule.candidate(table, usages.getFirst(), true)
-					.map(columns -> IndexDdl.create(table, columns))
-					.orElse(null);
+		// 정렬이 기본 키여도 조건 컬럼의 인덱스가 없으면 전체를 읽는다. 이미 맞는 인덱스가 있으면 candidate가 비어 있다
+		String ddl = IndexRule.candidate(table, usages.getFirst(), true).map(columns -> IndexDdl.create(table, columns)).orElse(null);
 		return Optional.of(new Draft("DEFER_OFFSET", Type.REWRITE, ddl, rewritten, null,
 				String.format(Locale.ROOT,
 						"OFFSET %,d 때문에 버릴 행까지 모든 컬럼을 읽습니다. 기본 키만으로 먼저 건너뛴 뒤 필요한 %d행만 본문을 읽습니다. 다음 페이지만 넘기는 화면이라면 `WHERE %s > 마지막 값` 방식이 더 빠르지만 결과의 의미가 달라져 자동으로 제안하지 않습니다.",

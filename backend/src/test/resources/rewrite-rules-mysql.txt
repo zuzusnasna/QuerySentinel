@@ -294,3 +294,14 @@
 + SUBDATE(t, 3) >= '2026-03-15'
 + ADDDATE(t, INTERVAL 1 HOUR) >= '2026-03-15 09:00:00'
 - CAST(t AS CHAR(4)) LIKE '2026-03%'
+
+# 선택 조건: 값이 정해지면 접을 수 있는 식
++ CONCAT(b, '') = 'AB'
+- CONCAT(b, '') = ''
++ i = COALESCE(5, i)
++ i = COALESCE(NULL, i)
++ s = COALESCE('AB', s)
++ (5 IS NULL OR i = 5) AND j = 3
++ (NULL IS NULL OR i = 5) AND j = 3
++ ('AB' IS NULL OR s = 'AB') AND (NULL IS NULL OR j = NULL)
++ COALESCE(t, '1970-01-01') = '1970-01-01'
