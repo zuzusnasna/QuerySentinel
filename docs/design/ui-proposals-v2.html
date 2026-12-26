@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuerySentinel UI 시안 (예시 데이터)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+body{font:15px/1.6 "Gothic A1","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;background:#fff;color:#16181a}
+code,pre{font-family:"Nanum Gothic Coding",Consolas,monospace}
+pre{white-space:pre-wrap;font-size:13px}
+button{font:inherit;color:inherit;cursor:pointer}
+ul,ol{list-style:none}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px}
+summary::before{content:"+";font-weight:700;width:1em}
+details[open]>summary::before{content:"−"}
+
+#ctl{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;padding:8px 16px;background:#222;color:#ccc;font-size:13px}
+#ctl div{display:flex;gap:4px;flex-wrap:wrap}
+#ctl button{background:none;border:1px solid #555;color:#ddd;padding:4px 12px;min-height:36px;border-radius:4px}
+#ctl button[aria-pressed=true]{background:#fff;border-color:#fff;color:#000}
+#ctl p{margin-left:auto;color:#ffd479}
+#about{padding:10px 16px;background:#fff7e0;border-bottom:1px solid #e8d9a8;font-size:14px}
+
+nav.top{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;padding:4px 20px;min-height:56px}
+nav.top b{margin-right:8px}
+nav.top a{display:flex;align-items:center;min-height:44px;color:inherit;text-decoration:none}
+nav.top a.on{font-weight:700;box-shadow:inset 0 -2px 0 currentColor}
+nav.top span{margin-left:auto;font-size:13px;opacity:.75}
+
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid currentColor;background:none}
+.pri{background:#16181a;border-color:#16181a;color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* A 작업 목록 */
+.a{background:#f4f5f7;min-height:90vh}
+.a nav.top{background:#fff;border-bottom:1px solid #dde0e4}
+.a main{padding:20px;max-width:1240px;margin:0 auto}
+.a h1{font-size:22px}
+.a .sub{color:#585f68;margin-bottom:16px}
+.a .card{background:#fff;border:1px solid #dde0e4;border-radius:8px}
+.a .split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:start}
+.a h2{font-size:13px;color:#585f68;padding:12px 14px 6px}
+.a .split li button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid #eceef1;padding:10px 14px}
+.a .split li button[aria-current=true]{background:#e8f0fe;box-shadow:inset 3px 0 0 #1a56c4}
+.a .split li small{color:#585f68;grid-column:1/-1}
+.a .tag{font-size:12px;padding:1px 8px;border-radius:99px;background:#eceef1;white-space:nowrap;align-self:start}
+.a .tag.now{background:#fde3e1;color:#9d1c14}
+.a .detail{padding:18px}
+.a .detail h3{font-size:13px;color:#585f68;margin:16px 0 4px}
+.a pre{background:#f4f5f7;padding:12px;border-radius:6px}
+.a .steps{padding:4px 0}
+.a .steps li{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 16px;border-top:1px solid #eceef1}
+.a .steps li:first-child{border-top:0}
+.a .steps p{flex:1 1 220px}
+
+/* B 진단서 */
+.b{background:#fbf8f1;color:#211e19;min-height:90vh}
+.b nav.top{max-width:760px;margin:0 auto;border-bottom:1px solid #211e19;padding-inline:0}
+.b nav.top,.b main{width:calc(100% - 32px)}
+.b main{max-width:760px;margin:0 auto;padding:40px 0 64px}
+.b h1,.b h2{font-family:"Noto Serif KR",Batang,serif;line-height:1.35}
+.b h1{font-size:clamp(26px,5vw,38px);margin-bottom:12px}
+.b .lead{font-size:17px;color:#4c463c;margin-bottom:32px}
+.b article{border-top:2px solid #211e19;padding:20px 0 28px}
+.b h2{font-size:21px;margin-bottom:6px}
+.b .facts{display:flex;flex-wrap:wrap;gap:8px 40px;margin:14px 0}
+.b .facts strong{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.b .facts span{font-size:13px;color:#6a6357}
+.b pre{background:#fff;border:1px solid #ddd5c3;padding:14px;margin:8px 0}
+.b details{border-top:1px solid #b9b09b;padding:6px 0}
+.b details li{display:flex;justify-content:space-between;gap:12px;padding:6px 0 6px 24px;border-top:1px dotted #d8cfbb}
+
+/* C 테이블 원장 */
+.c{min-height:90vh}
+.c nav.top{border-bottom:3px solid #111}
+.c main{padding:24px 20px 64px;max-width:1240px;margin:0 auto}
+.c h1{font-size:clamp(24px,4vw,32px);letter-spacing:-.02em}
+.c .sub{color:#555;margin:4px 0 24px;max-width:70ch}
+.c .head,.c summary{display:grid;grid-template-columns:20px minmax(0,1.3fr) minmax(0,2fr) minmax(0,1.4fr) 92px;gap:12px;align-items:center}
+.c .head{font-size:13px;font-weight:700;color:#555;border-bottom:2px solid #111;padding-bottom:6px}
+.c summary{padding:10px 0;border-bottom:1px solid #ddd}
+.c .bar{height:14px;background:#111}
+.c .bar.unknown{background:repeating-linear-gradient(45deg,#bbb 0 3px,#fff 3px 7px);flex:1}
+.c .rows{display:flex;gap:8px;align-items:center}
+.c .rows em{font-style:normal;font-size:13px;white-space:nowrap}
+.c .hot{background:#ffe45c;font-weight:700;padding:0 6px}
+.c .inside{padding:4px 0 16px 32px;border-bottom:1px solid #111}
+.c .inside li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:12px;padding:10px 0;border-top:1px solid #eee}
+.c .checks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:2px solid #111;margin-bottom:28px}
+.c .checks div{padding:14px;border-left:1px solid #111}
+.c .checks div:first-child{border:0}
+.c .checks strong{display:block;font-size:20px}
+
+@media(max-width:760px){
+  #ctl p{margin:0;width:100%}
+  nav.top span{display:none}
+  .a .split{grid-template-columns:minmax(0,1fr)}
+  .c .head{display:none}
+  .c summary{grid-template-columns:20px minmax(0,1fr) auto}
+  .c summary .rows,.c summary .top{grid-column:2/-1}
+  .c .inside{padding-left:0}
+  .c .inside li,.c .checks{grid-template-columns:minmax(0,1fr)}
+  .c .checks div{border-left:0;border-top:1px solid #111}
+}
+</style>
+</head>
+<body>
+<div id="ctl">
+  <div role="group" aria-label="시안" data-k="v"><button data-x="a">A 작업 목록</button><button data-x="b">B 진단서</button><button data-x="c">C 테이블 원장</button></div>
+  <div role="group" aria-label="화면" data-k="s"><button data-x="dash">대시보드</button><button data-x="diag">진단 결과</button></div>
+  <div role="group" aria-label="상태" data-k="st"><button data-x="off">DB 미연결</button><button data-x="idle">연결, 점검 전</button><button data-x="done">점검 후</button></div>
+  <p>모든 이름·수치는 예시입니다. 실측값이 아닙니다.</p>
+</div>
+<p id="about"></p>
+<div id="screen"></div>
+
+<script>
+// 한 벌의 예시 데이터를 세 방향으로 그린다. 쓰는 값은 지금 진단 결과에 있는 것뿐이다(행 수, 호출 위치, 누적 시간, DDL).
+const TASKS = [
+  {t:'users',rows:300000,title:'lower(email) 비교라 인덱스를 못 씁니다',ddl:'create index idx_users_email_lower on users (lower(email));',src:'UserRepository.java:31',places:6,ms:412000,n:9,g:'now'},
+  {t:'attempts',rows:1000000,title:'status로 찾는데 인덱스가 없습니다',ddl:'create index idx_attempts_status on attempts (status, attempt_id);',src:'GradingJob.java:58',places:3,ms:238000,n:8,g:'now'},
+  {t:'orders',rows:200000,title:'user_id 조건에 인덱스가 없습니다',ddl:'create index idx_orders_user on orders (user_id, created_at);',src:'OrderMapper.xml:12',places:4,ms:91000,n:7,g:'now'},
+  {t:'credit_purchases',rows:null,title:'company_id 조건 뒤에 정렬합니다',ddl:'create index idx_cp_company on credit_purchases (company_id, created_at);',src:'BillingQuery.java:74',places:5,ms:null,n:6,g:'check'},
+  {t:'task_gen_jobs',rows:null,title:'SELECT *로 모든 컬럼을 읽습니다',ddl:null,src:'JobStore.java:19',places:11,ms:null,n:11,g:'check'},
+  {t:'notifications',rows:800,title:'기본 키가 아닌 조건으로 지웁니다',ddl:null,src:'Notice.java:40',places:1,ms:120,n:1,g:'minor'},
+]
+const GROUP = {now:['지금 고칠 것',3],check:['행 수를 확인할 것',9],minor:['작은 것',19]}
+const TOTAL = 102, CAUSES = 31
+const num = (n) => n.toLocaleString('ko-KR')
+const rows = (x, off) => off || x.rows === null ? '행 수 모름' : num(x.rows) + '행'
+const time = (x, off) => off || !x.ms ? '실행 통계 없음' : '누적 ' + num(Math.round(x.ms / 1000 * 10) / 10) + '초'
+const ddl = (x) => x.ddl ? `<pre>${x.ddl}</pre>` : '<p>SQL을 직접 고쳐야 합니다. 자동 DDL이 없습니다.</p>'
+
+const ABOUT = {
+  a: 'A: 매일 쓰는 도구처럼. 같은 원인을 한 줄로 묶고, 왼쪽에서 고르면 오른쪽에서 바로 SQL을 복사합니다. 장점은 빠른 처리, 단점은 정보가 빽빽하고 3D 캐비닛이 빠집니다.',
+  b: 'B: 읽고 결정하는 보고서처럼. 고칠 것 3가지만 크게 보이고 나머지는 접습니다. 장점은 처음 보는 사람도 이해함, 단점은 전체를 훑거나 거르기에 불편합니다.',
+  c: 'C: 테이블에서 출발. 크기(행 수)와 문제를 한 표에서 비교하고, 모르는 크기는 빗금으로 드러냅니다. 장점은 "어디가 아픈가"가 한눈에, 단점은 한 쿼리가 여러 테이블이면 배치가 애매합니다.',
+}
+
+function nav(s) {
+  return `<nav class="top" aria-label="주 메뉴"><b>QuerySentinel</b>${['현황','진단','시험','설정'].map((m, i) =>
+    `<a href="#" class="${(s === 'dash' && i === 0) || (s === 'diag' && i === 1) ? 'on' : ''}">${m}</a>`).join('')}<span>예시 프로젝트 shop</span></nav>`
+}
+
+const headline = {
+  off: ['느린지 아직 알 수 없습니다', 'DB가 연결되지 않았습니다. 지금 보이는 것은 코드에서 찾은 후보뿐입니다.'],
+  idle: ['아직 점검하지 않았습니다', 'DB는 연결됐습니다. 기준을 재야 느려졌는지 판단할 수 있습니다.'],
+  done: ['쿼리 4개 중 2개가 느려졌습니다', '마지막 점검 2026-12-26 09:10 (예시)'],
+}
+const SLOW = [['회원별 최근 주문','실패','0.2 → 61 ms'],['상태별 주문 집계','경고','29 → 61 ms']]
+const STEPS = {
+  off: [['1. DB 연결','팀 설정에서 대상 DB를 연결합니다.','DB 연결하기',1],['2. 쿼리 등록','감시할 SELECT를 고릅니다.','',0],['3. 첫 점검','기준을 잽니다.','',0]],
+  idle: [['1. DB 연결','연결됨','',0],['2. 쿼리 등록','4개 등록됨','',0],['3. 첫 점검','기준을 잽니다.','점검 시작',1]],
+  done: SLOW.map(([n, s, t]) => [`${s}: ${n}`, t, '원인 보기', 1]),
+}
+
+const A = {
+  dash: (st) => `<h1>${headline[st][0]}</h1><p class="sub">${headline[st][1]}</p>
+    <ul class="card steps">${STEPS[st].map(([h, p, b]) => `<li><p><strong>${h}</strong><br>${p}</p>${b ? `<button class="btn pri">${b}</button>` : ''}</li>`).join('')}</ul>
+    <h2>진단에서 찾은 원인</h2><ul class="card steps"><li><p>문제 ${TOTAL}건, 원인 ${CAUSES}개${st === 'off' ? '. 행 수를 몰라 순위를 정하지 않았습니다.' : ', 지금 고칠 것 3개'}</p><button class="btn" data-go="diag">진단 결과 보기</button></li></ul>`,
+  diag: (st, sel) => {
+    const off = st === 'off', x = TASKS[sel]
+    const list = off ? [['찾은 원인 (호출 위치가 많은 순)', [...TASKS].sort((p, q) => q.places - p.places)]]
+      : Object.entries(GROUP).map(([g, [name, count]]) => [`${name} ${count}`, TASKS.filter((k) => k.g === g)])
+    return `<h1>문제 ${TOTAL}건은 원인 ${CAUSES}개입니다</h1><p class="sub">${off ? 'DB가 없어 행 수를 모릅니다. 심각도를 매기지 않습니다.' : '행 수와 누적 실행 시간으로 순서를 정했습니다.'}</p>
+    <div class="split"><div class="card">${list.map(([h, ks]) => `<h2>${h}</h2><ul>${ks.map((k) => `<li><button data-sel="${TASKS.indexOf(k)}" aria-current="${k === x}"><strong>${k.title}</strong>
+      <span class="tag ${!off && k.g === 'now' ? 'now' : ''}">${k.n}건</span><small>${k.t}, ${rows(k, off)}, ${time(k, off)}</small></button></li>`).join('')}</ul>`).join('')}
+      <h2>나머지 원인 ${CAUSES - TASKS.length}개는 예시에서 생략</h2></div>
+    <div class="card detail"><strong>${x.title}</strong><h3>고치는 방법</h3>${ddl(x)}<div class="row">${x.ddl ? '<button class="btn pri">SQL 복사</button><button class="btn">샌드박스에서 시험</button>' : ''}</div>
+      <h3>나오는 곳 ${x.places}곳</h3><p><code>${x.src}</code>${x.places > 1 ? ` 외 ${x.places - 1}곳` : ''}</p>
+      <h3>근거</h3><p>${x.t} ${rows(x, off)}. ${time(x, off)}. 효과는 시험하기 전에는 알 수 없습니다.</p></div></div>`
+  },
+}
+
+const B = {
+  dash: (st) => `<h1>${headline[st][0]}</h1><p class="lead">${headline[st][1]}</p>
+    ${STEPS[st].map(([h, p, b]) => `<article><h2>${h}</h2><p>${p}</p>${b ? `<p style="margin-top:12px"><button class="btn pri">${b}</button></p>` : ''}</article>`).join('')}
+    <article><h2>진단서</h2><p>문제 ${TOTAL}건, 원인 ${CAUSES}개.</p><p style="margin-top:12px"><button class="btn" data-go="diag">진단서 읽기</button></p></article>`,
+  diag: (st) => {
+    const off = st === 'off'
+    const top = off ? [] : TASKS.filter((k) => k.g === 'now')
+    const fold = (name, count, ks) => `<details><summary><strong>${name} ${count}개</strong></summary><ul>${ks.map((k) => `<li><span>${k.title} (${k.t})</span><span>${k.n}건</span></li>`).join('')}<li><span>나머지는 예시에서 생략</span></li></ul></details>`
+    return `<h1>${off ? '코드에서 후보를 찾았습니다' : '지금 고칠 것은 3가지입니다'}</h1>
+    <p class="lead">${off ? `원인 ${CAUSES}개. DB가 연결되지 않아 테이블 크기를 모르므로 무엇이 급한지는 말할 수 없습니다. 연결하면 순서를 정합니다.` : `${TOTAL}건을 원인 ${CAUSES}개로 묶었습니다. 행 수와 누적 실행 시간이 큰 것부터입니다.`}</p>
+    ${off ? '<p style="margin-bottom:24px"><button class="btn pri">DB 연결하기</button></p>' + fold('찾은 원인', CAUSES, TASKS) : top.map((k, i) => `<article><h2>${i + 1}. ${k.title}</h2><p><code>${k.src}</code> 외 ${k.places - 1}곳</p>
+      <div class="facts"><div><strong>${num(k.rows)}</strong><span>${k.t} 행 수</span></div><div><strong>${num(Math.round(k.ms / 1000))}초</strong><span>누적 실행 시간</span></div><div><strong>${k.n}건</strong><span>같은 원인</span></div></div>
+      ${ddl(k)}<div class="row"><button class="btn pri">SQL 복사</button><button class="btn">샌드박스에서 시험</button></div></article>`).join('')
+      + fold('행 수를 확인할 것', 9, TASKS.filter((k) => k.g === 'check')) + fold('작은 것', 19, TASKS.filter((k) => k.g === 'minor'))}`
+  },
+}
+
+const C = {
+  dash: (st) => `<h1>${headline[st][0]}</h1><p class="sub">${headline[st][1]}</p>
+    <div class="checks"><div>대상 DB<strong>${st === 'off' ? '<span class="hot">미연결</span>' : '연결됨'}</strong></div><div>감시 쿼리<strong>${st === 'off' ? '없음' : '4개'}</strong></div><div>마지막 점검<strong>${st === 'done' ? '09:10' : '<span class="hot">없음</span>'}</strong></div></div>
+    ${st === 'done' ? `<ul>${SLOW.map(([n, s, t]) => `<li class="row" style="justify-content:space-between;border-bottom:1px solid #ddd;padding:8px 0"><span><span class="hot">${s}</span> ${n}</span><span>${t}</span><button class="btn">원인 보기</button></li>`).join('')}</ul>`
+      : `<button class="btn pri">${st === 'off' ? 'DB 연결하기' : '점검 시작'}</button>`}
+    <p style="margin-top:24px"><button class="btn" data-go="diag">테이블별 진단 보기 (${TOTAL}건)</button></p>`,
+  diag: (st) => {
+    const off = st === 'off'
+    return `<h1>${off ? '어느 테이블이 큰지 아직 모릅니다' : '어느 테이블부터 볼까요'}</h1><p class="sub">문제 ${TOTAL}건, 원인 ${CAUSES}개. 막대는 행 수이고 빗금은 모르는 크기입니다.</p>
+    <div class="head"><span></span><span>테이블</span><span>행 수</span><span>가장 큰 문제</span><span>문제</span></div>
+    ${[...TASKS].sort((p, q) => off ? q.n - p.n : (q.rows ?? -1) - (p.rows ?? -1)).map((k, i) => `<details ${i === 0 ? 'open' : ''}><summary><strong>${k.t}</strong>
+      <span class="rows">${off || k.rows === null ? '<span class="bar unknown"></span>' : `<span class="bar" style="width:${Math.max(2, k.rows / 12500)}%"></span>`}<em>${rows(k, off)}</em></span>
+      <span class="top">${k.title}</span><span>${!off && k.g === 'now' ? `<span class="hot">${k.n}건</span>` : k.n + '건'}</span></summary>
+      <div class="inside"><ul><li><span><code>${k.src}</code>${k.places > 1 ? ` 외 ${k.places - 1}곳` : ''}<br>${time(k, off)}</span>${ddl(k)}<span>${k.ddl ? '<button class="btn pri">SQL 복사</button>' : ''}</span></li></ul></div></details>`).join('')}
+    <p class="sub">나머지 테이블은 예시에서 생략했습니다.</p>`
+  },
+}
+
+const VIEWS = {a: A, b: B, c: C}
+const state = {v: 'a', s: 'dash', st: 'off', sel: 0, ...Object.fromEntries(new URLSearchParams(location.hash.slice(1)))}
+function draw() {
+  history.replaceState(null, '', '#' + new URLSearchParams({v: state.v, s: state.s, st: state.st}))
+  document.getElementById('about').textContent = ABOUT[state.v]
+  document.getElementById('screen').innerHTML = `<div class="${state.v}">${nav(state.s)}<main>${VIEWS[state.v][state.s](state.st, +state.sel)}</main></div>`
+  for (const g of document.querySelectorAll('#ctl [data-k]'))
+    for (const b of g.children) b.setAttribute('aria-pressed', state[g.dataset.k] === b.dataset.x)
+}
+addEventListener('click', (e) => {
+  const el = e.target.closest('button, a')
+  if (!el) return
+  if (el.tagName === 'A') e.preventDefault()
+  const key = el.parentElement.dataset.k
+  if (key) state[key] = el.dataset.x
+  else if (el.dataset.sel) state.sel = el.dataset.sel
+  else if (el.dataset.go) state.s = el.dataset.go
+  else return
+  draw()
+  if (el.dataset.sel && innerWidth <= 760) document.querySelector('.a .detail').scrollIntoView()
+})
+draw()
+</script>
+</body>
+</html>
