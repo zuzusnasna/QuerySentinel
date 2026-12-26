@@ -67,6 +67,21 @@ final class LlmUsageHints {
 	static void add(String sql, Map<String, TableInfo> schema, List<TableUsage> usages, List<PlanRow> plan, Set<String> hints) {
 		boolean postgres = LlmHints.isPostgres(schema);
 		Pattern noSearch = postgres ? NO_POSTGRES_SEARCH : NO_INDEX_SEARCH;
+		perTable(sql, schema, usages, plan, postgres, hints);
+		orAcrossTables(sql, usages, hints);
+		firstOfGroup(sql, hints);
+		unsearchableWithOtherColumn(sql, schema, usages, noSearch, hints);
+		if (postgres) {
+			postgresOnly(sql, usages, plan, hints);
+		}
+		aggregatesTooMuch(usages, plan, hints);
+		boolean filtered = usages.stream().anyMatch(usage -> usage.hasFilter() || !usage.wrapped.isEmpty());
+		sortOrder(sql, schema, usages, filtered, hints);
+		unfiltered(sql, schema, usages, plan, noSearch, filtered, hints);
+	}
+
+	private static void perTable(String sql, Map<String, TableInfo> schema, List<TableUsage> usages, List<PlanRow> plan, boolean postgres,
+			Set<String> hints) {
 		for (TableUsage usage : usages) {
 			usage.wrapped.forEach((column, expressions) -> hints.add(postgres && EXPRESSION_INDEX_ONLY.matcher(expressions.iterator().next()).find()
 					? "The expression %s hides column %s.%s from its index, and dropping or replacing the function changes which rows match. Only an index on the expression itself would help, which is not allowed here%s"
@@ -79,30 +94,42 @@ final class LlmUsageHints {
 				.map(row -> Stream.of(conditions(sql, usage, schema.get(usage.table), row, usages.stream().noneMatch(TableUsage::hasFilter)), covering(sql, usage, schema.get(usage.table), row)))
 				.ifPresent(found -> found.filter(Objects::nonNull).forEach(hints::add));
 		}
+	}
+
+	private static void orAcrossTables(String sql, List<TableUsage> usages, Set<String> hints) {
 		List<String> across = usages.stream().filter(usage -> usage.orAcrossTables).map(usage -> usage.alias).toList();
 		if (!across.isEmpty()) {
 			hints.add("The OR combines conditions on different tables (%s), so no index can narrow the join. REWRITE: one SELECT per side of the OR, each with the same select list but only its own condition, combined with UNION (not UNION ALL). Every SELECT keeps the whole clause %s, also where a joined table looks unused, because the join drops rows without a match."
 				.formatted(String.join(", ", across), from(sql, across)));
 		}
+	}
+
+	private static void firstOfGroup(String sql, Set<String> hints) {
 		if (ROW_NUMBER.matcher(sql).find() && !LlmShapeHints.filtersPartition(sql)) {
 			hints.add("ROW_NUMBER() sorts and numbers every row although only the first row of each group is kept. If the window is ordered by the unique id, REWRITE: join the table with (SELECT group_column, MAX(id) AS id ... GROUP BY group_column) on id, or MIN(id) for ascending order.");
 		}
+	}
+
+	private static void unsearchableWithOtherColumn(String sql, Map<String, TableInfo> schema, List<TableUsage> usages, Pattern noSearch,
+			Set<String> hints) {
 		if (noSearch.matcher(sql).find() && !LlmShapeHints.hasGeneratedColumn(sql, schema)) {
 			usages.stream().filter(usage -> !usage.equality.isEmpty() && !usage.isIndexed(schema.get(usage.table))).findFirst()
 				.ifPresent(usage -> hints.add("An index cannot search the regular expression or the value inside the JSON document, and rewriting that condition does not change this. Keep the query as it is and add an index on %s (%s) only; the database checks the other condition on the few rows it finds."
 					.formatted(usage.table, String.join(", ", usage.equality))));
 		}
-		if (postgres) {
-			usages.stream().filter(usage -> plan.stream().anyMatch(row -> usage.alias.equalsIgnoreCase(row.table()) && row.isFullTableScan()))
-				.forEach(usage -> usage.range.stream().filter(column -> IndexDdl.isLiked(column, sql) && usage.equality.isEmpty()).findFirst()
-					.ifPresent(column -> hints.add("%s LIKE 'abc%%' cannot use an ordinary index because of the language sort order, even if one on %s already exists. Keep the query as it is and answer CREATE INDEX on %s (%s) with that column alone; the pattern operator class is added automatically."
-						.formatted(column, column, usage.table, column))));
-		}
-		if (postgres && FENCE.matcher(sql).find()) {
+	}
+
+	private static void postgresOnly(String sql, List<TableUsage> usages, List<PlanRow> plan, Set<String> hints) {
+		usages.stream().filter(usage -> plan.stream().anyMatch(row -> usage.alias.equalsIgnoreCase(row.table()) && row.isFullTableScan()))
+			.forEach(usage -> usage.range.stream().filter(column -> IndexDdl.isLiked(column, sql) && usage.equality.isEmpty()).findFirst()
+				.ifPresent(column -> hints.add("%s LIKE 'abc%%' cannot use an ordinary index because of the language sort order, even if one on %s already exists. Keep the query as it is and answer CREATE INDEX on %s (%s) with that column alone; the pattern operator class is added automatically."
+					.formatted(column, column, usage.table, column))));
+		if (FENCE.matcher(sql).find()) {
 			hints.add("OFFSET 0 skips no rows, but it stops the planner from using the outer condition inside the subquery. REWRITE: delete only the words OFFSET 0 and keep everything else; do not add a LIMIT or any condition.");
 		}
-		aggregatesTooMuch(usages, plan, hints);
-		boolean filtered = usages.stream().anyMatch(usage -> usage.hasFilter() || !usage.wrapped.isEmpty());
+	}
+
+	private static void sortOrder(String sql, Map<String, TableInfo> schema, List<TableUsage> usages, boolean filtered, Set<String> hints) {
 		String sameOrder = LlmTimeHints.sameOrder(SelectParser.parse(sql).select().getOrderByElements(), schema, usages);
 		if (sameOrder != null) {
 			hints.add(sameOrder);
@@ -110,6 +137,10 @@ final class LlmUsageHints {
 		else if (sortsByCalculation(sql) && !filtered) {
 			hints.add("ORDER BY sorts by a value calculated from columns, and nothing filters the rows. An index stores columns, not that value, so every row must be read and sorted; recommend caching.");
 		}
+	}
+
+	private static void unfiltered(String sql, Map<String, TableInfo> schema, List<TableUsage> usages, List<PlanRow> plan, Pattern noSearch,
+			boolean filtered, Set<String> hints) {
 		if (plan.size() == 1 && usages.size() == 1 && !filtered && readsLongText(sql, usages.getFirst(), schema)) {
 			hints.add("The aggregate has no condition and needs the whole text column of every row, which an index cannot store; recommend caching.");
 		}

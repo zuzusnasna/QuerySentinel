@@ -21,7 +21,7 @@ public record LlmAttempt(String content, String feedback) {
 		String measured = String.format(Locale.ROOT,
 				"Your fix was applied to a copy of the database and measured, and it is not usable: %s%nRows returned: %d -> %d. Rows read: %d -> %d. Time: %.1f ms -> %.1f ms.%nEXPLAIN after your fix:%n%s",
 				problem == null ? "it does not make the query faster." : problem, before.getRowsReturned(), after.getRowsReturned(), before.getRowsExamined(), after.getRowsExamined(),
-				before.getExecTimeMs(), after.getExecTimeMs(), LlmAdvisor.planTable(after.getPlan()));
+				before.getExecTimeMs(), after.getExecTimeMs(), LlmPrompt.planTable(after.getPlan()));
 		return new LlmAttempt(content, measured.replace("\r\n", "\n") + AGAIN);
 	}
 
