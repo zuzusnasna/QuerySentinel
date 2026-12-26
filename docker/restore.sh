@@ -10,6 +10,8 @@ case $mode in --check | --yes) ;; *) echo "사용법: $0 --check|--yes <백업.s
 gzip -t "$file"
 gzip -dc "$file" | tail -n 1 | grep -q '^-- Dump completed' || { echo "끝까지 저장되지 않은 백업입니다." >&2; exit 1; }
 
+require_root
+
 sql() {
 	docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$@"' mysql "$@"
 }

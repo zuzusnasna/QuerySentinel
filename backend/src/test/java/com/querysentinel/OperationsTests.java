@@ -29,7 +29,12 @@ class OperationsTests {
 	@DynamicPropertySource
 	static void databases(DynamicPropertyRegistry registry) {
 		MySqlContainers.register(registry);
+		registry.add("querysentinel.metrics.token", () -> METRICS_TOKEN);
+		// 테스트에서는 지표 내보내기가 기본으로 꺼진다
+		registry.add("management.prometheus.metrics.export.enabled", () -> true);
 	}
+
+	private static final String METRICS_TOKEN = "test-metrics-token-of-32-characters";
 
 	@LocalServerPort
 	int port;
@@ -52,6 +57,9 @@ class OperationsTests {
 		assertThat(get("/actuator/health").statusCode()).isEqualTo(200);
 		assertThat(get("/actuator/metrics").statusCode()).isEqualTo(401);
 		assertThat(get("/actuator/metrics/querysentinel.jobs").statusCode()).isEqualTo(401);
+		assertThat(get("/actuator/prometheus").statusCode()).isEqualTo(401);
+		assertThat(scrape("wrong-token-wrong-token-wrong-token").statusCode()).isEqualTo(401);
+		assertThat(scrape(METRICS_TOKEN).body()).contains("querysentinel_jobs{");
 		assertThat(get("/api/session").body()).isEqualTo("{\"authenticated\":false,\"username\":null,\"role\":null,\"mustChangePassword\":false,\"sso\":false,\"ssoName\":null,\"teamName\":null}");
 
 		assertThat(login("wrong-password").statusCode()).isEqualTo(401);
@@ -63,6 +71,8 @@ class OperationsTests {
 		assertThat(get("/api/session").body()).contains("\"username\":\"admin\"", "\"role\":\"OPERATOR\"", "\"teamName\":\"기본 팀\"");
 		assertThat(get("/api/queries").statusCode()).isEqualTo(200);
 		assertThat(get("/actuator/metrics/querysentinel.jobs?tag=kind:llm").body()).contains("\"value\":0.0");
+		// 로그인 세션으로는 안 되고, 수집 토큰은 다른 곳에 쓸 수 없다
+		assertThat(get("/actuator/prometheus").statusCode()).isEqualTo(401);
 
 		assertThat(post("/api/checks/run", "", false).statusCode()).isEqualTo(403);
 		assertThat(post("/api/checks/run", "", true).statusCode()).isEqualTo(200);
@@ -176,6 +186,13 @@ class OperationsTests {
 
 	private HttpResponse<String> get(String path) throws Exception {
 		return http.send(HttpRequest.newBuilder(uri(path)).build(), BodyHandlers.ofString());
+	}
+
+	private HttpResponse<String> scrape(String token) throws Exception {
+		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/actuator/prometheus"))
+			.header("Authorization", "Bearer " + token)
+			.build();
+		return HttpClient.newHttpClient().send(request, BodyHandlers.ofString());
 	}
 
 	private HttpResponse<String> login(String password) throws Exception {

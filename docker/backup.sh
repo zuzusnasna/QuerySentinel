@@ -3,6 +3,7 @@
 set -eu
 . "$(dirname "$0")/compose-env.sh"
 out=${1:-"$root/backups"}
+require_root
 umask 077 # 계정의 비밀번호 해시와 저장한 쿼리가 들어 있다
 mkdir -p "$out"
 file="$out/querysentinel-$(date +%Y%m%d-%H%M%S).sql"

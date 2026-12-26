@@ -4,7 +4,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { newEnv } from './env.mjs'
+import { hasVolume, newEnv } from './env.mjs'
 
 const root = import.meta.dirname
 const frontend = join(root, 'frontend')
@@ -45,9 +45,9 @@ async function startDocker() {
 }
 
 function volumeExists(name) {
-  const { status, stdout } = spawnSync('docker', ['volume', 'ls', '-q', '--filter', `name=${name}`], { encoding: 'utf8' })
+  const { status, stdout } = spawnSync('docker', ['volume', 'ls', '-q'], { encoding: 'utf8' })
   if (status !== 0) fail('docker 볼륨 목록을 읽지 못했습니다.')
-  return stdout.trim() !== ''
+  return hasVolume(stdout, name, process.env.COMPOSE_PROJECT_NAME)
 }
 
 /** 이미 있는 .env는 건드리지 않는다 */
