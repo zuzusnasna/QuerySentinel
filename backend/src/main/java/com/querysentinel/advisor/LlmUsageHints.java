@@ -25,41 +25,41 @@ final class LlmUsageHints {
 	/** 이보다 적게 읽는 테이블은 더 줄일 것이 없다. */
 	private static final long FEW_ROWS = 1_000;
 
-	private static final Pattern NULL_DEFAULT = pattern("^(?:COALESCE|IFNULL)\\s*\\(");
+	private static final Pattern NULL_DEFAULT = LlmHints.pattern("^(?:COALESCE|IFNULL)\\s*\\(");
 
-	private static final Pattern PREFIX = pattern("^(?:LEFT\\s*\\(|SUBSTR(?:ING)?\\s*\\([^,]+,\\s*1\\s*,)");
+	private static final Pattern PREFIX = LlmHints.pattern("^(?:LEFT\\s*\\(|SUBSTR(?:ING)?\\s*\\([^,]+,\\s*1\\s*,)");
 
 	/** 글자 중간 검색과 나머지 연산 */
-	private static final Pattern SCATTERED = pattern("^(?:LOCATE|INSTR|POSITION|MOD)\\s*\\(|^[\\w.`]+ (?:%|MOD) \\d+$");
+	private static final Pattern SCATTERED = LlmHints.pattern("^(?:LOCATE|INSTR|POSITION|MOD)\\s*\\(|^[\\w.`]+ (?:%|MOD) \\d+$");
 
 	/** 해마다 되풀이되는 월, 일, 시, 요일 */
-	private static final Pattern POSTGRES_REPEATED = pattern("^(?:EXTRACT\\s*\\(\\s*|DATE_PART\\s*\\(\\s*')(?:MONTH|DAY|HOUR|MINUTE|DOW|ISODOW|DOY|WEEK|QUARTER)\\b|^TO_CHAR\\s*\\([^,]+,\\s*'(?:MM|DD|HH|MI|D|DY|DAY|MON|MONTH|WW|IW)\\b");
+	private static final Pattern POSTGRES_REPEATED = LlmHints.pattern("^(?:EXTRACT\\s*\\(\\s*|DATE_PART\\s*\\(\\s*')(?:MONTH|DAY|HOUR|MINUTE|DOW|ISODOW|DOY|WEEK|QUARTER)\\b|^TO_CHAR\\s*\\([^,]+,\\s*'(?:MM|DD|HH|MI|D|DY|DAY|MON|MONTH|WW|IW)\\b");
 
-	private static final Pattern FENCE = pattern("(?<!LIMIT \\d{1,9}) OFFSET 0\\s*\\)");
+	private static final Pattern FENCE = LlmHints.pattern("(?<!LIMIT \\d{1,9}) OFFSET 0\\s*\\)");
 
-	private static final Pattern DISTANCE = pattern("^ABS\\s*\\(");
+	private static final Pattern DISTANCE = LlmHints.pattern("^ABS\\s*\\(");
 
-	private static final Pattern DATE_DISTANCE = pattern("^DATEDIFF\\s*\\(");
+	private static final Pattern DATE_DISTANCE = LlmHints.pattern("^DATEDIFF\\s*\\(");
 
-	private static final Pattern INTERVAL = pattern("\\bINTERVAL\\b");
+	private static final Pattern INTERVAL = LlmHints.pattern("\\bINTERVAL\\b");
 
-	private static final Pattern AGGREGATES = pattern("\\b(?:COUNT|SUM|AVG|MIN|MAX)\\s*\\(");
+	private static final Pattern AGGREGATES = LlmHints.pattern("\\b(?:COUNT|SUM|AVG|MIN|MAX)\\s*\\(");
 
 	private static final Set<String> LONG_TEXTS = Set.of("text", "mediumtext", "longtext", "json");
 
 	/** 이보다 많은 컬럼을 담은 인덱스는 쓰기 부담이 커서 권하지 않는다. */
 	private static final int MAX_COVERING_COLUMNS = 5;
 
-	private static final Pattern LIMIT = pattern("\\bLIMIT\\s+\\d");
+	private static final Pattern LIMIT = LlmHints.pattern("\\bLIMIT\\s+\\d");
 
-	private static final Pattern ROW_NUMBER = pattern("\\bROW_NUMBER\\s*\\(\\s*\\)\\s*OVER\\s*\\(\\s*PARTITION\\s+BY\\b");
+	private static final Pattern ROW_NUMBER = LlmHints.pattern("\\bROW_NUMBER\\s*\\(\\s*\\)\\s*OVER\\s*\\(\\s*PARTITION\\s+BY\\b");
 
-	private static final Pattern NO_INDEX_SEARCH = pattern("\\bREGEXP\\b|\\bRLIKE\\b|->>?\\s*'|\\bJSON_(?:EXTRACT|VALUE|CONTAINS)\\s*\\(");
+	private static final Pattern NO_INDEX_SEARCH = LlmHints.pattern("\\bREGEXP\\b|\\bRLIKE\\b|->>?\\s*'|\\bJSON_(?:EXTRACT|VALUE|CONTAINS)\\s*\\(");
 
-	private static final Pattern NO_POSTGRES_SEARCH = pattern(NO_INDEX_SEARCH.pattern() + "|\\bILIKE\\b|\\bSIMILAR\\s+TO\\b|[^!]~\\*?\\s*'|@>|<@|&&");
+	private static final Pattern NO_POSTGRES_SEARCH = LlmHints.pattern(NO_INDEX_SEARCH.pattern() + "|\\bILIKE\\b|\\bSIMILAR\\s+TO\\b|[^!]~\\*?\\s*'|@>|<@|&&");
 
 	/** PostgreSQL은 대소문자를 구별하고, 언어 순서의 보통 인덱스를 앞부분 검색에 쓰지 못한다. */
-	private static final Pattern EXPRESSION_INDEX_ONLY = pattern("^(?:LOWER|UPPER|TRIM|BTRIM|LEFT|SUBSTR|SUBSTRING|SPLIT_PART|MD5|LENGTH|REVERSE)\\s*\\(");
+	private static final Pattern EXPRESSION_INDEX_ONLY = LlmHints.pattern("^(?:LOWER|UPPER|TRIM|BTRIM|LEFT|SUBSTR|SUBSTRING|SPLIT_PART|MD5|LENGTH|REVERSE)\\s*\\(");
 
 	private LlmUsageHints() {
 	}
@@ -251,10 +251,6 @@ final class LlmUsageHints {
 			.findFirst()
 			.ifPresent(row -> hints.add("The derived table or CTE groups all of %s (%d rows) although the outer query needs only a few groups. REWRITE without it: join %s directly to the filtered table and put the aggregates and GROUP BY in the outer query."
 				.formatted(row.table(), row.rows(), row.table())));
-	}
-
-	private static Pattern pattern(String regex) {
-		return Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
 	}
 
 }

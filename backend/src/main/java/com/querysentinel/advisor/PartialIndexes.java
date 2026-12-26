@@ -18,7 +18,6 @@ import net.sf.jsqlparser.expression.operators.relational.ComparisonOperator;
 import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
 import net.sf.jsqlparser.expression.operators.relational.InExpression;
 import net.sf.jsqlparser.expression.operators.relational.IsNullExpression;
-import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.schema.Column;
 import net.sf.jsqlparser.schema.Table;
@@ -68,8 +67,8 @@ final class PartialIndexes {
 				return null;
 			}
 			// 값이 하나로 정해지는 조건은 그 컬럼으로 시작하는 인덱스와 같다
-			Expression side = each instanceof EqualsTo equal ? plain(equal.getLeftExpression())
-					: each instanceof IsNullExpression isNull && !isNull.isNot() ? plain(isNull.getLeftExpression()) : each;
+			Expression side = each instanceof EqualsTo equal ? Condition.plain(equal.getLeftExpression())
+					: each instanceof IsNullExpression isNull && !isNull.isNot() ? Condition.plain(isNull.getLeftExpression()) : each;
 			if (side instanceof Column column) {
 				columns.add(QueryShapeAnalyzer.clean(column.getColumnName()));
 			}
@@ -111,10 +110,10 @@ final class PartialIndexes {
 	private static void add(Set<String> own, Expression condition, String alias, boolean alone) {
 		Expression left = switch (condition) {
 			case Column column -> column;
-			case ComparisonOperator comparison -> plain(comparison.getLeftExpression());
-			case IsNullExpression isNull -> plain(isNull.getLeftExpression());
-			case InExpression in -> plain(in.getLeftExpression());
-			case Between between -> plain(between.getLeftExpression());
+			case ComparisonOperator comparison -> Condition.plain(comparison.getLeftExpression());
+			case IsNullExpression isNull -> Condition.plain(isNull.getLeftExpression());
+			case InExpression in -> Condition.plain(in.getLeftExpression());
+			case Between between -> Condition.plain(between.getLeftExpression());
 			default -> null;
 		};
 		if (!(left instanceof Column column)) {
@@ -134,11 +133,11 @@ final class PartialIndexes {
 	private static String text(Expression condition) {
 		return switch (condition) {
 			case Column column -> name(column) + " = true";
-			case IsNullExpression isNull -> name(plain(isNull.getLeftExpression())) + (isNull.isNot() ? " is not null" : " is null");
-			case EqualsTo equal when List.of("true", "1").contains(plain(equal.getRightExpression()).toString().toLowerCase(Locale.ROOT)) ->
-				name(plain(equal.getLeftExpression())) + " = true";
-			case ComparisonOperator comparison -> name(plain(comparison.getLeftExpression())) + " " + comparison.getStringExpression()
-					+ " " + plain(comparison.getRightExpression());
+			case IsNullExpression isNull -> name(Condition.plain(isNull.getLeftExpression())) + (isNull.isNot() ? " is not null" : " is null");
+			case EqualsTo equal when List.of("true", "1").contains(Condition.plain(equal.getRightExpression()).toString().toLowerCase(Locale.ROOT)) ->
+				name(Condition.plain(equal.getLeftExpression())) + " = true";
+			case ComparisonOperator comparison -> name(Condition.plain(comparison.getLeftExpression())) + " " + comparison.getStringExpression()
+					+ " " + Condition.plain(comparison.getRightExpression());
 			default -> condition.toString();
 		};
 	}
@@ -148,7 +147,7 @@ final class PartialIndexes {
 	}
 
 	private static List<Expression> parts(Expression expression) {
-		Expression plain = plain(expression);
+		Expression plain = Condition.plain(expression);
 		if (plain == null) {
 			return List.of();
 		}
@@ -158,10 +157,6 @@ final class PartialIndexes {
 			return parts;
 		}
 		return List.of(plain);
-	}
-
-	private static Expression plain(Expression expression) {
-		return expression instanceof ParenthesedExpressionList<?> group && group.size() == 1 ? plain(group.get(0)) : expression;
 	}
 
 }

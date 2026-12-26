@@ -35,8 +35,6 @@ import net.sf.jsqlparser.schema.Column;
 /** PostgreSQL의 날짜 함수와 형변환으로 감싼 조건을, 컬럼이 그대로 드러나는 같은 뜻의 조건으로 바꿔 알려 준다. */
 final class LlmPostgresHints {
 
-	private static final Map<String, String> FLIPPED = Map.of("<", ">", "<=", ">=", ">", "<", ">=", "<=");
-
 	private static final Set<String> INTEGERS = Set.of("smallint", "int", "bigint");
 
 	private static final Pattern CONSTANT = Pattern.compile("(?i)(?:DATE |TIMESTAMP )?'(\\d{4}-\\d{2}-\\d{2})(?: (\\d{2}:\\d{2}:\\d{2}))?'(?:::(?:date|timestamp))?");
@@ -81,8 +79,8 @@ final class LlmPostgresHints {
 			return null;
 		}
 		String operator = comparison.getStringExpression();
-		Expression left = plain(comparison.getLeftExpression());
-		Expression right = plain(comparison.getRightExpression());
+		Expression left = Condition.plain(comparison.getLeftExpression());
+		Expression right = Condition.plain(comparison.getRightExpression());
 		Period period = period(left, right, schema);
 		if (period != null) {
 			return switch (operator) {
@@ -99,18 +97,18 @@ final class LlmPostgresHints {
 				&& right instanceof StringValue text && text.getValue().matches("0|[1-9]\\d{0,8}")) {
 			return column + " = " + text.getValue();
 		}
-		return FLIPPED.containsKey(operator) ? moved(left, operator, right, schema) : null;
+		return !"=".equals(operator) && Condition.FLIPPED.containsKey(operator) ? moved(left, operator, right, schema) : null;
 	}
 
 	/** 컬럼에 더하거나 뺀 시간을 반대쪽으로 옮긴다. */
 	private static String moved(Expression left, String operator, Expression right, Map<String, TableInfo> schema) {
 		Long unit = left instanceof Division division && division.getRightExpression() instanceof LongValue by ? by.getValue() : null;
-		Expression epoch = unit == null ? left : plain(((Division) left).getLeftExpression());
+		Expression epoch = unit == null ? left : Condition.plain(((Division) left).getLeftExpression());
 		if (epoch instanceof ExtractExpression extract && "epoch".equalsIgnoreCase(extract.getName()) && right instanceof LongValue count) {
-			return elapsed(plain(extract.getExpression()), operator, "INTERVAL '" + count.getValue() * (unit == null ? 1 : unit) + " seconds'", schema);
+			return elapsed(Condition.plain(extract.getExpression()), operator, "INTERVAL '" + count.getValue() * (unit == null ? 1 : unit) + " seconds'", schema);
 		}
 		if (left instanceof BinaryExpression shift && (shift instanceof Addition || shift instanceof Subtraction)
-				&& plain(shift.getLeftExpression()) instanceof Column column && amount(shift.getRightExpression(), type(column, schema)) instanceof String amount
+				&& Condition.plain(shift.getLeftExpression()) instanceof Column column && amount(shift.getRightExpression(), type(column, schema)) instanceof String amount
 				&& !QueryShapeAnalyzer.containsColumn(right)) {
 			return "%s %s %s".formatted(column, operator, shifted(column, right, shift instanceof Addition ? "-" : "+", amount, schema));
 		}
@@ -122,8 +120,8 @@ final class LlmPostgresHints {
 		if (!(difference instanceof Subtraction subtract)) {
 			return null;
 		}
-		Expression from = plain(subtract.getLeftExpression());
-		Expression to = plain(subtract.getRightExpression());
+		Expression from = Condition.plain(subtract.getLeftExpression());
+		Expression to = Condition.plain(subtract.getRightExpression());
 		boolean past = to instanceof Column;
 		Expression moment = past ? from : to;
 		if (!((past ? to : from) instanceof Column column) || QueryShapeAnalyzer.containsColumn(moment)
@@ -131,7 +129,7 @@ final class LlmPostgresHints {
 				|| "date".equals(type(column, schema)) == amount.startsWith("INTERVAL") || !isTime(column, schema)) {
 			return null;
 		}
-		return "%s %s %s".formatted(column, past ? FLIPPED.get(operator) : operator, shifted(column, moment, past ? "-" : "+", amount, schema));
+		return "%s %s %s".formatted(column, past ? Condition.FLIPPED.get(operator) : operator, shifted(column, moment, past ? "-" : "+", amount, schema));
 	}
 
 	private static String amount(Expression expression, String type) {
@@ -169,7 +167,7 @@ final class LlmPostgresHints {
 	}
 
 	private static Period period(Expression left, Expression right, Map<String, TableInfo> schema) {
-		if (left instanceof ExtractExpression extract && "year".equalsIgnoreCase(extract.getName()) && plain(extract.getExpression()) instanceof Column column) {
+		if (left instanceof ExtractExpression extract && "year".equalsIgnoreCase(extract.getName()) && Condition.plain(extract.getExpression()) instanceof Column column) {
 			return year(column, right, schema);
 		}
 		if (left instanceof CastExpression cast && cast.getLeftExpression() instanceof Column column && "date".equalsIgnoreCase(cast.getColDataType().getDataType())) {
@@ -274,10 +272,6 @@ final class LlmPostgresHints {
 
 	private static String text(LocalDateTime time) {
 		return "'" + time.format(DateTimeFormatter.ofPattern(time.toLocalTime().equals(LocalTime.MIDNIGHT) ? "uuuu-MM-dd" : "uuuu-MM-dd HH:mm:ss")) + "'";
-	}
-
-	private static Expression plain(Expression expression) {
-		return expression instanceof ParenthesedExpressionList<?> group && group.size() == 1 ? plain(group.get(0)) : expression;
 	}
 
 	private static boolean isTime(Column column, Map<String, TableInfo> schema) {

@@ -23,8 +23,6 @@ import net.sf.jsqlparser.statement.select.OrderByElement;
 /** 시각을 숫자로 바꿔 비교하거나 정렬하는 식을, 컬럼이 그대로 드러나는 같은 뜻의 식으로 바꾼다. */
 final class LlmTimeHints {
 
-	private static final Map<String, String> FLIPPED = Map.of("<", ">", "<=", ">=", ">", "<", ">=", "<=", "=", "=");
-
 	private static final Set<String> TIMES = Set.of("date", "datetime", "timestamp");
 
 	/** 값이 커지면 결과도 커지거나 같은 함수. 같아질 수 있으므로 원래 컬럼이 다음 정렬 기준일 때만 뺄 수 있다. */
@@ -87,31 +85,27 @@ final class LlmTimeHints {
 
 	private static String bare(Expression left, String operator, Expression right) {
 		Sum sum = new Sum();
-		if (!FLIPPED.containsKey(operator) || !collect(left, 1, sum) || !collect(right, -1, sum) || sum.columnSign == 0
+		if (!Condition.FLIPPED.containsKey(operator) || !collect(left, 1, sum) || !collect(right, -1, sum) || sum.columnSign == 0
 				|| sum.momentSign == sum.columnSign) {
 			return null;
 		}
-		String same = sum.columnSign > 0 ? operator : FLIPPED.get(operator);
+		String same = sum.columnSign > 0 ? operator : Condition.FLIPPED.get(operator);
 		long after = -sum.columnSign * sum.number;
 		if ("UNIX_TIMESTAMP".equals(sum.function)) {
-			String moment = sum.moment == null ? "FROM_UNIXTIME(" + after + ")" : moved(sum.moment.toString(), after, "SECOND");
+			String moment = sum.moment == null ? "FROM_UNIXTIME(" + after + ")" : TimeConditions.moved(sum.moment.toString(), after, "SECOND");
 			return "%s %s %s".formatted(sum.column, same, moment);
 		}
 		if (sum.moment == null) {
 			return null;
 		}
-		String day = moved("DATE(" + sum.moment + ")", after, "DAY");
-		String nextDay = moved("DATE(" + sum.moment + ")", after + 1, "DAY");
+		String day = TimeConditions.moved("DATE(" + sum.moment + ")", after, "DAY");
+		String nextDay = TimeConditions.moved("DATE(" + sum.moment + ")", after + 1, "DAY");
 		return switch (same) {
 			case "=" -> "%s >= %s AND %s < %s".formatted(sum.column, day, sum.column, nextDay);
 			case ">" -> "%s >= %s".formatted(sum.column, nextDay);
 			case "<=" -> "%s < %s".formatted(sum.column, nextDay);
 			default -> "%s %s %s".formatted(sum.column, same, day);
 		};
-	}
-
-	private static String moved(String moment, long count, String unit) {
-		return count == 0 ? moment : "%s %s INTERVAL %d %s".formatted(moment, count > 0 ? "+" : "-", Math.abs(count), unit);
 	}
 
 	private static boolean collect(Expression expression, int sign, Sum sum) {

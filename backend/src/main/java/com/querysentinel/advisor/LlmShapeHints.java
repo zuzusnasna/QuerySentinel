@@ -32,7 +32,7 @@ import net.sf.jsqlparser.statement.select.UnionOp;
 /** 쿼리의 짜임새(행 비교, 개수로 존재 확인, UNION 뒤의 정렬, 윈도 밖의 조건)로 만드는 힌트 */
 final class LlmShapeHints {
 
-	private static final int BIG_OFFSET = 10_000;
+	static final int BIG_OFFSET = 10_000;
 
 	private static final Set<String> EXISTS = Set.of("> 0", ">= 1", "<> 0", "!= 0");
 
