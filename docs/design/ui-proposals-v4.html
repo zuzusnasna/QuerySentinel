@@ -56,6 +56,10 @@ h1{font-size:32px}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px}
 #i,#i h1{font-size:16px}
 }
+[data-owl]{display:inline-block;vertical-align:middle;line-height:0;flex:none}
+.hero{display:flex;gap:20px;align-items:center;margin-top:8px}
+.say{margin-top:8px;border:2px solid #ff8672;padding:6px 12px;display:inline-block}
+@media (max-width:899px){.hero{align-items:flex-start;gap:12px}.hero [data-owl] svg{width:64px;height:64px}}
 </style>
 
 <section id="g" aria-label="G 영수증">
@@ -96,18 +100,21 @@ h1{font-size:32px}
 </section>
 
 <section id="i" aria-label="I 터미널">
-<nav><b>QuerySentinel</b><span aria-current="page">현황</span><span>진단</span><span>시험</span><span>설정</span><em>DB 연결됨: sample (예시)</em></nav>
+<nav><b>QuerySentinel</b><span aria-current="page">현황</span><span>진단</span><span>시험</span><span>설정</span><em><span data-owl="db" data-size="20"></span> DB 연결됨: sample (예시)</em></nav>
+<div class="hero"><span data-owl="fail" data-size="112" role="img" aria-label="놀란 파수꾼 부엉이"></span><div>
 <h1>querysentinel $ check --all</h1>
 <p class="dim">09:10 sample(MySQL)에 연결, 쿼리 4개 점검. <span class="bad">실패 1</span>  <span class="warn">경고 1</span>  <span class="ok">정상 2</span>  (예시)</p>
+<p class="say">부엉: "회원별 최근 주문"이 305배 느려졌어요. 오른쪽에 고칠 SQL을 뒀습니다.</p>
+</div></div>
 <div class="cols">
 <div class="pane">
 <h2>── queries ──</h2>
 <div class="scroll"><table>
 <tr><th>상태</th><th>쿼리</th><th>ms</th><th>기준</th><th>최근 12회</th></tr>
-<tr aria-selected="true"><td class="bad">실패</td><td>회원별 최근 주문</td><td class="bad">61</td><td>0.2</td><td class="bad">▁▁▁▁▁▁▁▁▆▇██</td></tr>
-<tr><td class="warn">경고</td><td>상태별 주문 집계</td><td class="warn">61</td><td>29</td><td class="warn">▃▃▃▃▃▃▃▃▄▅▆▆</td></tr>
-<tr><td class="ok">정상</td><td>상품 상세</td><td>0.28</td><td>0.3</td><td class="ok">▃▃▃▃▃▃▃▃▃▃▃▃</td></tr>
-<tr><td class="ok">정상</td><td>이메일로 회원 찾기</td><td>0.2</td><td>0.2</td><td class="ok">▃▃▃▃▃▃▃▃▃▃▃▃</td></tr>
+<tr aria-selected="true"><td class="bad"><span data-owl="fail" data-size="24"></span> 실패</td><td>회원별 최근 주문</td><td class="bad">61</td><td>0.2</td><td class="bad">▁▁▁▁▁▁▁▁▆▇██</td></tr>
+<tr><td class="warn"><span data-owl="warn" data-size="24"></span> 경고</td><td>상태별 주문 집계</td><td class="warn">61</td><td>29</td><td class="warn">▃▃▃▃▃▃▃▃▄▅▆▆</td></tr>
+<tr><td class="ok"><span data-owl="ok" data-size="24"></span> 정상</td><td>상품 상세</td><td>0.28</td><td>0.3</td><td class="ok">▃▃▃▃▃▃▃▃▃▃▃▃</td></tr>
+<tr><td class="ok"><span data-owl="ok" data-size="24"></span> 정상</td><td>이메일로 회원 찾기</td><td>0.2</td><td>0.2</td><td class="ok">▃▃▃▃▃▃▃▃▃▃▃▃</td></tr>
 </table></div>
 <h2>── diagnose ──</h2>
 <p>문제 102건, 원인 31개</p>
@@ -150,3 +157,23 @@ $ explain</pre>
 </div>
 <p class="prompt">querysentinel $ <span class="cursor">█</span></p>
 </section>
+
+<script>
+// 직접 그린 16x16 도트. 왼쪽 절반만 적고 좌우를 뒤집어 붙인다.
+const OWL = ['........', '.dd.....', '.dbd....', '.dbbdddd', '.dbbbbbb', null, null, null, null, null, 'ddbbbbcc', 'ddbbbccc', 'ddbbbccc', '.ddbbccc', '..ddbbbb', '....oo..']
+const EYES = {
+  ok: ['.dbbbbbb', '.dbwwwbb', '.dwppppw', '.dbwwwbo', '.dbbbbbo'],
+  warn: ['.dbbbbbb', '.dddddbb', '.dwwppwb', '.dwwppwo', '.dbwwwbo'],
+  fail: ['.dbwwwbb', '.dwwwwwb', '.dwrrwwb', '.dwrrwwo', '.dbwwwbo'],
+}
+const DB = ['..bbbb..', 'bwwwwwwb', 'dbbbbbbd', 'bddddddb', 'bbbbbbbb', 'bddddddb', 'bbbbbbbb', '.dddddd.']
+const BODY = { ok: ['#4f9c72', '#2c5c43'], warn: ['#c9922f', '#7a561a'], fail: ['#d9604c', '#8a3324'], db: ['#4f9c72', '#2c5c43'] }
+for (const el of document.querySelectorAll('[data-owl]')) {
+  const kind = el.dataset.owl, size = el.dataset.size
+  let eye = 0
+  const half = kind === 'db' ? DB : OWL.map((row) => row ?? EYES[kind][eye++])
+  const color = { b: BODY[kind][0], d: BODY[kind][1], w: '#f4f1e4', p: '#10140f', r: '#c4160c', o: '#f2a33c', c: '#e9dfc2' }
+  const rects = half.flatMap((row, y) => [...row, ...(kind === 'db' ? [] : [...row].reverse())].map((ch, x) => ch === '.' ? '' : `<rect x="${x}" y="${y}" width="1" height="1" fill="${color[ch]}"/>`))
+  el.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 ${kind === 'db' ? 8 : 16} ${half.length}" shape-rendering="crispEdges" aria-hidden="true">${rects.join('')}</svg>`
+}
+</script>
