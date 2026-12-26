@@ -34,6 +34,9 @@ public class LoginLimiter {
 	/** 모든 주소에서 한 계정 */
 	static final int MAX_PER_ACCOUNT = 100;
 
+	/** 한 주소에서 틀리거나 쓸 수 없는 API 토큰 */
+	static final int MAX_TOKEN_FAILURES = 20;
+
 	private record Limit(byte[] bucket, int max) {
 	}
 
@@ -62,10 +65,23 @@ public class LoginLimiter {
 
 	public void failed(String username, String ip) {
 		for (Limit limit : limits(username, ip)) {
-			jdbc.sql("INSERT INTO login_failure (bucket, minute, failures) VALUES (?, ?, 1) "
-					+ "ON DUPLICATE KEY UPDATE failures = failures + 1").params(limit.bucket(), minute()).update();
+			count(limit.bucket());
 		}
 		log.warn("비밀번호 확인 실패 ({})", ip);
+	}
+
+	public boolean isTokenBlocked(String ip) {
+		return jdbc.sql("SELECT failures FROM login_failure WHERE bucket = ? AND minute = ?")
+			.params(tokenBucket(ip), minute())
+			.query(Integer.class)
+			.optional()
+			.orElse(0) >= MAX_TOKEN_FAILURES;
+	}
+
+	/** 로그인과 따로 센다. 같은 주소의 CI가 실패해도 사람의 로그인은 막지 않는다. */
+	public void tokenFailed(String ip) {
+		count(tokenBucket(ip));
+		log.warn("API 토큰 확인 실패 ({})", ip);
 	}
 
 	public void succeeded(String username, String ip) {
@@ -77,6 +93,15 @@ public class LoginLimiter {
 	@Scheduled(fixedDelay = 300_000, initialDelay = 300_000)
 	void forget() {
 		jdbc.sql("DELETE FROM login_failure WHERE minute < ?").param(minute() - 1).update();
+	}
+
+	private void count(byte[] bucket) {
+		jdbc.sql("INSERT INTO login_failure (bucket, minute, failures) VALUES (?, ?, 1) "
+				+ "ON DUPLICATE KEY UPDATE failures = failures + 1").params(bucket, minute()).update();
+	}
+
+	private static byte[] tokenBucket(String ip) {
+		return hash("token " + ip);
 	}
 
 	private long minute() {

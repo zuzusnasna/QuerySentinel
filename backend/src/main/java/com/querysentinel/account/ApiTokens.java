@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -15,18 +16,23 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Service;
 
-/** 팀의 API 토큰. 토큰은 발급할 때 한 번만 돌려주고 해시만 저장한다. */
+/**
+ * 팀의 API 토큰. 토큰은 발급할 때 한 번만 돌려주고 해시만 저장한다. 발급한 계정이 지금도 그 팀의 토큰을 만들 수 있어야
+ * 쓸 수 있다. 쓰는 때마다 확인하므로, 계정을 되돌리면 토큰도 다시 쓸 수 있다.
+ */
 @Service
 public class ApiTokens {
 
-	record Entry(long id, String name, String createdBy, LocalDateTime createdAt, LocalDateTime revokedAt) {
+	/** @param expiresAt 무기한이면 null */
+	record Entry(long id, String name, String createdBy, LocalDateTime createdAt, LocalDateTime revokedAt,
+			LocalDateTime expiresAt, boolean issuerAllowed) {
 	}
 
-	record Issued(long id, String token) {
+	record Issued(long id, String token, LocalDateTime expiresAt) {
 	}
 
-	/** 토큰 값으로 찾은 것. 폐기한 토큰이면 revoked */
-	record Found(long id, long teamId, String name, boolean revoked) {
+	/** 토큰 값으로 찾은 것. 쓸 수 없는 토큰이면 problem에 그 이유가 있다. */
+	record Found(long id, long teamId, String name, String problem) {
 
 		TokenUser user() {
 			return new TokenUser(id, name, teamId);
@@ -34,7 +40,10 @@ public class ApiTokens {
 
 	}
 
-	private static final String PREFIX = "qs_";
+	/** 발급한 계정 a가 토큰 t를 지금도 만들 수 있는지. 관리 권한은 자기 팀만, 운영 권한은 모든 팀이다 */
+	private static final String ISSUER_ALLOWED = "(a.active = 1 AND (a.role = 'OPERATOR' OR (a.role = 'ADMIN' AND a.team_id = t.team_id)))";
+
+	static final String PREFIX = "qs_";
 
 	private static final int RANDOM_BYTES = 32;
 
@@ -46,21 +55,28 @@ public class ApiTokens {
 		this.jdbc = jdbc;
 	}
 
-	Issued issue(long teamId, String name, String createdBy) {
+	/** @param lifetime 무기한이면 null */
+	Issued issue(long teamId, String name, String createdBy, Duration lifetime) {
 		byte[] bytes = new byte[RANDOM_BYTES];
 		random.nextBytes(bytes);
 		String token = PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 		KeyHolder key = new GeneratedKeyHolder();
-		jdbc.sql("INSERT INTO api_token (team_id, name, token_hash, created_by, created_at) VALUES (?, ?, ?, ?, ?)")
-			.params(teamId, name, hash(token), createdBy, LocalDateTime.now())
-			.update(key);
-		return new Issued(key.getKey().longValue(), token);
+		LocalDateTime now = LocalDateTime.now();
+		LocalDateTime expiresAt = lifetime == null ? null : now.plus(lifetime);
+		jdbc.sql("""
+				INSERT INTO api_token (team_id, name, token_hash, created_by, created_at, expires_at)
+				VALUES (?, ?, ?, ?, ?, ?)""").params(teamId, name, hash(token), createdBy, now, expiresAt).update(key);
+		return new Issued(key.getKey().longValue(), token, expiresAt);
 	}
 
 	List<Entry> list(long teamId) {
 		return jdbc.sql("""
-				SELECT id, name, created_by, created_at, revoked_at FROM api_token
-				WHERE team_id = ? ORDER BY id DESC""").param(teamId).query(Entry.class).list();
+				SELECT t.id, t.name, t.created_by, t.created_at, t.revoked_at, t.expires_at, %s AS issuer_allowed
+				FROM api_token t JOIN account a ON a.username = t.created_by
+				WHERE t.team_id = ? ORDER BY t.id DESC""".formatted(ISSUER_ALLOWED))
+			.param(teamId)
+			.query(Entry.class)
+			.list();
 	}
 
 	/** @return 폐기한 토큰의 이름. 다른 팀의 토큰은 없는 것으로 본다 */
@@ -76,10 +92,25 @@ public class ApiTokens {
 		return name;
 	}
 
+	/** @return 이번에 폐기한 수 */
+	int revokeIssuedBy(String username) {
+		return jdbc.sql("UPDATE api_token SET revoked_at = ? WHERE created_by = ? AND revoked_at IS NULL")
+			.params(LocalDateTime.now(), username)
+			.update();
+	}
+
 	Optional<Found> find(String token) {
 		return jdbc.sql("""
-				SELECT id, team_id, name, revoked_at IS NOT NULL AS revoked FROM api_token
-				WHERE token_hash = ?""").param(hash(token)).query(Found.class).optional();
+				SELECT t.id, t.team_id, t.name,
+				  CASE WHEN t.revoked_at IS NOT NULL THEN '폐기한 토큰'
+				       WHEN t.expires_at <= ? THEN '만료된 토큰'
+				       WHEN NOT %s THEN '발급한 계정의 권한 없음'
+				  END AS problem
+				FROM api_token t JOIN account a ON a.username = t.created_by
+				WHERE t.token_hash = ?""".formatted(ISSUER_ALLOWED))
+			.params(LocalDateTime.now(), hash(token))
+			.query(Found.class)
+			.optional();
 	}
 
 	/** 토큰은 256비트 난수라 비밀번호처럼 느린 해시를 쓰지 않아도 되돌릴 수 없다. */

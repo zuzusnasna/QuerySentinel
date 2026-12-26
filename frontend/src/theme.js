@@ -1,5 +1,6 @@
 import { defineTheme } from '@astryxdesign/core/theme'
 
+// 고친 뒤 npm run theme으로 querysentinel.js·css를 다시 만든다. 앱은 만든 파일을 읽는다(실행 중 스타일 주입 없음).
 // 색의 원본은 index.css다. 화면 모드는 거기의 light-dark()가 따르므로 여기서는 이름만 잇는다
 export const theme = defineTheme({
   name: 'querysentinel',

@@ -5,7 +5,10 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import com.querysentinel.account.AccountService;
+import com.querysentinel.account.LoginLimiter;
 import java.net.URI;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
@@ -52,6 +55,9 @@ class ApiTokenTests {
 	@Autowired
 	JdbcClient jdbc;
 
+	@Autowired
+	LoginLimiter limiter;
+
 	private long query;
 
 	@BeforeAll
@@ -83,6 +89,10 @@ class ApiTokenTests {
 			assertThat(check.get("queryName").asString()).isEqualTo("주문 조회");
 		});
 		assertThat(run.getCookies()).isEmpty();
+		// 파라미터 값은 개인 정보일 수 있어 토큰에는 주지 않는다. 로그인한 화면에는 그대로 준다
+		assertThat(json.readTree(run.getContentAsString()))
+			.allSatisfy(check -> assertThat(check.get("variants")).isEmpty());
+		assertThat(send("admin", "POST", "/api/queries/" + query + "/check", null, 200).get("variants")).isNotEmpty();
 
 		for (String path : List.of("/api/queries", "/api/tokens", "/api/users", "/api/audit", "/api/session")) {
 			withToken(token, "GET", path, 403);
@@ -125,12 +135,137 @@ class ApiTokenTests {
 		assertThat(records.toString()).doesNotContain(token);
 	}
 
+	/** 기준이 없는 쿼리는 점검하지 않는다. 게이트가 그 사실을 모르고 통과시키지 않게 몇 개인지 알려 준다. */
+	@Test
+	void tellsHowManyQueriesWereNotChecked() throws Exception {
+		String token = issue("admin", "count").get("token").asString();
+		// 다른 테스트가 남긴 쿼리도 함께 세므로 늘어난 수를 본다
+		int before = unchecked(token);
+		long id = send("admin", "POST", "/api/queries",
+				Map.of("name", "기준 없음", "sql", "SELECT id FROM orders WHERE id = 2", "params", List.of()), 201)
+			.get("id")
+			.asLong();
+		assertThat(unchecked(token)).isEqualTo(before + 1);
+		call("admin", "DELETE", "/api/queries/" + id, null, 204);
+	}
+
+	private int unchecked(String token) throws Exception {
+		return Integer.parseInt(withToken(token, "POST", "/api/checks/run", 200).getHeader("X-Unchecked-Queries"));
+	}
+
+	/** 앞단의 인증 프록시가 붙이는 Authorization 헤더는 우리 토큰이 아니다. 로그인한 화면이 그대로 동작해야 한다. */
+	@Test
+	void foreignBearerHeaderDoesNotReplaceTheLogin() throws Exception {
+		perform(MockMvcRequestBuilders.request(HttpMethod.GET, URI.create("/api/queries"))
+			.header("Authorization", "Bearer eyJhbGciOiJSUzI1NiJ9.proxy.token")
+			.with(user(accounts.loadUserByUsername("api-admin"))), 200);
+	}
+
 	@Test
 	void onlyManagersIssueTokens() throws Exception {
 		call("api-editor", "GET", "/api/tokens", null, 403);
 		call("api-editor", "POST", "/api/tokens", Map.of("name", "mine"), 403);
 		call("api-admin", "POST", "/api/tokens", Map.of("name", " "), 400);
 		call("api-admin", "POST", "/api/tokens", Map.of("name", "x".repeat(31)), 400);
+	}
+
+	/** 발급한 사람이 더는 토큰을 만들 수 없게 되면 그 사람의 토큰도 막힌다. */
+	@Test
+	void tokenDiesWithItsIssuersPermission() throws Exception {
+		long team = jdbc.sql("SELECT team_id FROM account WHERE username = 'api-admin'").query(Long.class).single();
+		long id = send("admin", "POST", "/api/users",
+				Map.of("username", "api-leaver", "password", PASSWORD, "role", "ADMIN", "teamId", team), 201)
+			.get("id")
+			.asLong();
+		jdbc.sql("UPDATE account SET must_change_password = 0 WHERE username = 'api-leaver'").update();
+		String token = issue("api-leaver", "leaver").get("token").asString();
+		withToken(token, "POST", "/api/checks/run", 200);
+
+		for (var change : List.of(Map.of("role", "EDITOR", "active", true), Map.of("role", "ADMIN", "active", false),
+				Map.of("role", "ADMIN", "active", true, "teamId", 1))) {
+			send("admin", "PUT", "/api/users/" + id, change, 200);
+			withToken(token, "POST", "/api/checks/run", 401);
+		}
+		assertThat(send("api-admin", "GET", "/api/tokens", null, 200).toString()).contains("\"issuerAllowed\":false");
+		// 운영 권한은 어느 팀의 토큰이든 만들 수 있던 사람이다
+		send("admin", "PUT", "/api/users/" + id, Map.of("role", "OPERATOR", "active", true, "teamId", 1), 200);
+		withToken(token, "POST", "/api/checks/run", 200);
+		send("admin", "PUT", "/api/users/" + id, Map.of("role", "VIEWER", "active", false), 200);
+		assertThat(jdbc.sql("SELECT detail FROM audit_log WHERE status = 401 AND username LIKE '% leaver'")
+			.query(String.class)
+			.list()).contains("발급한 계정의 권한 없음");
+	}
+
+	/** 비밀번호를 재설정하는 것은 계정을 남이 썼을지 모를 때다. 그동안 만든 토큰도 믿을 수 없다. */
+	@Test
+	void passwordResetRevokesTheAccountsTokens() throws Exception {
+		long team = jdbc.sql("SELECT team_id FROM account WHERE username = 'api-admin'").query(Long.class).single();
+		long id = send("admin", "POST", "/api/users",
+				Map.of("username", "api-reset", "password", PASSWORD, "role", "ADMIN", "teamId", team), 201)
+			.get("id")
+			.asLong();
+		jdbc.sql("UPDATE account SET must_change_password = 0 WHERE username = 'api-reset'").update();
+		String token = issue("api-reset", "reset").get("token").asString();
+		String others = issue("api-admin", "kept").get("token").asString();
+
+		// 본인이 평소에 바꾸는 것은 토큰에 영향이 없다
+		call("api-reset", "POST", "/api/account/password", Map.of("current", PASSWORD, "next", "changed-pw-123"), 204);
+		withToken(token, "POST", "/api/checks/run", 200);
+
+		call("admin", "POST", "/api/users/" + id + "/password", Map.of("password", "temporary-pw-2"), 204);
+		withToken(token, "POST", "/api/checks/run", 401);
+		withToken(others, "POST", "/api/checks/run", 200);
+		assertThat(jdbc.sql("SELECT detail FROM audit_log WHERE action = 'POST /api/users/{id}/password'")
+			.query(String.class)
+			.list()).contains("api-reset, 토큰 1개 폐기");
+	}
+
+	@Test
+	void tokensExpireUnlessAskedNotTo() throws Exception {
+		JsonNode byDefault = issue("api-admin", "default");
+		assertThat(daysLeft(byDefault)).isEqualTo(90);
+		assertThat(daysLeft(send("api-admin", "POST", "/api/tokens", Map.of("name", "short", "expiresInDays", 7), 201)))
+			.isEqualTo(7);
+		JsonNode forever = send("api-admin", "POST", "/api/tokens", Map.of("name", "forever", "neverExpires", true), 201);
+		assertThat(forever.get("expiresAt").isNull()).isTrue();
+		withToken(forever.get("token").asString(), "POST", "/api/checks/run", 200);
+
+		for (var wrong : List.of(Map.of("name", "a", "expiresInDays", 0), Map.of("name", "a", "expiresInDays", 366),
+				Map.of("name", "a", "expiresInDays", 7, "neverExpires", true))) {
+			call("api-admin", "POST", "/api/tokens", wrong, 400);
+		}
+
+		jdbc.sql("UPDATE api_token SET expires_at = ? WHERE id = ?")
+			.params(LocalDateTime.now().minusSeconds(1), byDefault.get("id").asLong())
+			.update();
+		withToken(byDefault.get("token").asString(), "POST", "/api/checks/run", 401);
+	}
+
+	@Test
+	void wrongTokensAreLimitedPerAddress() throws Exception {
+		String token = issue("api-admin", "limited").get("token").asString();
+		for (int attempt = 0; attempt < 20; attempt++) {
+			fromAddress("203.0.113.9", "qs_wrong" + attempt, 401);
+		}
+		// 주소를 함께 쓰는 CI가 남의 실패 때문에 멈추지 않게, 쓸 수 있는 토큰은 막지 않는다
+		fromAddress("203.0.113.9", "qs_wrong", 429);
+		fromAddress("203.0.113.9", token, 200);
+		fromAddress("203.0.113.10", "qs_wrong", 401);
+		assertThat(limiter.isBlocked("admin", "203.0.113.9")).isFalse();
+	}
+
+	private static long daysLeft(JsonNode issued) {
+		return Math.round(Duration.between(LocalDateTime.now(), LocalDateTime.parse(issued.get("expiresAt").asString()))
+			.toMinutes() / 1440.0);
+	}
+
+	private void fromAddress(String address, String token, int status) throws Exception {
+		perform(MockMvcRequestBuilders.request(HttpMethod.POST, URI.create("/api/checks/run"))
+			.header("Authorization", "Bearer " + token)
+			.with(request -> {
+				request.setRemoteAddr(address);
+				return request;
+			}), status);
 	}
 
 	private JsonNode issue(String username, String name) throws Exception {
