@@ -208,7 +208,7 @@ form.form { padding: 20px 0 0; border: 0; border-top: 1px solid var(--ink); }
 /* 휴대폰에서는 줄마다 카드 하나로 바꾼다 */
 @media (max-width: 640px) {
   /* 좁은 폭에서는 메뉴를 옆으로 밀지 않고 접어, 모든 항목이 보이게 한다 */
-  .topbar nav { flex-wrap: wrap; column-gap: 16px; overflow-x: visible; }
+  .topbar nav { flex-wrap: wrap; column-gap: 10px; overflow-x: visible; }
   h1 { font-size: 26px; }
   .shell > main { padding-top: 20px; gap: 32px; }
   .who span { display: none; }
