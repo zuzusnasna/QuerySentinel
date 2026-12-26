@@ -1,4 +1,4 @@
-package com.querysentinel.query;
+package com.querysentinel.common;
 
 public class InvalidSqlException extends RuntimeException {
 

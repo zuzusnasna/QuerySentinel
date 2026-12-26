@@ -269,7 +269,7 @@ c10(`group-by-range`)이 `(user_id, created_at)`을 내서 틀리는 원인을 �
 
 ## 백엔드와 맞추기
 
-힌트와 질문 형식은 백엔드(`advisor`의 `LlmHints`, `LlmUsageHints`, `LlmAdvisor`)에만 있고, 평가는 그 코드를 불러 같은 질문을 보낸다. `run_eval.py`의 시스템 프롬프트, `fewshot.json`, 또는 힌트를 고치면 아래를 실행해 백엔드가 읽는 `llm/prompt.json`을 다시 만든다.
+힌트와 질문 형식은 백엔드(`advisor`의 `LlmHints`, `LlmUsageHints`, `LlmPrompt`)에만 있고, 평가는 그 코드를 불러 같은 질문을 보낸다. `run_eval.py`의 시스템 프롬프트, `fewshot.json`, 또는 힌트를 고치면 아래를 실행해 백엔드가 읽는 `llm/prompt.json`을 다시 만든다.
 
 ```powershell
 python -I ml/eval/export_prompt.py

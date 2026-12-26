@@ -1,5 +1,6 @@
 package com.querysentinel.query;
 
+import com.querysentinel.common.InvalidSqlException;
 import java.math.BigDecimal;
 import java.util.List;
 

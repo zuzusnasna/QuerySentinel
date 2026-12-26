@@ -1,5 +1,6 @@
 package com.querysentinel.advisor;
 
+import com.querysentinel.advisor.ollama.LlmSwitch;
 import com.querysentinel.common.ApiException;
 import com.querysentinel.common.Engine;
 import com.querysentinel.common.QsProperties;

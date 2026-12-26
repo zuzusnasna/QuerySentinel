@@ -2,7 +2,7 @@ package com.querysentinel.slowlog;
 
 import com.querysentinel.common.ApiException;
 import com.querysentinel.common.Engine;
-import com.querysentinel.query.InvalidSqlException;
+import com.querysentinel.common.InvalidSqlException;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
 import com.querysentinel.query.SelectParser;

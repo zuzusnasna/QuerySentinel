@@ -23,8 +23,6 @@ final class LlmHints {
 	/** 인덱스로 찾은 행 중 이 비율(%)도 남지 않으면 나머지 조건도 인덱스에 넣을 만하다고 본다. */
 	private static final double LOW_FILTERED = 50;
 
-	private static final int BIG_OFFSET = 10_000;
-
 	private static final Pattern NUMBER_EQUALS = pattern("\\b(\\w+)`?\\s*=\\s*(\\d+)\\b(?!['\"])");
 
 	private static final Pattern LEADING_WILDCARD = pattern("LIKE\\s+'%");
@@ -114,7 +112,7 @@ final class LlmHints {
 		if (LlmShapeHints.deferredJoin(sql, schema) instanceof String rewrite) {
 			hints.add(rewrite);
 		}
-		else if (offset.find() && Double.parseDouble(offset.group(1)) >= BIG_OFFSET) {
+		else if (offset.find() && Double.parseDouble(offset.group(1)) >= LlmShapeHints.BIG_OFFSET) {
 			hints.add("A large OFFSET reads and discards all skipped rows even with an index. Use keyset pagination (WHERE id < last_seen_id) instead of a new index.");
 		}
 		var having = HAVING.matcher(sql);
@@ -215,7 +213,7 @@ final class LlmHints {
 		return key != null && !key.isEmpty();
 	}
 
-	private static Pattern pattern(String regex) {
+	static Pattern pattern(String regex) {
 		return Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
 	}
 

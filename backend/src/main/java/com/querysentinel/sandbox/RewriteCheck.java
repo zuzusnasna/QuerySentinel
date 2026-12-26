@@ -4,8 +4,6 @@ import com.querysentinel.common.Engine;
 import com.querysentinel.query.SelectParser;
 import com.querysentinel.query.SqlText;
 import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
@@ -50,11 +48,6 @@ public final class RewriteCheck {
 	/** 마지막 두 번은 행이 이만큼뿐이다. n번째 행을 기준으로 바꾼 재작성은 행이 n개보다 적으면 결과가 달라진다. */
 	private static final int[] FEW_ROWS = { 5, 1 };
 
-	/** 테이블끼리 짝이 맞는 행이 생기도록 정수 컬럼에 넣는 작은 값의 개수 */
-	private static final int KEYS = 20;
-
-	private static final int SPREAD_DAYS = 1000;
-
 	private static final int MAX_LITERALS = 12;
 
 	private static final Pattern STRING = Pattern.compile("'((?:[^'\\\\]|''|\\\\.)*)'");
@@ -68,18 +61,7 @@ public final class RewriteCheck {
 
 	private static final Pattern FETCH = Pattern.compile("\\bFETCH\\b", Pattern.CASE_INSENSITIVE);
 
-	private static final Set<String> INTEGERS = Set.of("tinyint", "smallint", "mediumint", "int", "bigint");
-
-	private static final Set<String> DECIMALS = Set.of("decimal", "float", "double");
-
-	private static final Set<String> TEXTS = Set.of("char", "varchar", "tinytext", "text", "mediumtext", "longtext");
-
-	private static final Set<String> TIMES = Set.of("date", "datetime", "timestamp");
-
 	private RewriteCheck() {
-	}
-
-	private record ColumnInfo(String name, String type, boolean nullable, boolean primary) {
 	}
 
 	/**
@@ -120,7 +102,7 @@ public final class RewriteCheck {
 						PostgresEdgeRows.fill(connection, statement, table, sources.get(at++), rows, table + round, numbers, strings);
 					}
 					else {
-						fill(connection, statement, schema, table, sources.get(at++), rows, table + round, numbers, strings);
+						MysqlEdgeRows.fill(connection, statement, schema, table, sources.get(at++), rows, table + round, numbers, strings);
 					}
 				}
 				ResultFingerprint expected;
@@ -258,70 +240,6 @@ public final class RewriteCheck {
 		return found.stream().limit(MAX_LITERALS).toList();
 	}
 
-	private static void fill(Connection connection, Statement statement, String schema, String table, String source, int rows, String salt,
-			List<String> numbers, List<String> strings) throws SQLException {
-		String name = SandboxSchema.quote(table);
-		statement.execute("DROP TABLE IF EXISTS " + name);
-		statement.execute("CREATE TABLE " + name + " LIKE " + source);
-		List<ColumnInfo> columns = columns(connection, schema, source);
-		// 유니크 값이 겹치는 행은 넣지 않는다
-		statement.execute("INSERT IGNORE INTO " + name + " ("
-				+ columns.stream().map(column -> SandboxSchema.quote(column.name())).collect(Collectors.joining(", ")) + ") SELECT "
-				+ columns.stream().map(column -> value(column, salt, numbers, strings)).collect(Collectors.joining(", "))
-				+ " FROM (SELECT s.*, ROW_NUMBER() OVER () AS qs_n FROM " + source + " s LIMIT " + rows + ") q");
-	}
-
-	private static String value(ColumnInfo column, String salt, List<String> numbers, List<String> strings) {
-		String original = SandboxSchema.quote(column.name());
-		List<String> choices = new ArrayList<>();
-		if (INTEGERS.contains(column.type())) {
-			numbers.stream().filter(number -> !number.contains(".")).forEach(number -> choices.addAll(List.of(number, number + " - 1", number + " + 1")));
-			if (column.primary()) {
-				return choices.isEmpty() ? "qs_n" : "COALESCE(ELT(qs_n, " + String.join(", ", choices) + "), qs_n)";
-			}
-			String key = "1 + " + random(column, salt + "key", KEYS);
-			int keys = Math.max(choices.size(), 2);
-			IntStream.range(0, keys).forEach(i -> choices.add(key));
-		}
-		else if (DECIMALS.contains(column.type())) {
-			numbers.forEach(number -> choices.addAll(List.of(number, number + " - 0.01", number + " + 0.01")));
-		}
-		else if (TEXTS.contains(column.type())) {
-			// 역슬래시가 있으면 앞뒤를 자른 뒤에 따옴표가 깨질 수 있다
-			// 원래 숫자로 적은 값에 따옴표만 붙인 재작성은 규칙도 권한다. '12x'를 12로 읽는 차이까지 따지지 않는다
-			for (String text : strings.stream().filter(text -> !text.contains("\\") && !numbers.contains(text)).toList()) {
-				String plain = text.replaceAll("^%+|%+$", "");
-				// 대소문자만 다른 값은 해시처럼 글자를 그대로 비교하던 조건을 =로 바꾼 재작성을 찾는다
-				choices.addAll(List.of("'" + plain + "'", "UPPER('" + plain + "')", "LOWER('" + plain + "')", "CONCAT('" + plain + "', 'x')", "CONCAT('x', '" + plain + "')"));
-			}
-			numbers.forEach(number -> choices.add("'" + number + "'"));
-			choices.add("CAST(1 + " + random(column, salt + "key", KEYS) + " AS CHAR)");
-			choices.add("CAST(1 + " + random(column, salt + "key", KEYS) + " AS CHAR)");
-		}
-		else if (TIMES.contains(column.type())) {
-			// 0.5초는 DATETIME(3) 같은 컬럼에서 23:59:59까지로 끊은 재작성을 찾는다
-			for (String text : strings.stream().filter(RewriteCheck::isDate).toList()) {
-				String time = "CAST('" + text + "' AS DATETIME)";
-				choices.addAll(List.of(time, time + " - INTERVAL 1 SECOND", time + " + INTERVAL 1 SECOND", time + " - INTERVAL 1 DAY",
-						time + " + INTERVAL 1 DAY", time + " + INTERVAL 10 HOUR", time + " + INTERVAL 0.5 SECOND", time + " + INTERVAL 1 MONTH"));
-			}
-			// 앞의 200행은 날짜가 몰려 있기 쉬워, 최근 며칠만 읽도록 바꾼 재작성을 놓친다
-			choices.add(original + " - INTERVAL " + random(column, salt + "days", SPREAD_DAYS) + " DAY");
-			numbers.stream().filter(number -> number.matches("1\\d{9}")).forEach(number -> choices
-				.addAll(List.of("FROM_UNIXTIME(" + number + ")", "FROM_UNIXTIME(" + number + " - 1)", "FROM_UNIXTIME(" + number + " + 1)")));
-		}
-		choices.add(original);
-		if (column.nullable()) {
-			choices.add("NULL");
-		}
-		return "ELT(1 + " + random(column, salt, choices.size()) + ", " + String.join(", ", choices) + ")";
-	}
-
-	/** 행과 컬럼마다 정해진 0 이상 bound 미만의 값. 난수를 쓰지 않아 다시 돌려도 결과가 같다. */
-	private static String random(ColumnInfo column, String salt, int bound) {
-		return "(CONV(LEFT(MD5(CONCAT('" + (salt + column.name()).replaceAll("\\W", "") + "', qs_n)), 8), 16, 10) MOD " + bound + ")";
-	}
-
 	static boolean isDate(String text) {
 		try {
 			LocalDate.parse(text.length() > 10 ? text.substring(0, 10) : text);
@@ -330,23 +248,6 @@ public final class RewriteCheck {
 		catch (DateTimeParseException e) {
 			return false;
 		}
-	}
-
-	private static List<ColumnInfo> columns(Connection connection, String schema, String table) throws SQLException {
-		List<ColumnInfo> columns = new ArrayList<>();
-		try (PreparedStatement statement = connection.prepareStatement(
-				"SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE, COLUMN_KEY FROM information_schema.COLUMNS "
-						+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND GENERATION_EXPRESSION = '' ORDER BY ORDINAL_POSITION")) {
-			statement.setString(1, schema);
-			statement.setString(2, table);
-			try (ResultSet rs = statement.executeQuery()) {
-				while (rs.next()) {
-					columns.add(new ColumnInfo(rs.getString(1), rs.getString(2).toLowerCase(Locale.ROOT), "YES".equals(rs.getString(3)),
-							"PRI".equals(rs.getString(4))));
-				}
-			}
-		}
-		return columns;
 	}
 
 }

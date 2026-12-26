@@ -1,8 +1,8 @@
 package com.querysentinel.sandbox;
 
 import com.querysentinel.advisor.LlmAttempt;
-import com.querysentinel.advisor.LlmSwitch;
-import com.querysentinel.advisor.LlmException;
+import com.querysentinel.advisor.ollama.LlmSwitch;
+import com.querysentinel.advisor.ollama.LlmException;
 import com.querysentinel.advisor.Suggestion;
 import com.querysentinel.advisor.SuggestionService;
 import com.querysentinel.common.ApiException;

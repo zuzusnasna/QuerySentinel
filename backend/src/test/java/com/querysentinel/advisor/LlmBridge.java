@@ -1,5 +1,6 @@
 package com.querysentinel.advisor;
 
+import com.querysentinel.advisor.ollama.OllamaClient;
 import com.querysentinel.common.Engine;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.measure.MeasuredValues;
@@ -179,7 +180,7 @@ final class LlmBridge {
 		}
 
 		@Override
-		String chat(List<Message> messages, JsonNode format) {
+		public String chat(List<Message> messages, JsonNode format) {
 			this.asked = messages;
 			this.format = format;
 			return reply;

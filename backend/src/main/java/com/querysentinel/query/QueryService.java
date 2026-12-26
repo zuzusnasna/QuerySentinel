@@ -1,5 +1,6 @@
 package com.querysentinel.query;
 
+import com.querysentinel.common.InvalidSqlException;
 import com.querysentinel.common.ApiException;
 import com.querysentinel.team.TeamDatabase;
 import com.querysentinel.team.TeamDatabases;
