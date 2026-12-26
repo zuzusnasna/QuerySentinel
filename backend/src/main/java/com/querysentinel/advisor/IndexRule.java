@@ -249,11 +249,22 @@ final class IndexRule {
 		return columns.isEmpty() || !indexable || exists ? Optional.empty() : Optional.of(columns);
 	}
 
-	/** 등치 조건끼리는 순서가 달라도 같은 범위를 찾으므로, 앞의 matched개는 순서를 보지 않는다. */
+	/**
+	 * 등치 조건끼리는 순서가 달라도 같은 범위를 찾으므로, 앞의 matched개는 순서를 보지 않는다.
+	 * 나머지는 B-tree를 거꾸로 읽을 수 있어, 방향이 모두 뒤집힌 인덱스도 같은 순서를 준다.
+	 */
 	private static boolean serves(IndexInfo index, List<String> columns, int matched) {
 		return index.columns().size() >= columns.size()
-				&& Set.copyOf(index.columns().subList(0, matched)).equals(Set.copyOf(columns.subList(0, matched)))
-				&& index.columns().subList(matched, columns.size()).equals(columns.subList(matched, columns.size()));
+				&& Set.copyOf(index.names().subList(0, matched)).equals(Set.copyOf(columns.subList(0, matched)))
+				&& sameOrder(index.columns().subList(matched, columns.size()), columns.subList(matched, columns.size()));
+	}
+
+	private static boolean sameOrder(List<String> indexed, List<String> wanted) {
+		// NULL 순서를 적은 컬럼은 뒤집어 견주지 않는다
+		return indexed.equals(wanted) || indexed.stream()
+			.map(column -> column.endsWith(" DESC") ? name(column) : column + " DESC")
+			.toList()
+			.equals(wanted);
 	}
 
 	static boolean needsIndex(PlanRow row) {
