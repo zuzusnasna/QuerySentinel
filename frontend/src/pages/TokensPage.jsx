@@ -100,9 +100,9 @@ function Tokens() {
                 <TableRow key={token.id}>
                   <TableCell data-label="이름"><strong>{token.name}</strong> <span className="muted">#{token.id}</span></TableCell>
                   <TableCell data-label="발급한 사람">{token.createdBy}</TableCell>
-                  <TableCell data-label="발급" className="nowrap">{formatTime(token.createdAt)}</TableCell>
-                  <TableCell data-label="만료" className="nowrap">{token.expiresAt ? formatTime(token.expiresAt) : '없음'}</TableCell>
-                  <TableCell data-label="상태" className="nowrap">{state(token)}</TableCell>
+                  <TableCell data-label="발급">{formatTime(token.createdAt)}</TableCell>
+                  <TableCell data-label="만료">{token.expiresAt ? formatTime(token.expiresAt) : '없음'}</TableCell>
+                  <TableCell data-label="상태">{state(token)}</TableCell>
                   <TableCell>
                     {!token.revokedAt && (
                       <Button size="sm" variant="secondary" label={`${token.name} 폐기`} disabled={revoke.isPending}

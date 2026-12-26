@@ -1,0 +1,73 @@
+import { alert, api, expect, login, nav, NEW_PASSWORD, note, PASSWORD, test } from './helpers.js'
+
+test('틀린 비밀번호는 안내하고, 로그아웃하면 로그인 화면으로 돌아간다', async ({ page }) => {
+  await page.goto('/')
+  await expect(page).toHaveTitle('로그인 - QuerySentinel')
+  await page.getByLabel('아이디').fill('admin')
+  await page.getByLabel('비밀번호').fill('wrong-password-1')
+  await page.getByRole('button', { name: '로그인', exact: true }).click()
+  await expect(alert(page)).toContainText('비밀번호')
+
+  await login(page)
+  await expect(page).toHaveTitle('대시보드 - QuerySentinel')
+  await page.getByRole('button', { name: '로그아웃' }).click()
+  await expect(page.getByRole('button', { name: '로그인', exact: true })).toBeVisible()
+  expect((await api(page, 'GET', '/queries')).status).toBe(401)
+})
+
+test('계정을 만들면 첫 로그인에 비밀번호를 바꾸고, 재설정·중지·다시 사용이 동작한다', async ({ page, browser }) => {
+  await login(page)
+  await nav(page).getByRole('link', { name: '계정' }).click()
+  await page.getByLabel('아이디', { exact: true }).fill('newbie')
+  await page.getByLabel('임시 비밀번호').fill(PASSWORD)
+  await page.getByRole('combobox', { name: '권한', exact: true }).selectOption('VIEWER')
+  await page.getByRole('button', { name: '계정 만들기' }).click()
+  await expect(note(page, 'newbie 계정을 만들었습니다')).toBeVisible()
+  await expect(page.getByRole('row').filter({ hasText: 'newbie' })).toContainText('임시 비밀번호')
+
+  // 같은 아이디는 거절한다
+  await page.getByLabel('아이디', { exact: true }).fill('newbie')
+  await page.getByLabel('임시 비밀번호').fill(PASSWORD)
+  await page.getByRole('button', { name: '계정 만들기' }).click()
+  await expect(alert(page)).toBeVisible()
+
+  const other = await browser.newContext()
+  const theirs = await other.newPage()
+  await login(theirs, 'newbie')
+  await expect(theirs.getByRole('heading', { name: '비밀번호를 먼저 바꾸세요' })).toBeVisible()
+  await expect(nav(theirs)).toHaveCount(0)
+  await theirs.getByLabel('지금 비밀번호').fill(PASSWORD)
+  await theirs.getByLabel('새 비밀번호 (12자 이상)').fill(NEW_PASSWORD)
+  await theirs.getByLabel('새 비밀번호 확인').fill(`${NEW_PASSWORD}x`)
+  await theirs.getByRole('button', { name: '비밀번호 바꾸기' }).click()
+  await expect(alert(theirs)).toContainText('서로 다릅니다')
+  await theirs.getByLabel('새 비밀번호 확인').fill(NEW_PASSWORD)
+  await theirs.getByRole('button', { name: '비밀번호 바꾸기' }).click()
+  await expect(theirs.getByText('비밀번호를 바꿨습니다')).toBeVisible()
+  await login(theirs, 'newbie', NEW_PASSWORD)
+  await expect(nav(theirs)).toBeVisible()
+
+  await page.getByRole('button', { name: 'newbie 비밀번호 재설정' }).click()
+  await page.getByLabel('newbie의 새 임시 비밀번호').fill(PASSWORD)
+  await page.getByRole('button', { name: '재설정', exact: true }).click()
+  await expect(page.getByLabel('newbie의 새 임시 비밀번호')).toHaveCount(0)
+  // 재설정하면 쓰던 로그인이 끊긴다
+  await theirs.reload()
+  await expect(theirs.getByRole('button', { name: '로그인', exact: true })).toBeVisible()
+
+  page.on('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'newbie 중지' }).click()
+  await expect(page.getByRole('row').filter({ hasText: 'newbie' })).toContainText('중지')
+  await theirs.getByLabel('아이디').fill('newbie')
+  await theirs.getByLabel('비밀번호').fill(PASSWORD)
+  await theirs.getByRole('button', { name: '로그인', exact: true }).click()
+  await expect(alert(theirs)).toBeVisible()
+  await page.getByRole('button', { name: 'newbie 다시 사용' }).click()
+  await expect(page.getByRole('button', { name: 'newbie 중지' })).toBeVisible()
+  await other.close()
+
+  await page.getByLabel('아이디로 찾기').fill('없는아이디')
+  await page.getByRole('button', { name: '찾기' }).click()
+  await expect(page.getByRole('heading', { name: '조건에 맞는 계정이 없습니다.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'admin 중지' })).toHaveCount(0)
+})

@@ -4,6 +4,7 @@ import { useParams } from 'react-router'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
 import { pollWhile } from '../api/polling.js'
+import { useNoDatabase } from '../api/useHealth.js'
 import { useCanEdit } from '../api/useSession.js'
 import { isInProgress } from '../api/verification.js'
 import CodeBlock from '../components/CodeBlock.jsx'
@@ -38,6 +39,7 @@ export default function QueryDetailPage() {
     refetchInterval,
   })
   const canEdit = useCanEdit()
+  const noDatabase = useNoDatabase()
   const check = useAction(() => api.check(id))
   const baseline = useAction(() => api.baseline(id))
 
@@ -61,8 +63,8 @@ export default function QueryDetailPage() {
     <>
       <QueryHero name={query.data.name} state={state} data={data} suggestions={suggestions.data ?? []}>
         <div className="actions">
-          {canEdit && <Button variant="primary" onClick={() => check.mutate()} disabled={busy || !data.baseline} label={check.isPending ? '점검 중' : '다시 점검'} />}
-          {canEdit && <Button onClick={measureBaseline} disabled={busy} label={baseline.isPending ? '측정 중' : data.baseline ? '기준 다시 측정' : '기준 측정'} />}
+          {canEdit && <Button variant="primary" onClick={() => check.mutate()} disabled={noDatabase || busy || !data.baseline} label={check.isPending ? '점검 중' : '다시 점검'} />}
+          {canEdit && <Button onClick={measureBaseline} disabled={noDatabase || busy} label={baseline.isPending ? '측정 중' : data.baseline ? '기준 다시 측정' : '기준 측정'} />}
           {data.check && suggestions.data && (
             <CopyButton variant="secondary" label="리포트 복사" text={buildReport(query.data, data, suggestions.data)} />
           )}

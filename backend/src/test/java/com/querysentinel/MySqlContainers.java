@@ -49,6 +49,10 @@ final class MySqlContainers {
 		return SANDBOX.getMappedPort(3306);
 	}
 
+	static String sandboxContainerId() {
+		return SANDBOX.getContainerId();
+	}
+
 	static void register(DynamicPropertyRegistry registry) {
 		String sandboxUrl = "jdbc:mysql://" + SANDBOX.getHost() + ":" + SANDBOX.getMappedPort(3306);
 		registry.add("querysentinel.password", () -> PASSWORD);

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api/client.js'
 import { useAction } from '../api/useAction.js'
+import { useNoDatabase } from '../api/useHealth.js'
 import { useCanEdit } from '../api/useSession.js'
 import CodeBlock from '../components/CodeBlock.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
@@ -49,6 +50,7 @@ function Inputs() {
   }, { onSuccess })
   const database = useAction(api.diagnoseDatabase, { onSuccess })
   const busy = project.isPending || database.isPending
+  const noDatabase = useNoDatabase()
 
   return (
     <div className="inputs">
@@ -62,7 +64,8 @@ function Inputs() {
       <section className="input-card">
         <h2>연결된 DB</h2>
         <p>팀에 연결된 DB의 테이블과 인덱스, 쿼리 실행 통계를 읽어 실행 시간과 심각도를 함께 따진 순서로 보여줍니다.</p>
-        <Button variant="primary" disabled={busy} onClick={() => database.mutate()} label={database.isPending ? '분석 중' : 'DB 진단하기'} />
+        <Button variant="primary" disabled={busy || noDatabase} onClick={() => database.mutate()} label={database.isPending ? '분석 중' : 'DB 진단하기'} />
+        {noDatabase && <p className="muted">DB를 연결하면 쓸 수 있습니다. 파일 진단은 지금도 됩니다.</p>}
         {database.isPending && <ProgressBar className="progress" label="진행 중" isLabelHidden isIndeterminate />}
         <ErrorMessage error={database.error} />
       </section>

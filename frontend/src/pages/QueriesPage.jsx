@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
 import { registerWithBaseline } from '../api/register.js'
 import { useAction } from '../api/useAction.js'
+import { useNoDatabase } from '../api/useHealth.js'
 import { useCanEdit } from '../api/useSession.js'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import { formatTime } from '../format.js'
@@ -104,6 +105,7 @@ function RegisterForm() {
     },
     { onSuccess: () => setForm({ name: '', sql: '', params: '' }) },
   )
+  const noDatabase = useNoDatabase()
   const change = (event) => setForm({ ...form, [event.target.name]: event.target.value })
 
   function submit(event) {
@@ -121,11 +123,12 @@ function RegisterForm() {
         placeholder={'[1234]\n[98765]'} />
       <p className="muted">값에 따라 느려질 수 있으면 여러 줄로 적으세요. 모두 측정해 가장 나쁜 결과로 판정합니다.</p>
       <div className="row start">
-        <Button type="submit" variant="primary" disabled={register.isPending} label={register.isPending ? '등록하고 기준 측정 중' : '등록하고 기준 측정'} />
+        <Button type="submit" variant="primary" disabled={noDatabase || register.isPending} label={register.isPending ? '등록하고 기준 측정 중' : '등록하고 기준 측정'} />
         {register.isSuccess && (
           <span role="status">등록했습니다. <Link to={`/queries/${register.data.id}`}>{register.data.name} 보기</Link></span>
         )}
       </div>
+      {noDatabase && <p className="muted">DB를 연결하면 등록할 수 있습니다.</p>}
       <ErrorMessage error={register.error} />
     </form>
   )
