@@ -6,7 +6,7 @@
 
 ![Java](https://img.shields.io/badge/Java-21-orange) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.0-6DB33F) ![React](https://img.shields.io/badge/React-19-61DAFB) ![MySQL](https://img.shields.io/badge/MySQL-8.4-4479A1) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-supported-4169E1)
 
-<img src="images/login.jpg" alt="QuerySentinel 로그인 화면: 200,000행을 읽고 10행을 쓰는 쿼리를 찾아냅니다" width="720">
+<img src="images/login.jpg" alt="QuerySentinel 로그인 화면: 터미널 창 안의 부엉이와 아이디, 비밀번호 입력칸" width="720">
 
 [빠른 시작](#7-전체-실행-순서) · [화면](#화면) · [진단](#진단) · [CI에서 점검하기](#ci에서-점검하기) · [운영](operations.md)
 
