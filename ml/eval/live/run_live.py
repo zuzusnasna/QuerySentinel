@@ -69,7 +69,7 @@ def check_mysql(bridge, s, case, sql, names, scratch):
             s.raw(f"CREATE TABLE {scratch}.{name} LIKE {name}")
             columns = ", ".join(f"`{x[0]}`" for x in s.run(f"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{name}' AND GENERATION_EXPRESSION = ''"))
             s.raw(f"INSERT INTO {scratch}.{name} ({columns}) SELECT {columns} FROM {name} LIMIT 1000")
-        return bridge.call("check", case, scratch=scratch, rewritten=sql, url="jdbc:mysql://127.0.0.1:3399/", password="eval")
+        return bridge.call("check", case, scratch=scratch, rewritten=sql, url=f"jdbc:mysql://127.0.0.1:{os.environ.get('QS_EVAL_MYSQL_PORT', '3399')}/", password="eval")
     finally:
         s.raw(f"DROP DATABASE {scratch}")
 
