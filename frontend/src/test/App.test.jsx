@@ -225,12 +225,29 @@ describe('인덱스 점검', () => {
         ],
         hidden: [{ name: 'idx_old', cleanup: { hideDdl: 'x', showDdl: 'SHOW old', dropDdl: 'DROP old' } }],
       }],
+      'GET /schema/index-usage': {
+        unavailable: null, since: '2026-01-01T00:00:00Z', recent: true, caution: '복제본의 통계도 확인하세요.',
+        unused: [{ table: 'items', name: 'idx_z', columns: ['z'], usedBy: [], cleanup: { hideDdl: null, showDdl: null, dropDdl: 'DROP z' } }],
+        merges: [{ table: 'items', indexes: [{ name: 'idx_cd', columns: ['c', 'd'], reads: 3 }, { name: 'idx_ce', columns: ['c', 'e'], reads: 1 }], columns: ['c', 'd', 'e'], createDdl: 'CREATE cde', dropDdls: ['DROP cd', 'DROP ce'] }],
+      },
     })
     expect(await screen.findByRole('heading', { name: '중복 인덱스 1개를 정리할 수 있습니다' })).toBeTruthy()
     expect(screen.getByText(/최근 측정에서 이 인덱스를 쓴 쿼리: 주문 항목/)).toBeTruthy()
     expect(screen.getByRole('link', { name: /샌드박스에서 먼저 시험하기/ }).getAttribute('href')).toBe('/simulate?ddl=HIDE%20a')
     expect(screen.getByRole('button', { name: '지우는 DDL 복사' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'idx_old 되돌리기 복사' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: '쓰인 기록 없음: items.idx_z' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '합칠 수 있는 후보: items.idx_cd + idx_ce' })).toBeTruthy()
+    expect(screen.getByText(/아래 결과는 틀릴 수 있습니다/)).toBeTruthy()
+    expect(screen.getByText('복제본의 통계도 확인하세요.')).toBeTruthy()
+  })
+
+  it('통계를 못 읽으면 이유를 보여준다', async () => {
+    renderApp('/indexes', {
+      'GET /schema/indexes': [],
+      'GET /schema/index-usage': { unavailable: '사용 통계를 읽을 권한이 없습니다.', since: null, recent: true, caution: '', unused: [], merges: [] },
+    })
+    expect(await screen.findByText('사용 통계를 읽을 권한이 없습니다.')).toBeTruthy()
   })
 })
 

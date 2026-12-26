@@ -55,7 +55,7 @@ function Inputs() {
       </section>
       <section className="card">
         <h2>연결된 DB</h2>
-        <p>팀에 연결된 DB의 테이블과 인덱스, 쿼리 실행 통계를 읽어 시간을 많이 쓴 문제부터 보여줍니다.</p>
+        <p>팀에 연결된 DB의 테이블과 인덱스, 쿼리 실행 통계를 읽어 실행 시간과 심각도를 함께 따진 순서로 보여줍니다.</p>
         <button type="button" className="primary" disabled={busy} onClick={() => database.mutate()}>{database.isPending ? '분석 중' : 'DB 진단하기'}</button>
         {database.isPending && <div className="progress" />}
         <ErrorMessage error={database.error} />

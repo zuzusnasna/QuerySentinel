@@ -63,6 +63,13 @@ class DiagnosisTests {
 		assertThat(finding.get("tableRows").asLong()).isPositive();
 		assertThat(finding.get("places").get(0).get("stats").get("calls").asLong()).isPositive();
 
+		JsonNode usage = send(MockMvcRequestBuilders.get("/api/schema/index-usage"), 200);
+		assertThat(usage.get("unavailable").isNull()).as(usage.toString()).isTrue();
+		assertThat(usage.get("caution").asString()).contains("복제본");
+		for (JsonNode index : usage.get("unused")) {
+			assertThat(index.at("/cleanup/dropDdl").asString()).startsWith("ALTER TABLE");
+		}
+
 		// 권한이 없던 기존 설치에서도 멈추지 않고, 무엇이 더 필요한지 알려준다
 		MySqlContainers.rootSql("REVOKE SELECT ON performance_schema.events_statements_summary_by_digest FROM qs_target");
 		try {

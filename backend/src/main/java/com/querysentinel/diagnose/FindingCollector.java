@@ -101,15 +101,29 @@ final class FindingCollector {
 		groups.computeIfAbsent(key, each -> new ArrayList<>()).add(new Each(issue, query));
 	}
 
-	/** 심한 것부터, 같으면 시간을 많이 쓰거나 여러 곳에 있는 것부터 */
+	/**
+	 * 실행 통계의 시간에 심각도 가중치를 곱한 값이 큰 것부터. 통계가 없으면 0이라 심각도, 여러 곳에 있는 순서가 된다.
+	 */
+	static final Comparator<Finding> RANK = Comparator.comparingDouble((Finding finding) -> totalMs(finding) * weight(finding.severity()))
+		.reversed()
+		.thenComparing(Finding::severity)
+		.thenComparing(Comparator.comparingInt(Finding::placeCount).reversed());
+
+	private static int weight(Severity severity) {
+		return switch (severity) {
+			case HIGH -> 10;
+			case MEDIUM -> 3;
+			case LOW -> 1;
+		};
+	}
+
+	/** 순위가 높은 것부터 */
 	List<Finding> findings() {
 		foldIndexes();
 		return groups.values()
 			.stream()
 			.map(this::toFinding)
-			.sorted(Comparator.comparing(Finding::severity)
-				.thenComparing(Comparator.comparingDouble(FindingCollector::totalMs).reversed())
-				.thenComparing(Comparator.comparingInt(Finding::placeCount).reversed()))
+			.sorted(RANK)
 			.toList();
 	}
 
@@ -135,6 +149,7 @@ final class FindingCollector {
 		}
 		Collection<Place> places = group.stream()
 			.map(Each::query)
+			.sorted(Comparator.comparingDouble((FoundQuery query) -> query.stats() == null ? 0 : query.stats().totalMs()).reversed())
 			.map(query -> new Place(query.source(), query.line(), query.generated() ? engine.write(query.sql()) : query.sql(), query.stats()))
 			.collect(Collectors.toCollection(LinkedHashSet::new));
 		return new Finding(lead.severity(), lead.code(), lead.title(), lead.table(), rows(lead.table()), lead.reason(), lead.fix(), engine.showDdl(ddl), engine.write(lead.rewrittenSql()),
