@@ -1,0 +1,96 @@
+{
+ "id": "d-admin-orders-count",
+ "kind": "count",
+ "group": "index",
+ "domain": "mall",
+ "query": "select count(o1_0.id) from orders o1_0 left join customers c1_0 on c1_0.id=o1_0.customer_id where o1_0.status='CANCELLED' and o1_0.created_at>='2025-03-01 00:00:00' and o1_0.created_at<'2025-04-01 00:00:00'",
+ "solved": true,
+ "before_ms": 159.58,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "SIMPLIFY_QUERY",
+   "type": "REWRITE",
+   "ddl": null,
+   "sql": "SELECT count(o1_0.id) FROM orders o1_0 WHERE o1_0.status = 'CANCELLED' AND o1_0.created_at >= '2025-03-01 00:00:00' AND o1_0.created_at < '2025-04-01 00:00:00'",
+   "outcome": "VERIFIED",
+   "correct": false,
+   "after": {
+    "ms": 117.93,
+    "min_ms": 116.69,
+    "max_ms": 127.35,
+    "reads": 1000003,
+    "examined": 1000000,
+    "rows": 1,
+    "result": [
+     1,
+     "2a37494f5b3d0ac2",
+     "2a37494f5b3d0ac2"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o1_0",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 990888,
+      "filtered": 1.11,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_orders_status_created_at` ON `orders` (`status`, `created_at`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 8.42,
+    "min_ms": 8.04,
+    "max_ms": 8.94,
+    "reads": 6995,
+    "examined": 6994,
+    "rows": 1,
+    "result": [
+     1,
+     "2a37494f5b3d0ac2",
+     "2a37494f5b3d0ac2"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o1_0",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_status_created_at",
+      "key": "idx_orders_status_created_at",
+      "rows": 3497,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "c1_0",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

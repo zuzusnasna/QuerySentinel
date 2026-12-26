@@ -1,0 +1,49 @@
+{
+ "id": "d-nickname-exact",
+ "kind": "missing-index",
+ "group": "index",
+ "domain": "forum",
+ "query": "select id, nickname, status from users where nickname='nick91572_100'",
+ "solved": true,
+ "before_ms": 21.42,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_users_nickname` ON `users` (`nickname`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.1,
+    "min_ms": 0.09,
+    "max_ms": 0.11,
+    "reads": 2,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "cbae9c187b9e2c17",
+     "cbae9c187b9e2c17"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "users",
+      "accessType": "ref",
+      "possibleKeys": "idx_users_nickname",
+      "key": "idx_users_nickname",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

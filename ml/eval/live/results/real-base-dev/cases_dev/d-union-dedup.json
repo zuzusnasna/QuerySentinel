@@ -1,0 +1,69 @@
+{
+ "id": "d-union-dedup",
+ "kind": "union",
+ "group": "index",
+ "domain": "mall",
+ "query": "select id, created_at from orders where status='PENDING' and created_at>='2025-01-01' union select id, created_at from orders where status='SHIPPED' and created_at>='2025-12-01' order by created_at, id limit 100",
+ "solved": true,
+ "before_ms": 224.03,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_orders_status_created_at` ON `orders` (`status`, `created_at`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 1.3,
+    "min_ms": 1.23,
+    "max_ms": 1.41,
+    "reads": 7053,
+    "examined": 7150,
+    "rows": 100,
+    "result": [
+     100,
+     "42be41078deb879b",
+     "1ac6a1d00e34295a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_status_created_at",
+      "key": "idx_orders_status_created_at",
+      "rows": 2511,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     },
+     {
+      "selectType": "UNION",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_status_created_at",
+      "key": "idx_orders_status_created_at",
+      "rows": 1014,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     },
+     {
+      "selectType": "UNION RESULT",
+      "table": "<union1,2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": null,
+      "filtered": null,
+      "extra": "Using temporary; Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

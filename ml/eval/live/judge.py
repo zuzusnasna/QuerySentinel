@@ -10,28 +10,30 @@ ACHIEVED_TIME = 0.5  # 읽은 행으로 가릴 때도, 시간은 이 비율 넘�
 def apply_and_measure(s, case, fix, samples=5):
     """인덱스는 만들어 재고 지운다. same은 결과가 같은지(정렬이 정해진 쿼리는 순서까지)."""
     query = fix.get("sql") or case["query"]
-    index = None
-    if fix.get("ddl"):
-        m = re.match(r"\s*(?:CREATE\s+(?:UNIQUE\s+)?INDEX\s+`?(\w+)`?\s+ON\s+`?(\w+)`?|ALTER\s+TABLE\s+`?(\w+)`?\s+ADD\s+(?:UNIQUE\s+)?(?:INDEX|KEY)\s+`?(\w+)`?)", fix["ddl"].replace('"', "`"), re.I)
-        index = (m.group(1) or m.group(4), m.group(2) or m.group(3))
-        for statement in fix["ddl"].split(";\n"):
-            s.raw(statement)
+    indexes = []  # (인덱스, 표). OR의 두 갈래처럼 인덱스를 여러 개 만드는 수정안은 모두 지운다
     try:
-        if index:
-            s.raw(f"ANALYZE TABLE {index[1]}")
+        for statement in fix["ddl"].split(";\n") if fix.get("ddl") else []:
+            s.raw(statement)
+            text = statement.replace('"', "`")
+            if m := re.match(r"\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+`?(\w+)`?\s+ON\s+`?(\w+)`?", text, re.I):
+                indexes.append((m[1], m[2]))
+            elif m := re.match(r"\s*ALTER\s+TABLE\s+`?(\w+)`?", text, re.I):  # 한 문장에 ADD INDEX가 여럿일 수 있다
+                indexes += [(name, m[1]) for name in re.findall(r"\bADD\s+(?:UNIQUE\s+)?(?:INDEX|KEY)\s+`?(\w+)`?", text, re.I)]
+        for table in {t for _, t in indexes}:
+            s.raw(f"ANALYZE TABLE {table}")
         plan = explain(s, query)
         r = measure(s, query, samples)
     finally:
-        if index:
-            s.raw(f"DROP INDEX {index[0]} ON {index[1]}")
+        for name, table in indexes:
+            s.raw(f"DROP INDEX {name} ON {table}")
     # 만든 인덱스를 옵티마이저가 쓰지 않으면, 시간이 줄어도 측정 오차다
     # MIN, MAX만 구하면 인덱스 끝을 미리 읽고 테이블을 계획에서 뺀다
-    r["used"] = not index or any(index[0] in (row["key"] or "").split(",") or "optimized away" in (row["extra"] or "") for row in plan)
+    r["used"] = not indexes or any(name in (row["key"] or "").split(",") or "optimized away" in (row["extra"] or "") for name, _ in indexes for row in plan)
     r["plan"] = plan
-    r["rewrite"] = not index
+    r["rewrite"] = not indexes
     b = case["before"]["result"]
     # 인덱스는 결과를 바꾸지 않는다. RAND나 순위가 같은 행 중 무엇이 나올지만 달라질 수 있다
-    r["same"] = r["result"][:2] == b[:2] or bool(index and r["result"][0] == b[0] and re.search(r"\b(?:RAND|RANDOM|LIMIT)\b", case["query"], re.I))
+    r["same"] = r["result"][:2] == b[:2] or bool(indexes and r["result"][0] == b[0] and re.search(r"\b(?:RAND|RANDOM|LIMIT)\b", case["query"], re.I))
     r["same_order"] = r["result"][2] == b[2]
     return r
 

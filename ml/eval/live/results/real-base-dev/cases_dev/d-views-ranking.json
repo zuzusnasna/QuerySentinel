@@ -1,0 +1,49 @@
+{
+ "id": "d-views-ranking",
+ "kind": "filter-sort",
+ "group": "index",
+ "domain": "forum",
+ "query": "select id, title, view_count from posts where status='PUBLISHED' order by view_count desc, id desc limit 10",
+ "solved": true,
+ "before_ms": 162.94,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_posts_status_view_count_id` ON `posts` (`status`, `view_count`, `id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.76,
+    "min_ms": 0.71,
+    "max_ms": 0.82,
+    "reads": 10,
+    "examined": 10,
+    "rows": 10,
+    "result": [
+     10,
+     "b497b11a30064740",
+     "3e053778b61a674b"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "posts",
+      "accessType": "ref",
+      "possibleKeys": "idx_posts_status_view_count_id",
+      "key": "idx_posts_status_view_count_id",
+      "rows": 374857,
+      "filtered": 100.0,
+      "extra": "Backward index scan"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

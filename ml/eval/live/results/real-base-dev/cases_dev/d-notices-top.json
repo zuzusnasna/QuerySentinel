@@ -1,0 +1,49 @@
+{
+ "id": "d-notices-top",
+ "kind": "rare-flag",
+ "group": "index",
+ "domain": "forum",
+ "query": "select p1_0.id, p1_0.author_id, p1_0.board_id, p1_0.body, p1_0.created_at, p1_0.deleted_at, p1_0.is_notice, p1_0.like_count, p1_0.status, p1_0.title, p1_0.view_count from posts p1_0 where p1_0.board_id=1 and p1_0.is_notice=1 and p1_0.deleted_at is null order by p1_0.id desc",
+ "solved": true,
+ "before_ms": 196.31,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_posts_board_id_is_notice_deleted_at_id` ON `posts` (`board_id`, `is_notice`, `deleted_at`, `id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.49,
+    "min_ms": 0.44,
+    "max_ms": 0.53,
+    "reads": 82,
+    "examined": 81,
+    "rows": 81,
+    "result": [
+     81,
+     "cc8bb4fbcf499855",
+     "d21e487959a3e9bc"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p1_0",
+      "accessType": "ref",
+      "possibleKeys": "idx_posts_board,idx_posts_board_id_is_notice_deleted_at_id",
+      "key": "idx_posts_board_id_is_notice_deleted_at_id",
+      "rows": 81,
+      "filtered": 100.0,
+      "extra": "Using where; Backward index scan"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

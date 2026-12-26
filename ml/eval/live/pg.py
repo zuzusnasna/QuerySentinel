@@ -4,14 +4,16 @@
         -c shared_buffers=1GB -c max_wal_size=4GB -c synchronous_commit=off -c timezone=Asia/Seoul -c work_mem=16MB
       python pg.py shop fleet desk clinic     (db.py로 만든 같은 이름의 MySQL 데이터를 그대로 옮긴다)
 """
+import os
 import re
 import subprocess
 import sys
 
 from bridge import Bridge
 
-CONTAINER = "qs-eval-pg"
-CONNECTION = {"url": "jdbc:postgresql://127.0.0.1:5498/eval", "password": "eval"}
+CONTAINER = os.environ.get("QS_EVAL_PG", "qs-eval-pg")
+PORT = os.environ.get("QS_EVAL_PG_PORT", "5498")
+CONNECTION = {"url": f"jdbc:postgresql://127.0.0.1:{PORT}/eval", "password": "eval"}
 BOOLEANS = ("active", "flagged")
 ZONED = {("pings", "recorded_at"), ("ticket_events", "created_at")}  # 나머지 시각은 시간대 없는 timestamp다
 
@@ -61,7 +63,7 @@ def ddl(create):
 
 
 def load(names):
-    from db import Session
+    from db import CONTAINER as MYSQL, Session
     from domains import DOMAINS
     for name in names:
         s, schema = Session(f"live_{name}"), f"live_pg_{name}"
@@ -76,12 +78,12 @@ def load(names):
             columns = ", ".join(r[0] for r in s.run(f"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{table}' "
                                                     "AND GENERATION_EXPRESSION = '' ORDER BY ORDINAL_POSITION"))
             file = f"/var/lib/mysql-files/{schema}_{table}.tsv"
-            subprocess.run(["docker", "exec", "qs-eval-mysql", "rm", "-f", file], check=True)
+            subprocess.run(["docker", "exec", MYSQL, "rm", "-f", file], check=True)
             s.raw(f"SELECT {columns} INTO OUTFILE '{file}' FROM {table} ORDER BY id")
-            source = subprocess.Popen(["docker", "exec", "qs-eval-mysql", "cat", file], stdout=subprocess.PIPE)
+            source = subprocess.Popen(["docker", "exec", MYSQL, "cat", file], stdout=subprocess.PIPE)
             subprocess.run(["docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres", "-d", "eval", "-q", "-v", "ON_ERROR_STOP=1", "-c", f"COPY {schema}.{table} ({columns}) FROM STDIN"],
                            stdin=source.stdout, check=True)
-            subprocess.run(["docker", "exec", "qs-eval-mysql", "rm", "-f", file], check=True)
+            subprocess.run(["docker", "exec", MYSQL, "rm", "-f", file], check=True)
             for statement in statements[1:]:
                 pg.run(statement)
             pg.run(f"VACUUM (ANALYZE) {table}")

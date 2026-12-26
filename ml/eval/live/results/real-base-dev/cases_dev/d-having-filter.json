@@ -1,0 +1,56 @@
+{
+ "id": "d-having-filter",
+ "kind": "having-instead-of-where",
+ "group": "rewrite",
+ "domain": "mall",
+ "query": "select customer_id, count(*) c from orders group by customer_id having customer_id between 1000 and 1100 order by customer_id",
+ "solved": true,
+ "before_ms": 68.76,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "SIMPLIFY_QUERY",
+   "type": "REWRITE",
+   "ddl": null,
+   "sql": "SELECT customer_id, count(*) c FROM orders WHERE customer_id BETWEEN 1000 AND 1100 GROUP BY customer_id ORDER BY customer_id",
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.6,
+    "min_ms": 0.58,
+    "max_ms": 0.71,
+    "reads": 5643,
+    "examined": 5642,
+    "rows": 101,
+    "result": [
+     101,
+     "fce7b07b3b63d664",
+     "ada3e91773467708"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_customer",
+      "key": "idx_orders_customer",
+      "rows": 10170,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "CACHE_RESULT",
+   "type": "CACHE",
+   "ddl": null,
+   "sql": null,
+   "outcome": "ADVICE"
+  }
+ ]
+}

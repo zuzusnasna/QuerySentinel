@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-comments-per-day",
+ "kind": "group-by-function",
+ "group": "rewrite",
+ "domain": "pg_forum",
+ "query": "select date(created_at) d, count(*) from comments where date(created_at) between '2025-12-01' and '2025-12-07' group by date(created_at) order by d",
+ "solved": true,
+ "before_ms": 56.77,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "UNWRAP_CONDITION",
+   "type": "REWRITE",
+   "ddl": "CREATE INDEX \"idx_comments_created_at\" ON \"comments\" (\"created_at\")",
+   "sql": "SELECT date(created_at) d, count(*) FROM comments WHERE created_at >= '2025-12-01 00:00:00' AND created_at < '2025-12-08 00:00:00' GROUP BY date(created_at) ORDER BY d",
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 1.8259999999999998,
+    "min_ms": 1.7670000000000001,
+    "max_ms": 1.9529999999999998,
+    "examined": 19178,
+    "reads": 19178,
+    "rows": 7,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "comments",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_comments_created_at",
+      "rows": 20975,
+      "filtered": 100.0,
+      "extra": "Using index; Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "GroupAggregate  (cost=2209.99..2629.49 rows=20975 width=12) (actual time=2.315..3.397 rows=7 loops=1)\n  Group Key: (date(created_at))\n  Buffers: shared hit=57\n  ->  Sort  (cost=2209.99..2262.43 rows=20975 width=4) (actual time=2.133..2.652 rows=19178 loops=1)\n        Sort Key: (date(created_at))\n        Sort Method: quicksort  Memory: 769kB\n        Buffers: shared hit=57\n        ->  Index Only Scan using idx_comments_created_at on comments  (cost=0.43..704.37 rows=20975 width=4) (actual time=0.009..1.561 rows=19178 loops=1)\n              Index Cond: ((created_at >= '2025-12-01 00:00:00'::timestamp without time zone) AND (created_at < '2025-12-08 00:00:00'::timestamp without time zone))\n              Heap Fetches: 0\n              Buffers: shared hit=57\nPlanning Time: 0.040 ms\nExecution Time: 3.407 ms",
+    "result": [
+     7,
+     "56e176e40f328a90",
+     "166793c91f955c5d"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

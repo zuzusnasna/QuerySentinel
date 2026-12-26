@@ -1,0 +1,116 @@
+{
+ "id": "pg-d-banned-authors-posts",
+ "kind": "join-filter",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select p.id, p.title, u.nickname from posts p join users u on u.id=p.author_id where u.status='BANNED' and p.created_at>='2025-12-01' order by p.id",
+ "solved": true,
+ "before_ms": 51.824999999999996,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_posts_created_at\" ON \"posts\" (\"created_at\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 10.986,
+    "min_ms": 10.478000000000002,
+    "max_ms": 11.248000000000001,
+    "examined": 232876,
+    "reads": 232876,
+    "rows": 174,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_posts_created_at",
+      "rows": 19986,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "u",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 651,
+      "filtered": 0.53,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Gather Merge  (cost=8044.09..8056.85 rows=111 width=51) (actual time=9.331..11.165 rows=174 loops=1)\n  Workers Planned: 1\n  Workers Launched: 1\n  Buffers: shared hit=4817\n  ->  Sort  (cost=7044.08..7044.35 rows=111 width=51) (actual time=8.176..8.180 rows=87 loops=2)\n        Sort Key: p.id\n        Sort Method: quicksort  Memory: 31kB\n        Buffers: shared hit=4817\n        Worker 0:  Sort Method: quicksort  Memory: 30kB\n        ->  Parallel Hash Join  (cost=3540.15..7040.31 rows=111 width=51) (actual time=4.794..8.152 rows=87 loops=2)\n              Hash Cond: (p.author_id = u.id)\n              Buffers: shared hit=4809\n              ->  Parallel Index Scan using idx_posts_created_at on posts p  (cost=0.42..3448.12 rows=19986 width=43) (actual time=0.028..2.354 rows=16438 loops=2)\n                    Index Cond: (created_at >= '2025-12-01 00:00:00'::timestamp without time zone)\n                    Buffers: shared hit=2699\n              ->  Parallel Hash  (cost=3531.59..3531.59 rows=651 width=24) (actual time=4.575..4.576 rows=527 loops=2)\n                    Buckets: 2048  Batches: 1  Memory Usage: 112kB\n                    Buffers: shared hit=2061\n                    ->  Parallel Seq Scan on users u  (cost=0.00..3531.59 rows=651 width=24) (actual time=0.022..4.478 rows=527 loops=2)\n                          Filter: ((status)::text = 'BANNED'::text)\n                          Rows Removed by Filter: 99473\n                          Buffers: shared hit=2061\nPlanning:\n  Buffers: shared hit=8\nPlanning Time: 0.145 ms\nExecution Time: 11.184 ms",
+    "result": [
+     174,
+     "30cc43a6394e9d15",
+     "fadef2d8e99e25e6"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_users_status_id\" ON \"users\" (\"status\", \"id\")",
+   "sql": null,
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 49.632,
+    "min_ms": 49.013,
+    "max_ms": 50.659,
+    "examined": 803163,
+    "reads": 803163,
+    "rows": 174,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 14157,
+      "filtered": 4.11,
+      "extra": "Using where; Using filesort",
+      "derived": false,
+      "fullTableScan": true
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "u",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_users_status_id",
+      "rows": 940,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Gather Merge  (cost=68371.81..68387.44 rows=134 width=51) (actual time=44.796..49.590 rows=174 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=64169\n  ->  Sort  (cost=67371.79..67371.95 rows=67 width=51) (actual time=42.536..42.541 rows=58 loops=3)\n        Sort Key: p.id\n        Sort Method: quicksort  Memory: 29kB\n        Buffers: shared hit=64169\n        Worker 0:  Sort Method: quicksort  Memory: 28kB\n        Worker 1:  Sort Method: quicksort  Memory: 28kB\n        ->  Hash Join  (cost=1632.96..67369.75 rows=67 width=51) (actual time=40.006..42.513 rows=58 loops=3)\n              Hash Cond: (p.author_id = u.id)\n              Buffers: shared hit=64153\n              ->  Parallel Seq Scan on posts p  (cost=0.00..65699.63 rows=14157 width=43) (actual time=38.745..40.793 rows=10959 loops=3)\n                    Filter: (created_at >= '2025-12-01 00:00:00'::timestamp without time zone)\n                    Rows Removed by Filter: 255708\n                    Buffers: shared hit=61533\n              ->  Hash  (cost=1621.21..1621.21 rows=940 width=24) (actual time=1.086..1.086 rows=1054 loops=3)\n                    Buckets: 2048 (originally 1024)  Batches: 1 (originally 1)  Memory Usage: 78kB\n                    Buffers: shared hit=2522\n                    ->  Index Scan using idx_users_status_id on users u  (cost=0.42..1621.21 rows=940 width=24) (actual time=0.037..0.952 rows=1054 loops=3)\n                          Index Cond: ((status)::text = 'BANNED'::text)\n                          Buffers: shared hit=2522\nPlanning:\n  Buffers: shared hit=8\nPlanning Time: 0.157 ms\nExecution Time: 49.620 ms",
+    "result": [
+     174,
+     "30cc43a6394e9d15",
+     "fadef2d8e99e25e6"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

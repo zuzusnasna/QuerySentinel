@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-admin-orders-count",
+ "kind": "count",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select count(o1_0.id) from orders o1_0 left join customers c1_0 on c1_0.id=o1_0.customer_id where o1_0.status='CANCELLED' and o1_0.created_at>='2025-03-01 00:00:00' and o1_0.created_at<'2025-04-01 00:00:00'",
+ "solved": true,
+ "before_ms": 27.861,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_orders_status_created_at\" ON \"orders\" (\"status\", \"created_at\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.449,
+    "min_ms": 0.429,
+    "max_ms": 1.2049999999999998,
+    "examined": 3497,
+    "reads": 3497,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o1_0",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_status_created_at",
+      "rows": 3354,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Aggregate  (cost=8779.26..8779.27 rows=1 width=8) (actual time=0.614..0.615 rows=1 loops=1)\n  Buffers: shared hit=876\n  ->  Index Scan using idx_orders_status_created_at on orders o1_0  (cost=0.42..8770.88 rows=3354 width=8) (actual time=0.078..0.493 rows=3497 loops=1)\n        Index Cond: (((status)::text = 'CANCELLED'::text) AND (created_at >= '2025-03-01 00:00:00'::timestamp without time zone) AND (created_at < '2025-04-01 00:00:00'::timestamp without time zone))\n        Buffers: shared hit=876\nPlanning Time: 0.040 ms\nExecution Time: 0.624 ms",
+    "result": [
+     1,
+     "05a7947512eaa654",
+     "05a7947512eaa654"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

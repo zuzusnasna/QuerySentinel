@@ -1,10 +1,13 @@
 package com.querysentinel.advisor;
 
+import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.SelectParser;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import org.springframework.stereotype.Component;
 
@@ -34,11 +37,31 @@ class RuleAdvisor {
 
 		// 복구할 인덱스와 새 인덱스가 같은 컬럼이면 먼저 나온 복구안만 남긴다
 		Map<String, Draft> unique = new LinkedHashMap<>();
-		for (Draft draft : drafts) {
+		for (Draft draft : withIndexedRewrites(input, drafts)) {
 			String columns = indexedColumns(draft.ddl());
 			unique.putIfAbsent(columns + "|" + draft.rewrittenSql() + "|" + draft.cacheGuide(), draft);
 		}
 		return List.copyOf(unique.values());
+	}
+
+	/** 재작성만으로는 인덱스가 모자라 효과가 없을 수 있어, 바꾼 쿼리에 맞는 인덱스를 함께 낸 안도 실측에 올린다. */
+	private static List<Draft> withIndexedRewrites(AdvisorInput input, List<Draft> drafts) {
+		return drafts.stream().flatMap(draft -> Stream.concat(Stream.of(draft), indexed(input, draft).stream())).toList();
+	}
+
+	private static Optional<Draft> indexed(AdvisorInput input, Draft draft) {
+		if (draft.ddl() != null || draft.rewrittenSql() == null) {
+			return Optional.empty();
+		}
+		var usages = QueryShapeAnalyzer.analyze(SelectParser.parse(draft.rewrittenSql()).select(), input.schema());
+		if (usages.size() != 1 || !usages.getFirst().hasFilter()) {
+			return Optional.empty();
+		}
+		TableInfo table = input.schema().get(usages.getFirst().table);
+		return IndexRule.candidate(table, usages.getFirst(), true).map(columns -> {
+			String ddl = IndexDdl.create(table, columns);
+			return draft.withDdl(table.clustered() ? ddl : IndexDdl.forPostgresLike(ddl, draft.rewrittenSql(), table));
+		});
 	}
 
 	/** 조건 없이 전체를 집계하는 쿼리는 인덱스가 있어도 모든 행을 읽는다. */

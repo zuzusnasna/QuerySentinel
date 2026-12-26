@@ -1,0 +1,59 @@
+{
+ "id": "d-latest-post-per-board",
+ "kind": "latest-per-group",
+ "group": "index",
+ "domain": "forum",
+ "query": "select b.id, b.name, (select max(p.created_at) from posts p where p.board_id=b.id and p.status='PUBLISHED') from boards b order by b.id",
+ "solved": true,
+ "before_ms": 1183.09,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_posts_status_board_id_created_at` ON `posts` (`status`, `board_id`, `created_at`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 106.81,
+    "min_ms": 105.11,
+    "max_ms": 107.13,
+    "reads": 744231,
+    "examined": 744129,
+    "rows": 100,
+    "result": [
+     100,
+     "f052baac29c683bf",
+     "7b281cc1691f2831"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "b",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 100,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_posts_board,idx_posts_status_board_id_created_at",
+      "key": "idx_posts_status_board_id_created_at",
+      "rows": 2458,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

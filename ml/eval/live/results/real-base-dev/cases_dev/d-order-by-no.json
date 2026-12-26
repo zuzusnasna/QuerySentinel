@@ -1,0 +1,49 @@
+{
+ "id": "d-order-by-no",
+ "kind": "missing-index",
+ "group": "index",
+ "domain": "mall",
+ "query": "select o1_0.id, o1_0.channel, o1_0.coupon_code, o1_0.created_at, o1_0.customer_id, o1_0.deleted_at, o1_0.memo, o1_0.order_no, o1_0.status, o1_0.total_amount, o1_0.updated_at from orders o1_0 where o1_0.order_no='ORD0000654321'",
+ "solved": true,
+ "before_ms": 214.37,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_orders_order_no` ON `orders` (`order_no`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.11,
+    "min_ms": 0.1,
+    "max_ms": 0.12,
+    "reads": 2,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "58c939e49789e746",
+     "58c939e49789e746"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o1_0",
+      "accessType": "ref",
+      "possibleKeys": "idx_orders_order_no",
+      "key": "idx_orders_order_no",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

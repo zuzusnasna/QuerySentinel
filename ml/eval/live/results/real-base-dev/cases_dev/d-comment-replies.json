@@ -1,0 +1,49 @@
+{
+ "id": "d-comment-replies",
+ "kind": "missing-index",
+ "group": "index",
+ "domain": "forum",
+ "query": "select id, body, created_at from comments where parent_id=877236 order by id",
+ "solved": true,
+ "before_ms": 211.49,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_comments_parent_id_id` ON `comments` (`parent_id`, `id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.11,
+    "min_ms": 0.1,
+    "max_ms": 0.12,
+    "reads": 2,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "28953aa94ab7e56c",
+     "28953aa94ab7e56c"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "comments",
+      "accessType": "ref",
+      "possibleKeys": "idx_comments_parent_id_id",
+      "key": "idx_comments_parent_id_id",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

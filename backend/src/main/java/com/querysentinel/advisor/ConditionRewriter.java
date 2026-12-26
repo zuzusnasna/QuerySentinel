@@ -18,6 +18,7 @@ import net.sf.jsqlparser.expression.CastExpression;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.NotExpression;
+import net.sf.jsqlparser.expression.NullValue;
 import net.sf.jsqlparser.expression.StringValue;
 import net.sf.jsqlparser.expression.operators.arithmetic.Addition;
 import net.sf.jsqlparser.expression.operators.arithmetic.Division;
@@ -27,6 +28,7 @@ import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
 import net.sf.jsqlparser.expression.operators.relational.Between;
 import net.sf.jsqlparser.expression.operators.relational.InExpression;
+import net.sf.jsqlparser.expression.operators.relational.IsNullExpression;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.schema.Column;
@@ -59,6 +61,12 @@ class ConditionRewriter {
 	/** select의 조건을 직접 바꾸고, 바꾼 내용을 설명 목록으로 돌려준다. */
 	List<String> rewrite(PlainSelect select) {
 		if (select.getWhere() != null) {
+			Expression folded = fold(select.getWhere());
+			// 모두 참이면 조건을 없애야 하는데, 읽는 양이 같아 그대로 둔다
+			if (folded != null && folded != select.getWhere()) {
+				changes.add("값만으로 참·거짓이 정해지는 선택 조건 `" + select.getWhere() + "`를 `" + folded + "`로 줄입니다.");
+				select.setWhere(folded);
+			}
 			select.setWhere(rewrite(select.getWhere()));
 		}
 		for (Join join : select.getJoins() == null ? List.<Join>of() : select.getJoins()) {
@@ -67,6 +75,50 @@ class ConditionRewriter {
 			}
 		}
 		return changes;
+	}
+
+	/** 값만 보고 정해지는 참·거짓을 AND와 OR에서 뺀다. 전체가 참이면 null, 바꿀 것이 없으면 받은 식 그대로 */
+	private static Expression fold(Expression expression) {
+		Expression plain = Condition.plain(expression);
+		boolean or = plain instanceof OrExpression;
+		if (!or && !(plain instanceof AndExpression)) {
+			return expression;
+		}
+		List<Expression> kept = new ArrayList<>();
+		boolean changed = false;
+		for (Expression part : OrRule.split(plain, or)) {
+			Boolean known = known(Condition.plain(part));
+			Expression folded = known == null ? fold(part) : part;
+			boolean always = Boolean.TRUE.equals(known) || folded == null;
+			if (or && always) {
+				return null;
+			}
+			// OR의 거짓 갈래와 AND의 참 조건은 뺀다
+			if (or ? Boolean.FALSE.equals(known) : always) {
+				changed = true;
+				continue;
+			}
+			changed |= folded != part;
+			kept.add(folded);
+		}
+		if (kept.isEmpty()) {
+			return or ? expression : null;
+		}
+		if (!changed) {
+			return expression;
+		}
+		Expression result = kept.stream().reduce(or ? OrExpression::new : AndExpression::new).orElseThrow();
+		return result instanceof OrExpression && plain != expression ? new ParenthesedExpressionList<>(result) : result;
+	}
+
+	/** 컬럼 없이 참·거짓이 정해지는 조건. WHERE에서는 NULL이 거짓과 같다. 정해지지 않으면 null */
+	private static Boolean known(Expression expression) {
+		if (expression instanceof IsNullExpression test) {
+			Expression value = Condition.plain(test.getLeftExpression());
+			return value instanceof NullValue ? Boolean.valueOf(!test.isNot()) : Condition.isConstant(value) ? Boolean.valueOf(test.isNot()) : null;
+		}
+		return expression instanceof BinaryExpression comparison && Condition.FLIPPED.containsKey(comparison.getStringExpression())
+				&& (comparison.getLeftExpression() instanceof NullValue || comparison.getRightExpression() instanceof NullValue) ? Boolean.FALSE : null;
 	}
 
 	private Expression rewrite(Expression expression) {

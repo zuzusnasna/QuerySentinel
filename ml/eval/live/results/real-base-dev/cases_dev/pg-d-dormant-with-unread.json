@@ -1,0 +1,168 @@
+{
+ "id": "pg-d-dormant-with-unread",
+ "kind": "semi-join",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select u.id, u.login_id from users u where u.status='DORMANT' and u.created_at>='2025-12-01' and (select count(*) from notifications n where n.user_id=u.id and n.read_at is null)>0 order by u.id",
+ "solved": true,
+ "before_ms": 68.471,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "UNWRAP_CONDITION",
+   "type": "REWRITE",
+   "ddl": null,
+   "sql": "SELECT u.id, u.login_id FROM users u WHERE u.status = 'DORMANT' AND u.created_at >= '2025-12-01' AND EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = u.id AND n.read_at IS NULL) ORDER BY u.id",
+   "outcome": "VERIFIED",
+   "correct": false,
+   "after": {
+    "ms": 13.33,
+    "min_ms": 13.182,
+    "max_ms": 14.626,
+    "examined": 200536,
+    "reads": 200536,
+    "rows": 44,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "u",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 164,
+      "filtered": 0.13,
+      "extra": "Using where; Using filesort",
+      "derived": false,
+      "fullTableScan": true
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "n",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_notifications_user",
+      "rows": 3,
+      "filtered": 0.0,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Gather Merge  (cost=14711.29..14715.43 rows=36 width=20) (actual time=11.299..13.143 rows=44 loops=1)\n  Workers Planned: 1\n  Workers Launched: 1\n  Buffers: shared hit=3432\n  ->  Sort  (cost=13711.28..13711.37 rows=36 width=20) (actual time=3.844..3.852 rows=22 loops=2)\n        Sort Key: u.id\n        Sort Method: quicksort  Memory: 26kB\n        Buffers: shared hit=3432\n        Worker 0:  Sort Method: quicksort  Memory: 25kB\n        ->  Nested Loop Semi Join  (cost=0.43..13710.35 rows=36 width=20) (actual time=3.182..3.829 rows=22 loops=2)\n              Buffers: shared hit=3424\n              ->  Parallel Seq Scan on users u  (cost=0.00..3825.71 rows=164 width=20) (actual time=3.165..3.356 rows=134 loops=2)\n                    Filter: ((created_at >= '2025-12-01 00:00:00'::timestamp without time zone) AND ((status)::text = 'DORMANT'::text))\n                    Rows Removed by Filter: 99866\n                    Buffers: shared hit=2061\n              ->  Index Scan using idx_notifications_user on notifications n  (cost=0.43..158.49 rows=3 width=8) (actual time=0.003..0.003 rows=0 loops=268)\n                    Index Cond: (user_id = u.id)\n                    Filter: (read_at IS NULL)\n                    Rows Removed by Filter: 2\n                    Buffers: shared hit=1363\nPlanning:\n  Buffers: shared hit=16\nPlanning Time: 0.232 ms\nExecution Time: 13.165 ms",
+    "result": [
+     44,
+     "8cd4f749fa4d5d10",
+     "1a8752b883dfdd3c"
+    ],
+    "used": true,
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_users_status_created_at\" ON \"users\" (\"status\", \"created_at\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 1.104,
+    "min_ms": 1.034,
+    "max_ms": 1.24,
+    "examined": 804,
+    "reads": 804,
+    "rows": 44,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "u",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_users_status_created_at",
+      "rows": 93,
+      "filtered": 16.42,
+      "extra": "Using where; Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "n",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_notifications_user",
+      "rows": 3,
+      "filtered": 0.0,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Sort  (cost=50767.01..50767.25 rows=93 width=20) (actual time=0.932..0.934 rows=44 loops=1)\n  Sort Key: u.id\n  Sort Method: quicksort  Memory: 26kB\n  Buffers: shared hit=1508\n  ->  Index Scan using idx_users_status_created_at on users u  (cost=0.42..50763.97 rows=93 width=20) (actual time=0.046..0.925 rows=44 loops=1)\n        Index Cond: (((status)::text = 'DORMANT'::text) AND (created_at >= '2025-12-01 00:00:00'::timestamp without time zone))\n        Filter: ((SubPlan 1) > 0)\n        Rows Removed by Filter: 224\n        Buffers: shared hit=1508\n        SubPlan 1\n          ->  Aggregate  (cost=180.59..180.60 rows=1 width=8) (actual time=0.003..0.003 rows=1 loops=268)\n                Buffers: shared hit=1424\n                ->  Bitmap Heap Scan on notifications n  (cost=4.77..180.58 rows=3 width=0) (actual time=0.003..0.003 rows=0 loops=268)\n                      Recheck Cond: (user_id = u.id)\n                      Filter: (read_at IS NULL)\n                      Rows Removed by Filter: 2\n                      Heap Blocks: exact=620\n                      Buffers: shared hit=1424\n                      ->  Bitmap Index Scan on idx_notifications_user  (cost=0.00..4.77 rows=45 width=0) (actual time=0.001..0.001 rows=2 loops=268)\n                            Index Cond: (user_id = u.id)\n                            Buffers: shared hit=804\nPlanning Time: 0.079 ms\nExecution Time: 0.954 ms",
+    "result": [
+     44,
+     "8cd4f749fa4d5d10",
+     "1a8752b883dfdd3c"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_notifications_read_at_user_id\" ON \"notifications\" (\"read_at\", \"user_id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": false,
+   "after": {
+    "ms": 50.403,
+    "min_ms": 49.933,
+    "max_ms": 62.113,
+    "examined": 200000,
+    "reads": 200000,
+    "rows": 44,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "u",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 93,
+      "filtered": 0.02,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "n",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_notifications_read_at_user_id",
+      "rows": 3,
+      "filtered": null,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using users_pkey on users u  (cost=0.42..909768.42 rows=93 width=20) (actual time=66.568..67.800 rows=44 loops=1)\n  Filter: ((created_at >= '2025-12-01 00:00:00'::timestamp without time zone) AND ((status)::text = 'DORMANT'::text) AND ((SubPlan 1) > 0))\n  Rows Removed by Filter: 199956\n  Buffers: shared hit=3423\n  SubPlan 1\n    ->  Aggregate  (cost=4.50..4.51 rows=1 width=8) (actual time=0.001..0.001 rows=1 loops=268)\n          Buffers: shared hit=813\n          ->  Index Only Scan using idx_notifications_read_at_user_id on notifications n  (cost=0.43..4.49 rows=3 width=0) (actual time=0.001..0.001 rows=0 loops=268)\n                Index Cond: ((read_at IS NULL) AND (user_id = u.id))\n                Heap Fetches: 0\n                Buffers: shared hit=813\nPlanning Time: 0.119 ms\nJIT:\n  Functions: 10\n  Options: Inlining true, Optimization true, Expressions true, Deforming true\n  Timing: Generation 0.312 ms (Deform 0.090 ms), Inlining 9.564 ms, Optimization 23.811 ms, Emission 16.495 ms, Total 50.182 ms\nExecution Time: 68.188 ms",
+    "result": [
+     44,
+     "8cd4f749fa4d5d10",
+     "1a8752b883dfdd3c"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

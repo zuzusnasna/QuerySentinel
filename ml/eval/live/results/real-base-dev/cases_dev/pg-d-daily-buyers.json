@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-daily-buyers",
+ "kind": "count-distinct",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select count(distinct customer_id) from orders where created_at>='2025-11-01' and created_at<'2025-11-02'",
+ "solved": true,
+ "before_ms": 26.410999999999998,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_orders_created_at\" ON \"orders\" (\"created_at\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.256,
+    "min_ms": 0.252,
+    "max_ms": 0.306,
+    "examined": 1370,
+    "reads": 1370,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_created_at",
+      "rows": 1381,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Aggregate  (cost=154.98..154.99 rows=1 width=8) (actual time=0.369..0.369 rows=1 loops=1)\n  Buffers: shared hit=36\n  ->  Sort  (cost=148.07..151.53 rows=1381 width=8) (actual time=0.283..0.318 rows=1370 loops=1)\n        Sort Key: customer_id\n        Sort Method: quicksort  Memory: 49kB\n        Buffers: shared hit=36\n        ->  Index Scan using idx_orders_created_at on orders  (cost=0.42..76.05 rows=1381 width=8) (actual time=0.009..0.177 rows=1370 loops=1)\n              Index Cond: ((created_at >= '2025-11-01 00:00:00'::timestamp without time zone) AND (created_at < '2025-11-02 00:00:00'::timestamp without time zone))\n              Buffers: shared hit=36\nPlanning Time: 0.035 ms\nExecution Time: 0.379 ms",
+    "result": [
+     1,
+     "fe62f51d24e7dfac",
+     "fe62f51d24e7dfac"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

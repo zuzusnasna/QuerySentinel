@@ -1,0 +1,69 @@
+{
+ "id": "d-failed-payments-recent",
+ "kind": "filter-sort",
+ "group": "index",
+ "domain": "mall",
+ "query": "select p.id, p.order_id, p.amount, o.order_no, c.email from payments p join orders o on o.id=p.order_id join customers c on c.id=o.customer_id where p.status='READY' order by p.paid_at desc, p.id desc limit 30",
+ "solved": true,
+ "before_ms": 119.46,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_payments_status_paid_at_id` ON `payments` (`status`, `paid_at`, `id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.76,
+    "min_ms": 0.71,
+    "max_ms": 0.8,
+    "reads": 90,
+    "examined": 90,
+    "rows": 30,
+    "result": [
+     30,
+     "3b4c9e081fd8a8b0",
+     "9a061659463a64ff"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_payments_status_paid_at_id",
+      "key": "idx_payments_status_paid_at_id",
+      "rows": 2027,
+      "filtered": 100.0,
+      "extra": "Using where; Backward index scan"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY,idx_orders_customer",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

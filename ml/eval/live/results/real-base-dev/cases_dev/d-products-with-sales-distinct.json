@@ -1,0 +1,106 @@
+{
+ "id": "d-products-with-sales-distinct",
+ "kind": "distinct-join",
+ "group": "rewrite",
+ "domain": "mall",
+ "query": "select distinct p1_0.id, p1_0.category_id, p1_0.created_at, p1_0.deleted_at, p1_0.name, p1_0.price, p1_0.seller_id, p1_0.sku, p1_0.status from products p1_0 join order_items oi on oi.product_id=p1_0.id where p1_0.category_id=17 order by p1_0.id",
+ "solved": true,
+ "before_ms": 2164.53,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "SIMPLIFY_QUERY",
+   "type": "REWRITE",
+   "ddl": null,
+   "sql": "SELECT p1_0.id, p1_0.category_id, p1_0.created_at, p1_0.deleted_at, p1_0.name, p1_0.price, p1_0.seller_id, p1_0.sku, p1_0.status FROM products p1_0 WHERE p1_0.category_id = 17 AND EXISTS (SELECT 1 FROM order_items oi WHERE oi.product_id = p1_0.id) ORDER BY p1_0.id",
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 2103.6,
+    "min_ms": 2100.04,
+    "max_ms": 2103.6,
+    "reads": 4997522,
+    "examined": 5000248,
+    "rows": 248,
+    "result": [
+     248,
+     "7de05f81c0b176f6",
+     "78dce024db1990fb"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "oi",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 2491758,
+      "filtered": 100.0,
+      "extra": "Using where; Using temporary; Using filesort; Start temporary"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p1_0",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY,idx_products_category",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 5.0,
+      "extra": "Using where; End temporary"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_order_items_product_id` ON `order_items` (`product_id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 1.49,
+    "min_ms": 1.4,
+    "max_ms": 1.58,
+    "reads": 746,
+    "examined": 496,
+    "rows": 248,
+    "result": [
+     248,
+     "7de05f81c0b176f6",
+     "78dce024db1990fb"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p1_0",
+      "accessType": "ref",
+      "possibleKeys": "PRIMARY,idx_products_category",
+      "key": "idx_products_category",
+      "rows": 248,
+      "filtered": 100.0,
+      "extra": "Using temporary"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "oi",
+      "accessType": "ref",
+      "possibleKeys": "idx_order_items_product_id",
+      "key": "idx_order_items_product_id",
+      "rows": 49,
+      "filtered": 100.0,
+      "extra": "Using index; Distinct"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

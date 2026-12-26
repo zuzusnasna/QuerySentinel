@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-max-id-by-status",
+ "kind": "min-max",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select max(created_at) from orders where status='PENDING'",
+ "solved": true,
+ "before_ms": 25.181,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_orders_status_created_at\" ON \"orders\" (\"status\", \"created_at\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.062,
+    "min_ms": 0.061,
+    "max_ms": 0.08700000000000001,
+    "examined": 1,
+    "reads": 1,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SUBQUERY",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_status_created_at",
+      "rows": 5833,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Result  (cost=0.46..0.47 rows=1 width=8) (actual time=0.015..0.016 rows=1 loops=1)\n  Buffers: shared hit=4\n  InitPlan 1\n    ->  Limit  (cost=0.42..0.46 rows=1 width=8) (actual time=0.013..0.014 rows=1 loops=1)\n          Buffers: shared hit=4\n          ->  Index Only Scan Backward using idx_orders_status_created_at on orders  (cost=0.42..233.08 rows=5833 width=8) (actual time=0.013..0.013 rows=1 loops=1)\n                Index Cond: ((status = 'PENDING'::text) AND (created_at IS NOT NULL))\n                Heap Fetches: 0\n                Buffers: shared hit=4\nPlanning Time: 0.057 ms\nExecution Time: 0.025 ms",
+    "result": [
+     1,
+     "f2a825fe7bdca505",
+     "f2a825fe7bdca505"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

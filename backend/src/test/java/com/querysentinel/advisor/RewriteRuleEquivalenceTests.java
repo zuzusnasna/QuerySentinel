@@ -161,6 +161,7 @@ class RewriteRuleEquivalenceTests {
 			BOTH     | SELECT id, t FROM r WHERE i = 5 UNION ALL SELECT id, t FROM r WHERE i = 6 ORDER BY id DESC LIMIT 7 | ORDER BY id DESC LIMIT 7) UNION ALL (
 			BOTH     | SELECT id FROM r WHERE i = 5 UNION ALL SELECT id FROM r WHERE i = 6 ORDER BY id LIMIT 7 OFFSET 3 | LIMIT 10) UNION ALL (
 			MYSQL    | SELECT a.id FROM r a LEFT JOIN r b ON b.id = a.j WHERE a.i = 5 ORDER BY a.id              | FROM r a WHERE a.i = 5
+			BOTH     | SELECT a.id, a.s FROM r a JOIN r b ON b.id = a.j WHERE a.i = 5 OR b.i = 6 ORDER BY a.id        | UNION
 			POSTGRES | SELECT x.id FROM (SELECT id, i FROM r OFFSET 0) x WHERE x.i = 5 ORDER BY x.id             | FROM r) x
 			POSTGRES | WITH x AS MATERIALIZED (SELECT id, i FROM r) SELECT x.id FROM x WHERE x.i = 5 ORDER BY x.id | WITH x AS (SELECT
 			""")
@@ -198,7 +199,7 @@ class RewriteRuleEquivalenceTests {
 			"SELECT a.id, b.total FROM r a JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i HAVING SUM(j) > 1) b ON b.i = a.id WHERE a.i > 5",
 			"SELECT a.id, b.total FROM r a JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i) b ON b.i = a.id WHERE a.i > 5 AND b.total > 1",
 			"SELECT a.s FROM r a JOIN r b ON b.id = a.j WHERE a.i = 5 OR b.i = 6", "SELECT a.id FROM r a JOIN r b ON b.i = a.j WHERE a.i = 5 OR b.i = 6",
-			"SELECT a.id FROM r a JOIN r b ON b.id = a.j WHERE a.i = 5 OR b.j = 6", "SELECT a.id FROM r a JOIN r b ON b.id = a.j WHERE a.i = 5 OR b.i = 6 ORDER BY a.id",
+			"SELECT a.id FROM r a JOIN r b ON b.id = a.j WHERE a.i = 5 OR b.j = 6", "SELECT a.id FROM r a JOIN r b ON b.id = a.j WHERE a.i = 5 OR b.i = 6 ORDER BY a.s",
 			"SELECT id FROM r ORDER BY t, DATE(t), id",
 			"SELECT x.id FROM (SELECT ROW_NUMBER() OVER (PARTITION BY i ORDER BY id) AS rn FROM r) x WHERE x.rn = 1", "SELECT id FROM r ORDER BY DATE(t), id, t", "SELECT id FROM r ORDER BY DATE(t) DESC, t, id" })
 	void leavesOtherStructuresAlone(String sql) {
@@ -242,7 +243,7 @@ class RewriteRuleEquivalenceTests {
 	private static String simplified(Engine engine, String sql) {
 		Select select = SelectParser.parse(engine.read(sql)).select();
 		if (StructureRule.simplify(select, Map.of("r", table(engine))).isEmpty()) {
-			return engine.write(OrRule.unionAcrossJoin(select, Map.of("r", table(engine))).orElseThrow());
+			return engine.write(OrRule.unionAcrossJoin(select, Map.of("r", table(engine))).map(OrRule.Union::sql).orElseThrow());
 		}
 		return engine.write(select.toString());
 	}

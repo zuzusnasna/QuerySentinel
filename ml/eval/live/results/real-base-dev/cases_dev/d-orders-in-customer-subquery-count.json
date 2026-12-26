@@ -1,0 +1,106 @@
+{
+ "id": "d-orders-in-customer-subquery-count",
+ "kind": "count-in-subquery",
+ "group": "index",
+ "domain": "mall",
+ "query": "select count(*) from orders o where o.customer_id in (select id from customers where created_at>='2025-12-30') and o.status='COMPLETED'",
+ "solved": true,
+ "before_ms": 995.04,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_orders_status` ON `orders` (`status`)",
+   "sql": null,
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 23.04,
+    "min_ms": 22.5,
+    "max_ms": 23.64,
+    "reads": 200778,
+    "examined": 200501,
+    "rows": 1,
+    "result": [
+     1,
+     "7e9c78ff42aca5c7",
+     "7e9c78ff42aca5c7"
+    ],
+    "used": false,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "customers",
+      "accessType": "ALL",
+      "possibleKeys": "PRIMARY",
+      "key": null,
+      "rows": 198458,
+      "filtered": 33.33,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "ref",
+      "possibleKeys": "idx_orders_customer,idx_orders_status",
+      "key": "idx_orders_customer",
+      "rows": 5,
+      "filtered": 50.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_customers_created_at` ON `customers` (`created_at`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 1.46,
+    "min_ms": 1.39,
+    "max_ms": 1.64,
+    "reads": 1050,
+    "examined": 775,
+    "rows": 1,
+    "result": [
+     1,
+     "7e9c78ff42aca5c7",
+     "7e9c78ff42aca5c7"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "customers",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY,idx_customers_created_at",
+      "key": "idx_customers_created_at",
+      "rows": 274,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "ref",
+      "possibleKeys": "idx_orders_customer",
+      "key": "idx_orders_customer",
+      "rows": 5,
+      "filtered": 10.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

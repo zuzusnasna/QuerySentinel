@@ -1,0 +1,106 @@
+{
+ "id": "d-banned-authors-posts",
+ "kind": "join-filter",
+ "group": "index",
+ "domain": "forum",
+ "query": "select p.id, p.title, u.nickname from posts p join users u on u.id=p.author_id where u.status='BANNED' and p.created_at>='2025-12-01' order by p.id",
+ "solved": true,
+ "before_ms": 173.09,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_posts_created_at` ON `posts` (`created_at`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 64.02,
+    "min_ms": 62.54,
+    "max_ms": 66.57,
+    "reads": 65733,
+    "examined": 98631,
+    "rows": 174,
+    "result": [
+     174,
+     "9c9beda58bcba5d2",
+     "23026c642d8f21d5"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "range",
+      "possibleKeys": "idx_posts_created_at",
+      "key": "idx_posts_created_at",
+      "rows": 61510,
+      "filtered": 100.0,
+      "extra": "Using index condition; Using where; Using filesort"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "u",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 10.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_users_status` ON `users` (`status`)",
+   "sql": null,
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 174.04,
+    "min_ms": 167.8,
+    "max_ms": 185.81,
+    "reads": 832857,
+    "examined": 832877,
+    "rows": 174,
+    "result": [
+     174,
+     "9c9beda58bcba5d2",
+     "23026c642d8f21d5"
+    ],
+    "used": false,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 749714,
+      "filtered": 33.33,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "u",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY,idx_users_status",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 5.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

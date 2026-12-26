@@ -1,0 +1,49 @@
+{
+ "id": "d-coupon-orders-in",
+ "kind": "in-list",
+ "group": "index",
+ "domain": "mall",
+ "query": "select id, order_no, coupon_code, total_amount from orders where coupon_code in ('CPN3','CPN14','CPN159') and status='PAID' order by id",
+ "solved": true,
+ "before_ms": 126.91,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_orders_status_coupon_code` ON `orders` (`status`, `coupon_code`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.23,
+    "min_ms": 0.22,
+    "max_ms": 0.31,
+    "reads": 28,
+    "examined": 50,
+    "rows": 25,
+    "result": [
+     25,
+     "5eb4caf625b513d5",
+     "e418d9435c950bc9"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_status_coupon_code",
+      "key": "idx_orders_status_coupon_code",
+      "rows": 25,
+      "filtered": 100.0,
+      "extra": "Using index condition; Using filesort"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

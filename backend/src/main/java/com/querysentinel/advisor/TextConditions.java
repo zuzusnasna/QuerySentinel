@@ -101,6 +101,10 @@ final class TextConditions {
 		String before = Condition.text(parts.get(0));
 		String after = Condition.text(parts.get(1));
 		Expression column = before == null ? parts.get(0) : parts.get(1);
+		// 빈 글자를 붙인 것은 값이 그대로다
+		if (("".equals(before) || "".equals(after)) && isSearchable(condition, column)) {
+			return column + " = '" + text + "'";
+		}
 		// 뒤에 붙인 글자를 떼면, 뒤의 빈칸을 무시하는 MySQL 컬럼에서는 'AB '도 같아진다
 		boolean suffix = after != null && (condition.columns().isPostgres() || condition.columns().isInteger(column));
 		boolean fits = before != null ? text.startsWith(before) : suffix && text.endsWith(after);

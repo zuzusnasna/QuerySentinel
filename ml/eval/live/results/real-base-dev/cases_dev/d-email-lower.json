@@ -1,0 +1,49 @@
+{
+ "id": "d-email-lower",
+ "kind": "function-on-column",
+ "group": "rewrite",
+ "domain": "mall",
+ "query": "select c1_0.id, c1_0.created_at, c1_0.deleted_at, c1_0.email, c1_0.grade, c1_0.name, c1_0.phone from customers c1_0 where lower(c1_0.email)='user98765@example.com'",
+ "solved": true,
+ "before_ms": 39.23,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "UNWRAP_CONDITION",
+   "type": "REWRITE",
+   "ddl": null,
+   "sql": "SELECT c1_0.id, c1_0.created_at, c1_0.deleted_at, c1_0.email, c1_0.grade, c1_0.name, c1_0.phone FROM customers c1_0 WHERE c1_0.email = 'user98765@example.com'",
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.1,
+    "min_ms": 0.1,
+    "max_ms": 0.11,
+    "reads": 1,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "b6fe408c62976ab0",
+     "b6fe408c62976ab0"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "c1_0",
+      "accessType": "const",
+      "possibleKeys": "uk_customers_email",
+      "key": "uk_customers_email",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

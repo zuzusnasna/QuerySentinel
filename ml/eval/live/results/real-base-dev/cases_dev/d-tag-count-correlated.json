@@ -1,0 +1,116 @@
+{
+ "id": "d-tag-count-correlated",
+ "kind": "scalar-subquery",
+ "group": "index",
+ "domain": "forum",
+ "query": "select t.id, t.name, (select count(*) from post_tags pt where pt.tag_id=t.id) from tags t where t.id between 100 and 130 order by t.id",
+ "solved": true,
+ "before_ms": 2382.52,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "JOIN_SUBQUERY",
+   "type": "REWRITE",
+   "ddl": null,
+   "sql": "SELECT t.id, t.name, COALESCE(qs_agg1.qs_value, 0) FROM tags t LEFT JOIN (SELECT pt.tag_id AS qs_key, count(*) AS qs_value FROM post_tags pt GROUP BY pt.tag_id) AS qs_agg1 ON qs_agg1.qs_key = t.id WHERE t.id BETWEEN 100 AND 130 ORDER BY t.id",
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 169.99,
+    "min_ms": 168.71,
+    "max_ms": 178.43,
+    "reads": 2405098,
+    "examined": 62,
+    "rows": 31,
+    "result": [
+     31,
+     "bc7fc411263c3cc6",
+     "b4cdbc0f285342b6"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "t",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 31,
+      "filtered": 100.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ref",
+      "possibleKeys": "<auto_key0>",
+      "key": "<auto_key0>",
+      "rows": 239,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "pt",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 1197070,
+      "filtered": 100.0,
+      "extra": "Using temporary"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_post_tags_tag_id` ON `post_tags` (`tag_id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 1.82,
+    "min_ms": 1.78,
+    "max_ms": 1.87,
+    "reads": 31102,
+    "examined": 31070,
+    "rows": 31,
+    "result": [
+     31,
+     "bc7fc411263c3cc6",
+     "b4cdbc0f285342b6"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "t",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 31,
+      "filtered": 100.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "pt",
+      "accessType": "ref",
+      "possibleKeys": "idx_post_tags_tag_id",
+      "key": "idx_post_tags_tag_id",
+      "rows": 237,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-daily-sales-date-func",
+ "kind": "function-on-column",
+ "group": "rewrite",
+ "domain": "pg_mall",
+ "query": "select count(*), sum(total_amount) from orders where date(created_at)='2025-05-05' and status<>'CANCELLED'",
+ "solved": true,
+ "before_ms": 33.468,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "UNWRAP_CONDITION",
+   "type": "REWRITE",
+   "ddl": "CREATE INDEX \"idx_orders_created_at\" ON \"orders\" (\"created_at\")",
+   "sql": "SELECT count(*), sum(total_amount) FROM orders WHERE created_at >= '2025-05-05 00:00:00' AND created_at < '2025-05-06 00:00:00' AND status <> 'CANCELLED'",
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.256,
+    "min_ms": 0.239,
+    "max_ms": 0.30600000000000005,
+    "examined": 1370,
+    "reads": 1370,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_created_at",
+      "rows": 1263,
+      "filtered": 92.63,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Aggregate  (cost=84.59..84.60 rows=1 width=40) (actual time=0.293..0.293 rows=1 loops=1)\n  Buffers: shared hit=36\n  ->  Index Scan using idx_orders_created_at on orders  (cost=0.42..78.27 rows=1263 width=6) (actual time=0.014..0.162 rows=1269 loops=1)\n        Index Cond: ((created_at >= '2025-05-05 00:00:00'::timestamp without time zone) AND (created_at < '2025-05-06 00:00:00'::timestamp without time zone))\n        Filter: ((status)::text <> 'CANCELLED'::text)\n        Rows Removed by Filter: 101\n        Buffers: shared hit=36\nPlanning Time: 0.034 ms\nExecution Time: 0.302 ms",
+    "result": [
+     1,
+     "be72c513f52257b6",
+     "be72c513f52257b6"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

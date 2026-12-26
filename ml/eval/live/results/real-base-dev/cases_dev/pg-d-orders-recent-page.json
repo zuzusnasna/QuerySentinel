@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-orders-recent-page",
+ "kind": "filter-sort",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select o1_0.id, o1_0.channel, o1_0.coupon_code, o1_0.created_at, o1_0.customer_id, o1_0.deleted_at, o1_0.memo, o1_0.order_no, o1_0.status, o1_0.total_amount, o1_0.updated_at from orders o1_0 where o1_0.channel='PARTNER' order by o1_0.created_at desc, o1_0.id desc limit 20 offset 40",
+ "solved": true,
+ "before_ms": 25.859,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_orders_channel_created_at_id\" ON \"orders\" (\"channel\", \"created_at\", \"id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.061,
+    "min_ms": 0.06,
+    "max_ms": 0.061,
+    "examined": 60,
+    "reads": 60,
+    "rows": 20,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o1_0",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_channel_created_at_id",
+      "rows": 19033,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=91.32..136.77 rows=20 width=140) (actual time=0.019..0.026 rows=20 loops=1)\n  Buffers: shared hit=44\n  ->  Index Scan Backward using idx_orders_channel_created_at_id on orders o1_0  (cost=0.42..43250.45 rows=19033 width=140) (actual time=0.008..0.024 rows=60 loops=1)\n        Index Cond: ((channel)::text = 'PARTNER'::text)\n        Buffers: shared hit=44\nPlanning Time: 0.031 ms\nExecution Time: 0.032 ms",
+    "result": [
+     20,
+     "0b709347259f93b4",
+     "4f98c350119ae282"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

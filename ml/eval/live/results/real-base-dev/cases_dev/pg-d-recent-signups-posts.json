@@ -1,0 +1,64 @@
+{
+ "id": "pg-d-recent-signups-posts",
+ "kind": "scalar-subquery",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select u.id, u.nickname, (select count(*) from posts p where p.author_id=u.id) from users u where u.id between 1 and 30 order by u.id",
+ "solved": true,
+ "before_ms": 1681.2330000000002,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_posts_author_id\" ON \"posts\" (\"author_id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 1.413,
+    "min_ms": 1.351,
+    "max_ms": 1.498,
+    "examined": 42210,
+    "reads": 42210,
+    "rows": 30,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "u",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 32,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_posts_author_id",
+      "rows": 13,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using users_pkey on users u  (cost=0.42..159.30 rows=32 width=32) (actual time=0.983..3.020 rows=30 loops=1)\n  Index Cond: ((id >= 1) AND (id <= 30))\n  Buffers: shared hit=185\n  SubPlan 1\n    ->  Aggregate  (cost=4.68..4.69 rows=1 width=8) (actual time=0.100..0.100 rows=1 loops=30)\n          Buffers: shared hit=181\n          ->  Index Only Scan using idx_posts_author_id on posts p  (cost=0.42..4.65 rows=13 width=0) (actual time=0.002..0.054 rows=1406 loops=30)\n                Index Cond: (author_id = u.id)\n                Heap Fetches: 0\n                Buffers: shared hit=181\nPlanning:\n  Buffers: shared hit=8\nPlanning Time: 0.058 ms\nExecution Time: 3.032 ms",
+    "result": [
+     30,
+     "37f00b80bbda2015",
+     "868f8ed31a059427"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

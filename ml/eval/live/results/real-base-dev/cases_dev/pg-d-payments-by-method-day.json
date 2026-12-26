@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-payments-by-method-day",
+ "kind": "aggregate-range",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select method, count(*), sum(amount) from payments where paid_at>='2025-10-10' and paid_at<'2025-10-11' and status='DONE' group by method order by method",
+ "solved": true,
+ "before_ms": 20.549,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_payments_status_paid_at\" ON \"payments\" (\"status\", \"paid_at\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.285,
+    "min_ms": 0.272,
+    "max_ms": 0.29300000000000004,
+    "examined": 1248,
+    "reads": 1248,
+    "rows": 4,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "payments",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_payments_status_paid_at",
+      "rows": 1227,
+      "filtered": 100.0,
+      "extra": "Using temporary; Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Sort  (cost=2862.94..2862.95 rows=4 width=45) (actual time=0.263..0.264 rows=4 loops=1)\n  Sort Key: method\n  Sort Method: quicksort  Memory: 25kB\n  Buffers: shared hit=27\n  ->  HashAggregate  (cost=2862.85..2862.90 rows=4 width=45) (actual time=0.260..0.261 rows=4 loops=1)\n        Group Key: method\n        Batches: 1  Memory Usage: 24kB\n        Buffers: shared hit=27\n        ->  Index Scan using idx_payments_status_paid_at on payments  (cost=0.42..2853.65 rows=1227 width=11) (actual time=0.007..0.100 rows=1248 loops=1)\n              Index Cond: (((status)::text = 'DONE'::text) AND (paid_at >= '2025-10-10 00:00:00'::timestamp without time zone) AND (paid_at < '2025-10-11 00:00:00'::timestamp without time zone))\n              Buffers: shared hit=27\nPlanning Time: 0.062 ms\nExecution Time: 0.275 ms",
+    "result": [
+     4,
+     "f1c31d86e7a081ea",
+     "dcea82190842451e"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

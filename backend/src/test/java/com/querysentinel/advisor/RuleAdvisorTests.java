@@ -392,6 +392,30 @@ class RuleAdvisorTests {
 		assertThat(liked).extracting(Draft::ddl).anySatisfy(ddl -> assertThat(ddl).endsWith("(`order_no` text_pattern_ops)"));
 	}
 
+	@Test
+	void addsIndexedVariantOfRewriteWhenOnlyPartOfConditionIsIndexed() {
+		var drafts = advise("SELECT id FROM orders WHERE id2 = 1 AND YEAR(created_at) = 2026", List.of(fullScan("orders")), null);
+		assertThat(drafts).filteredOn(draft -> draft.ruleCode().equals("UNWRAP_CONDITION")).extracting(Draft::ddl)
+			.containsExactly(null, "CREATE INDEX `idx_orders_id2_created_at` ON `orders` (`id2`, `created_at`)");
+	}
+
+	@Test
+	void indexesFilterOfDeepOffsetPage() {
+		var drafts = advise("SELECT id, memo FROM orders WHERE user_id = 1 ORDER BY id LIMIT 10 OFFSET 100000", List.of(fullScan("orders")), null);
+		assertThat(drafts).filteredOn(draft -> draft.ruleCode().equals("DEFER_OFFSET")).extracting(Draft::ddl)
+			.containsExactly("CREATE INDEX `idx_orders_user_id_id` ON `orders` (`user_id`, `id`)");
+	}
+
+	@Test
+	void splitsSortedOrAcrossJoinAndAddsMissingIndexes() {
+		var drafts = advise("SELECT o.id, o.order_no FROM orders o JOIN items i ON i.id = o.user_id WHERE i.id = 5 OR o.order_no = 'A' ORDER BY o.id",
+				List.of(fullScan("o"), fullScan("i")), null);
+		assertThat(drafts).filteredOn(draft -> draft.ruleCode().equals("SPLIT_OR")).singleElement().satisfies(draft -> {
+			assertThat(draft.rewrittenSql()).contains(" UNION ").endsWith("ORDER BY id");
+			assertThat(draft.ddl()).isEqualTo("ALTER TABLE `orders` ADD INDEX `idx_orders_user_id` (`user_id`), ADD INDEX `idx_orders_order_no` (`order_no`)");
+		});
+	}
+
 	private static Select select(String sql) {
 		return SelectParser.parse(sql).select();
 	}

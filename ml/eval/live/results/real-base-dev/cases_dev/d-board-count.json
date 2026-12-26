@@ -1,0 +1,106 @@
+{
+ "id": "d-board-count",
+ "kind": "count",
+ "group": "rewrite",
+ "domain": "forum",
+ "query": "select count(p1_0.id) from posts p1_0 left join users u1_0 on u1_0.id=p1_0.author_id left join boards b1_0 on b1_0.id=p1_0.board_id where p1_0.board_id=2 and p1_0.status='PUBLISHED' and p1_0.deleted_at is null",
+ "solved": false,
+ "before_ms": 101.22,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "SIMPLIFY_QUERY",
+   "type": "REWRITE",
+   "ddl": null,
+   "sql": "SELECT count(p1_0.id) FROM posts p1_0 WHERE p1_0.board_id = 2 AND p1_0.status = 'PUBLISHED' AND p1_0.deleted_at IS NULL",
+   "outcome": "VERIFIED",
+   "correct": false,
+   "after": {
+    "ms": 58.41,
+    "min_ms": 57.4,
+    "max_ms": 62.26,
+    "reads": 44807,
+    "examined": 44806,
+    "rows": 1,
+    "result": [
+     1,
+     "75de9829fd1aba11",
+     "75de9829fd1aba11"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p1_0",
+      "accessType": "ref",
+      "possibleKeys": "idx_posts_board",
+      "key": "idx_posts_board",
+      "rows": 73974,
+      "filtered": 1.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_posts_board_id_status_deleted_at_id` ON `posts` (`board_id`, `status`, `deleted_at`, `id`)",
+   "sql": null,
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 101.1,
+    "min_ms": 99.29,
+    "max_ms": 103.21,
+    "reads": 84337,
+    "examined": 123910,
+    "rows": 1,
+    "result": [
+     1,
+     "75de9829fd1aba11",
+     "75de9829fd1aba11"
+    ],
+    "used": false,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p1_0",
+      "accessType": "ref",
+      "possibleKeys": "idx_posts_board,idx_posts_board_id_status_deleted_at_id",
+      "key": "idx_posts_board",
+      "rows": 73974,
+      "filtered": 1.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "u1_0",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using index"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "b1_0",
+      "accessType": "const",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

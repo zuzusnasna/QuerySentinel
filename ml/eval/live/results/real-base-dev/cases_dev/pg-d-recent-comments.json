@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-recent-comments",
+ "kind": "missing-index",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select id, post_id, author_id, created_at from comments order by created_at desc, id desc limit 20",
+ "solved": true,
+ "before_ms": 116.92,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_comments_created_at_id\" ON \"comments\" (\"created_at\", \"id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.04,
+    "min_ms": 0.039,
+    "max_ms": 0.043,
+    "examined": 20,
+    "reads": 20,
+    "rows": 20,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "comments",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "idx_comments_created_at_id",
+      "rows": 2000007,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=0.43..2.12 rows=20 width=32) (actual time=0.007..0.010 rows=20 loops=1)\n  Buffers: shared hit=4\n  ->  Index Scan Backward using idx_comments_created_at_id on comments  (cost=0.43..169508.60 rows=2000007 width=32) (actual time=0.007..0.009 rows=20 loops=1)\n        Buffers: shared hit=4\nPlanning Time: 0.022 ms\nExecution Time: 0.015 ms",
+    "result": [
+     20,
+     "2d78d5495297d890",
+     "44bc89e02dbda300"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

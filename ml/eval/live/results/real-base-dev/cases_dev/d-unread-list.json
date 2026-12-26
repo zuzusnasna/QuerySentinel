@@ -1,0 +1,49 @@
+{
+ "id": "d-unread-list",
+ "kind": "filter-sort",
+ "group": "index",
+ "domain": "forum",
+ "query": "select n1_0.id, n1_0.created_at, n1_0.message, n1_0.read_at, n1_0.ref_id, n1_0.type, n1_0.user_id from notifications n1_0 where n1_0.user_id=1 and n1_0.read_at is null order by n1_0.created_at desc, n1_0.id desc limit 20",
+ "solved": true,
+ "before_ms": 110.66,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_notifications_user_id_read_at_created_at_id` ON `notifications` (`user_id`, `read_at`, `created_at`, `id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.48,
+    "min_ms": 0.46,
+    "max_ms": 0.55,
+    "reads": 20,
+    "examined": 20,
+    "rows": 20,
+    "result": [
+     20,
+     "12850ce6e9e8c207",
+     "6adbc956d53c55ab"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "n1_0",
+      "accessType": "ref",
+      "possibleKeys": "idx_notifications_user,idx_notifications_user_id_read_at_created_at_id",
+      "key": "idx_notifications_user_id_read_at_created_at_id",
+      "rows": 5706,
+      "filtered": 100.0,
+      "extra": "Using where; Backward index scan"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

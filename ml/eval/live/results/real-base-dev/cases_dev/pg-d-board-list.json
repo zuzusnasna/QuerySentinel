@@ -1,0 +1,64 @@
+{
+ "id": "pg-d-board-list",
+ "kind": "filter-sort",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select p1_0.id, p1_0.author_id, p1_0.board_id, p1_0.body, p1_0.created_at, p1_0.deleted_at, p1_0.is_notice, p1_0.like_count, p1_0.status, p1_0.title, p1_0.view_count, u1_0.nickname from posts p1_0 left join users u1_0 on u1_0.id=p1_0.author_id where p1_0.board_id=1 and p1_0.status='PUBLISHED' and p1_0.deleted_at is null order by p1_0.created_at desc, p1_0.id desc limit 20",
+ "solved": false,
+ "before_ms": 122.405,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_posts_board_id_status_deleted_at_created_at_id\" ON \"posts\" (\"board_id\", \"status\", \"deleted_at\", \"created_at\", \"id\")",
+   "sql": null,
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 123.018,
+    "min_ms": 121.625,
+    "max_ms": 129.043,
+    "examined": 373032,
+    "reads": 373032,
+    "rows": 20,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p1_0",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_posts_board",
+      "rows": 63167,
+      "filtered": 88.25,
+      "extra": "Using where; Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "u1_0",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 117647,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Limit  (cost=72072.86..72075.19 rows=20 width=568) (actual time=121.844..130.283 rows=20 loops=1)\n  Buffers: shared hit=61278\n  ->  Gather Merge  (cost=72072.86..86812.85 rows=126334 width=568) (actual time=121.842..130.278 rows=20 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=61278\n        ->  Sort  (cost=71072.83..71230.75 rows=63167 width=568) (actual time=119.691..119.694 rows=16 loops=3)\n              Sort Key: p1_0.created_at DESC, p1_0.id DESC\n              Sort Method: top-N heapsort  Memory: 66kB\n              Buffers: shared hit=61278\n              Worker 0:  Sort Method: top-N heapsort  Memory: 66kB\n              Worker 1:  Sort Method: top-N heapsort  Memory: 66kB\n              ->  Parallel Hash Left Join  (cost=6620.99..69391.98 rows=63167 width=568) (actual time=36.347..103.298 rows=50898 loops=3)\n                    Hash Cond: (p1_0.author_id = u1_0.id)\n                    Buffers: shared hit=61250\n                    ->  Parallel Bitmap Heap Scan on posts p1_0  (cost=1912.93..64518.11 rows=63167 width=552) (actual time=17.661..64.383 rows=50898 loops=3)\n                          Recheck Cond: (board_id = 1)\n                          Filter: ((deleted_at IS NULL) AND ((status)::text = 'PUBLISHED'::text))\n                          Rows Removed by Filter: 6779\n                          Heap Blocks: exact=22359\n                          Buffers: shared hit=59091\n                          ->  Bitmap Index Scan on idx_posts_board  (cost=0.00..1875.03 rows=171548 width=0) (actual time=10.110..10.110 rows=173029 loops=1)\n                                Index Cond: (board_id = 1)\n                                Buffers: shared hit=152\n                    ->  Parallel Hash  (cost=3237.47..3237.47 rows=117647 width=24) (actual time=18.207..18.207 rows=66667 loops=3)\n                          Buckets: 262144  Batches: 1  Memory Usage: 13760kB\n                          Buffers: shared hit=2061\n                          ->  Parallel Seq Scan on users u1_0  (cost=0.00..3237.47 rows=117647 width=24) (actual time=0.012..4.334 rows=66667 loops=3)\n                                Buffers: shared hit=2061\nPlanning:\n  Buffers: shared hit=8\nPlanning Time: 0.182 ms\nExecution Time: 130.322 ms",
+    "result": [
+     20,
+     "7b3b9557a0af7fff",
+     "ea33e086a48aa803"
+    ],
+    "used": false,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}
