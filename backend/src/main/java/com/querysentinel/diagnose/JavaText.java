@@ -1,5 +1,9 @@
 package com.querysentinel.diagnose;
 
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
+
 /** Java·Kotlin 소스를 정규식으로 읽을 때 문자열과 주석을 건너뛴다. */
 final class JavaText {
 
@@ -46,6 +50,33 @@ final class JavaText {
 			}
 		}
 		return -1;
+	}
+
+	/**
+	 * 위치마다 그 괄호와 짝이 되는 닫는 괄호의 위치. 없으면 -1. 문자열 안의 괄호는 세지 않는다.
+	 * 여러 번 찾을 때 쓴다. 닫히지 않은 괄호마다 끝까지 읽으면 입력 길이의 제곱이 걸린다.
+	 */
+	static int[] closings(String source) {
+		int[] closings = new int[source.length()];
+		Arrays.fill(closings, -1);
+		Deque<Integer> round = new ArrayDeque<>();
+		Deque<Integer> curly = new ArrayDeque<>();
+		for (int i = 0; i < source.length(); i++) {
+			char c = source.charAt(i);
+			if (c == '"' || c == '\'') {
+				i = stringEnd(source, i) - 1;
+			}
+			else if (c == '(' || c == '{') {
+				(c == '(' ? round : curly).push(i);
+			}
+			else if (c == ')' || c == '}') {
+				Integer open = (c == ')' ? round : curly).poll();
+				if (open != null) {
+					closings[open] = i;
+				}
+			}
+		}
+		return closings;
 	}
 
 	private static int stringEnd(String source, int start) {

@@ -2,7 +2,9 @@ package com.querysentinel.diagnose;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /** 소스 코드의 문자열에서 SELECT 문을 찾는다. {@code +}로 이어 붙인 문자열은 하나로 합친다. */
 final class LiteralSqlScanner {
@@ -13,10 +15,13 @@ final class LiteralSqlScanner {
 
 	/** 화면에 보여 줄 문장("Select an item from the list")과 구분하려고 키워드의 대소문자가 섞인 것은 뺀다. */
 	private static final Pattern SQL = Pattern.compile(
-			"\\s*\\(?\\s*(?:(?:SELECT|select)\\s.*\\b(?:FROM|from|From)\\s.*|(?:WITH|with)\\s.*\\b(?:SELECT|select)\\s.*|(?:FROM|from)\\s+[A-Z]\\w+.*)",
+			"\\s*+(?:\\(\\s*+)?(?:(?:SELECT|select)\\s.*\\b(?:FROM|from|From)\\s.*|(?:WITH|with)\\s.*\\b(?:SELECT|select)\\s.*|(?:FROM|from)\\s+[A-Z]\\w+.*)",
 			Pattern.DOTALL);
 
 	private static final Pattern ASSIGNED = Pattern.compile("(\\w+)\\s*(?::\\s*\\w+\\s*)?=\\s*[$@frFR]*$");
+
+	/** 뒤에 덧붙이는 변수. 문자열마다 파일 전체를 다시 찾지 않도록 한 번에 모은다 */
+	private static final Pattern APPENDED = Pattern.compile("\\b(\\w++)\\s*+(?:\\+=|\\.=|=\\s*+\\$?+\\1\\s*+[+.])");
 
 	private static final int LOOK_BEHIND = 80;
 
@@ -33,6 +38,8 @@ final class LiteralSqlScanner {
 	private final char join;
 
 	private final List<Literal> found = new ArrayList<>();
+
+	private Set<String> appended;
 
 	private LiteralSqlScanner(SourceFile file) {
 		this.file = file;
@@ -118,8 +125,14 @@ final class LiteralSqlScanner {
 			return true;
 		}
 		var assigned = ASSIGNED.matcher(before);
-		return assigned.find()
-				&& Pattern.compile("\\b" + assigned.group(1) + "\\s*(\\+=|\\.=|=\\s*\\$?" + assigned.group(1) + "\\s*[+.])").matcher(text).find();
+		return assigned.find() && appended().contains(assigned.group(1));
+	}
+
+	private Set<String> appended() {
+		if (appended == null) {
+			appended = APPENDED.matcher(text).results().map(found -> found.group(1)).collect(Collectors.toSet());
+		}
+		return appended;
 	}
 
 	private int expressionEnd(int from) {

@@ -88,7 +88,8 @@ final class FindingCollector {
 		try {
 			return Optional.of(StaticReview.review(query.readable(engine), schema, engine));
 		}
-		catch (InvalidSqlException e) {
+		// 해석은 됐어도 규칙이 트리를 따라가다 스택을 넘길 수 있다. 문장 하나 때문에 진단 전체를 버리지 않는다
+		catch (InvalidSqlException | StackOverflowError e) {
 			return Optional.empty();
 		}
 	}

@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 /** 언어와 라이브러리마다 다른 파라미터 표기를 {@code ?}로 통일한다. */
 final class Placeholders {
 
-	private static final String NAMED = ":?#\\{[^}]*}|\\$\\{[^}]*}|\\{[\\w.()\\[\\]]*}|(?<![:\\w]):[A-Za-z_]\\w*|\\?\\d+|\\$\\d+"
+	private static final String NAMED = ":?#\\{[^{}]*}|\\$\\{[^{}]*}|\\{[\\w.()\\[\\]]*}|(?<![:\\w]):[A-Za-z_]\\w*|\\?\\d+|\\$\\d+"
 			+ "|%\\(\\w+\\)s|%[sdf]\\b|(?<![\\w@])@[A-Za-z_]\\w*";
 
 	private static final Pattern PLACEHOLDER = Pattern.compile("'(?:" + NAMED + "|\\?)'|" + NAMED);

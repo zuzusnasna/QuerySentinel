@@ -28,7 +28,7 @@ final class SchemaScript {
 
 	private static final Pattern ALTER = compile("ALTER\\s+TABLE\\s+(?:IF\\s+EXISTS\\s+)?(?:ONLY\\s+)?" + NAME + "\\s+");
 
-	private static final Pattern ALTER_DROP = compile("DROP\\s+(INDEX|KEY|COLUMN)?\\s*" + NAME + "\\s*");
+	private static final Pattern ALTER_DROP = compile("DROP\\s++(INDEX|KEY|COLUMN)?\\s*+" + NAME + "\\s*+");
 
 	private static final Pattern PRIMARY = compile("(?:CONSTRAINT\\s+(?:" + NAME + "\\s+)?)?PRIMARY\\s+KEY\\s*(?:USING\\s+\\w+\\s*)?\\(");
 
@@ -163,7 +163,7 @@ final class SchemaScript {
 			table.indexes.remove(name(constraint.group(1)));
 			return;
 		}
-		Matcher drop = ALTER_DROP.matcher(postgres ? action.replaceFirst("(?i)\\bIF\\s+EXISTS\\s+", "").replaceFirst("(?i)\\s+(CASCADE|RESTRICT)$", "") : action);
+		Matcher drop = ALTER_DROP.matcher(postgres ? action.replaceFirst("(?i)\\bIF\\s+EXISTS\\s+", "").replaceFirst("(?i)(?<!\\s)\\s+(CASCADE|RESTRICT)$", "") : action);
 		if (action.regionMatches(true, 0, "ADD", 0, 3)) {
 			String item = action.substring(3).strip().replaceFirst("(?i)^COLUMN\\s+(IF\\s+NOT\\s+EXISTS\\s+)?", "");
 			if (item.startsWith("(") && item.endsWith(")")) {
@@ -239,8 +239,8 @@ final class SchemaScript {
 				String plain = item.replaceAll("\"", "").toLowerCase(Locale.ROOT);
 				return plain.split("\\s+")[0] + (plain.matches("(?s).*\\sdesc\\b.*") ? " DESC" : "");
 			}
-			String column = item.replaceAll("[`\"]", "").toLowerCase(Locale.ROOT).replaceAll("\\s*\\(\\s*(\\d+)\\s*\\)", "($1)");
-			return column.replaceAll("\\s+asc$", "").replaceAll("\\s+desc$", " DESC");
+			String column = item.replaceAll("[`\"]", "").toLowerCase(Locale.ROOT).replaceAll("(?<!\\s)\\s*+\\(\\s*+(\\d++)\\s*+\\)", "($1)");
+			return column.replaceAll("(?<!\\s)\\s+asc$", "").replaceAll("(?<!\\s)\\s+desc$", " DESC");
 		}).toList();
 	}
 

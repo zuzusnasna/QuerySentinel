@@ -72,7 +72,8 @@ final class DerivedQuery {
 		String[] parts = method.group(3).replaceFirst("All(IgnoreCase|IgnoringCase)", "").split("OrderBy", 2);
 		boolean ignoreCase = method.group(3).matches(".*AllIgnor(e|ing)Case.*");
 		List<String> either = new ArrayList<>();
-		for (String branch : parts[0].split("Or(?=[A-Z])")) {
+		// findAllByOrderByIdDesc처럼 조건 없이 정렬만 하기도 한다
+		for (String branch : parts[0].isEmpty() ? new String[0] : parts[0].split("Or(?=[A-Z])")) {
 			List<String> all = new ArrayList<>();
 			for (String part : branch.split("And(?=[A-Z])")) {
 				String condition = condition(part, ignoreCase);
@@ -90,7 +91,7 @@ final class DerivedQuery {
 				return null;
 			}
 		}
-		String where = (joins.isEmpty() ? "" : String.join("", joins.values())) + " WHERE " + String.join(" OR ", either);
+		String where = (joins.isEmpty() ? "" : String.join("", joins.values())) + (either.isEmpty() ? "" : " WHERE " + String.join(" OR ", either));
 		String from = " FROM " + entity.table + (joins.isEmpty() ? "" : " t") + where;
 		String sql = switch (method.group(1)) {
 			case "count" -> "SELECT COUNT(*)" + from;
