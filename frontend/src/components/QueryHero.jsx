@@ -12,6 +12,8 @@ import { isUnproven, suggestionTitle } from '../suggestions.js'
 import CodeBlock from './CodeBlock.jsx'
 import { ErrorMessage } from './Feedback.jsx'
 import StateBadge from './StateBadge.jsx'
+import { TableHeader, TableBody, TableRow, TableHeaderCell, TableCell, Table } from '@astryxdesign/core/Table'
+import Button from './Button.jsx'
 
 /** 왼쪽에 쿼리가 읽는 캐비닛을, 오른쪽에 결론과 추천 수정안을 놓는다. children은 점검 버튼 */
 export default function QueryHero({ name, state, data, suggestions, children }) {
@@ -85,19 +87,19 @@ function Measurements({ baseline, current, verification }) {
   ].filter(([, measurement]) => measurement)
   return (
     <div>
-      <table className="measured">
+      <Table className="measured">
         <caption className="visually-hidden">측정 결과</caption>
-        <thead><tr><th scope="col">측정</th><th scope="col" className="number">시간</th><th scope="col" className="number">읽은 행</th></tr></thead>
-        <tbody>
+        <TableHeader><TableRow><TableHeaderCell scope="col">측정</TableHeaderCell><TableHeaderCell scope="col" className="number">시간</TableHeaderCell><TableHeaderCell scope="col" className="number">읽은 행</TableHeaderCell></TableRow></TableHeader>
+        <TableBody>
           {rows.map(([label, measurement], index) => (
-            <tr key={label} className={index === rows.length - 1 ? 'on' : undefined}>
-              <th scope="row">{label}</th>
-              <td className="number">{formatMs(measurement.execTimeMs)}</td>
-              <td className="number">{measurement.rowsPartial ? '-' : formatCount(measurement.rowsExamined)}</td>
-            </tr>
+            <TableRow key={label} className={index === rows.length - 1 ? 'on' : undefined}>
+              <TableHeaderCell scope="row">{label}</TableHeaderCell>
+              <TableCell className="number">{formatMs(measurement.execTimeMs)}</TableCell>
+              <TableCell className="number">{measurement.rowsPartial ? '-' : formatCount(measurement.rowsExamined)}</TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
       {partial && <p className="muted">조회 행 수는 비교할 수 없습니다. MySQL이 임시 결과를 만들며 읽은 행을 세지 않습니다.</p>}
     </div>
   )
@@ -117,7 +119,7 @@ function FirstFix({ fix }) {
       {fix.rewrittenSql && <CodeBlock label="바꾼 쿼리" code={`${fix.rewrittenSql};`} />}
       <div className="row start">
         {canEdit && (!verification || running) && (
-          <button type="button" className="primary" onClick={() => verify.mutate()} disabled={running}>{running ? '검증 중' : '이 수정안 검증'}</button>
+          <Button variant="primary" onClick={() => verify.mutate()} disabled={running} label={running ? '검증 중' : '이 수정안 검증'} />
         )}
         <a href="#fixes">{verification && !running ? '검증 결과 자세히 보기' : '근거와 다른 수정안 보기'}</a>
       </div>

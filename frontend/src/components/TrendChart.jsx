@@ -4,6 +4,8 @@ import { buildScale, timeTicks } from '../scale.js'
 import { STATES } from '../states.js'
 import StateBadge from './StateBadge.jsx'
 import { useWidth } from './useWidth.js'
+import { TableHeader, TableBody, TableRow, TableHeaderCell, TableCell, Table } from '@astryxdesign/core/Table'
+import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton'
 
 const METRICS = {
   execTimeMs: { label: '실행 시간', format: formatMs, tick: (ms) => (ms >= 1000 ? `${ms / 1000} 초` : `${ms} ms`) },
@@ -48,11 +50,9 @@ export default function TrendChart({ history, baseline, thresholds }) {
   return (
     <div className="trend">
       <div className="row">
-        <div className="segmented" role="group" aria-label="추이 항목">
-          {Object.entries(METRICS).map(([key, each]) => (
-            <button key={key} type="button" aria-pressed={metric === key} onClick={() => { setMetric(key); setActive(null) }}>{each.label}</button>
-          ))}
-        </div>
+        <ToggleButtonGroup label="추이 항목" value={metric} onChange={(key) => { if (key) { setMetric(key); setActive(null) } }}>
+          {Object.entries(METRICS).map(([key, each]) => <ToggleButton key={key} value={key} label={each.label} />)}
+        </ToggleButtonGroup>
         <p className="keys">
           {limits.map(({ tone, label: name, value }) => <span key={tone} className={`baseline-key ${tone}`}>{name} {format(value)}</span>)}
           <span className="baseline-key">기준 {format(baseline[metric])}</span>
@@ -100,21 +100,19 @@ export default function TrendChart({ history, baseline, thresholds }) {
       </p>
       <details>
         <summary>점검 기록 표로 보기</summary>
-        <div className="table-scroll">
-          <table>
-            <thead><tr><th scope="col">상태</th><th scope="col" className="number">시간</th><th scope="col" className="number">조회 행</th><th scope="col">점검 시각</th></tr></thead>
-            <tbody>
+        <Table>
+            <TableHeader><TableRow><TableHeaderCell scope="col">상태</TableHeaderCell><TableHeaderCell scope="col" className="number">시간</TableHeaderCell><TableHeaderCell scope="col" className="number">조회 행</TableHeaderCell><TableHeaderCell scope="col">점검 시각</TableHeaderCell></TableRow></TableHeader>
+            <TableBody>
               {history.toReversed().map((point) => (
-                <tr key={point.checkedAt}>
-                  <td><StateBadge state={point.status} /></td>
-                  <td className="number">{formatMs(point.execTimeMs)}</td>
-                  <td className="number">{formatCount(point.rowsExamined)}</td>
-                  <td className="nowrap">{formatTime(point.checkedAt)}</td>
-                </tr>
+                <TableRow key={point.checkedAt}>
+                  <TableCell><StateBadge state={point.status} /></TableCell>
+                  <TableCell className="number">{formatMs(point.execTimeMs)}</TableCell>
+                  <TableCell className="number">{formatCount(point.rowsExamined)}</TableCell>
+                  <TableCell className="nowrap">{formatTime(point.checkedAt)}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
       </details>
     </div>
   )

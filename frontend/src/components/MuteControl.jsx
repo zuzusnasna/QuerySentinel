@@ -4,6 +4,7 @@ import { useAction } from '../api/useAction.js'
 import { useCanEdit } from '../api/useSession.js'
 import { formatTime } from '../format.js'
 import { ErrorMessage } from './Feedback.jsx'
+import Button from './Button.jsx'
 
 /** 이미 아는 문제의 알림을 잠시 끈다. 화면의 판정은 바뀌지 않는다. */
 export default function MuteControl({ id, mute }) {
@@ -17,13 +18,13 @@ export default function MuteControl({ id, mute }) {
     <div className="mute">
       <div className="row start">
         <span>{mute ? `${formatTime(mute.until)}까지 껐습니다 (${mute.by})` : '켜짐'}</span>
-        {canEdit && mute && <button type="button" onClick={() => turnOn.mutate()} disabled={busy}>알림 다시 켜기</button>}
+        {canEdit && mute && <Button label="알림 다시 켜기" onClick={() => turnOn.mutate()} disabled={busy} />}
         {canEdit && !mute && (
           <>
             <select aria-label="알림을 끌 기간" value={days} disabled={busy} onChange={(event) => setDays(Number(event.target.value))}>
               {[1, 3, 7, 14, 30].map((each) => <option key={each} value={each}>{each}일</option>)}
             </select>
-            <button type="button" onClick={() => turnOff.mutate()} disabled={busy}>알림 끄기</button>
+            <Button label="알림 끄기" onClick={() => turnOff.mutate()} disabled={busy} />
           </>
         )}
       </div>

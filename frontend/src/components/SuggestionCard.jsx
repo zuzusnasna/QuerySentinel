@@ -13,6 +13,10 @@ import ResultTable from './ResultTable.jsx'
 import { Badge } from './StateBadge.jsx'
 import StorageCost from './StorageCost.jsx'
 import { RESULTS, isUnproven, suggestionTitle } from '../suggestions.js'
+import { ProgressBar } from '@astryxdesign/core/ProgressBar'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Card } from '@astryxdesign/core/Card'
+import Button from './Button.jsx'
 
 export default function SuggestionCard({ suggestion }) {
   const { type, ddl, rewrittenSql, cacheGuide, verification } = suggestion
@@ -23,7 +27,7 @@ export default function SuggestionCard({ suggestion }) {
   const usable = type !== 'CACHE' && !rejected
 
   return (
-    <article className="suggestion">
+    <Card className="suggestion">
       <header className="row">
         <h3>{suggestionTitle(suggestion)}</h3>
         {verification && !running && <Badge {...RESULTS[verification.status]} />}
@@ -44,22 +48,21 @@ export default function SuggestionCard({ suggestion }) {
         <PlanTable plan={suggestion.evidence} caption="수정안을 만들 때의 실행 계획" />
       </details>
 
-      {rejected && <p className="notice fail">안전장치가 차단했습니다: {suggestion.guardReason}</p>}
+      {rejected && <Banner status="error" title={`안전장치가 차단했습니다: ${suggestion.guardReason}`} />}
       {canEdit && usable && !suggestion.superseded && (
         <div className="row start">
-          <button type="button" className={verification ? undefined : 'primary'} onClick={() => verify.mutate()} disabled={running}>
-            {running ? '샌드박스에서 검증 중' : verification ? '다시 검증' : '샌드박스에서 검증'}
-          </button>
+          <Button variant={verification ? 'secondary' : 'primary'} onClick={() => verify.mutate()} disabled={running}
+            label={running ? '샌드박스에서 검증 중' : verification ? '다시 검증' : '샌드박스에서 검증'} />
           <span className="muted">
             {running ? '데이터를 복제해 적용 전후를 측정하고 있습니다.' : '대상 DB는 바꾸지 않고, 복제한 임시 스키마에서만 적용합니다.'}
           </span>
         </div>
       )}
-      {running && <div className="progress" />}
+      {running && <ProgressBar className="progress" label="진행 중" isLabelHidden isIndeterminate />}
       <ErrorMessage error={verify.error} />
       {verification && !running && <Verification verification={verification} />}
       {usable && !running && !isUnproven(suggestion) && <AppliedEffect suggestion={suggestion} />}
-    </article>
+    </Card>
   )
 }
 
@@ -68,7 +71,7 @@ function Verification({ verification }) {
   const labels = { beforeLabel: '적용 전', afterLabel: '적용 후' }
   return (
     <section className="verification" aria-label="샌드박스 검증 결과">
-      {message && <p className="notice fail">{message}</p>}
+      {message && <Banner status="error" title={message} />}
       {before && after && (
         <>
           <h4>샌드박스 실측 결과</h4>
