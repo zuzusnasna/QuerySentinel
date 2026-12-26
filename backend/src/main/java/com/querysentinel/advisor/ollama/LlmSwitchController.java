@@ -1,4 +1,4 @@
-package com.querysentinel.advisor;
+package com.querysentinel.advisor.ollama;
 
 import com.querysentinel.audit.AuditLog;
 import jakarta.validation.Valid;

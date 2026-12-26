@@ -1,5 +1,6 @@
 package com.querysentinel.advisor;
 
+import com.querysentinel.advisor.ollama.OllamaClient;
 import com.querysentinel.advisor.Suggestion.Type;
 import com.querysentinel.common.DdlSyntax;
 import com.querysentinel.common.Engine;

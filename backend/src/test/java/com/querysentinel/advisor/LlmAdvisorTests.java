@@ -3,6 +3,8 @@ package com.querysentinel.advisor;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.querysentinel.advisor.ollama.LlmException;
+import com.querysentinel.advisor.ollama.OllamaClient;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.measure.IndexInfo;
 import com.querysentinel.measure.MeasuredValues;
@@ -274,7 +276,7 @@ class LlmAdvisorTests {
 		String[] reply = { "CREATE INDEX CONCURRENTLY x ON orders USING btree (\"code\")" };
 		OllamaClient fake = new OllamaClient(properties, JSON) {
 			@Override
-			String chat(List<Message> messages, JsonNode format) {
+			public String chat(List<Message> messages, JsonNode format) {
 				asked.add(messages.getLast().content());
 				return JSON.writeValueAsString(Map.of("type", reply[0].startsWith("CREATE") ? "INDEX" : "REWRITE", "statement", reply[0]));
 			}
@@ -305,7 +307,7 @@ class LlmAdvisorTests {
 		QsProperties properties = properties("http://127.0.0.1:1");
 		OllamaClient fake = new OllamaClient(properties, JSON) {
 			@Override
-			String chat(List<Message> messages, JsonNode format) {
+			public String chat(List<Message> messages, JsonNode format) {
 				asked.add(messages.getLast().content());
 				return "{}";
 			}
@@ -362,7 +364,7 @@ class LlmAdvisorTests {
 		QsProperties properties = properties("http://127.0.0.1:1");
 		OllamaClient fake = new OllamaClient(properties, JSON) {
 			@Override
-			String chat(List<Message> messages, JsonNode format) {
+			public String chat(List<Message> messages, JsonNode format) {
 				return JSON.writeValueAsString(Map.of("type", type, "statement", statement));
 			}
 		};

@@ -1,4 +1,4 @@
-package com.querysentinel.advisor;
+package com.querysentinel.advisor.ollama;
 
 import com.querysentinel.common.QsProperties;
 import org.springframework.jdbc.core.simple.JdbcClient;

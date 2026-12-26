@@ -1,4 +1,4 @@
-package com.querysentinel.advisor;
+package com.querysentinel.advisor.ollama;
 
 import com.querysentinel.common.QsProperties;
 import java.io.IOException;
@@ -19,9 +19,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** 로컬 Ollama 호출. 쿼리와 스키마가 밖으로 나가지 않게, 공인 주소와 Ollama 클라우드 모델이면 보내기 전에 거부한다. */
 @Component
-class OllamaClient {
+public class OllamaClient {
 
-	record Message(String role, String content) {
+	public record Message(String role, String content) {
 	}
 
 	/** 예시까지 넣은 질문이 4,000토큰쯤이다. 기본값(4096)이면 답을 쓰는 도중에 앞부분이 잘린다. */
@@ -47,13 +47,13 @@ class OllamaClient {
 		.followRedirects(HttpClient.Redirect.NEVER)
 		.build();
 
-	OllamaClient(QsProperties properties, JsonMapper json) {
+	public OllamaClient(QsProperties properties, JsonMapper json) {
 		this.settings = properties.llm();
 		this.json = json;
 	}
 
 	/** @param format 답이 따라야 할 JSON 스키마 */
-	String chat(List<Message> messages, JsonNode format) {
+	public String chat(List<Message> messages, JsonNode format) {
 		URI base = localBase();
 		requireLocalModel(base, SHOW_TIMEOUT);
 		// truncate, shift: 창을 넘으면 앞부분을 몰래 버리지 말고 오류를 내게 한다
@@ -104,7 +104,7 @@ class OllamaClient {
 		}
 	}
 
-	static boolean isPrivate(InetAddress address) {
+	public static boolean isPrivate(InetAddress address) {
 		byte[] bytes = address.getAddress();
 		boolean uniqueLocalV6 = bytes.length == 16 && (bytes[0] & 0xFE) == 0xFC;
 		return address.isLoopbackAddress() || address.isSiteLocalAddress() || uniqueLocalV6;
