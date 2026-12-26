@@ -23,12 +23,14 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -37,6 +39,9 @@ import org.springframework.stereotype.Service;
 class ExperimentService {
 
 	private static final int MAX_QUERIES = 20;
+
+	/** 인덱스 둘을 하나로 합치는 시험: 만들기 하나와 지우기 둘 */
+	private static final int MAX_STATEMENTS = 3;
 
 	private final ExperimentRepository experiments;
 
@@ -105,20 +110,42 @@ class ExperimentService {
 
 	Experiment tryDdl(long teamId, String input) {
 		Engine engine = databases.of(teamId).engine();
-		SchemaChange change = (engine == Engine.POSTGRES ? postgresChange(teamId, input) : SchemaChange.parse(input))
-			.orElseThrow(() -> ApiException.badRequest(
-					"인덱스 추가·삭제·이름 변경·숨김, 컬럼 추가·변경·삭제를 하는 문장 하나만 시험할 수 있습니다. 주석과 표현식은 쓸 수 없습니다."));
-		if (readTables(databases.of(teamId), List.of(change.table())).isEmpty()) {
-			throw ApiException.badRequest("대상 DB에 없는 테이블입니다: " + change.table());
+		List<SchemaChange> changes = changes(teamId, engine, input);
+		String table = changes.getFirst().table();
+		if (readTables(databases.of(teamId), List.of(table)).isEmpty()) {
+			throw ApiException.badRequest("대상 DB에 없는 테이블입니다: " + table);
 		}
 		List<MonitoredQuery> affected = queries.findAll(teamId)
 			.stream()
-			.filter(query -> ImpactProbe.tables(query).contains(change.table()))
+			.filter(query -> ImpactProbe.tables(query).contains(table))
 			.toList();
 		if (affected.isEmpty()) {
-			throw ApiException.conflict(change.table() + " 테이블을 쓰는 감시 쿼리가 없어 영향을 측정할 수 없습니다.");
+			throw ApiException.conflict(table + " 테이블을 쓰는 감시 쿼리가 없어 영향을 측정할 수 없습니다.");
 		}
-		return start(teamId, Experiment.ddl(engine.showDdl(change.ddl())), (database, experiment) -> runDdl(database, experiment, change, affected));
+		String shown = changes.stream().map(change -> engine.showDdl(change.ddl())).collect(Collectors.joining(";\n"));
+		return start(teamId, Experiment.ddl(shown), (database, experiment) -> runDdl(database, experiment, changes, affected));
+	}
+
+	/** 문장 하나, 또는 같은 테이블을 바꾸는 문장 여럿을 {@code ;}로 이은 것. 문장마다 허용 목록을 통과해야 한다. */
+	private List<SchemaChange> changes(long teamId, Engine engine, String input) {
+		// 문자열 안에 ;가 있는 한 문장은 나누지 않는다
+		List<String> statements = change(teamId, engine, input).isPresent() ? List.of(input)
+				: Arrays.stream(input.split(";")).filter(statement -> !statement.isBlank()).toList();
+		List<SchemaChange> changes = statements.stream()
+			.limit(MAX_STATEMENTS + 1)
+			.map(statement -> change(teamId, engine, statement))
+			.flatMap(Optional::stream)
+			.toList();
+		if (changes.isEmpty() || changes.size() != statements.size() || changes.size() > MAX_STATEMENTS
+				|| changes.stream().map(SchemaChange::table).distinct().count() > 1) {
+			throw ApiException.badRequest("인덱스 추가·삭제·이름 변경·숨김, 컬럼 추가·변경·삭제를 하는 문장만 시험할 수 있습니다. "
+					+ "같은 테이블의 문장을 " + MAX_STATEMENTS + "개까지 ;로 이어 쓸 수 있고, 주석과 표현식은 쓸 수 없습니다.");
+		}
+		return changes;
+	}
+
+	private Optional<SchemaChange> change(long teamId, Engine engine, String statement) {
+		return engine == Engine.POSTGRES ? postgresChange(teamId, statement) : SchemaChange.parse(statement);
 	}
 
 	private Optional<SchemaChange> postgresChange(long teamId, String input) {
@@ -193,20 +220,23 @@ class ExperimentService {
 		return saved;
 	}
 
-	private void runDdl(TeamDatabase database, Experiment experiment, SchemaChange change, List<MonitoredQuery> affected)
+	private void runDdl(TeamDatabase database, Experiment experiment, List<SchemaChange> changes, List<MonitoredQuery> affected)
 			throws SQLException {
 		List<String> notes = new ArrayList<>();
 		List<MonitoredQuery> measured = limit(affected, notes);
 		Set<String> tables = tablesOf(measured);
 		String schema = sandbox.create(database, key(experiment), tables);
 		List<ImpactProbe.Before> before = impactProbe.measure(database, measured, schema);
-		Double writeBefore = rows.insertMs(database, schema, change.table());
+		String table = changes.getFirst().table();
+		Double writeBefore = rows.insertMs(database, schema, table);
 		long sizeBefore = sandbox.indexBytes(database, schema);
 
-		sandbox.applyDdl(database, schema, change.ddl(), tables);
+		for (SchemaChange change : changes) {
+			sandbox.applyDdl(database, schema, change.ddl(), tables);
+		}
 
 		experiment.recordCost(sandbox.indexBytes(database, schema) - sizeBefore, writeBefore,
-				rows.insertMs(database, schema, change.table()));
+				rows.insertMs(database, schema, table));
 		experiment.complete(impactProbe.compare(database, before, schema,
 				(was, now) -> ImpactProbe.ignoringNoise(regressionJudge.judge(was, now))), notes);
 	}

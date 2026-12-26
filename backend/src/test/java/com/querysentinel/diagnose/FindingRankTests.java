@@ -10,12 +10,12 @@ import org.junit.jupiter.api.Test;
 class FindingRankTests {
 
 	@Test
-	void timeWeightedBySeverityComesFirst() {
+	void timeWeightedBySeverityAndNotesComeLast() {
 		List<Finding> findings = Stream.of(finding("high-no-time", Severity.HIGH, 0), finding("high-small", Severity.HIGH, 10),
-				finding("low-huge", Severity.LOW, 10_000), finding("low-no-time", Severity.LOW, 0))
+				finding("low-huge", Severity.LOW, 10_000), finding("low-no-time", Severity.LOW, 0), finding("medium-long", Severity.MEDIUM, 100))
 			.sorted(FindingCollector.RANK)
 			.toList();
-		assertThat(findings).extracting(Finding::code).containsExactly("low-huge", "high-small", "high-no-time", "low-no-time");
+		assertThat(findings).extracting(Finding::code).containsExactly("medium-long", "high-small", "high-no-time", "low-huge", "low-no-time");
 	}
 
 	private static Finding finding(String code, Severity severity, double totalMs) {

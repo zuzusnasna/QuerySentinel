@@ -242,6 +242,24 @@ describe('인덱스 점검', () => {
     expect(screen.getByText('복제본의 통계도 확인하세요.')).toBeTruthy()
   })
 
+  it('통합 후보를 실측한 결과가 느려지면 후보에 표시한다', async () => {
+    const trial = { id: 1, kind: 'DDL', ddl: 'CREATE cde;\nDROP cd;\nDROP ce', status: 'DONE', finishedAt: '2026-01-02T00:00:00', notes: [],
+      impacts: [{ queryId: 7, name: '주문 조회', status: 'FAIL', reasons: [], beforeMs: 1, afterMs: 9, beforeRows: 1, afterRows: 900 }] }
+    const calls = renderApp('/indexes', {
+      'GET /schema/indexes': [],
+      'GET /schema/index-usage': {
+        unavailable: null, since: null, recent: true, caution: '', unused: [],
+        merges: [{ table: 'items', indexes: [{ name: 'idx_cd', columns: ['c', 'd'], reads: 3 }, { name: 'idx_ce', columns: ['c', 'e'], reads: 1 }], columns: ['c', 'd', 'e'], createDdl: 'CREATE cde', dropDdls: ['DROP cd', 'DROP ce'] }],
+      },
+      'GET /experiments?kind=DDL': [trial],
+      'POST /experiments/ddl': [202, { ...trial, status: 'PENDING' }],
+    })
+    expect(await screen.findByText('합치면 감시 쿼리 1개 가운데 1개가 느려집니다.')).toBeTruthy()
+    expect(screen.getByText('느려짐')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: '샌드박스에서 실측' }))
+    await waitFor(() => expect(calls).toContainEqual(['POST /experiments/ddl', { ddl: trial.ddl }]))
+  })
+
   it('통계를 못 읽으면 이유를 보여준다', async () => {
     renderApp('/indexes', {
       'GET /schema/indexes': [],

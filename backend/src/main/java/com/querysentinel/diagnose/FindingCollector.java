@@ -102,10 +102,11 @@ final class FindingCollector {
 	}
 
 	/**
-	 * 실행 통계의 시간에 심각도 가중치를 곱한 값이 큰 것부터. 통계가 없으면 0이라 심각도, 여러 곳에 있는 순서가 된다.
+	 * 심각·주의를 먼저, 참고를 뒤에 둔다. 각 묶음 안에서는 실행 통계의 시간에 심각도 가중치를 곱한 값이 큰 것부터이고,
+	 * 통계가 없으면 0이라 심각도, 여러 곳에 있는 순서가 된다. 통계 없는 심각 문제가 오래 걸리는 참고 아래로 묻히지 않는다.
 	 */
-	static final Comparator<Finding> RANK = Comparator.comparingDouble((Finding finding) -> totalMs(finding) * weight(finding.severity()))
-		.reversed()
+	static final Comparator<Finding> RANK = Comparator.comparing((Finding finding) -> finding.severity() == Severity.LOW)
+		.thenComparing(finding -> totalMs(finding) * weight(finding.severity()), Comparator.reverseOrder())
 		.thenComparing(Finding::severity)
 		.thenComparing(Comparator.comparingInt(Finding::placeCount).reversed());
 
