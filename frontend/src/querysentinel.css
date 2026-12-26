@@ -108,9 +108,9 @@
     --radius-element: 2px;
     --radius-container: 2px;
     --radius-page: 2px;
-    --font-family-body: 'Gothic A1', 'Malgun Gothic', system-ui, sans-serif;
-    --font-family-heading: 'Gothic A1', 'Malgun Gothic', system-ui, sans-serif;
-    --font-family-code: var(--mono);
+    --font-family-body: var(--mono, monospace);
+    --font-family-heading: var(--mono, monospace);
+    --font-family-code: var(--mono, monospace);
     --_scaled-font-size-base: min(calc(1rem * var(--_dynamic-type-body, 1)), max(var(--_scaled-font-size-lg, 1rem), 1rem));
     --font-size-base: var(--_scaled-font-size-base);
     --_scaled-font-size-sm: min(calc(0.9375rem * var(--_dynamic-type-footnote, 1)), var(--_scaled-font-size-base));

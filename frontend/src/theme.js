@@ -31,9 +31,9 @@ export const theme = defineTheme({
     '--radius-element': '2px',
     '--radius-container': '2px',
     '--radius-page': '2px',
-    '--font-family-body': "'Gothic A1', 'Malgun Gothic', system-ui, sans-serif",
-    '--font-family-heading': "'Gothic A1', 'Malgun Gothic', system-ui, sans-serif",
-    '--font-family-code': 'var(--mono)',
+    '--font-family-body': 'var(--mono, monospace)',
+    '--font-family-heading': 'var(--mono, monospace)',
+    '--font-family-code': 'var(--mono, monospace)',
     // 본문 16px, 보조 15px. Astryx 기본값(14px, 12px)은 한글이 작다
     '--font-size-base': '1rem',
     '--font-size-sm': '0.9375rem',

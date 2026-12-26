@@ -1,4 +1,42 @@
 /* 화면별 배치 */
+
+/* 대시보드 머리: 부엉이와 말풍선 */
+.hero { display: flex; gap: 24px; align-items: flex-start; }
+.hero > .owl { flex: none; }
+.say { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.say h1 { font-size: 26px; }
+.prompt { font-weight: 700; }
+.bubble { max-width: 80ch; border: 2px solid var(--line); padding: 8px 14px; }
+.bubble.fail { border-color: var(--fail); }
+.bubble.warn { border-color: var(--warn); }
+.state { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.health:has(.owl) { display: flex; align-items: center; gap: 6px; }
+/* 쿼리 이름과 느려진 이유가 좁게 접히지 않게 한다 */
+@media (min-width: 641px) {
+  .dash tbody .astryx-table-header-cell { width: 34%; min-width: 16em; }
+}
+
+/* 왼쪽은 목록, 오른쪽은 가장 느려진 쿼리 */
+.dash, .pane { display: flex; flex-direction: column; gap: 40px; }
+.pane.worst { gap: 16px; }
+.plan-lines { list-style: none; margin: 0; padding: 0; }
+.plan-lines li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.plan-lines span { display: block; }
+@media (min-width: 1280px) {
+  .dash.two { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 40px; }
+  .dash.two .worst { align-self: start; }
+  /* 절반 폭의 표에 다섯 열이 들어가게 점검 칸과 이름 칸을 줄인다 */
+  .dash.two .stack .strip { width: 120px; }
+  .dash.two tbody .astryx-table-header-cell { min-width: 12em; width: 28%; }
+}
+
+/* 쿼리 상세 */
+.det .txt { display: flex; flex-direction: column; gap: 22px; }
+.det .txt section { display: flex; flex-direction: column; gap: 10px; }
+.det .page-head { gap: 6px; }
+.det h1 { font-size: 26px; }
+.measured th, .measured td { padding: 9px 0; }
+.measured .on > * { font-weight: 700; }
 figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 20px; }
 .figure { font-size: 28px; line-height: 1.25; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .figure span { display: block; font-size: 15px; line-height: 1.6; font-weight: 400; letter-spacing: 0; color: var(--muted); }
@@ -90,8 +128,8 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 
 /* 로그인 */
 .login { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); min-height: 100vh; }
-.login-art { display: flex; flex-direction: column; justify-content: center; gap: 36px; padding: clamp(24px, 5vw, 80px); background: light-dark(#dfe0dc, #222524); }
-.login-art > p { max-width: 15em; font-size: clamp(28px, 3.6vw, 48px); line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
+.login-art { display: flex; flex-direction: column; justify-content: center; gap: 36px; padding: clamp(24px, 5vw, 80px); background: var(--tint); }
+.login-art > p { max-width: 15em; font-size: clamp(28px, 3.6vw, 48px); line-height: 1.2; font-weight: 700; }
 .login-art .cells { grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 5px; }
 .login-art .cells i { border-radius: 3px; }
 .login main { max-width: 460px; margin: 0 auto; padding-inline: 24px; justify-content: center; gap: 20px; }
@@ -114,4 +152,9 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; ali
   .fixes .muted { text-align: left; }
   .findings > li > button { min-height: 44px; font: inherit; color: inherit; cursor: pointer; grid-template-columns: 22px 38px minmax(0, 1fr); gap: 10px; }
   .findings .where { display: none; }
+}
+
+@media (max-width: 640px) {
+  .hero { flex-direction: column; gap: 12px; }
+  .hero > .owl { width: 64px; height: 64px; }
 }

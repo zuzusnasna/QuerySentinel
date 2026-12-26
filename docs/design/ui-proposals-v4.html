@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuerySentinel UI 시안 G·H·I (예시 데이터)</title>
+<style>
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#888}
+section{max-width:390px;margin:0 auto 24px;box-sizing:border-box;padding:20px;overflow:hidden}
+h1{font-size:23px;margin:0 0 4px}p{margin:0}small{display:block;font-size:13px;opacity:.7}
+code,.mono{font-family:ui-monospace,Consolas,monospace}
+button{font:inherit;min-height:44px;border:1px solid currentColor;background:none;color:inherit;padding:0 16px}
+
+#g{background:#3b3b38;color:#1c1b18}
+#g h1,#g>small{color:#fff}
+.slip{background:#fffdf6;margin-top:18px;padding:18px 16px 22px;font-family:ui-monospace,Consolas,monospace;font-size:14px;
+ -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat,conic-gradient(from 135deg at top,#000 90deg,#0000 0) bottom/16px 8px repeat-x}
+.slip b{font-family:system-ui;font-size:17px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
+hr{border:0;border-top:1px dashed #1c1b18;margin:10px 0}
+.total{font-size:20px;font-weight:700}
+.stamp{float:right;border:3px solid #b3261e;color:#b3261e;padding:0 8px;transform:rotate(-8deg);font-weight:700;font-family:system-ui}
+
+#h{background:#f6f5f1;color:#181815}
+#h svg{display:block;width:100%;margin:12px 0}
+#h svg text{font:600 13px system-ui;fill:#181815}
+#h svg .s{font-weight:400;font-size:11px;fill:#55534c}
+#h svg .r{fill:#a32218}
+.card{border-top:3px solid #c0362c;padding-top:10px}
+
+#i{background:#0c0f0d;color:#cfe3d4;font:14px/1.7 ui-monospace,Consolas,monospace}
+#i h1{font:700 14px ui-monospace,Consolas,monospace}
+#i h2{font:inherit;font-weight:700;margin:18px 0 6px;color:#8a9a8f}
+#i table{border-collapse:collapse;width:100%;white-space:nowrap}
+#i th,#i td{text-align:left;padding:4px 10px 4px 0;border-bottom:1px solid #1f2a23}
+#i th{color:#8a9a8f;font-weight:400}
+#i tr[aria-selected]{background:#17211b}
+.scroll{overflow-x:auto}.pane{min-width:0}
+.bad{color:#ff8672}.warn{color:#f2bd5c}.ok{color:#86d6a4}.dim{color:#8a9a8f}
+pre{margin:8px 0;white-space:pre-wrap;font:inherit}
+.keys{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+nav{display:none}
+@media (min-width:900px){
+body{background:#888}
+section{max-width:none;min-height:900px;margin:0 0 24px;padding:0 64px 40px}
+nav{display:flex;gap:28px;align-items:center;height:60px;margin:0 -64px 32px;padding:0 64px;border-bottom:1px solid currentColor}
+nav span[aria-current]{font-weight:700;text-decoration:underline;text-underline-offset:8px}
+nav em{margin-left:auto;font-style:normal}
+#g nav{color:#fff}
+h1{font-size:32px}
+.slips{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:20px;align-items:start}
+#h{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;column-gap:56px}
+#h nav{grid-column:1/-1}#h h1,#h>small{grid-column:1/-1}
+#h svg{max-width:640px;justify-self:center}
+#h .card{align-self:start;margin-top:40px}
+#i,#i h1{font-size:17px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px}
+#i,#i h1{font-size:16px}
+}
+[data-owl]{display:inline-block;vertical-align:middle;line-height:0;flex:none}
+.hero{display:flex;gap:20px;align-items:center;margin-top:8px}
+.say{margin-top:8px;border:2px solid #ff8672;padding:6px 12px;display:inline-block}
+@media (max-width:899px){.hero{align-items:flex-start;gap:12px}.hero [data-owl] svg{width:64px;height:64px}}
+</style>
+
+<section id="g" aria-label="G 영수증">
+<nav><b>QuerySentinel</b><span aria-current="page">현황</span><span>진단</span><span>시험</span><span>설정</span><em>DB 연결됨: sample (예시)</em></nav>
+<h1>4개 중 2개가 느려졌습니다</h1><small>G 영수증: 쿼리가 쓴 비용을 청구서처럼 (예시)</small>
+<div class="slips"><div class="slip">
+<span class="stamp">실패</span><b>회원별 최근 주문</b><br>09:10 점검<hr>
+<div class="row"><span>orders 전체 읽기</span><span>200,000행</span></div>
+<div class="row"><span>정렬</span><span>200,000행</span></div>
+<div class="row"><span>실제로 쓴 것</span><span>10행</span></div><hr>
+<div class="row total"><span>합계 시간</span><span>61 ms</span></div>
+<div class="row"><span>지난 기준</span><span>0.2 ms</span></div><hr>
+인덱스를 더하면 안 내도 됩니다<br><code>(user_id, created_at)</code><br><br><button>SQL 복사</button>
+</div>
+<div class="slip"><span class="stamp">경고</span><b>상태별 주문 집계</b><hr>
+<div class="row"><span>읽은 행</span><span>41,000행</span></div>
+<div class="row total"><span>합계 시간</span><span>61 ms</span></div></div>
+<div class="slip"><b>상품 상세</b><hr><div class="row"><span>읽은 행</span><span>12행</span></div><div class="row total"><span>합계 시간</span><span>0.28 ms</span></div></div>
+<div class="slip"><b>이메일로 회원 찾기</b><hr><div class="row"><span>읽은 행</span><span>1행</span></div><div class="row total"><span>합계 시간</span><span>0.2 ms</span></div></div></div>
+</section>
+
+<section id="h" aria-label="H 관계 지도">
+<nav><b>QuerySentinel</b><span aria-current="page">현황</span><span>진단</span><span>시험</span><span>설정</span><em>DB 연결됨: sample (예시)</em></nav>
+<h1>orders로 가는 길이 막혔습니다</h1><small>H 관계 지도: 선이 굵을수록 많이 읽음 (예시)</small>
+<svg viewBox="0 0 350 420" role="img" aria-label="회원별 최근 주문과 상태별 주문 집계가 orders를 많이 읽습니다. 상품 상세는 products, 이메일로 회원 찾기는 users를 적게 읽습니다.">
+<g fill="none">
+<path d="M110 50 C170 50 150 210 225 210" stroke="#c0362c" stroke-width="16"/>
+<path d="M110 150 C170 150 160 222 225 222" stroke="#d38a1f" stroke-width="8"/>
+<path d="M110 270 C170 270 165 340 225 340" stroke="#77756c" stroke-width="2"/>
+<path d="M110 370 C170 370 165 70 225 70" stroke="#77756c" stroke-width="2"/>
+</g>
+<g fill="#181815"><circle cx="110" cy="50" r="7"/><circle cx="110" cy="150" r="7"/><circle cx="110" cy="270" r="7"/><circle cx="110" cy="370" r="7"/></g>
+<g fill="#fff" stroke="#181815" stroke-width="2"><rect x="225" y="45" width="120" height="50"/><rect x="225" y="180" width="120" height="72" stroke="#c0362c" stroke-width="4"/><rect x="225" y="315" width="120" height="50"/></g>
+<text x="237" y="75">users</text><text x="237" y="212">orders</text><text class="s r" x="237" y="232">인덱스 없음</text><text x="237" y="345">products</text>
+<g text-anchor="end"><text x="98" y="45">최근 주문</text><text class="s r" x="98" y="62">20만 행</text><text x="98" y="145">주문 집계</text><text class="s" x="98" y="162">4만 행</text><text x="98" y="265">상품 상세</text><text class="s" x="98" y="282">12행</text><text x="98" y="365">회원 찾기</text><text class="s" x="98" y="382">1행</text></g>
+</svg>
+<div class="card"><b>orders에 인덱스 하나면 두 선이 가늘어집니다</b><p><code>(user_id, created_at)</code></p><small>효과는 샌드박스에서 재야 압니다.</small><button>SQL 복사</button></div>
+</section>
+
+<section id="i" aria-label="I 터미널">
+<nav><b>QuerySentinel</b><span aria-current="page">현황</span><span>진단</span><span>시험</span><span>설정</span><em><span data-owl="db" data-size="20"></span> DB 연결됨: sample (예시)</em></nav>
+<div class="hero"><span data-owl="fail" data-size="112" role="img" aria-label="놀란 파수꾼 부엉이"></span><div>
+<h1>querysentinel $ check --all</h1>
+<p class="dim">09:10 sample(MySQL)에 연결, 쿼리 4개 점검. <span class="bad">실패 1</span>  <span class="warn">경고 1</span>  <span class="ok">정상 2</span>  (예시)</p>
+<p class="say">부엉: "회원별 최근 주문"이 305배 느려졌어요. 오른쪽에 고칠 SQL을 뒀습니다.</p>
+</div></div>
+<div class="cols">
+<div class="pane">
+<h2>── queries ──</h2>
+<div class="scroll"><table>
+<tr><th>상태</th><th>쿼리</th><th>ms</th><th>기준</th><th>최근 12회</th></tr>
+<tr aria-selected="true"><td class="bad"><span data-owl="fail" data-size="24"></span> 실패</td><td>회원별 최근 주문</td><td class="bad">61</td><td>0.2</td><td class="bad">▁▁▁▁▁▁▁▁▆▇██</td></tr>
+<tr><td class="warn"><span data-owl="warn" data-size="24"></span> 경고</td><td>상태별 주문 집계</td><td class="warn">61</td><td>29</td><td class="warn">▃▃▃▃▃▃▃▃▄▅▆▆</td></tr>
+<tr><td class="ok"><span data-owl="ok" data-size="24"></span> 정상</td><td>상품 상세</td><td>0.28</td><td>0.3</td><td class="ok">▃▃▃▃▃▃▃▃▃▃▃▃</td></tr>
+<tr><td class="ok"><span data-owl="ok" data-size="24"></span> 정상</td><td>이메일로 회원 찾기</td><td>0.2</td><td>0.2</td><td class="ok">▃▃▃▃▃▃▃▃▃▃▃▃</td></tr>
+</table></div>
+<h2>── diagnose ──</h2>
+<p>문제 102건, 원인 31개</p>
+<div class="scroll"><table>
+<tr><td class="bad">users</td><td>lower(email) 때문에 인덱스 못 씀</td><td>9건</td></tr>
+<tr><td class="bad">orders</td><td>user_id 인덱스 없음</td><td>7건</td></tr>
+<tr><td class="warn">task_gen_jobs</td><td>모든 컬럼을 읽음</td><td>11건</td></tr>
+</table></div>
+<p class="dim">... 원인 28개 더 (diagnose --list)</p>
+<h2>── log ──</h2>
+<div class="scroll"><table>
+<tr><td class="dim">09:10:02</td><td>connect sample</td><td>ok</td></tr>
+<tr><td class="dim">09:10:02</td><td>check 회원별 최근 주문</td><td class="bad">FAIL 61 ms</td></tr>
+<tr><td class="dim">09:10:03</td><td>check 상태별 주문 집계</td><td class="warn">WARN 61 ms</td></tr>
+<tr><td class="dim">09:10:03</td><td>check 상품 상세</td><td>ok 0.28 ms</td></tr>
+<tr><td class="dim">09:10:03</td><td>check 이메일로 회원 찾기</td><td>ok 0.2 ms</td></tr>
+</table></div>
+</div>
+<div class="pane">
+<h2>── 회원별 최근 주문 ──</h2>
+<pre>$ show sql
+SELECT id, total_amount
+FROM orders
+WHERE <span class="bad">user_id = ?</span>              <span class="dim">← 인덱스 없음</span>
+ORDER BY <span class="bad">created_at DESC</span>       <span class="dim">← 정렬을 따로 함</span>
+LIMIT 20
+
+$ explain</pre>
+<div class="scroll"><table>
+<tr><th>table</th><th>type</th><th>key</th><th>rows</th><th>Extra</th></tr>
+<tr><td>orders</td><td class="bad">ALL</td><td class="bad">NULL</td><td class="bad">200,000</td><td>Using where; Using filesort</td></tr>
+</table></div>
+<pre class="bad">200,000행을 읽고 10행을 돌려줍니다</pre>
+<pre>$ fix
+<span class="ok">+ CREATE INDEX idx_orders_user
++   ON orders (user_id, created_at);</span>
+<span class="dim">효과는 샌드박스에서 재야 압니다. 대상 DB는 바꾸지 않습니다.</span></pre>
+<div class="keys"><button>[c] 복사</button><button>[t] 샌드박스 시험</button><button>[n] 다음 문제</button></div>
+</div>
+</div>
+<p class="prompt">querysentinel $ <span class="cursor">█</span></p>
+</section>
+
+<script>
+// 직접 그린 16x16 도트. 왼쪽 절반만 적고 좌우를 뒤집어 붙인다.
+const OWL = ['........', '.dd.....', '.dbd....', '.dbbdddd', '.dbbbbbb', null, null, null, null, null, 'ddbbbbcc', 'ddbbbccc', 'ddbbbccc', '.ddbbccc', '..ddbbbb', '....oo..']
+const EYES = {
+  ok: ['.dbbbbbb', '.dbwwwbb', '.dwppppw', '.dbwwwbo', '.dbbbbbo'],
+  warn: ['.dbbbbbb', '.dddddbb', '.dwwppwb', '.dwwppwo', '.dbwwwbo'],
+  fail: ['.dbwwwbb', '.dwwwwwb', '.dwrrwwb', '.dwrrwwo', '.dbwwwbo'],
+}
+const DB = ['..bbbb..', 'bwwwwwwb', 'dbbbbbbd', 'bddddddb', 'bbbbbbbb', 'bddddddb', 'bbbbbbbb', '.dddddd.']
+const BODY = { ok: ['#4f9c72', '#2c5c43'], warn: ['#c9922f', '#7a561a'], fail: ['#d9604c', '#8a3324'], db: ['#4f9c72', '#2c5c43'] }
+for (const el of document.querySelectorAll('[data-owl]')) {
+  const kind = el.dataset.owl, size = el.dataset.size
+  let eye = 0
+  const half = kind === 'db' ? DB : OWL.map((row) => row ?? EYES[kind][eye++])
+  const color = { b: BODY[kind][0], d: BODY[kind][1], w: '#f4f1e4', p: '#10140f', r: '#c4160c', o: '#f2a33c', c: '#e9dfc2' }
+  const rects = half.flatMap((row, y) => [...row, ...(kind === 'db' ? [] : [...row].reverse())].map((ch, x) => ch === '.' ? '' : `<rect x="${x}" y="${y}" width="1" height="1" fill="${color[ch]}"/>`))
+  el.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 ${kind === 'db' ? 8 : 16} ${half.length}" shape-rendering="crispEdges" aria-hidden="true">${rects.join('')}</svg>`
+}
+</script>
