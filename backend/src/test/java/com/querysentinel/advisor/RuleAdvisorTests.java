@@ -311,6 +311,48 @@ class RuleAdvisorTests {
 		assertThat(drafts).extracting(Draft::ddl).containsExactly("CREATE INDEX `idx_orders_created_at_status` ON `orders` (`created_at`, `status`)");
 	}
 
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			SELECT id FROM orders WHERE status <=> 'PAID'                                                                                              | orders | (`status`)
+			SELECT id FROM orders WHERE status IS NOT NULL                                                                                             | orders | (`status`)
+			SELECT id FROM orders WHERE status NOT IN ('A', 'B')                                                                                       | orders | (`status`)
+			SELECT o.id FROM orders o JOIN orders j ON j.user_id = o.id AND j.created_at BETWEEN o.created_at AND o.created_at WHERE o.status = 'PAID' | j      | (`user_id`, `created_at`)
+			""")
+	void indexesMoreKindsOfConditions(String sql, String alias, String columns) {
+		assertThat(advise(sql, List.of(fullScan(alias)), null)).extracting(Draft::ddl).anySatisfy(ddl -> assertThat(ddl).endsWith(columns));
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			SELECT MIN(created_at), MAX(created_at) FROM orders WHERE id2 = 5                        | (`id2`, `created_at`)
+			SELECT status, SUM(user_id) FROM orders WHERE id2 >= 5 AND id2 < 900 GROUP BY status     | (`id2`, `status`, `user_id`)
+			""")
+	void widensIndexSoThatAggregateReadsIndexOnly(String sql, String columns) {
+		PlanRow indexed = new PlanRow("SIMPLE", "orders", "range", "idx_id2", "idx_id2", 900L, 100.0, "Using index condition");
+		assertThat(advise(sql, List.of(indexed), null)).extracting(Draft::ddl).anySatisfy(ddl -> assertThat(ddl).endsWith(columns));
+	}
+
+	@Test
+	void offersEachRangeColumn() {
+		assertThat(advise("SELECT id FROM orders WHERE created_at >= '2026-01-01' AND user_id > 5", List.of(fullScan("orders")), null))
+			.extracting(Draft::ddl)
+			.containsExactly("CREATE INDEX `idx_orders_created_at` ON `orders` (`created_at`)",
+					"CREATE INDEX `idx_orders_user_id` ON `orders` (`user_id`)");
+	}
+
+	@Test
+	void keepsNullOrderAndPatternOperatorOnPostgres() {
+		TableInfo orders = schema().get("orders");
+		Map<String, TableInfo> postgres = Map.of("orders", new TableInfo("orders", 1000, orders.columns(),
+				List.of(new IndexInfo("orders", "idx_no", false, List.of("order_no"))), Map.of(), false));
+		var sorted = advisor.advise(new AdvisorInput("SELECT id FROM orders ORDER BY created_at DESC NULLS LAST LIMIT 10", postgres, null,
+				measurement(List.of(fullScan("orders")), List.of()), 7L));
+		assertThat(sorted).extracting(Draft::ddl).anySatisfy(ddl -> assertThat(ddl).endsWith("(`created_at` DESC NULLS LAST)"));
+		var liked = advisor.advise(new AdvisorInput("SELECT id FROM orders WHERE order_no LIKE 'A-1%'", postgres, null,
+				measurement(List.of(fullScan("orders")), List.of()), 7L));
+		assertThat(liked).extracting(Draft::ddl).anySatisfy(ddl -> assertThat(ddl).endsWith("(`order_no` text_pattern_ops)"));
+	}
+
 	private static Select select(String sql) {
 		return SelectParser.parse(sql).select();
 	}

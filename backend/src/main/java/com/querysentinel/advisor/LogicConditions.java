@@ -8,6 +8,7 @@ import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import net.sf.jsqlparser.expression.DateTimeLiteralExpression;
 import net.sf.jsqlparser.expression.BinaryExpression;
 import net.sf.jsqlparser.expression.CaseExpression;
 import net.sf.jsqlparser.expression.CastExpression;
@@ -74,7 +75,9 @@ final class LogicConditions {
 			boolean numeric = condition.columns().isInteger(column) || "decimal".equals(condition.columns().type(column));
 			return numeric ? Boolean.valueOf(holds(number.compareTo(condition.number()), condition.operator())) : null;
 		}
-		String text = Condition.text(replacement);
+		// date 'x'처럼 타입을 적은 날짜는 date 컬럼에서만 글자 상수와 같다
+		String text = replacement instanceof DateTimeLiteralExpression typed && "date".equals(condition.columns().type(column))
+				&& typed.getType() == DateTimeLiteralExpression.DateTime.DATE ? typed.getValue().replace("'", "") : Condition.text(replacement);
 		String other = condition.text();
 		if (text == null || other == null) {
 			return null;
