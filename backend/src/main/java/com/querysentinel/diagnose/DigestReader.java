@@ -82,9 +82,7 @@ final class DigestReader {
 			statement.setInt(1, LIMIT);
 			try (ResultSet rs = statement.executeQuery()) {
 				while (rs.next()) {
-					String query = SqlScript.split(rs.getString(1)).stream().map(SqlScript.Statement::sql).findFirst().orElse("");
-					found.add(new FoundQuery(Placeholders.normalize(query).replace("\"" + schema + "\".", "")
-						.replaceAll("(?i)\\b(FROM|JOIN)\\s+" + Pattern.quote(schema) + "\\.", "$1 "), "실행 통계", 0, false,
+					found.add(new FoundQuery(normalizePostgres(rs.getString(1), schema), "실행 통계", 0, false,
 							new FoundQuery.Stats(rs.getLong(2), rs.getDouble(3), rs.getDouble(4), 0, rs.getLong(5))));
 				}
 			}
@@ -97,6 +95,14 @@ final class DigestReader {
 			}
 			throw e;
 		}
+	}
+
+	/** pg_stat_statements의 {@code $1} 표기와 스키마 이름을 걷어 낸다. */
+	static String normalizePostgres(String text, String schema) {
+		String query = SqlScript.split(text).stream().map(SqlScript.Statement::sql).findFirst().orElse("");
+		return Placeholders.normalize(query)
+			.replace("\"" + schema + "\".", "")
+			.replaceAll("(?i)\\b(FROM|JOIN)\\s+" + Pattern.quote(schema) + "\\.", "$1 ");
 	}
 
 	static String normalize(String digest, String schema) {

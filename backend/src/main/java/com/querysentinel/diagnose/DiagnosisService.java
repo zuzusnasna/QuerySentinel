@@ -107,19 +107,24 @@ class DiagnosisService {
 			ProjectQueries project = new ProjectQueries(files, model);
 			Engine engine = engineOf(files);
 			Map<String, TableInfo> declared = declaredSchema(files, model, engine);
-			if (project.found().isEmpty() && declared.isEmpty()) {
+			List<String> notes = new ArrayList<>();
+			List<FoundQuery> found = new ArrayList<>(UploadedStats.queries(files, engine, notes));
+			found.addAll(project.found());
+			if (found.isEmpty() && declared.isEmpty()) {
 				throw ApiException.badRequest("조회 쿼리나 테이블 정의를 찾지 못했습니다. 소스 코드, 매퍼 XML, 엔티티, DDL이 들어 있는지 확인하세요.");
 			}
-			List<String> notes = new ArrayList<>();
 			if (engine == Engine.POSTGRES) {
 				notes.add("PostgreSQL을 쓰는 프로젝트로 보고 분석했습니다. GIN 같은 btree가 아닌 인덱스는 분석하지 않습니다.");
 			}
-			Map<String, TableInfo> connected = connectedSchema(teamId, declared, project.found(), notes, engine);
+			Map<String, TableInfo> connected = connectedSchema(teamId, declared, found, notes, engine);
 			if (files.stream().anyMatch(file -> file.hasExtension("xml") && file.text().contains("<if "))) {
 				notes.add("MyBatis의 동적 조건은 모두 들어간다고 가정했습니다. 일부 조건만 쓰는 화면은 결과가 다를 수 있습니다.");
 			}
+			if (connected == null) {
+				declared = UploadedStats.withRowCounts(files, declared, notes);
+			}
 			return report(Kind.PROJECT, connected == null ? Basis.PROJECT : Basis.DATABASE, files.size(),
-					connected == null ? declared : connected, project.found(), project.unsupported(), LoopCallScanner.scan(files), List.of(), notes, engine);
+					connected == null ? declared : connected, found, project.unsupported(), LoopCallScanner.scan(files), List.of(), notes, engine);
 		}
 		finally {
 			reading.release();
@@ -171,7 +176,7 @@ class DiagnosisService {
 			}
 		}
 		notes.add(declared.isEmpty() ? "테이블 정의를 찾지 못해 인덱스는 판단하지 않았습니다. DDL이나 엔티티를 함께 넣거나, 스키마 덤프(.sql)를 zip에 담아 올리세요."
-				: "프로젝트 안의 테이블 정의를 기준으로 분석했습니다. 행 수를 모르므로 작은 테이블의 문제도 심각하게 표시될 수 있습니다.");
+				: "프로젝트 안의 테이블 정의를 기준으로 분석했습니다.");
 		return null;
 	}
 
