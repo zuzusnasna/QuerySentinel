@@ -52,10 +52,15 @@ final class LlmShapeHints {
 		Select select = SelectParser.parse(sql).select();
 		sortedUnion(select, hints);
 		if (select instanceof PlainSelect plain) {
-			conditions(plain.getWhere(), hints);
+			for (Expression each : Condition.conjuncts(plain.getWhere())) {
+				if (each instanceof BinaryExpression comparison) {
+					countForExistence(comparison, hints);
+					rowOrder(comparison, hints);
+				}
+			}
 			LlmExactHints.add(plain.getWhere(), hints);
 			if (LlmHints.isPostgres(schema)) {
-				LlmPostgresHints.add(plain.getWhere(), schema, hints);
+				LlmExactHints.addPostgres(plain.getWhere(), schema, hints);
 			}
 			partitionFilter(plain, hints);
 			firstRows(plain, hints);
@@ -99,20 +104,6 @@ final class LlmShapeHints {
 	private static Set<String> jsonValues(String text) {
 		return JSON_VALUES.stream().flatMap(pattern -> pattern.matcher(text).results())
 			.map(match -> match.group(1).toLowerCase(Locale.ROOT) + " " + match.group(2)).collect(Collectors.toSet());
-	}
-
-	private static void conditions(Expression where, Set<String> hints) {
-		if (where instanceof AndExpression and) {
-			conditions(and.getLeftExpression(), hints);
-			conditions(and.getRightExpression(), hints);
-		}
-		else if (where instanceof ParenthesedExpressionList<?> group && group.size() == 1) {
-			conditions(group.get(0), hints);
-		}
-		else if (where instanceof BinaryExpression comparison) {
-			countForExistence(comparison, hints);
-			rowOrder(comparison, hints);
-		}
 	}
 
 	private static void countForExistence(BinaryExpression comparison, Set<String> hints) {

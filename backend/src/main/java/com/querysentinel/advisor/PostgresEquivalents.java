@@ -27,13 +27,11 @@ import net.sf.jsqlparser.expression.StringValue;
 import net.sf.jsqlparser.expression.operators.arithmetic.Addition;
 import net.sf.jsqlparser.expression.operators.arithmetic.Division;
 import net.sf.jsqlparser.expression.operators.arithmetic.Subtraction;
-import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.expression.operators.relational.Between;
-import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.schema.Column;
 
-/** PostgreSQL의 날짜 함수와 형변환으로 감싼 조건을, 컬럼이 그대로 드러나는 같은 뜻의 조건으로 바꿔 알려 준다. */
-final class LlmPostgresHints {
+/** PostgreSQL의 날짜 함수와 형변환으로 감싼 조건을, 컬럼이 그대로 드러나는 같은 뜻의 조건으로 바꾼다. 바꿀 수 없으면 null이다. */
+final class PostgresEquivalents {
 
 	private static final Set<String> INTEGERS = Set.of("smallint", "int", "bigint");
 
@@ -48,24 +46,11 @@ final class LlmPostgresHints {
 	private static final Map<String, String> FORMATS = Map.of("YYYY", "year", "YYYY-MM", "month", "YYYYMM", "month", "YYYY-MM-DD", "day",
 			"YYYYMMDD", "day", "YYYY-MM-DD HH24", "hour", "YYYYMMDDHH24", "hour");
 
-	private LlmPostgresHints() {
+	private PostgresEquivalents() {
 	}
 
 	/** 묶은 구간 하나. 끝은 들어가지 않는다. */
 	private record Period(Column column, String start, String end) {
-	}
-
-	static void add(Expression where, Map<String, TableInfo> schema, Set<String> hints) {
-		if (where instanceof AndExpression and) {
-			add(and.getLeftExpression(), schema, hints);
-			add(and.getRightExpression(), schema, hints);
-		}
-		else if (where instanceof ParenthesedExpressionList<?> group && group.size() == 1) {
-			add(group.get(0), schema, hints);
-		}
-		else if (same(where, schema) instanceof String same) {
-			hints.add(LlmExactHints.sentence(where, same, "date"));
-		}
 	}
 
 	/** 뜻이 같은 조건. 바꿀 것이 없으면 null */

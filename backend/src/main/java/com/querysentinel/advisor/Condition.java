@@ -150,6 +150,11 @@ record Condition(Expression left, String operator, Expression right, Columns col
 				instanceof IsNullExpression column ? column.getLeftExpression() : null : null;
 	}
 
+	/** AND로 묶인 조건을 괄호를 벗겨 왼쪽부터 돌려준다. 조건이 없으면 비어 있다. */
+	static List<Expression> conjuncts(Expression where) {
+		return OrRule.split(where, false).stream().map(Condition::plain).toList();
+	}
+
 	static Expression plain(Expression expression) {
 		return expression instanceof ParenthesedExpressionList<?> group && group.size() == 1 ? plain(group.get(0)) : expression;
 	}

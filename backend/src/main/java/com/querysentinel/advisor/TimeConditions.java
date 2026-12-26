@@ -439,7 +439,7 @@ final class TimeConditions {
 		return count == 0 ? moment : "%s %s INTERVAL %d %s".formatted(moment, count > 0 ? "+" : "-", Math.abs(count), unit);
 	}
 
-	/** LLM의 힌트로 만들어 둔 치환. PostgreSQL은 LlmPostgresHints가 맡는다. */
+	/** LLM의 힌트로 만들어 둔 치환. PostgreSQL은 PostgresEquivalents가 맡는다. */
 	private static String existing(Condition condition) {
 		Column column = Condition.onlyColumn(condition.left());
 		if (column == null || !condition.columns().isTime(column) || !Condition.isFixed(condition.right())) {
@@ -451,9 +451,9 @@ final class TimeConditions {
 		String text = left + " " + condition.operator() + " " + condition.right();
 		Expression whole = ConditionRewriter.parse(text);
 		if (condition.columns().isPostgres()) {
-			return LlmPostgresHints.same(whole, new HashMap<>(Map.of("only", condition.columns().table(column))));
+			return PostgresEquivalents.same(whole, new HashMap<>(Map.of("only", condition.columns().table(column))));
 		}
-		return LlmExactHints.same(whole);
+		return MysqlEquivalents.same(whole);
 	}
 
 }
