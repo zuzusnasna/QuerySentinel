@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { api } from '../api/client.js'
 import CodeBlock from '../components/CodeBlock.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
-import { formatCount } from '../format.js'
+import { formatCount, formatTime } from '../format.js'
 
 export default function IndexesPage() {
   const tables = useQuery({ queryKey: ['indexes'], queryFn: api.indexes })
@@ -48,6 +48,8 @@ export default function IndexesPage() {
         </article>
       ))}
 
+      <Usage />
+
       {hidden.length > 0 && (
         <section>
           <h2>숨겨 둔 인덱스</h2>
@@ -82,8 +84,59 @@ export default function IndexesPage() {
           </div>
         ))}
         </div>
-        <p className="muted">감시 중인 쿼리만 확인하므로 &lsquo;없음&rsquo;이어도 다른 쿼리가 쓰고 있을 수 있습니다.</p>
+        <p className="muted">이 표는 감시 중인 쿼리만 확인하므로 &lsquo;없음&rsquo;이어도 다른 쿼리가 쓰고 있을 수 있습니다.</p>
       </section>
     </>
+  )
+}
+
+/** DB가 모아 둔 사용 통계로 찾은 후보. 통계를 못 읽어도 위의 중복 점검은 그대로 보인다. */
+function Usage() {
+  const usage = useQuery({ queryKey: ['index-usage'], queryFn: api.indexUsage })
+  if (usage.isPending) return <Loading>사용 통계를 읽는 중입니다.</Loading>
+  if (usage.isError) return <ErrorMessage error={usage.error} onRetry={usage.refetch} />
+  const { unavailable, since, recent, caution, unused, merges } = usage.data
+
+  return (
+    <section>
+      <h2>사용 통계로 본 인덱스</h2>
+      {unavailable ? <p className="notice warn" role="status">{unavailable}</p> : (
+        <>
+          <aside className="notes" aria-label="사용 통계의 한계">
+            <ul>
+              <li>{since ? `${formatTime(since)}부터 모은 통계입니다.` : '통계를 언제부터 모았는지 알 수 없습니다.'}{recent && ' 기간이 짧거나 알 수 없어 아래 결과는 틀릴 수 있습니다.'}</li>
+              <li>{caution}</li>
+            </ul>
+          </aside>
+          {unused.length === 0 && merges.length === 0 && <p className="empty">통계에서 쓰이지 않거나 합칠 만한 인덱스를 찾지 못했습니다.</p>}
+          {unused.map((index) => (
+            <article className="suggestion" key={`${index.table}.${index.name}`}>
+              <h3>쓰인 기록 없음: {index.table}.{index.name}</h3>
+              <p className="prose">
+                <code>({index.columns.join(', ')})</code>를 읽은 기록이 없습니다.
+                {index.usedBy.length > 0 && ` 다만 최근 측정에서 ${index.usedBy.join(', ')}이(가) 이 인덱스를 썼으니 지우기 전에 확인하세요.`}
+              </p>
+              {index.cleanup.hideDdl && <CodeBlock label={`${index.name} 숨기는 DDL`} code={`${index.cleanup.hideDdl};`} />}
+              {index.cleanup.showDdl && <CodeBlock label={`${index.name} 되돌리는 DDL`} code={`${index.cleanup.showDdl};`} />}
+              <CodeBlock label={`${index.name} 지우는 DDL`} code={`${index.cleanup.dropDdl};`} />
+              <Link to={`/simulate?ddl=${encodeURIComponent(index.cleanup.hideDdl ?? index.cleanup.dropDdl)}`}>샌드박스에서 먼저 시험하기</Link>
+            </article>
+          ))}
+          {merges.map((merge) => (
+            <article className="suggestion" key={`${merge.table}.${merge.indexes[0].name}`}>
+              <h3>합칠 수 있는 후보: {merge.table}.{merge.indexes.map(({ name }) => name).join(' + ')}</h3>
+              <p className="prose">
+                {merge.indexes.map(({ name, columns, reads }) => `${name}(${columns.join(', ')}) ${formatCount(reads)}회 읽음`).join(', ')}.
+                {' '}<code>({merge.columns.join(', ')})</code> 하나로 바꾸면 쓰기 비용이 줄 수 있습니다. 둘째 인덱스를 쓰던 조회는 느려질 수 있으니 샌드박스에서 확인하세요.
+              </p>
+              <CodeBlock label="합친 인덱스를 만드는 DDL" code={`${merge.createDdl};`} />
+              <CodeBlock label="확인 뒤 기존 인덱스를 지우는 DDL" code={merge.dropDdls.map((ddl) => `${ddl};`).join('\n')} />
+              <Link to={`/simulate?ddl=${encodeURIComponent(merge.createDdl)}`}>샌드박스에서 먼저 시험하기</Link>
+            </article>
+          ))}
+          <p className="muted">이 도구는 위 DDL을 실행하지 않습니다.</p>
+        </>
+      )}
+    </section>
   )
 }

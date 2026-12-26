@@ -91,6 +91,7 @@ export const api = {
   diagnoseDatabase: () => request('POST', '/diagnoses/database'),
   diagnoseProject: (file) => request('POST', `/diagnoses/project?${new URLSearchParams({ name: file.name })}`, file),
   indexes: () => request('GET', '/schema/indexes'),
+  indexUsage: () => request('GET', '/schema/index-usage'),
   verify: (suggestionId) => request('POST', `/suggestions/${suggestionId}/verify`),
   measureApplied: (suggestionId) => request('POST', `/suggestions/${suggestionId}/applied`),
   experiments: (kind) => request('GET', `/experiments?kind=${kind}`),

@@ -1,5 +1,6 @@
 package com.querysentinel.schema;
 
+import com.querysentinel.advisor.StaticReview;
 import com.querysentinel.common.Engine;
 import com.querysentinel.measure.IndexInfo;
 import com.querysentinel.measure.Measurement.Kind;
@@ -15,6 +16,7 @@ import com.querysentinel.team.TeamDatabases;
 import com.querysentinel.team.TeamId;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -56,6 +58,31 @@ class SchemaController {
 				.stream()
 				.map(table -> toResponse(database.engine(), table, readers, hidden.getOrDefault(table.name(), List.of())))
 				.toList();
+		}
+	}
+
+	@GetMapping("/api/schema/index-usage")
+	IndexUsage usage(@TeamId long teamId) throws SQLException {
+		TableReaders readers = readers(teamId);
+		TeamDatabase database = databases.of(teamId);
+		Engine engine = database.engine();
+		try (Connection connection = database.target().open()) {
+			Map<String, TableInfo> tables = schemaReader.read(connection, database.schema(), schemaReader.tableNames(connection, database.schema()));
+			IndexAnalyzer.Analysis found = IndexAnalyzer.analyze(connection, database.schema(), tables.values());
+			List<UnusedRow> unused = found.unused()
+				.stream()
+				.map(index -> new UnusedRow(index.table(), index.name(), index.columns(),
+						readers.using(tables.get(index.table()).indexes().stream().filter(each -> each.name().equals(index.name())).findFirst().orElseThrow()),
+						cleanup(engine, index.table(), index.name())))
+				.toList();
+			List<MergeRow> merges = found.merges()
+				.stream()
+				.map(merge -> new MergeRow(merge.table(), List.of(merge.first(), merge.second()), merge.columns(),
+						engine.showDdl(StaticReview.createIndex(tables.get(merge.table()), merge.columns())),
+						List.of(cleanup(engine, merge.table(), merge.first().name()).dropDdl(),
+								cleanup(engine, merge.table(), merge.second().name()).dropDdl())))
+				.toList();
+			return new IndexUsage(found.unavailable(), found.since(), found.recent(), IndexAnalyzer.CAUTION, unused, merges);
 		}
 	}
 
@@ -108,6 +135,16 @@ class SchemaController {
 			.stream()
 			.collect(Collectors.toMap(Measurement::getQueryId, Function.identity(),
 					BinaryOperator.maxBy(Comparator.comparing(Measurement::getId))));
+	}
+
+	record IndexUsage(String unavailable, Instant since, boolean recent, String caution, List<UnusedRow> unused,
+			List<MergeRow> merges) {
+	}
+
+	record UnusedRow(String table, String name, List<String> columns, List<String> usedBy, Cleanup cleanup) {
+	}
+
+	record MergeRow(String table, List<IndexAnalyzer.Used> indexes, List<String> columns, String createDdl, List<String> dropDdls) {
 	}
 
 	/**

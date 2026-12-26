@@ -11,6 +11,7 @@ import com.querysentinel.measure.SchemaReader;
 import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
+import com.querysentinel.schema.IndexAnalyzer;
 import com.querysentinel.team.TeamDatabase;
 import com.querysentinel.team.TeamDatabases;
 import java.io.IOException;
@@ -18,7 +19,6 @@ import java.io.InputStream;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -64,8 +64,17 @@ class DiagnosisService {
 		List<String> notes = new ArrayList<>();
 		List<FoundQuery> found = new ArrayList<>();
 		Map<String, TableInfo> schema;
+		IndexAnalyzer.Analysis usage;
 		try (Connection connection = database.target().open()) {
 			schema = readSchema(connection, database.schema(), notes);
+			usage = IndexAnalyzer.analyze(connection, database.schema(), schema.values());
+			if (usage.unavailable() != null) {
+				notes.add(usage.unavailable());
+			}
+			else if (!usage.unused().isEmpty()) {
+				notes.add((usage.recent() ? "사용 통계를 모은 지 7일이 안 됐거나 시작 시점을 알 수 없어 '쓰인 기록이 없는 인덱스'는 틀릴 수 있습니다. " : "")
+						+ IndexAnalyzer.CAUTION);
+			}
 			List<FoundQuery> digests = DigestReader.read(connection, database.schema());
 			if (digests == null) {
 				notes.add(database.engine() == Engine.POSTGRES
@@ -84,7 +93,8 @@ class DiagnosisService {
 		for (MonitoredQuery query : queries.findAll(teamId)) {
 			found.add(new FoundQuery(database.engine().write(query.getSqlText()), "감시 쿼리: " + query.getName(), 0, false, null));
 		}
-		return report(Kind.DATABASE, Basis.DATABASE, 0, schema, found, 0, List.of(), notes, database.engine());
+		return report(Kind.DATABASE, Basis.DATABASE, 0, schema, found, 0, List.of(), SchemaFindings.unused(usage.unused(), database.engine()), notes,
+				database.engine());
 	}
 
 	Report project(long teamId, String name, InputStream upload) throws IOException, SQLException {
@@ -109,7 +119,7 @@ class DiagnosisService {
 				notes.add("MyBatis의 동적 조건은 모두 들어간다고 가정했습니다. 일부 조건만 쓰는 화면은 결과가 다를 수 있습니다.");
 			}
 			return report(Kind.PROJECT, connected == null ? Basis.PROJECT : Basis.DATABASE, files.size(),
-					connected == null ? declared : connected, project.found(), project.unsupported(), LoopCallScanner.scan(files), notes, engine);
+					connected == null ? declared : connected, project.found(), project.unsupported(), LoopCallScanner.scan(files), List.of(), notes, engine);
 		}
 		finally {
 			reading.release();
@@ -178,18 +188,19 @@ class DiagnosisService {
 	}
 
 	private static Report report(Kind kind, Basis basis, int files, Map<String, TableInfo> schema, List<FoundQuery> found,
-			int skipped, List<FoundQuery> loops, List<String> notes, Engine engine) {
+			int skipped, List<FoundQuery> loops, List<Finding> unused, List<String> notes, Engine engine) {
 		FindingCollector collector = new FindingCollector(schema, engine);
 		found.forEach(collector::review);
 		StaticIssue inLoop = new StaticIssue(Severity.MEDIUM, "QUERY_IN_LOOP", "반복문 안에서 한 건씩 조회합니다", null,
 				"반복하는 횟수만큼 DB를 오갑니다. 쿼리 하나는 빨라도 100번이면 100배 걸립니다(N+1).",
 				"필요한 값을 먼저 모아 IN 조건 한 번으로 조회한 뒤 Map으로 찾아 쓰거나, 조인으로 함께 가져옵니다.", List.of(), null);
 		loops.forEach(call -> collector.add(inLoop, call));
-		List<Finding> findings = Stream.concat(collector.findings().stream(), schemaFindings(schema, collector, engine).stream())
-			.sorted(Comparator.comparing(Finding::severity))
+		List<Finding> findings = Stream.of(collector.findings(), schemaFindings(schema, collector, engine), unused)
+			.flatMap(List::stream)
+			.sorted(FindingCollector.RANK)
 			.toList();
 		if (findings.size() > MAX_FINDINGS) {
-			notes.add(String.format(Locale.ROOT, "문제가 %,d건이라 심한 순서로 %d건만 남겼습니다.", findings.size(), MAX_FINDINGS));
+			notes.add(String.format(Locale.ROOT, "문제가 %,d건이라 순위가 높은 %d건만 남겼습니다.", findings.size(), MAX_FINDINGS));
 		}
 		return new Report(kind, basis, files, schema.size(), collector.queries(), collector.unsupported() + skipped,
 				findings.stream().limit(MAX_FINDINGS).toList(), notes);
