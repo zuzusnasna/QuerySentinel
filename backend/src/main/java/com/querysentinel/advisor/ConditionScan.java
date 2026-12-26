@@ -22,6 +22,9 @@ import net.sf.jsqlparser.expression.operators.relational.InExpression;
 import net.sf.jsqlparser.expression.operators.relational.LikeExpression;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.schema.Column;
+import com.querysentinel.measure.TableInfo;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import net.sf.jsqlparser.statement.select.FromItem;
 import net.sf.jsqlparser.statement.select.Join;
 import net.sf.jsqlparser.statement.select.ParenthesedSelect;
@@ -40,6 +43,9 @@ final class ConditionScan {
 
 	final Set<String> wildcards = new LinkedHashSet<>();
 
+	/** CTE가 가린 이름. 스키마 정보의 테이블과 다를 수 있다 */
+	private final Set<String> shadowed = new LinkedHashSet<>();
+
 	boolean random;
 
 	boolean repeatedSubquery;
@@ -57,8 +63,20 @@ final class ConditionScan {
 		return scan;
 	}
 
+	/** 이름만 같고 실제로는 다를 수 있는 테이블을 뺀 스키마. 그 테이블의 기본 키나 자료형을 믿고 바꾸면 결과가 달라진다 */
+	static Map<String, TableInfo> trusted(Select select, Map<String, TableInfo> schema) {
+		Set<String> other = of(select).shadowed;
+		if (other.isEmpty()) {
+			return schema;
+		}
+		Map<String, TableInfo> kept = new LinkedHashMap<>(schema);
+		kept.keySet().removeAll(other);
+		return kept;
+	}
+
 	private void visit(Select select) {
 		if (select.getWithItemsList() != null) {
+			select.getWithItemsList().forEach(with -> shadowed.add(QueryShapeAnalyzer.clean(with.getAliasName())));
 			select.getWithItemsList().forEach(with -> visit(with.getSelect()));
 		}
 		if (select.getOrderByElements() != null) {

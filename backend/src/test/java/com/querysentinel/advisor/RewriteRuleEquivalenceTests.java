@@ -187,6 +187,10 @@ class RewriteRuleEquivalenceTests {
 			"SELECT x.id FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY t DESC) AS rn FROM r) x WHERE x.rn <= 10",
 			"SELECT x.id FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS rn FROM r) x WHERE x.rn > 10",
 			"SELECT x.id, x.rn FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS rn FROM r) x WHERE x.rn <= 10",
+			// 같은 이름의 CTE에는 r의 기본 키가 없다
+			"WITH r AS (SELECT j AS id FROM other) SELECT DISTINCT id FROM r",
+			"WITH r AS (SELECT j AS id, i FROM other) SELECT x.id FROM (SELECT id, i, ROW_NUMBER() OVER (ORDER BY id) AS rn FROM r) x WHERE x.rn <= 10",
+			"SELECT x.id FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS rn FROM r WHERE SYSDATE() > t) x WHERE x.rn <= 10",
 			"SELECT x.id FROM (SELECT id, RANK() OVER (PARTITION BY i ORDER BY id DESC) AS rn FROM r) x WHERE x.rn = 1",
 			"SELECT a.id, b.total FROM r a JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i) b ON b.i = a.id",
 			"SELECT a.id, b.total FROM r a JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i) b ON b.i = a.j WHERE a.i > 5",

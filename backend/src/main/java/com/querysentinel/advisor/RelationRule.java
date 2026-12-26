@@ -41,6 +41,9 @@ final class RelationRule {
 
 	private static final Set<String> AGGREGATES = Set.of("count", "sum", "avg", "min", "max");
 
+	/** 실행할 때마다 값이 달라지는 함수 */
+	private static final String VOLATILE = "(?is).*\\b(RAND|RANDOM|SYSDATE|UUID|CLOCK_TIMESTAMP|NEXTVAL)\\b.*";
+
 	private RelationRule() {
 	}
 
@@ -56,7 +59,7 @@ final class RelationRule {
 	/** {@code SELECT DISTINCT a.* FROM a JOIN b}: a의 기본 키가 결과에 있으면 "짝이 있는 a의 행"과 같다. */
 	private static void existsInsteadOfDistinct(PlainSelect select, Map<String, TableInfo> schema, List<String> changes) {
 		if (select.getDistinct() == null || select.getDistinct().getOnSelectItems() != null || select.getJoins() == null || select.getGroupBy() != null
-				|| select.getHaving() != null || select.getWithItemsList() != null || select.getFetch() != null || select.toString().matches("(?is).*\\b(RAND|RANDOM|OVER)\\b.*")
+				|| select.getHaving() != null || select.getWithItemsList() != null || select.getFetch() != null || select.toString().matches("(?is).*\\b(RAND|RANDOM|SYSDATE|UUID|CLOCK_TIMESTAMP|NEXTVAL|OVER)\\b.*")
 				|| !(select.getFromItem() instanceof Table from) || !select.getJoins().stream().allMatch(RelationRule::isInner)) {
 			return;
 		}
@@ -152,7 +155,7 @@ final class RelationRule {
 			return;
 		}
 		Expression where = inner.getWhere();
-		if (where != null && (owners(where, tables) == null || where.toString().matches("(?is).*\\b(RAND|RANDOM)\\b.*"))) {
+		if (where != null && (owners(where, tables) == null || where.toString().matches(VOLATILE))) {
 			return;
 		}
 		OrderByElement order = window.getOrderByElements().getFirst();
@@ -175,7 +178,7 @@ final class RelationRule {
 			return;
 		}
 		Map<String, TableInfo> tables = new LinkedHashMap<>();
-		if (!add(tables, table, schema) || inner.getWhere() != null && inner.getWhere().toString().matches("(?is).*\\b(RAND|RANDOM|SELECT)\\b.*")) {
+		if (!add(tables, table, schema) || inner.getWhere() != null && (inner.getWhere().toString().matches(VOLATILE) || inner.getWhere().toString().matches("(?is).*\\bSELECT\\b.*"))) {
 			return;
 		}
 		SelectItem<?> numbered = null;
