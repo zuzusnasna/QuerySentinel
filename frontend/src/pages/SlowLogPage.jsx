@@ -5,6 +5,11 @@ import { registerWithBaseline } from '../api/register.js'
 import { useAction } from '../api/useAction.js'
 import { ErrorMessage } from '../components/Feedback.jsx'
 import { formatCount, formatMs } from '../format.js'
+import { TableHeader, TableBody, TableRow, TableHeaderCell, TableCell, Table } from '@astryxdesign/core/Table'
+import { ProgressBar } from '@astryxdesign/core/ProgressBar'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import Button from '../components/Button.jsx'
 
 const MAX_BYTES = 50 * 1024 * 1024
 
@@ -36,9 +41,9 @@ export default function SlowLogPage() {
             <input type="file" onChange={(event) => setFile(event.target.files[0] ?? null)} />
           </label>
           <div className="row start">
-            <button type="submit" className="primary" disabled={!file || read.isPending}>{read.isPending ? '읽는 중' : '파일 읽기'}</button>
+            <Button type="submit" variant="primary" disabled={!file || read.isPending} label={read.isPending ? '읽는 중' : '파일 읽기'} />
           </div>
-          {read.isPending && <div className="progress" />}
+          {read.isPending && <ProgressBar className="progress" label="진행 중" isLabelHidden isIndeterminate />}
           <ErrorMessage error={read.error} />
         </form>
       </div>
@@ -59,7 +64,7 @@ function Result({ result }) {
       </dl>
       {truncated && <p className="muted">쿼리 종류가 많아 일부를 뺐습니다.</p>}
       {groups.length === 0
-        ? <p className="empty">{read === 0 ? '슬로우 쿼리 기록을 찾지 못했습니다. 파일을 확인하세요.' : '감시할 수 있는 쿼리가 없습니다.'}</p>
+        ? <EmptyState title={read === 0 ? '슬로우 쿼리 기록을 찾지 못했습니다. 파일을 확인하세요.' : '감시할 수 있는 쿼리가 없습니다.'} isCompact />
         : <GroupForm groups={groups} />}
     </section>
   )
@@ -95,38 +100,35 @@ function GroupForm({ groups }) {
 
   return (
     <form className="import" onSubmit={submit}>
-      <div className="table-scroll">
-        <table className="stack">
-          <thead>
-            <tr>
-              <th scope="col">쿼리</th>
-              <th scope="col" className="number">횟수</th>
-              <th scope="col" className="number">합계 시간</th>
-              <th scope="col" className="number">평균</th>
-              <th scope="col" className="number">최대</th>
-              <th scope="col" className="number">평균 조회 행</th>
-            </tr>
-          </thead>
-          <tbody>
+      <Table className="stack">
+          <TableHeader>
+            <TableRow>
+              <TableHeaderCell scope="col">쿼리</TableHeaderCell>
+              <TableHeaderCell scope="col" className="number">횟수</TableHeaderCell>
+              <TableHeaderCell scope="col" className="number">합계 시간</TableHeaderCell>
+              <TableHeaderCell scope="col" className="number">평균</TableHeaderCell>
+              <TableHeaderCell scope="col" className="number">최대</TableHeaderCell>
+              <TableHeaderCell scope="col" className="number">평균 조회 행</TableHeaderCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {groups.map((group, index) => (
-              <tr key={`${group.schema} ${group.sql}`}>
-                <th scope="row">
+              <TableRow key={`${group.schema} ${group.sql}`}>
+                <TableHeaderCell scope="row">
                   <GroupCell group={group} number={index + 1} draft={drafts[index]} result={results[index]} busy={register.isPending} onChange={(patch) => change(index, patch)} />
-                </th>
-                <td data-label="횟수" className="number">{formatCount(group.count)}</td>
-                <td data-label="합계 시간" className="number">{formatMs(group.totalMs)}</td>
-                <td data-label="평균" className="number">{formatMs(group.avgMs)}</td>
-                <td data-label="최대" className="number">{formatMs(group.maxMs)}</td>
-                <td data-label="평균 조회 행" className="number">{formatCount(group.avgRows)}</td>
-              </tr>
+                </TableHeaderCell>
+                <TableCell data-label="횟수" className="number">{formatCount(group.count)}</TableCell>
+                <TableCell data-label="합계 시간" className="number">{formatMs(group.totalMs)}</TableCell>
+                <TableCell data-label="평균" className="number">{formatMs(group.avgMs)}</TableCell>
+                <TableCell data-label="최대" className="number">{formatMs(group.maxMs)}</TableCell>
+                <TableCell data-label="평균 조회 행" className="number">{formatCount(group.avgRows)}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </TableBody>
+        </Table>
       <div className="row start">
-        <button type="submit" className="primary" disabled={picked.length === 0 || register.isPending}>
-          {register.isPending ? '등록하고 기준 측정 중' : `고른 쿼리 ${picked.length}개 등록하고 기준 측정`}
-        </button>
+        <Button type="submit" variant="primary" disabled={picked.length === 0 || register.isPending}
+          label={register.isPending ? '등록하고 기준 측정 중' : `고른 쿼리 ${picked.length}개 등록하고 기준 측정`} />
         <span className="muted">지금 속도가 기준이 됩니다. 이미 느린 쿼리는 상세 화면에서 판정 기준을 따로 정하세요.</span>
       </div>
     </form>
@@ -157,17 +159,11 @@ function GroupCell({ group, number, draft, result, busy, onChange }) {
         <fieldset className="form" disabled={busy}>
           <legend className="visually-hidden">{number}번 쿼리 등록 정보</legend>
           <div className="fields">
-            <label>
-              이름
-              <input value={name} onChange={(event) => onChange({ name: event.target.value })} maxLength={100} pattern=".*\S.*" title="이름을 쓰세요" required />
-            </label>
+            <TextInput label="이름" value={name} onChange={(value) => onChange({ name: value })} maxLength={100} pattern=".*\S.*" title="이름을 쓰세요" required />
             {params.map(({ type, masked }, index) => (
-              <label key={index}>
-                {index + 1}번째 값{masked && ' (가려짐)'}
-                <input type={type} step={type === 'number' ? 'any' : undefined} value={values[index]} required={masked || type === 'number'}
-                  placeholder={masked ? '직접 채우세요' : undefined}
-                  onChange={(event) => onChange({ values: values.map((value, at) => (at === index ? event.target.value : value)) })} />
-              </label>
+              <TextInput key={index} label={`${index + 1}번째 값${masked ? ' (가려짐)' : ''}`} type={type} step={type === 'number' ? 'any' : undefined}
+                value={values[index]} required={masked || type === 'number'} placeholder={masked ? '직접 채우세요' : undefined}
+                onChange={(next) => onChange({ values: values.map((value, at) => (at === index ? next : value)) })} />
             ))}
           </div>
           {params.some(({ masked }) => masked) && <p className="muted">개인정보일 수 있는 값은 가렸습니다. 시험에 쓸 값을 넣으세요.</p>}

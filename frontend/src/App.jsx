@@ -1,12 +1,17 @@
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { LinkProvider } from '@astryxdesign/core/Link'
+import { TopNavItem } from '@astryxdesign/core/TopNav'
 import { useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect } from 'react'
-import { NavLink, Route, Routes, Link, useLocation } from 'react-router'
+import { Route, Routes, Link, useLocation } from 'react-router'
 import { api } from './api/client.js'
 import { useSignOutStore } from './api/signOutStore.js'
 import { isManager, useSession } from './api/useSession.js'
+import Button from './components/Button.jsx'
 import { ErrorMessage, Loading } from './components/Feedback.jsx'
 import HealthBar, { ConnectionNotice } from './components/HealthBar.jsx'
 import ThemeSwitch from './components/ThemeSwitch.jsx'
+import RouterAnchor from './components/RouterAnchor.jsx'
 import PageBoundary from './components/PageBoundary.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 
@@ -53,20 +58,21 @@ export default function App() {
   }
 
   return (
+    <LinkProvider component={RouterAnchor}>
     <div className="shell">
       <header className="topbar">
         <Link to="/" className="brand">QuerySentinel</Link>
         {!mustChangePassword && (
           <nav aria-label="주 메뉴">
-            <NavItem to="/" end>대시보드</NavItem>
-            <NavItem to="/diagnose">진단</NavItem>
-            <NavItem to="/queries">쿼리 관리</NavItem>
-            <NavItem to="/indexes">인덱스 점검</NavItem>
-            <NavItem to="/simulate">미리 시험하기</NavItem>
-            {isManager(role) && <NavItem to="/users">계정</NavItem>}
-            {isManager(role) && <NavItem to="/audit">작업 기록</NavItem>}
-            {isManager(role) && <NavItem to="/tokens">API 토큰</NavItem>}
-            {role === 'OPERATOR' && <NavItem to="/teams">팀</NavItem>}
+            <NavItem to="/" label="대시보드" />
+            <NavItem to="/diagnose" label="진단" />
+            <NavItem to="/queries" label="쿼리 관리" />
+            <NavItem to="/indexes" label="인덱스 점검" />
+            <NavItem to="/simulate" label="미리 시험하기" />
+            {isManager(role) && <NavItem to="/users" label="계정" />}
+            {isManager(role) && <NavItem to="/audit" label="작업 기록" />}
+            {isManager(role) && <NavItem to="/tokens" label="API 토큰" />}
+            {role === 'OPERATOR' && <NavItem to="/teams" label="팀" />}
           </nav>
         )}
         <div className="me">
@@ -76,7 +82,7 @@ export default function App() {
             {mustChangePassword ? username : <Link to="/account" aria-label={`내 계정 ${username}`}>{username}</Link>}
             {teamName && <span>{teamName}</span>}
           </div>
-          <button type="button" className="small" onClick={logout}>로그아웃</button>
+          <Button label="로그아웃" variant="ghost" size="sm" onClick={logout} />
         </div>
       </header>
       <main>
@@ -90,7 +96,7 @@ export default function App() {
               <Route path="/diagnose" element={<DiagnosePage />} />
               <Route path="/diagnose/:id" element={<DiagnosisPage />} />
               <Route path="/queries" element={<QueriesPage />} />
-              <Route path="/queries/import" element={role === 'VIEWER' ? <p className="empty">쿼리를 등록할 권한이 없습니다. <Link to="/queries">쿼리 관리로 가기</Link></p> : <SlowLogPage />} />
+              <Route path="/queries/import" element={role === 'VIEWER' ? <EmptyState title="쿼리를 등록할 권한이 없습니다." actions={<Button label="쿼리 관리로 가기" href="/queries" />} /> : <SlowLogPage />} />
               <Route path="/queries/:id" element={<QueryDetailPage />} />
               <Route path="/indexes" element={<IndexesPage />} />
               <Route path="/simulate" element={<SimulatePage />} />
@@ -99,15 +105,18 @@ export default function App() {
               {isManager(role) && <Route path="/audit" element={<AuditPage />} />}
               {isManager(role) && <Route path="/tokens" element={<TokensPage />} />}
               {role === 'OPERATOR' && <Route path="/teams" element={<TeamsPage />} />}
-              <Route path="*" element={<p className="empty">없는 화면입니다. <Link to="/">대시보드로 가기</Link></p>} />
+              <Route path="*" element={<EmptyState title="없는 화면입니다." actions={<Button label="대시보드로 가기" href="/" />} />} />
             </Routes>}
           </Suspense>
         </PageBoundary>
       </main>
     </div>
+    </LinkProvider>
   )
 }
 
-function NavItem(link) {
-  return <NavLink {...link} />
+function NavItem({ to, label }) {
+  const { pathname } = useLocation()
+  const selected = to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`)
+  return <TopNavItem href={to} label={label} isSelected={selected} />
 }

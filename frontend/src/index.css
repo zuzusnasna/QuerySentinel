@@ -41,41 +41,47 @@
 
 *, ::before, ::after { box-sizing: border-box; min-width: 0; }
 body, h1, h2, h3, h4, p, dl, dd, figure { margin: 0; }
-body { overflow-x: clip; word-break: keep-all; overflow-wrap: anywhere; }
+body { margin: 0; background: var(--bg); color: var(--ink); overflow-x: clip; word-break: keep-all; overflow-wrap: anywhere; }
 
 h1, h2, h3, h4, strong, b { font-weight: 700; }
+body { line-height: 1.6; }
+/* Astryx 표에는 바깥 테두리가 없다. 마지막 행 아래 선을 되살린다 */
+table.stack, table.plan { border-bottom: 1px solid var(--line); }
 h1, h2, h3, h4 { line-height: 1.35; letter-spacing: -0.02em; }
 h1 { font-size: 28px; }
 h2 { font-size: 18px; }
 h3 { font-size: 17px; }
 h4 { font-size: 16px; }
-a { color: var(--link); text-underline-offset: 4px; }
-a:hover { text-decoration-thickness: 2px; }
+a:where(:not([class*='astryx'])) { color: var(--link); text-decoration: underline; text-underline-offset: 4px; }
+a:where(:not([class*='astryx'])):hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* Astryx 입력칸은 테두리를 바깥 상자가 그린다. 초점 표시도 상자에 둔다 */
+.astryx-text-input:has(input:focus-visible), .astryx-text-area:has(textarea:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.astryx-text-input input:focus-visible, .astryx-text-area textarea:focus-visible { outline: none; }
 
 /* 메뉴 */
 .topbar { display: flex; align-items: center; gap: 0 28px; min-height: 56px; padding-inline: var(--pad); border-bottom: 1px solid var(--line); }
 .brand { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 18px; font-weight: 700; color: inherit; text-decoration: none; }
 .icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .topbar nav { display: flex; gap: 0 22px; white-space: nowrap; }
-.topbar nav a { display: flex; align-items: center; min-height: 56px; color: var(--muted); text-decoration: none; }
-.topbar nav a:hover { color: var(--ink); text-decoration: underline; }
-.topbar nav a.active { color: var(--ink); font-weight: 700; box-shadow: inset 0 -2px 0 var(--ink); }
+.topbar nav a { flex: none; }
+/* 항목 사이는 nav의 gap이 띄우므로 Astryx의 좌우 여백을 뺀다. 지금 화면은 밑줄로 보인다 */
+.topbar nav .astryx-top-nav-item { padding-inline: 0; min-height: 44px; border-radius: 0; background: none; }
+.topbar nav .astryx-top-nav-item[aria-current='page'] { font-weight: 700; box-shadow: inset 0 -2px 0 var(--ink); }
+.me .astryx-button { flex: none; }
 .me { margin-left: auto; display: flex; align-items: center; gap: 4px 16px; font-size: 15px; white-space: nowrap; }
-.me a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+.who a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
 .who { display: flex; align-items: center; gap: 0 8px; color: var(--muted); }
-.theme { flex: none; flex-wrap: nowrap; }
-.segmented.theme button { width: 34px; padding: 0; justify-content: center; }
+.theme { flex: none; display: flex; }
 .theme .icon { width: 18px; height: 18px; }
 .health { color: var(--muted); }
 .health.down { color: var(--fail); font-weight: 700; }
 
-main { width: 100%; padding: 28px var(--pad) 72px; display: flex; flex-direction: column; gap: 40px; }
+.shell > main, .login > main { width: 100%; padding: 28px var(--pad) 72px; display: flex; flex-direction: column; gap: 40px; }
 section, .verification, .form, .page-head, .trend { display: flex; flex-direction: column; gap: 16px; }
 .page-head { align-items: stretch; gap: 10px; }
 .page-head > a { align-self: flex-start; }
-.card, .suggestion, .sheet, .empty, .experiment, form.form, .code-block { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
-.card, .suggestion { padding: 22px 24px; }
+.sheet, .experiment, form.form, .code-block { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
 .suggestion { display: flex; flex-direction: column; gap: 14px; }
 
 /* 이름과 내용을 짝지은 목록 */
@@ -111,12 +117,11 @@ section, .verification, .form, .page-head, .trend { display: flex; flex-directio
 .nowrap { white-space: nowrap; }
 .name { font-weight: 700; }
 .narrow { max-width: 560px; }
-.empty { padding: 36px 20px; text-align: center; color: var(--muted); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-.notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; font-weight: 400; color: var(--ink); background: var(--fail-tint); border: 1px solid var(--fail); border-radius: var(--radius); }
-.notice.warn { background: var(--warn-tint); border-color: var(--warn); }
 
+.points { list-style: disc; }
+.steps { list-style: decimal; }
 .points, .steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; max-width: 76ch; }
 .steps { gap: 24px; }
 .steps li > * + * { margin-top: 10px; }
@@ -129,7 +134,6 @@ h4 + .points, h4 + p { margin-top: 6px; }
 .experiment { padding: 6px 20px; }
 .experiment[open] { padding-bottom: 20px; }
 
-.table-scroll { overflow-x: auto; border-bottom: 1px solid var(--line); }
 thead { border-bottom: 1px solid var(--ink); }
 table { width: 100%; border-collapse: collapse; }
 caption { text-align: left; font-weight: 700; padding: 14px 12px 6px; }
@@ -163,27 +167,10 @@ summary { cursor: pointer; width: fit-content; padding-block: 10px; }
 .pick { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
 fieldset { margin: 14px 0 0; padding: 0; border: 0; }
 ::file-selector-button { font: inherit; }
-input[type='checkbox'] { flex: none; width: 22px; min-height: 22px; height: 22px; margin: 2px 0; accent-color: var(--action); }
-
-button, .button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px;
-  font: inherit; font-weight: 700; white-space: nowrap; text-decoration: none; cursor: pointer;
-  color: var(--ink); background: var(--card); border: 1px solid var(--ink); border-radius: var(--radius);
-}
-button:hover:not(:disabled), .button:hover { background: var(--tint); }
-button.primary, .button.primary { color: var(--on-action); background: var(--action); border-color: var(--action); }
-button.primary:hover:not(:disabled), .button.primary:hover { background: color-mix(in srgb, var(--action) 86%, var(--ink)); }
-button.small { padding: 4px 0; font-size: 15px; border: 0; background: none; color: var(--ink); }
-button.small:hover:not(:disabled) { background: none; text-decoration: underline; text-underline-offset: 4px; }
-button:disabled { opacity: 0.55; cursor: not-allowed; }
-
-.segmented { display: flex; flex-wrap: wrap; gap: 0 18px; }
-.segmented button { min-height: 44px; padding: 0; font-size: 16px; font-weight: 400; color: var(--muted); background: none; border: 0; }
-.segmented button:hover:not(:disabled) { color: var(--ink); background: none; text-decoration: underline; text-underline-offset: 6px; }
-.segmented button[aria-pressed='true'] { font-weight: 700; color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
+input[type='checkbox']:not([class]) { flex: none; width: 22px; min-height: 22px; height: 22px; margin: 2px 0; accent-color: var(--action); }
 
 .llm-switch { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; color: var(--ink); background: none; border: 0; }
+.switch { font: inherit; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; color: var(--ink); background: none; border: 0; }
 .switch:hover:not(:disabled) { background: none; }
 .switch:disabled { color: var(--muted); }
 .track { flex: none; width: 44px; height: 24px; border: 2px solid var(--muted); border-radius: 12px; }
@@ -191,23 +178,25 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .switch[aria-checked='true'] .track { background: var(--ink); border-color: var(--ink); }
 .switch[aria-checked='true'] .track::before { margin-left: 23px; background: var(--card); }
 
-input, textarea, select { width: 100%; min-height: 46px; padding: 10px 12px; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--field); border-radius: var(--radius); }
-input[type='search'] { width: 200px; }
-textarea { display: block; font-family: var(--mono); font-size: 16px; resize: vertical; }
+/* Astryx 기본 버튼과 라벨은 옅어서 누를 곳이 잘 안 보인다. 굵기와 테두리를 되살린다 */
+.astryx-button { font-weight: 700; }
+.astryx-button[data-variant='secondary']:not(.astryx-toggle-button) { background: var(--card); border: 1px solid var(--ink); }
+.astryx-button[data-variant='secondary']:disabled { border-color: var(--line); }
+.astryx-button[data-variant='secondary'][data-size='sm'] { background: none; border-color: transparent; padding-inline: 4px; }
+.astryx-field-label, .astryx-field-label * { color: var(--ink); font-weight: 700; }
+input:not([class]), select { width: 100%; min-height: 46px; padding: 10px 12px; font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--field); border-radius: var(--radius); }
+textarea { font-family: var(--mono); resize: vertical; }
 .row > select, td select, [role='search'] select { width: auto; min-width: 88px; }
 form.form { padding: 20px 0 0; border: 0; border-top: 1px solid var(--ink); }
-.form label { display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
-.form label > * { font-weight: 400; }
+.form label:not([class]) { display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
+.form label:not([class]) > * { font-weight: 400; }
 .fields { display: flex; flex-direction: column; gap: 14px; }
 
-.progress { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--action) 40%, var(--line) 40%) 0 0 / 250% 100%; animation: slide 1.2s linear infinite; }
-@keyframes slide { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .progress { animation: none; } }
+.progress { max-width: 420px; }
 
 @media (max-width: 1340px) {
   .topbar { flex-wrap: wrap; padding-top: 4px; }
   .topbar nav { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .topbar nav a { flex: none; min-height: 44px; }
 }
 @media (max-width: 860px) {
   .split, .form-split { grid-template-columns: minmax(0, 1fr); }
@@ -216,15 +205,15 @@ form.form { padding: 20px 0 0; border: 0; border-top: 1px solid var(--ink); }
 /* 휴대폰에서는 줄마다 카드 하나로 바꾼다 */
 @media (max-width: 640px) {
   h1 { font-size: 26px; }
-  main { padding-top: 20px; gap: 32px; }
+  .shell > main { padding-top: 20px; gap: 32px; }
   .who span { display: none; }
   .me .health:not(.down) { display: none; }
   .topbar { gap: 0 8px; }
   .topbar nav { gap: 0 20px; }
   .me { gap: 0 10px; }
-  .segmented.theme { gap: 0; }
-  .card, .suggestion { padding: 18px 16px; }
-  input[type='search'] { width: 100%; }
+  /* 한 줄에 로고, 화면 모드, 계정이 들어가게 좁힌다. 누르는 높이 44px은 남긴다 */
+  .me .theme .astryx-button { width: 32px; min-width: 32px; }
+  .me .astryx-button[data-variant='ghost'] { padding-inline: 0; }
   .sheet > div { display: block; padding: 12px 16px; }
   .sheet dt, .sheet dd { padding: 0; }
   .stack, .stack tbody, .stack caption { display: block; }

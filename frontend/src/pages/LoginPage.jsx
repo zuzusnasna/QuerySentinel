@@ -6,6 +6,9 @@ import { useSignOutStore } from '../api/signOutStore.js'
 import { ErrorMessage } from '../components/Feedback.jsx'
 import RowField from '../components/RowField.jsx'
 import ThemeSwitch from '../components/ThemeSwitch.jsx'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { Banner } from '@astryxdesign/core/Banner'
+import Button from '../components/Button.jsx'
 
 const SSO_ERRORS = new Map([
   ['pending', '계정이 만들어졌습니다. 관리자가 승인하면 로그인할 수 있습니다.'],
@@ -42,7 +45,7 @@ export default function LoginPage({ session: { ssoName } }) {
       queryClient.setQueryData(['session'], session)
     },
   })
-  const change = (event) => setForm({ ...form, [event.target.name]: event.target.value })
+  const change = (name) => (value) => setForm({ ...form, [name]: value })
 
   function submit(event) {
     event.preventDefault()
@@ -59,24 +62,18 @@ export default function LoginPage({ session: { ssoName } }) {
       <h1 className="brand"><img src="/favicon.svg" alt="" width="40" height="40" />QuerySentinel</h1>
       {notice && <p role="status">{notice}</p>}
       {ssoReason !== null && (
-        <p className={`notice ${ssoReason === 'pending' ? 'warn' : 'fail'}`} role="alert">{SSO_ERRORS.get(ssoReason) ?? SSO_ERRORS.get('failed')}</p>
+        <Banner status={ssoReason === 'pending' ? 'warning' : 'error'} role="alert" title={SSO_ERRORS.get(ssoReason) ?? SSO_ERRORS.get('failed')} />
       )}
       <form className="form" onSubmit={submit}>
-        <label>
-          아이디
-          <input name="username" value={form.username} onChange={change} autoComplete="username" autoCapitalize="none"
-            spellCheck={false} required autoFocus />
-        </label>
-        <label>
-          비밀번호
-          <input type="password" name="password" value={form.password} onChange={change}
-            autoComplete="current-password" required />
-        </label>
-        <button type="submit" className="primary" disabled={login.isPending}>{login.isPending ? '로그인 중' : '로그인'}</button>
+        <TextInput label="아이디" htmlName="username" value={form.username} onChange={change('username')} autoComplete="username"
+          autoCapitalize="none" spellCheck={false} required hasAutoFocus />
+        <TextInput label="비밀번호" type="password" htmlName="password" value={form.password} onChange={change('password')}
+          autoComplete="current-password" required />
+        <Button type="submit" variant="primary" disabled={login.isPending} label={login.isPending ? '로그인 중' : '로그인'} />
         <ErrorMessage error={login.error} />
         <p className="muted">계정이 없거나 비밀번호를 잊었으면 관리자에게 요청하세요.</p>
       </form>
-      {ssoLabel && <a className="button" href="/api/sso">{withParticle(ssoLabel)} 로그인</a>}
+      {ssoLabel && <Button href="/api/sso" label={`${withParticle(ssoLabel)} 로그인`} />}
       <ThemeSwitch />
       </main>
     </div>

@@ -21,6 +21,10 @@ import TrendChart from '../components/TrendChart.jsx'
 import VariantTable from '../components/VariantTable.jsx'
 import { formatCount, formatTime } from '../format.js'
 import { buildReport } from '../report.js'
+import { ProgressBar } from '@astryxdesign/core/ProgressBar'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { Banner } from '@astryxdesign/core/Banner'
+import Button from '../components/Button.jsx'
 
 export default function QueryDetailPage() {
   const { id } = useParams()
@@ -57,18 +61,14 @@ export default function QueryDetailPage() {
     <>
       <QueryHero name={query.data.name} state={state} data={data} suggestions={suggestions.data ?? []}>
         <div className="actions">
-          {canEdit && <button type="button" className="primary" onClick={() => check.mutate()} disabled={busy || !data.baseline}>
-            {check.isPending ? '점검 중' : '다시 점검'}
-          </button>}
-          {canEdit && <button type="button" onClick={measureBaseline} disabled={busy}>
-            {baseline.isPending ? '측정 중' : data.baseline ? '기준 다시 측정' : '기준 측정'}
-          </button>}
+          {canEdit && <Button variant="primary" onClick={() => check.mutate()} disabled={busy || !data.baseline} label={check.isPending ? '점검 중' : '다시 점검'} />}
+          {canEdit && <Button onClick={measureBaseline} disabled={busy} label={baseline.isPending ? '측정 중' : data.baseline ? '기준 다시 측정' : '기준 측정'} />}
           {data.check && suggestions.data && (
-            <CopyButton className="" label="리포트 복사" text={buildReport(query.data, data, suggestions.data)} />
+            <CopyButton variant="secondary" label="리포트 복사" text={buildReport(query.data, data, suggestions.data)} />
           )}
         </div>
         <ErrorMessage error={check.error ?? baseline.error} />
-        {!data.baseline && <p className="empty">기준 측정이 없습니다. 정상 상태에서 기준을 먼저 측정하세요.</p>}
+        {!data.baseline && <EmptyState title="기준 측정이 없습니다. 정상 상태에서 기준을 먼저 측정하세요." isCompact />}
       </QueryHero>
       <div className="flow">
         <div className="flow-main">
@@ -159,25 +159,22 @@ function Suggestions({ id, suggestions }) {
     <section id="fixes">
       <div className="row">
         <h2>수정안</h2>
-        {canEdit && <button type="button" className={suggestions.data?.length ? undefined : 'primary'} onClick={() => generate.mutate()} disabled={generate.isPending}>
-          {generate.isPending ? '분석 중' : suggestions.data?.length ? '다시 분석' : '수정안 만들기'}
-        </button>}
+        {canEdit && <Button variant={suggestions.data?.length ? 'secondary' : 'primary'} onClick={() => generate.mutate()} disabled={generate.isPending}
+          label={generate.isPending ? '분석 중' : suggestions.data?.length ? '다시 분석' : '수정안 만들기'} />}
       </div>
       <LlmSwitch />
       <ErrorMessage error={generate.error ?? suggestions.error ?? llm.error} />
       <div role="status">
         {asking && <p className="muted">규칙으로 고치지 못해 로컬 LLM에 묻고 있습니다. 받은 답은 샌드박스에서 측정하고, 효과가 없으면 최대 3번까지 묻습니다. 몇 분 걸릴 수 있습니다.</p>}
         {llm.data?.status === 'NO_FIX' && <p className="muted">{llm.data.message}</p>}
-        {llm.data?.status === 'FAILED' && <p className="notice fail">로컬 LLM에서 수정안을 받지 못했습니다: {llm.data.message}</p>}
+        {llm.data?.status === 'FAILED' && <Banner status="error" title={`로컬 LLM에서 수정안을 받지 못했습니다: ${llm.data.message ?? ''}`} />}
       </div>
-      {asking && <div className="progress" />}
+      {asking && <ProgressBar className="progress" label="진행 중" isLabelHidden isIndeterminate />}
       {suggestions.isPending && <Loading />}
       {suggestions.data?.length === 0 && !asking && (
-        <p className="empty">
-          {generate.isSuccess
-            ? '지금 실행 계획에서는 규칙으로 고칠 수 있는 문제를 찾지 못했습니다.'
-            : 'EXPLAIN과 스키마를 분석해 바로 실행할 수 있는 DDL이나 쿼리를 만듭니다.'}
-        </p>
+        <EmptyState isCompact title={generate.isSuccess
+          ? '지금 실행 계획에서는 규칙으로 고칠 수 있는 문제를 찾지 못했습니다.'
+          : 'EXPLAIN과 스키마를 분석해 바로 실행할 수 있는 DDL이나 쿼리를 만듭니다.'} />
       )}
       {suggestions.data?.map((each) => <SuggestionCard key={each.id} suggestion={each} />)}
     </section>

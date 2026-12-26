@@ -3,6 +3,10 @@ import { useState } from 'react'
 import { api } from '../api/client.js'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import { formatTime } from '../format.js'
+import { TableHeader, TableBody, TableRow, TableHeaderCell, TableCell, Table } from '@astryxdesign/core/Table'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import Button from '../components/Button.jsx'
 
 const PAGE = 50
 
@@ -75,45 +79,43 @@ export default function AuditPage() {
       <div className="row">
         <h1>작업 기록</h1>
         <form className="row" role="search" onSubmit={submit}>
-          <input type="search" aria-label="아이디로 찾기" placeholder="아이디" value={username} onChange={(event) => setUsername(event.target.value)} />
-          <button type="submit">찾기</button>
+          <TextInput type="search" label="아이디로 찾기" isLabelHidden placeholder="아이디" value={username} onChange={setUsername} />
+          <Button type="submit" label="찾기" />
         </form>
       </div>
       <p className="prose muted">로그인과 상태를 바꾸는 모든 요청을 남깁니다. 권한이 없어 거부된 요청도 남고, 비밀번호는 남지 않습니다.</p>
       {audit.isPending && <Loading />}
       <ErrorMessage error={audit.error} onRetry={audit.refetch} />
-      {audit.data && entries.length === 0 && <p className="empty">기록이 없습니다.</p>}
+      {audit.data && entries.length === 0 && <EmptyState title="기록이 없습니다." isCompact />}
       {entries.length > 0 && (
-        <div className="table-scroll">
-          <table className="stack">
-            <thead>
-              <tr>
-                <th scope="col">시각</th>
-                <th scope="col">아이디</th>
-                <th scope="col">작업</th>
-                <th scope="col">대상</th>
-                <th scope="col">결과</th>
-                <th scope="col">접속 주소</th>
-              </tr>
-            </thead>
-            <tbody>
+        <Table className="stack">
+            <TableHeader>
+              <TableRow>
+                <TableHeaderCell scope="col">시각</TableHeaderCell>
+                <TableHeaderCell scope="col">아이디</TableHeaderCell>
+                <TableHeaderCell scope="col">작업</TableHeaderCell>
+                <TableHeaderCell scope="col">대상</TableHeaderCell>
+                <TableHeaderCell scope="col">결과</TableHeaderCell>
+                <TableHeaderCell scope="col">접속 주소</TableHeaderCell>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {entries.map((entry) => (
-                <tr key={entry.id}>
-                  <td data-label="시각" className="nowrap">{formatTime(entry.at)}</td>
-                  <td data-label="아이디"><strong>{entry.username}</strong></td>
-                  <td data-label="작업">{ACTIONS[entry.action] ?? entry.action}</td>
-                  <td data-label="대상">{target(entry)}</td>
-                  <td data-label="결과" className="nowrap">{outcome(entry.status)}</td>
-                  <td data-label="접속 주소" className="nowrap">{entry.ip}</td>
-                </tr>
+                <TableRow key={entry.id}>
+                  <TableCell data-label="시각" className="nowrap">{formatTime(entry.at)}</TableCell>
+                  <TableCell data-label="아이디"><strong>{entry.username}</strong></TableCell>
+                  <TableCell data-label="작업">{ACTIONS[entry.action] ?? entry.action}</TableCell>
+                  <TableCell data-label="대상">{target(entry)}</TableCell>
+                  <TableCell data-label="결과" className="nowrap">{outcome(entry.status)}</TableCell>
+                  <TableCell data-label="접속 주소" className="nowrap">{entry.ip}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
       )}
       {audit.hasNextPage && (
         <div className="row start">
-          <button type="button" onClick={() => audit.fetchNextPage()} disabled={audit.isFetchingNextPage}>이전 기록 더 보기</button>
+          <Button label="이전 기록 더 보기" onClick={() => audit.fetchNextPage()} disabled={audit.isFetchingNextPage} />
         </div>
       )}
     </section>

@@ -1,5 +1,6 @@
+import { Banner } from '@astryxdesign/core/Banner'
+import { Link as TextLink } from '@astryxdesign/core/Link'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router'
 import { api } from '../api/client.js'
 import { spread } from '../api/polling.js'
 
@@ -26,10 +27,8 @@ export function ConnectionNotice({ role }) {
   const { data } = useHealth()
   if (!notSet(data)) return null
   return (
-    <p className="notice warn" role="status">
-      {role === 'OPERATOR'
-        ? <span>이 팀에 연결된 DB가 없습니다. <Link to="/teams">팀 화면</Link>에서 연결하세요.</span>
-        : '이 팀에 연결된 DB가 없습니다. 운영 담당자에게 DB 연결을 요청하세요.'}
-    </p>
+    <Banner status="warning" role="status" title={role === 'OPERATOR'
+      ? <>이 팀에 연결된 DB가 없습니다. <TextLink href="/teams" hasUnderline>팀 화면</TextLink>에서 연결하세요.</>
+      : '이 팀에 연결된 DB가 없습니다. 운영 담당자에게 DB 연결을 요청하세요.'} />
   )
 }

@@ -1,4 +1,5 @@
 import { formatCount, formatMs } from '../format.js'
+import { TableHeader, TableBody, TableRow, TableHeaderCell, TableCell, Table } from '@astryxdesign/core/Table'
 
 const indexes = ({ plan }) => [...new Set(plan.map((row) => row.key ?? '없음'))].join(', ')
 
@@ -20,30 +21,28 @@ export default function ResultTable({ caption, columns }) {
   const rows = partial ? ROWS.filter(({ key }) => key !== 'rows') : ROWS
   return (
     <>
-      <div className="table-scroll">
-        <table className="stack results">
+      <Table className="stack results">
           <caption className="visually-hidden">{caption}</caption>
-          <thead>
-            <tr>
-              <th scope="col">항목</th>
-              {columns.map(({ label }) => <th key={label} scope="col">{label}</th>)}
-            </tr>
-          </thead>
-          <tbody>
+          <TableHeader>
+            <TableRow>
+              <TableHeaderCell scope="col">항목</TableHeaderCell>
+              {columns.map(({ label }) => <TableHeaderCell key={label} scope="col">{label}</TableHeaderCell>)}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map(({ key, label, size, value }) => (
-              <tr key={key}>
-                <th scope="row">{label}</th>
+              <TableRow key={key}>
+                <TableHeaderCell scope="row">{label}</TableHeaderCell>
                 {columns.map(({ label: column, measurement, tone, changes }) => (
-                  <td key={column} data-label={column} className={tone}>
+                  <TableCell key={column} data-label={column} className={tone}>
                     {value(measurement)}{changes?.[key] && <> <span className="muted">{changes[key]}</span></>}
                     {size && <Meter value={size(measurement)} most={Math.max(...columns.map((each) => size(each.measurement) ?? 0))} tone={tone} />}
-                  </td>
+                  </TableCell>
                 ))}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </TableBody>
+        </Table>
       {partial && <p className="muted">조회 행 수는 비교할 수 없습니다. MySQL이 임시 결과를 만들며 읽은 행을 세지 않습니다.</p>}
     </>
   )

@@ -5,6 +5,9 @@ import { useAction } from '../api/useAction.js'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import LlmSwitch from '../components/LlmSwitch.jsx'
 import { formatCount } from '../format.js'
+import { TableHeader, TableBody, TableRow, TableHeaderCell, TableCell, Table } from '@astryxdesign/core/Table'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import Button from '../components/Button.jsx'
 
 const FORMS = { rename: RenameForm, connect: ConnectionForm, alert: AlertForm }
 
@@ -45,12 +48,9 @@ function CreateForm() {
 
   return (
     <form className="form" onSubmit={submit}>
-      <label>
-        새 팀 이름
-        <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" required />
-      </label>
+      <TextInput label="새 팀 이름" value={name} onChange={setName} autoComplete="off" required />
       <div className="row start">
-        <button type="submit" className="primary" disabled={create.isPending}>{create.isPending ? '만드는 중' : '팀 만들기'}</button>
+        <Button type="submit" variant="primary" disabled={create.isPending} label={create.isPending ? '만드는 중' : '팀 만들기'} />
         {create.isSuccess && <span role="status">{create.data.name} 팀을 만들었습니다.</span>}
       </div>
       <ErrorMessage error={create.error} />
@@ -78,38 +78,36 @@ function TeamTable({ teams }) {
 
   return (
     <>
-      <div className="table-scroll">
-        <table className="stack">
-          <thead>
-            <tr>
-              <th scope="col">이름</th>
-              <th scope="col">계정</th>
-              <th scope="col">DB</th>
-              <th scope="col">알림</th>
-              <th scope="col"><span className="visually-hidden">작업</span></th>
-            </tr>
-          </thead>
-          <tbody>
+      <Table className="stack">
+          <TableHeader>
+            <TableRow>
+              <TableHeaderCell scope="col">이름</TableHeaderCell>
+              <TableHeaderCell scope="col">계정</TableHeaderCell>
+              <TableHeaderCell scope="col">DB</TableHeaderCell>
+              <TableHeaderCell scope="col">알림</TableHeaderCell>
+              <TableHeaderCell scope="col"><span className="visually-hidden">작업</span></TableHeaderCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {teams.map(({ id, name, members, isDefault, serverDatabase, connection, alertSet }) => (
-              <tr key={id}>
-                <td data-label="이름"><strong>{name}</strong></td>
-                <td data-label="계정" className="nowrap">{formatCount(members)}명</td>
-                <td data-label="DB">{serverDatabase ? '서버 설정 사용' : connection ? `${connection.engine === 'POSTGRES' ? 'PostgreSQL ' : ''}${connection.host}:${connection.port}/${connection.database ? `${connection.database}/` : ''}${connection.schema}` : '연결 전'}</td>
-                <td data-label="알림" className="nowrap">{isDefault ? '서버 설정 사용' : alertSet ? '켜짐' : '꺼짐'}</td>
-                <td>
+              <TableRow key={id}>
+                <TableCell data-label="이름"><strong>{name}</strong></TableCell>
+                <TableCell data-label="계정" className="nowrap">{formatCount(members)}명</TableCell>
+                <TableCell data-label="DB">{serverDatabase ? '서버 설정 사용' : connection ? `${connection.engine === 'POSTGRES' ? 'PostgreSQL ' : ''}${connection.host}:${connection.port}/${connection.database ? `${connection.database}/` : ''}${connection.schema}` : '연결 전'}</TableCell>
+                <TableCell data-label="알림" className="nowrap">{isDefault ? '서버 설정 사용' : alertSet ? '켜짐' : '꺼짐'}</TableCell>
+                <TableCell>
                   <div className="actions">
-                    <button type="button" className="small" aria-label={`${name} 이름 변경`} onClick={() => open(id, 'rename')}>이름 변경</button>
-                    {!serverDatabase && <button type="button" className="small" aria-label={`${name} DB 연결`} onClick={() => open(id, 'connect')}>DB 연결</button>}
-                    {!isDefault && <button type="button" className="small" aria-label={`${name} 알림 설정`} onClick={() => open(id, 'alert')}>알림 설정</button>}
-                    {(isDefault || alertSet) && <button type="button" className="small" aria-label={`${name} 시험 알림 보내기`} disabled={test.isPending}
-                      onClick={() => { setSaved(null); test.mutate(id) }}>시험 알림</button>}
+                    <Button size="sm" label={`${name} 이름 변경`} onClick={() => open(id, 'rename')}>이름 변경</Button>
+                    {!serverDatabase && <Button size="sm" label={`${name} DB 연결`} onClick={() => open(id, 'connect')}>DB 연결</Button>}
+                    {!isDefault && <Button size="sm" label={`${name} 알림 설정`} onClick={() => open(id, 'alert')}>알림 설정</Button>}
+                    {(isDefault || alertSet) && <Button size="sm" label={`${name} 시험 알림 보내기`} disabled={test.isPending}
+                      onClick={() => { setSaved(null); test.mutate(id) }}>시험 알림</Button>}
                   </div>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </TableBody>
+        </Table>
       <ErrorMessage error={test.error} />
       {saved && <p role="status">{saved}</p>}
       {team && <Form key={`${team.id} ${editing.form}`} team={team} onSaved={finish} onClose={() => setEditing(null)} />}
@@ -128,10 +126,7 @@ function RenameForm({ team, onSaved, onClose }) {
 
   return (
     <form className="form narrow" onSubmit={submit}>
-      <label>
-        {team.name}의 새 이름
-        <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="off" required autoFocus />
-      </label>
+      <TextInput label={`${team.name}의 새 이름`} value={name} onChange={setName} autoComplete="off" required hasAutoFocus />
       <Buttons label="이름 바꾸기" action={rename} onClose={onClose} />
     </form>
   )
@@ -144,8 +139,7 @@ function ConnectionForm({ team, onSaved, onClose }) {
   const [database, setDatabase] = useState(team.connection?.database ?? '')
   const [form, setForm] = useState({ engine, host, port, schema, targetUsername, targetPassword: '', sandboxUsername, sandboxPassword: '' })
   const connect = useAction(api.connectTeam, { onSuccess: () => onSaved(`${team.name}의 DB를 연결했습니다.`) })
-  const change = (event) => setForm({ ...form, [event.target.name]: event.target.value })
-  const postgres = form.engine === 'POSTGRES'
+    const postgres = form.engine === 'POSTGRES'
 
   function changeEngine({ target }) {
     // 포트를 직접 바꿨으면 그대로 둔다
@@ -153,7 +147,10 @@ function ConnectionForm({ team, onSaved, onClose }) {
     setForm({ ...form, engine: target.value, port })
   }
 
-  const field = (name) => ({ name, value: form[name], onChange: change, required: true, autoComplete: 'off', autoCapitalize: 'none', spellCheck: false })
+  const field = (name) => ({
+    htmlName: name, value: String(form[name]), onChange: (value) => setForm({ ...form, [name]: value }),
+    required: true, autoComplete: 'off', autoCapitalize: 'none', spellCheck: false,
+  })
   const secret = (name) => ({ ...field(name), type: 'password', autoComplete: 'new-password' })
 
   function submit(event) {
@@ -173,14 +170,14 @@ function ConnectionForm({ team, onSaved, onClose }) {
             <option value="POSTGRES">PostgreSQL</option>
           </select>
         </label>
-        <label>호스트<input {...field('host')} /></label>
-        <label>포트<input {...field('port')} type="number" min={1} max={65535} /></label>
-        {postgres && <label>데이터베이스<input {...field('database')} value={database} onChange={(event) => setDatabase(event.target.value)} /></label>}
-        <label>스키마<input {...field('schema')} /></label>
-        <label>대상 DB 아이디<input {...field('targetUsername')} /></label>
-        <label>대상 DB 비밀번호<input {...secret('targetPassword')} /></label>
-        <label>샌드박스 DB 아이디<input {...field('sandboxUsername')} /></label>
-        <label>샌드박스 DB 비밀번호<input {...secret('sandboxPassword')} /></label>
+        <TextInput label="호스트" {...field('host')} />
+        <TextInput label="포트" {...field('port')} type="number" min={1} max={65535} />
+        {postgres && <TextInput label="데이터베이스" {...field('database')} value={database} onChange={setDatabase} />}
+        <TextInput label="스키마" {...field('schema')} />
+        <TextInput label="대상 DB 아이디" {...field('targetUsername')} />
+        <TextInput label="대상 DB 비밀번호" {...secret('targetPassword')} />
+        <TextInput label="샌드박스 DB 아이디" {...field('sandboxUsername')} />
+        <TextInput label="샌드박스 DB 비밀번호" {...secret('sandboxPassword')} />
       </div>
       <Buttons label="접속해 보고 저장" pendingLabel="접속해 보는 중" action={connect} onClose={onClose} />
     </form>
@@ -200,13 +197,10 @@ function AlertForm({ team, onSaved, onClose }) {
 
   return (
     <form className="form narrow" onSubmit={submit}>
-      <label>
-        {team.name}의 웹훅 주소
-        <input type="url" value={webhookUrl} onChange={(event) => setWebhookUrl(event.target.value)} pattern="https://.+" title="https://로 시작하는 주소"
-          placeholder="https://" autoComplete="off" required autoFocus />
-      </label>
+      <TextInput label={`${team.name}의 웹훅 주소`} type="url" value={webhookUrl} onChange={setWebhookUrl} pattern="https://.+" title="https://로 시작하는 주소"
+        placeholder="https://" autoComplete="off" required hasAutoFocus />
       <Buttons label="알림 저장" action={alert} onClose={onClose}>
-        {team.alertSet && <button type="button" disabled={alert.isPending} onClick={() => alert.mutate({ id: team.id, webhookUrl: '' })}>알림 끄기</button>}
+        {team.alertSet && <Button label="알림 끄기" disabled={alert.isPending} onClick={() => alert.mutate({ id: team.id, webhookUrl: '' })} />}
       </Buttons>
     </form>
   )
@@ -216,9 +210,9 @@ function Buttons({ label, pendingLabel = '저장 중', action, onClose, children
   return (
     <>
       <div className="row start">
-        <button type="submit" className="primary" disabled={action.isPending}>{action.isPending ? pendingLabel : label}</button>
+        <Button type="submit" variant="primary" disabled={action.isPending} label={action.isPending ? pendingLabel : label} />
         {children}
-        <button type="button" onClick={onClose}>취소</button>
+        <Button label="취소" onClick={onClose} />
       </div>
       <ErrorMessage error={action.error} />
     </>

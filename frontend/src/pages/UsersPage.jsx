@@ -6,6 +6,10 @@ import { ROLES, useSession } from '../api/useSession.js'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import { Badge } from '../components/StateBadge.jsx'
 import { formatTime } from '../format.js'
+import { TableHeader, TableBody, TableRow, TableHeaderCell, TableCell, Table } from '@astryxdesign/core/Table'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import Button from '../components/Button.jsx'
 
 const PAGE = 50
 const EMPTY = { username: '', password: '', role: 'EDITOR' }
@@ -62,13 +66,13 @@ function RegisteredUsers() {
         <h2>등록된 계정</h2>
         <form className="row" role="search" onSubmit={submit}>
           {isOperator && <TeamSelect aria-label="팀으로 거르기" empty="모든 팀" value={teamId} onChange={(event) => setTeamId(event.target.value)} />}
-          <input type="search" aria-label="아이디로 찾기" placeholder="아이디" value={text} onChange={(event) => setText(event.target.value)} />
-          <button type="submit">찾기</button>
+          <TextInput type="search" label="아이디로 찾기" isLabelHidden placeholder="아이디" value={text} onChange={setText} />
+          <Button type="submit" label="찾기" />
         </form>
       </div>
       {list.isPending && <Loading />}
       <ErrorMessage error={list.error} onRetry={list.refetch} />
-      {list.data && users.length === 0 && !list.hasNextPage && <p className="empty">조건에 맞는 계정이 없습니다.</p>}
+      {list.data && users.length === 0 && !list.hasNextPage && <EmptyState title="조건에 맞는 계정이 없습니다." isCompact />}
       {users.length > 0 && <UserTable users={users} />}
       <MoreButton list={list}>계정 더 보기</MoreButton>
     </section>
@@ -79,7 +83,7 @@ function MoreButton({ list, children }) {
   if (!list.hasNextPage) return null
   return (
     <div className="row start">
-      <button type="button" onClick={() => list.fetchNextPage()} disabled={list.isFetchingNextPage}>{children}</button>
+      <Button label={children} onClick={() => list.fetchNextPage()} disabled={list.isFetchingNextPage} />
     </div>
   )
 }
@@ -97,14 +101,10 @@ function CreateForm() {
 
   return (
     <form className="form" onSubmit={submit}>
-      <label>
-        아이디
-        <input name="username" value={form.username} onChange={change} maxLength={50} autoComplete="off" autoCapitalize="none" spellCheck={false} required />
-      </label>
-      <label>
-        임시 비밀번호 (12자 이상)
-        <input type="password" name="password" value={form.password} onChange={change} minLength={12} autoComplete="new-password" required />
-      </label>
+      <TextInput label="아이디" htmlName="username" value={form.username} onChange={(username) => setForm({ ...form, username })}
+        maxLength={50} autoComplete="off" autoCapitalize="none" spellCheck={false} required />
+      <TextInput label="임시 비밀번호 (12자 이상)" type="password" htmlName="password" value={form.password} onChange={(password) => setForm({ ...form, password })}
+        minLength={12} autoComplete="new-password" required />
       <label>
         권한
         <RoleSelect name="role" value={form.role} onChange={change} />
@@ -116,7 +116,7 @@ function CreateForm() {
         </label>
       )}
       <div className="row start">
-        <button type="submit" className="primary" disabled={create.isPending}>{create.isPending ? '만드는 중' : '계정 만들기'}</button>
+        <Button type="submit" variant="primary" disabled={create.isPending} label={create.isPending ? '만드는 중' : '계정 만들기'} />
         {create.isSuccess && <span role="status">{create.data.username} 계정을 만들었습니다. 처음 로그인하면 비밀번호를 바꾸게 됩니다.</span>}
       </div>
       <ErrorMessage error={create.error} />
@@ -159,23 +159,21 @@ function PendingUsers() {
       {approve.isSuccess && <p role="status">{approve.data.username} 계정을 승인했습니다.</p>}
       <ErrorMessage error={approve.error} />
       {users.length > 0 && (
-        <div className="table-scroll">
-          <table className="stack">
-            <thead>
-              <tr>
-                <th scope="col">아이디</th>
-                <th scope="col">상태</th>
-                <th scope="col">처음 로그인</th>
-                {isOperator && <th scope="col">팀</th>}
-                <th scope="col">권한</th>
-                <th scope="col"><span className="visually-hidden">작업</span></th>
-              </tr>
-            </thead>
-            <tbody>
+        <Table className="stack">
+            <TableHeader>
+              <TableRow>
+                <TableHeaderCell scope="col">아이디</TableHeaderCell>
+                <TableHeaderCell scope="col">상태</TableHeaderCell>
+                <TableHeaderCell scope="col">처음 로그인</TableHeaderCell>
+                {isOperator && <TableHeaderCell scope="col">팀</TableHeaderCell>}
+                <TableHeaderCell scope="col">권한</TableHeaderCell>
+                <TableHeaderCell scope="col"><span className="visually-hidden">작업</span></TableHeaderCell>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {users.map((user) => <PendingRow key={user.id} user={user} approve={approve} />)}
-            </tbody>
-          </table>
-        </div>
+            </TableBody>
+          </Table>
       )}
       <MoreButton list={list}>승인 대기 더 보기</MoreButton>
     </section>
@@ -187,23 +185,23 @@ function PendingRow({ user, approve }) {
   const [role, setRole] = useState(user.role)
   const [teamId, setTeamId] = useState(user.teamId)
   return (
-    <tr>
-      <td data-label="아이디"><strong>{user.username}</strong></td>
-      <td data-label="상태"><Badge label="승인 대기" tone="warn" /></td>
-      <td data-label="처음 로그인" className="nowrap">{formatTime(user.createdAt)}</td>
+    <TableRow>
+      <TableCell data-label="아이디"><strong>{user.username}</strong></TableCell>
+      <TableCell data-label="상태"><Badge label="승인 대기" tone="warn" /></TableCell>
+      <TableCell data-label="처음 로그인" className="nowrap">{formatTime(user.createdAt)}</TableCell>
       {isOperator && (
-        <td data-label="팀">
+        <TableCell data-label="팀">
           <TeamSelect aria-label={`${user.username} 팀`} value={teamId} disabled={approve.isPending} onChange={(event) => setTeamId(Number(event.target.value))} />
-        </td>
+        </TableCell>
       )}
-      <td data-label="권한">
+      <TableCell data-label="권한">
         <RoleSelect aria-label={`${user.username} 권한`} value={role} disabled={approve.isPending} onChange={(event) => setRole(event.target.value)} />
-      </td>
-      <td>
-        <button type="button" className="primary" aria-label={`${user.username} 승인`} disabled={approve.isPending}
-          onClick={() => approve.mutate({ id: user.id, role, active: true, teamId: isOperator ? teamId : undefined })}>승인</button>
-      </td>
-    </tr>
+      </TableCell>
+      <TableCell>
+        <Button variant="primary" label={`${user.username} 승인`} disabled={approve.isPending}
+          onClick={() => approve.mutate({ id: user.id, role, active: true, teamId: isOperator ? teamId : undefined })}>승인</Button>
+      </TableCell>
+    </TableRow>
   )
 }
 
@@ -229,47 +227,45 @@ function UserTable({ users }) {
   return (
     <>
       <ErrorMessage error={change.error} />
-      <div className="table-scroll">
-        <table className="stack">
-          <thead>
-            <tr>
-              <th scope="col">아이디</th>
-              {isOperator && <th scope="col">팀</th>}
-              <th scope="col">권한</th>
-              <th scope="col">상태</th>
-              <th scope="col">마지막 로그인</th>
-              <th scope="col"><span className="visually-hidden">작업</span></th>
-            </tr>
-          </thead>
-          <tbody>
+      <Table className="stack">
+          <TableHeader>
+            <TableRow>
+              <TableHeaderCell scope="col">아이디</TableHeaderCell>
+              {isOperator && <TableHeaderCell scope="col">팀</TableHeaderCell>}
+              <TableHeaderCell scope="col">권한</TableHeaderCell>
+              <TableHeaderCell scope="col">상태</TableHeaderCell>
+              <TableHeaderCell scope="col">마지막 로그인</TableHeaderCell>
+              <TableHeaderCell scope="col"><span className="visually-hidden">작업</span></TableHeaderCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {users.map((user) => (
-              <tr key={user.id}>
-                <td data-label="아이디"><strong>{user.username}</strong>{user.sso && <span className="muted"> SSO</span>}</td>
+              <TableRow key={user.id}>
+                <TableCell data-label="아이디"><strong>{user.username}</strong>{user.sso && <span className="muted"> SSO</span>}</TableCell>
                 {isOperator && (
-                  <td data-label="팀">
+                  <TableCell data-label="팀">
                     <TeamSelect aria-label={`${user.username} 팀`} value={user.teamId} disabled={change.isPending || locked(user)} onChange={(event) => move(user, event)} />
-                  </td>
+                  </TableCell>
                 )}
-                <td data-label="권한">
+                <TableCell data-label="권한">
                   <RoleSelect aria-label={`${user.username} 권한`} value={user.role} disabled={change.isPending || locked(user)}
                     onChange={(event) => change.mutate({ id: user.id, role: event.target.value, active: user.active })} />
-                </td>
-                <td data-label="상태" className="nowrap">{!user.active ? '중지' : user.mustChangePassword ? '임시 비밀번호' : '사용 중'}</td>
-                <td data-label="마지막 로그인" className="nowrap">{formatTime(user.lastLoginAt)}</td>
-                <td>
+                </TableCell>
+                <TableCell data-label="상태" className="nowrap">{!user.active ? '중지' : user.mustChangePassword ? '임시 비밀번호' : '사용 중'}</TableCell>
+                <TableCell data-label="마지막 로그인" className="nowrap">{formatTime(user.lastLoginAt)}</TableCell>
+                <TableCell>
                   {!locked(user) && (
                     <div className="actions">
-                      {!user.sso && <button type="button" className="small" aria-label={`${user.username} 비밀번호 재설정`} onClick={() => setResetting(user)}>비밀번호 재설정</button>}
-                      <button type="button" className="small" aria-label={`${user.username} ${user.active ? '중지' : '다시 사용'}`}
-                        disabled={change.isPending} onClick={() => toggle(user)}>{user.active ? '중지' : '다시 사용'}</button>
+                      {!user.sso && <Button size="sm" label={`${user.username} 비밀번호 재설정`} onClick={() => setResetting(user)}>비밀번호 재설정</Button>}
+                      <Button size="sm" label={`${user.username} ${user.active ? '중지' : '다시 사용'}`}
+                        disabled={change.isPending} onClick={() => toggle(user)}>{user.active ? '중지' : '다시 사용'}</Button>
                     </div>
                   )}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </TableBody>
+        </Table>
       {resetting && <ResetForm key={resetting.id} user={resetting} onClose={() => setResetting(null)} />}
     </>
   )
@@ -286,13 +282,11 @@ function ResetForm({ user, onClose }) {
 
   return (
     <form className="form narrow" onSubmit={submit}>
-      <label>
-        {user.username}의 새 임시 비밀번호 (12자 이상)
-        <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={12} autoComplete="new-password" required autoFocus />
-      </label>
+      <TextInput label={`${user.username}의 새 임시 비밀번호 (12자 이상)`} type="password" value={password} onChange={setPassword}
+        minLength={12} autoComplete="new-password" required hasAutoFocus />
       <div className="row start">
-        <button type="submit" className="primary" disabled={reset.isPending}>재설정</button>
-        <button type="button" onClick={onClose}>취소</button>
+        <Button type="submit" variant="primary" disabled={reset.isPending} label="재설정" />
+        <Button label="취소" onClick={onClose} />
       </div>
       <ErrorMessage error={reset.error} />
     </form>

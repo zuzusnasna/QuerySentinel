@@ -4,6 +4,8 @@ import { api } from '../api/client.js'
 import CodeBlock from '../components/CodeBlock.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import { formatCount, formatTime } from '../format.js'
+import { TableHeader, TableBody, TableRow, TableHeaderCell, TableCell, Table } from '@astryxdesign/core/Table'
+import { Card } from '@astryxdesign/core/Card'
 
 export default function IndexesPage() {
   const tables = useQuery({ queryKey: ['indexes'], queryFn: api.indexes })
@@ -22,7 +24,7 @@ export default function IndexesPage() {
       </section>
 
       {redundant.map((index) => (
-        <article className="suggestion" key={`${index.table}.${index.name}`}>
+        <Card className="suggestion" padding={6} key={`${index.table}.${index.name}`}>
           <h3>{index.table}.{index.name}</h3>
           <p className="prose">
             <code>({index.columns.join(', ')})</code>는 <code>{index.coveredBy}</code>의 앞부분에 이미 들어 있습니다.
@@ -45,7 +47,7 @@ export default function IndexesPage() {
             </li>
           </ol>
           <p className="muted">이 도구는 대상 DB를 바꾸지 않습니다.{index.cleanup.hideDdl && ' FORCE INDEX처럼 이름을 직접 쓰는 쿼리는 숨긴 인덱스에서 오류가 납니다.'}</p>
-        </article>
+        </Card>
       ))}
 
       <Usage />
@@ -67,21 +69,19 @@ export default function IndexesPage() {
         <h2>테이블별 인덱스</h2>
         <div className="table-grid">
         {tables.data.map((table) => (
-          <div className="table-scroll" key={table.table}>
-            <table className="stack">
+          <Table key={table.table} className="stack">
               <caption>{table.table} <span className="muted">약 {formatCount(table.estimatedRows)}행</span></caption>
-              <thead><tr><th scope="col">인덱스</th><th scope="col">컬럼</th><th scope="col">쓰는 감시 쿼리</th></tr></thead>
-              <tbody>
+              <TableHeader><TableRow><TableHeaderCell scope="col">인덱스</TableHeaderCell><TableHeaderCell scope="col">컬럼</TableHeaderCell><TableHeaderCell scope="col">쓰는 감시 쿼리</TableHeaderCell></TableRow></TableHeader>
+              <TableBody>
                 {table.indexes.map((index) => (
-                  <tr key={index.name}>
-                    <td data-label="인덱스">{index.name}{index.unique && <span className="muted"> 유니크</span>}{index.coveredBy && <> <span className="changed">중복</span></>}</td>
-                    <td data-label="컬럼"><code>{index.columns.join(', ')}</code></td>
-                    <td data-label="쓰는 쿼리">{index.usedBy.join(', ') || <span className="muted">없음</span>}</td>
-                  </tr>
+                  <TableRow key={index.name}>
+                    <TableCell data-label="인덱스">{index.name}{index.unique && <span className="muted"> 유니크</span>}{index.coveredBy && <> <span className="changed">중복</span></>}</TableCell>
+                    <TableCell data-label="컬럼"><code>{index.columns.join(', ')}</code></TableCell>
+                    <TableCell data-label="쓰는 쿼리">{index.usedBy.join(', ') || <span className="muted">없음</span>}</TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </TableBody>
+            </Table>
         ))}
         </div>
         <p className="muted">이 표는 감시 중인 쿼리만 확인하므로 &lsquo;없음&rsquo;이어도 다른 쿼리가 쓰고 있을 수 있습니다.</p>
