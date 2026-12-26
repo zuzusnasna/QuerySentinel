@@ -59,11 +59,10 @@ sh docker/backup.sh                          # backups/querysentinel-날짜-시�
 sh docker/restore.sh --check backups/파일.sql.gz   # 임시 DB에 넣어 테이블별 행 수 확인. 원본은 그대로
 ```
 
-실제 복구는 도구 DB를 지우고 백업 내용으로 바꿉니다. 먼저 app(또는 직접 띄운 백엔드)을 끄고, 지금 상태를 한 번 더 백업합니다.
+실제 복구는 도구 DB를 지우고 백업 내용으로 바꿉니다. 먼저 app(또는 직접 띄운 백엔드)을 끕니다. 켜져 있으면 복구를 거부합니다. 지우기 전에 지금 상태를 `backups/before-restore/`에 자동으로 저장합니다. 지금 DB가 깨져 저장이 안 될 때만 `QS_SKIP_SAFETY_BACKUP=1`을 줍니다.
 
 ```sh
 docker compose -f docker/docker-compose.yml --env-file .env --profile app stop app
-sh docker/backup.sh
 sh docker/restore.sh --yes backups/파일.sql.gz
 docker compose -f docker/docker-compose.yml --env-file .env --profile app start app
 ```
@@ -72,6 +71,50 @@ docker compose -f docker/docker-compose.yml --env-file .env --profile app start 
 - 백업에는 비밀번호 해시와 저장한 쿼리가 들어 있으니 접근을 제한하고, 다른 장비에 옮겨 둡니다.
 - `QS_SECRET_KEY`는 백업에 없습니다. 따로 보관해야 팀 DB 연결을 복구할 수 있습니다.
 - 예약 실행과 오래된 백업 삭제는 하지 않습니다. 서버의 cron 등에 맡깁니다.
+
+### 업그레이드 전 백업과 되돌리기
+
+새 버전은 뜨면서 도구 DB 스키마를 바꾸고, 거꾸로 돌리는 스크립트는 없습니다. 되돌리려면 **업그레이드 전 백업 + 이전 버전의 app**이 모두 필요합니다. 되돌리면 백업 뒤에 쌓인 데이터는 사라집니다.
+
+업그레이드하기 전에(새 코드를 받기 전에) 지금 이미지에 이름을 하나 더 붙이고 백업합니다.
+
+```sh
+docker tag querysentinel querysentinel:before-upgrade
+sh docker/backup.sh
+docker compose -f docker/docker-compose.yml --env-file .env --profile app up -d --build
+```
+
+되돌릴 때는 app을 멈추고 복구한 뒤 이전 이미지로 띄웁니다. `.env`에 `QS_IMAGE=querysentinel:before-upgrade`를 넣고 `--build` 없이 띄웁니다. `--build`를 붙이면 그 이름에 새 코드가 덮어써집니다.
+
+```sh
+docker compose -f docker/docker-compose.yml --env-file .env --profile app stop app
+sh docker/restore.sh --yes backups/업그레이드-전-백업.sql.gz
+docker compose -f docker/docker-compose.yml --env-file .env --profile app up -d --no-build app
+```
+
+`start.cmd`나 IDE로 띄운다면 이미지 대신 이전 커밋으로 돌아갑니다(`git log`로 확인해 `git switch --detach 커밋`). 백엔드를 끈 상태에서 같은 `restore.sh`를 씁니다.
+
+### 콜드 백업 (볼륨 통째)
+
+DB를 멈추고 데이터 폴더를 그대로 묶습니다. SQL 덤프와 달리 root를 포함한 DB 계정과 비밀번호까지 그 시점으로 돌아가므로, 복원한 뒤에는 `.env`도 그때 값이어야 합니다. 같은 MySQL 버전(8.4)으로만 복원합니다. 파일에는 인증서 개인 키와 모든 데이터가 들어 있습니다.
+
+아래는 PowerShell과 Linux 셸에서 그대로 됩니다. Git Bash에서는 `docker run` 앞에 `MSYS_NO_PATHCONV=1`을 붙입니다. 볼륨 이름은 `docker volume ls`로 확인합니다(기본 `docker_querysentinel_mysql_data`).
+
+```sh
+docker compose -f docker/docker-compose.yml --env-file .env --profile app stop app mysql
+docker run --rm -v docker_querysentinel_mysql_data:/data:ro -v "${PWD}/backups:/backup" mysql:8.4 tar -czf /backup/tool-db-volume.tar.gz -C /data .
+docker compose -f docker/docker-compose.yml --env-file .env up -d mysql
+```
+
+`backups` 폴더는 미리 만듭니다. 복원은 **지금 볼륨의 내용을 지우고** 묶음을 풉니다. 먼저 app과 mysql을 멈추고, 지금 상태도 위 방법으로 다른 이름에 백업해 두세요. 파일이 손상됐으면 지우기 전에 멈춥니다.
+
+```sh
+docker compose -f docker/docker-compose.yml --env-file .env --profile app stop app mysql
+docker run --rm -v docker_querysentinel_mysql_data:/data -v "${PWD}/backups:/backup:ro" mysql:8.4 sh -c 'tar -tzf /backup/tool-db-volume.tar.gz >/dev/null && find /data -mindepth 1 -delete && tar -xzpf /backup/tool-db-volume.tar.gz -C /data'
+docker compose -f docker/docker-compose.yml --env-file .env up -d mysql
+```
+
+그 뒤 app을 백업 때와 같은(또는 더 새) 버전으로 띄웁니다.
 
 ### root 비밀번호가 맞지 않을 때
 
