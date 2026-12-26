@@ -1,0 +1,3077 @@
+[
+ {
+  "id": "1",
+  "table": "task_questions",
+  "ddl": "CREATE INDEX \"idx_task_questions_task_id_stage_active_seq\" ON \"task_questions\" (\"task_id\", \"stage\", \"active\", \"seq\")",
+  "query": "SELECT * FROM task_questions WHERE task_id = '1915' AND stage = 'SOLVE' AND active = TRUE ORDER BY seq",
+  "before": {
+   "ms": 1.007,
+   "blocks": 155,
+   "rows": 2,
+   "indexes": [],
+   "nodes": [
+    "Sort",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.039,
+   "blocks": 4,
+   "rows": 2,
+   "indexes": [
+    "idx_task_questions_task_id_stage_active_seq"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 622592,
+   "used": true
+  },
+  "verdict": "있음(절대값 1ms 미만)"
+ },
+ {
+  "id": "2",
+  "table": "users",
+  "ddl": "CREATE INDEX \"idx_users_role_created_at\" ON \"users\" (\"role\", \"created_at\")",
+  "query": "select count(a.user_id) from users a where a.role = 'USER' and a.created_at >= now() - interval '30 days' and a.created_at < now() - interval '29 days'",
+  "before": {
+   "ms": 32.118,
+   "blocks": 8942,
+   "rows": 1,
+   "indexes": [],
+   "nodes": [
+    "Aggregate",
+    "Gather",
+    "Aggregate",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.619,
+   "blocks": 769,
+   "rows": 1,
+   "indexes": [
+    "idx_users_role_created_at"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Index Scan"
+   ],
+   "index_bytes": 9486336,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "3",
+  "table": "exam_sessions",
+  "ddl": "CREATE INDEX \"idx_exam_sessions_canceled_at_session_id_starts_at\" ON \"exam_sessions\" (\"canceled_at\", \"session_id\", \"starts_at\")",
+  "query": "select p.* from exam_participants p join exam_sessions s ON p.session_id = s.session_id where p.last_seen_at is not null and p.last_seen_at < now() - interval '5 minutes' and p.link_expired_at is null and s.canceled_at is null and s.starts_at <= now() and s.ends_at > now()",
+  "before": {
+   "ms": 102.704,
+   "blocks": 38796,
+   "rows": 253,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Hash Join",
+    "Seq Scan",
+    "Hash"
+   ]
+  },
+  "after": {
+   "ms": 100.843,
+   "blocks": 38796,
+   "rows": 253,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Hash Join",
+    "Seq Scan",
+    "Hash"
+   ],
+   "index_bytes": 2056192,
+   "used": false
+  },
+  "verdict": "없음(새 인덱스 안 씀)"
+ },
+ {
+  "id": "4",
+  "table": "tasks",
+  "ddl": "CREATE INDEX \"idx_tasks_base_task_id_task_id\" ON \"tasks\" (\"base_task_id\", \"task_id\")",
+  "query": "select code, description, requirements from tasks where base_task_id = '856' order by task_id",
+  "before": {
+   "ms": 0.465,
+   "blocks": 120,
+   "rows": 1,
+   "indexes": [],
+   "nodes": [
+    "Sort",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.017,
+   "blocks": 3,
+   "rows": 1,
+   "indexes": [
+    "idx_tasks_base_task_id_task_id"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 114688,
+   "used": true
+  },
+  "verdict": "있음(절대값 1ms 미만)"
+ },
+ {
+  "id": "5",
+  "table": "attempts",
+  "ddl": "CREATE INDEX \"idx_attempts_status_attempt_id\" ON \"attempts\" (\"status\", \"attempt_id\")",
+  "query": "select a.attempt_id from attempts a where a.status = 'SCORING' order by a.attempt_id",
+  "before": {
+   "ms": 54.658,
+   "blocks": 35771,
+   "rows": 3332,
+   "indexes": [],
+   "nodes": [
+    "Gather Merge",
+    "Sort",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.545,
+   "blocks": 18,
+   "rows": 3332,
+   "indexes": [
+    "idx_attempts_status_attempt_id"
+   ],
+   "nodes": [
+    "Index Only Scan"
+   ],
+   "index_bytes": 31588352,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "9",
+  "table": "companies",
+  "ddl": "CREATE INDEX \"idx_companies_deleted_at_company_id\" ON \"companies\" (\"deleted_at\", \"company_id\")",
+  "query": "SELECT * FROM companies WHERE deleted_at IS NULL ORDER BY company_id",
+  "before": {
+   "ms": 0.739,
+   "blocks": 163,
+   "rows": 4750,
+   "indexes": [
+    "companies_pkey"
+   ],
+   "nodes": [
+    "Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.759,
+   "blocks": 163,
+   "rows": 4750,
+   "indexes": [
+    "companies_pkey"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 180224,
+   "used": false
+  },
+  "verdict": "없음(새 인덱스 안 씀)"
+ },
+ {
+  "id": "10",
+  "table": "credit_purchases",
+  "ddl": "CREATE INDEX \"idx_credit_purchases_status_confirmation_started_at\" ON \"credit_purchases\" (\"status\", \"confirmation_started_at\")",
+  "query": "SELECT * FROM credit_purchases WHERE status = 'CONFIRMING' AND confirmation_started_at < now() - interval '10 minutes' ORDER BY purchase_id LIMIT 100 OFFSET 0",
+  "before": {
+   "ms": 19.593,
+   "blocks": 5880,
+   "rows": 100,
+   "indexes": [],
+   "nodes": [
+    "Limit",
+    "Gather Merge",
+    "Sort",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.542,
+   "blocks": 77,
+   "rows": 100,
+   "indexes": [
+    "idx_credit_purchases_status_confirmation_started_at"
+   ],
+   "nodes": [
+    "Limit",
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 1703936,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "11",
+  "table": "vision_server_requests",
+  "ddl": "CREATE INDEX \"idx_vision_server_requests_notified_at_request_id\" ON \"vision_server_requests\" (\"notified_at\", \"request_id\")",
+  "query": "select r.session_id from vision_server_requests r where r.handled_at is not null and r.notified_at is null order by r.request_id",
+  "before": {
+   "ms": 2.54,
+   "blocks": 408,
+   "rows": 1087,
+   "indexes": [],
+   "nodes": [
+    "Sort",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 1.033,
+   "blocks": 405,
+   "rows": 1087,
+   "indexes": [
+    "idx_vision_server_requests_notified_at_request_id"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 1564672,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "12",
+  "table": "prompt_versions",
+  "ddl": "CREATE INDEX \"idx_prompt_versions_name_version_id\" ON \"prompt_versions\" (\"name\", \"version_id\")",
+  "query": "SELECT * FROM prompt_versions WHERE name = 'prompt-3' ORDER BY version_id LIMIT 1",
+  "before": {
+   "ms": 0.021,
+   "blocks": 3,
+   "rows": 1,
+   "indexes": [
+    "prompt_versions_pkey"
+   ],
+   "nodes": [
+    "Limit",
+    "Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.016,
+   "blocks": 3,
+   "rows": 1,
+   "indexes": [
+    "prompt_versions_pkey"
+   ],
+   "nodes": [
+    "Limit",
+    "Index Scan"
+   ],
+   "index_bytes": 40960,
+   "used": false
+  },
+  "verdict": "없음(새 인덱스 안 씀)"
+ },
+ {
+  "id": "13",
+  "table": "question_choices",
+  "ddl": "CREATE INDEX \"idx_question_choices_question_id_choice_id\" ON \"question_choices\" (\"question_id\", \"choice_id\")",
+  "query": "SELECT * FROM question_choices WHERE question_id = '12301' ORDER BY choice_id",
+  "before": {
+   "ms": 2.587,
+   "blocks": 442,
+   "rows": 7,
+   "indexes": [],
+   "nodes": [
+    "Sort",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.046,
+   "blocks": 10,
+   "rows": 7,
+   "indexes": [
+    "idx_question_choices_question_id_choice_id"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 1916928,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "14",
+  "table": "tasks",
+  "ddl": "CREATE INDEX \"idx_tasks_parent_task_id\" ON \"tasks\" (\"parent_task_id\")",
+  "query": "SELECT * FROM tasks WHERE parent_task_id IN ('665','2546','2695','1694','817','2807','2575','2224','531','2150','2460','1673','1790','2247','2477','870','2737','715','2890','2133')",
+  "before": {
+   "ms": 0.41,
+   "blocks": 120,
+   "rows": 25,
+   "indexes": [],
+   "nodes": [
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.077,
+   "blocks": 48,
+   "rows": 25,
+   "indexes": [
+    "idx_tasks_parent_task_id"
+   ],
+   "nodes": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 57344,
+   "used": true
+  },
+  "verdict": "있음(절대값 1ms 미만)"
+ },
+ {
+  "id": "16",
+  "table": "service_announcements",
+  "ddl": "CREATE INDEX \"idx_service_announcements_closed_at_ends_at\" ON \"service_announcements\" (\"closed_at\", \"ends_at\")",
+  "query": "select a.* from service_announcements a where a.closed_at is null and (a.ends_at is null or a.ends_at > now()) order by a.announcement_id desc",
+  "before": {
+   "ms": 0.05,
+   "blocks": 9,
+   "rows": 10,
+   "indexes": [],
+   "nodes": [
+    "Sort",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.038,
+   "blocks": 13,
+   "rows": 10,
+   "indexes": [
+    "idx_service_announcements_closed_at_ends_at"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "BitmapOr",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 32768,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "17",
+  "table": "attempts",
+  "ddl": "CREATE INDEX \"idx_attempts_status_followups_done_at\" ON \"attempts\" (\"status\", \"followups_done_at\")",
+  "query": "select a.attempt_id from attempts a where a.status = 'FOLLOWUP' and (a.followups_done_at is null or a.followups_done_at < now() - interval '10 minutes')",
+  "before": {
+   "ms": 53.254,
+   "blocks": 35697,
+   "rows": 3332,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 3.771,
+   "blocks": 3338,
+   "rows": 3332,
+   "indexes": [
+    "idx_attempts_status_followups_done_at"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 31072256,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "18",
+  "table": "attempts",
+  "ddl": "CREATE INDEX \"idx_attempts_deleted_at_started_at\" ON \"attempts\" (\"deleted_at\", \"started_at\")",
+  "query": "select a.mode as mode, count(a.attempt_id) as started, count(a.submitted_at) as submitted from attempts a where a.deleted_at is null and a.started_at >= now() - interval '30 days' and a.started_at < now() - interval '29 days' and (a.user_id is null or a.user_id not in (select u.user_id from users u where u.role = 'ADMIN')) group by a.mode",
+  "before": {
+   "ms": 198.397,
+   "blocks": 62539,
+   "rows": 2,
+   "indexes": [],
+   "nodes": [
+    "Aggregate",
+    "Gather Merge",
+    "Aggregate",
+    "Sort"
+   ]
+  },
+  "after": {
+   "ms": 50.656,
+   "blocks": 11409,
+   "rows": 2,
+   "indexes": [
+    "idx_attempts_deleted_at_started_at"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 31555584,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "19",
+  "table": "attempts",
+  "ddl": "CREATE INDEX \"idx_attempts_forked_from_checkpoint_id\" ON \"attempts\" (\"forked_from_checkpoint_id\")",
+  "query": "SELECT * FROM attempts WHERE forked_from_checkpoint_id IN ('186971','135781','31505','31265','158123','87248','184131','48417','189346','132141','28796','194082','6244','39375','138854','80292','969','30282','38721','70895')",
+  "before": {
+   "ms": 65.741,
+   "blocks": 35697,
+   "rows": 51,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.102,
+   "blocks": 94,
+   "rows": 51,
+   "indexes": [
+    "idx_attempts_forked_from_checkpoint_id"
+   ],
+   "nodes": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 10551296,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "20",
+  "table": "users",
+  "ddl": "CREATE INDEX \"idx_users_deleted_at_member_status_role\" ON \"users\" (\"deleted_at\", \"member_status\", \"role\")",
+  "query": "select a.user_id from users a where a.deleted_at is null and a.member_status = 'ACTIVE' and a.role = 'ADMIN'",
+  "before": {
+   "ms": 23.691,
+   "blocks": 8942,
+   "rows": 1,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.032,
+   "blocks": 4,
+   "rows": 1,
+   "indexes": [
+    "idx_users_deleted_at_member_status_role"
+   ],
+   "nodes": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 2678784,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "21",
+  "table": "users",
+  "ddl": "CREATE INDEX \"idx_users_member_status_deleted_at\" ON \"users\" (\"member_status\", \"deleted_at\")",
+  "query": "select count(a.user_id) from users a where a.member_status = 'WITHDRAWN' and a.deleted_at >= now() - interval '30 days' and a.deleted_at < now()",
+  "before": {
+   "ms": 24.115,
+   "blocks": 8942,
+   "rows": 1,
+   "indexes": [],
+   "nodes": [
+    "Aggregate",
+    "Gather",
+    "Aggregate",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.382,
+   "blocks": 265,
+   "rows": 1,
+   "indexes": [
+    "idx_users_member_status_deleted_at"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Index Scan"
+   ],
+   "index_bytes": 2531328,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "23",
+  "table": "company_invites",
+  "ddl": "CREATE INDEX \"idx_company_invites_accepted_at\" ON \"company_invites\" (\"accepted_at\")",
+  "query": "select i.* from company_invites i where lower(i.email) = lower('u50@ex.com') and i.accepted_at is null",
+  "before": {
+   "ms": 14.537,
+   "blocks": 3244,
+   "rows": 1,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 5.834,
+   "blocks": 2553,
+   "rows": 1,
+   "indexes": [
+    "idx_company_invites_accepted_at"
+   ],
+   "nodes": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 3260416,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "24",
+  "table": "credit_ledger",
+  "ddl": "CREATE INDEX \"idx_credit_ledger_reason_created_at\" ON \"credit_ledger\" (\"reason\", \"created_at\")",
+  "query": "select l.* from credit_ledger l where l.reason = 'CHAT_HOLD' and l.created_at < now() - interval '1 hour' and not exists (select 1 from credit_ledger r where r.refund_of_ledger_id = l.ledger_id) order by l.ledger_id asc",
+  "before": {
+   "ms": 39.298,
+   "blocks": 41949,
+   "rows": 5456,
+   "indexes": [
+    "uq_credit_ledger_refund_of"
+   ],
+   "nodes": [
+    "Sort",
+    "Gather",
+    "Nested Loop",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 27.122,
+   "blocks": 41187,
+   "rows": 5456,
+   "indexes": [
+    "idx_credit_ledger_reason_created_at",
+    "uq_credit_ledger_refund_of"
+   ],
+   "nodes": [
+    "Sort",
+    "Gather",
+    "Nested Loop",
+    "Bitmap Heap Scan"
+   ],
+   "index_bytes": 20758528,
+   "used": true
+  },
+  "verdict": "작음(1.3~2배)"
+ },
+ {
+  "id": "25",
+  "table": "credit_purchases",
+  "ddl": "CREATE INDEX \"idx_credit_purchases_paid_at\" ON \"credit_purchases\" (\"paid_at\")",
+  "query": "select count(p.purchase_id) as count, coalesce(sum(p.amount_krw), 0) as amountKrw from credit_purchases p where p.paid_at >= now() - interval '30 days' and p.paid_at < now() - interval '29 days'",
+  "before": {
+   "ms": 31.953,
+   "blocks": 5806,
+   "rows": 1,
+   "indexes": [],
+   "nodes": [
+    "Aggregate",
+    "Gather",
+    "Aggregate",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.767,
+   "blocks": 571,
+   "rows": 1,
+   "indexes": [
+    "idx_credit_purchases_paid_at"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 4448256,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "26",
+  "table": "credit_purchases",
+  "ddl": "CREATE INDEX \"idx_credit_purchases_status_refunded_at\" ON \"credit_purchases\" (\"status\", \"refunded_at\")",
+  "query": "select count(p.purchase_id) as count, coalesce(sum(p.amount_krw), 0) as amountKrw from credit_purchases p where p.status = 'REFUNDED' and p.refunded_at >= now() - interval '30 days' and p.refunded_at < now() - interval '29 days'",
+  "before": {
+   "ms": 17.753,
+   "blocks": 5806,
+   "rows": 1,
+   "indexes": [],
+   "nodes": [
+    "Aggregate",
+    "Gather",
+    "Aggregate",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.028,
+   "blocks": 3,
+   "rows": 1,
+   "indexes": [
+    "idx_credit_purchases_status_refunded_at"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Index Scan"
+   ],
+   "index_bytes": 1703936,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "27",
+  "table": "credit_purchases",
+  "ddl": "CREATE INDEX \"idx_credit_purchases_user_id_purchase_id\" ON \"credit_purchases\" (\"user_id\", \"purchase_id\")",
+  "query": "SELECT * FROM credit_purchases WHERE user_id = '102023' ORDER BY purchase_id DESC LIMIT 20 OFFSET 0",
+  "before": {
+   "ms": 13.806,
+   "blocks": 5806,
+   "rows": 1,
+   "indexes": [],
+   "nodes": [
+    "Limit",
+    "Sort",
+    "Gather",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.015,
+   "blocks": 5,
+   "rows": 1,
+   "indexes": [
+    "idx_credit_purchases_user_id_purchase_id"
+   ],
+   "nodes": [
+    "Limit",
+    "Index Scan"
+   ],
+   "index_bytes": 6324224,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "28",
+  "table": "credit_purchases",
+  "ddl": "CREATE INDEX \"idx_credit_purchases_status_refund_started_at\" ON \"credit_purchases\" (\"status\", \"refund_started_at\")",
+  "query": "SELECT * FROM credit_purchases WHERE status = 'REFUNDING' AND refund_started_at < now() - interval '10 minutes' ORDER BY purchase_id LIMIT 100 OFFSET 0",
+  "before": {
+   "ms": 17.556,
+   "blocks": 5880,
+   "rows": 100,
+   "indexes": [],
+   "nodes": [
+    "Limit",
+    "Gather Merge",
+    "Sort",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.945,
+   "blocks": 74,
+   "rows": 100,
+   "indexes": [
+    "idx_credit_purchases_status_refund_started_at"
+   ],
+   "nodes": [
+    "Limit",
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 1769472,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "29",
+  "table": "proctor_event_frames",
+  "ddl": "CREATE INDEX \"idx_proctor_event_frames_session_id_event_id_frame_id\" ON \"proctor_event_frames\" (\"session_id\", \"event_id\", \"frame_id\")",
+  "query": "select f.event_id as eventId, count(f.frame_id) as count from proctor_event_frames f where f.session_id = '29806' group by f.event_id",
+  "before": {
+   "ms": 88.533,
+   "blocks": 38536,
+   "rows": 50,
+   "indexes": [],
+   "nodes": [
+    "Aggregate",
+    "Gather Merge",
+    "Aggregate",
+    "Sort"
+   ]
+  },
+  "after": {
+   "ms": 0.075,
+   "blocks": 12,
+   "rows": 50,
+   "indexes": [
+    "idx_proctor_event_frames_session_id_event_id_frame_id"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Index Only Scan"
+   ],
+   "index_bytes": 81133568,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "30",
+  "table": "rating_events",
+  "ddl": "CREATE INDEX \"idx_rating_events_season_id\" ON \"rating_events\" (\"season_id\")",
+  "query": "SELECT * FROM rating_events WHERE season_id <= 1 ORDER BY user_id, scored_at, event_id",
+  "before": {
+   "ms": 36.317,
+   "blocks": 3128,
+   "rows": 22731,
+   "indexes": [],
+   "nodes": [
+    "Sort",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 25.033,
+   "blocks": 3149,
+   "rows": 22731,
+   "indexes": [
+    "idx_rating_events_season_id"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 1277952,
+   "used": true
+  },
+  "verdict": "작음(1.3~2배)"
+ },
+ {
+  "id": "31",
+  "table": "scoring_batches",
+  "ddl": "CREATE INDEX \"idx_scoring_batches_attempt_id_status\" ON \"scoring_batches\" (\"attempt_id\", \"status\")",
+  "query": "SELECT 1 FROM scoring_batches WHERE attempt_id = '75' AND status = 'WAITING' LIMIT 1",
+  "before": {
+   "ms": 0.02,
+   "blocks": 3,
+   "rows": 1,
+   "indexes": [
+    "uq_scoring_batches_open"
+   ],
+   "nodes": [
+    "Limit",
+    "Index Only Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.023,
+   "blocks": 3,
+   "rows": 1,
+   "indexes": [
+    "uq_scoring_batches_open"
+   ],
+   "nodes": [
+    "Limit",
+    "Index Only Scan"
+   ],
+   "index_bytes": 6193152,
+   "used": false
+  },
+  "verdict": "없음(새 인덱스 안 씀)"
+ },
+ {
+  "id": "33",
+  "table": "task_files",
+  "ddl": "CREATE INDEX \"idx_task_files_path\" ON \"task_files\" (\"path\")",
+  "query": "SELECT * FROM task_files WHERE path = '03b264c595403666634ac75d828439bc415585bd389b69659223807d77a96791'",
+  "before": {
+   "ms": 19.92,
+   "blocks": 6668,
+   "rows": 1,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.025,
+   "blocks": 4,
+   "rows": 1,
+   "indexes": [
+    "idx_task_files_path"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 19128320,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "34",
+  "table": "task_questions",
+  "ddl": "CREATE INDEX \"idx_task_questions_task_id_stage_seq\" ON \"task_questions\" (\"task_id\", \"stage\", \"seq\")",
+  "query": "SELECT * FROM task_questions WHERE task_id = '1915' AND stage = 'SOLVE' ORDER BY seq",
+  "before": {
+   "ms": 1.289,
+   "blocks": 155,
+   "rows": 2,
+   "indexes": [],
+   "nodes": [
+    "Sort",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.043,
+   "blocks": 4,
+   "rows": 2,
+   "indexes": [
+    "idx_task_questions_task_id_stage_seq"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 622592,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "35",
+  "table": "tasks",
+  "ddl": "CREATE INDEX \"idx_tasks_usage_status\" ON \"tasks\" (\"usage\", \"status\")",
+  "query": "SELECT * FROM tasks WHERE usage = 'LIVE' AND status IN ('OPEN') ORDER BY task_id",
+  "before": {
+   "ms": 0.835,
+   "blocks": 120,
+   "rows": 511,
+   "indexes": [],
+   "nodes": [
+    "Sort",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.546,
+   "blocks": 123,
+   "rows": 511,
+   "indexes": [
+    "idx_tasks_usage_status"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 40960,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "36",
+  "table": "attempts",
+  "ddl": "CREATE INDEX \"idx_attempts_task_id\" ON \"attempts\" (\"task_id\")",
+  "query": "select count(*) from attempts where task_id = '465'",
+  "before": {
+   "ms": 16.513,
+   "blocks": 3880,
+   "rows": 1,
+   "indexes": [
+    "attempts_participant_id_task_id_key"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Index Only Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.075,
+   "blocks": 5,
+   "rows": 1,
+   "indexes": [
+    "idx_attempts_task_id"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Index Only Scan"
+   ],
+   "index_bytes": 7217152,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "37",
+  "table": "exam_session_tasks",
+  "ddl": "CREATE INDEX \"idx_exam_session_tasks_task_id\" ON \"exam_session_tasks\" (\"task_id\")",
+  "query": "select count(*) from exam_session_tasks where task_id = '2572'",
+  "before": {
+   "ms": 9.863,
+   "blocks": 1457,
+   "rows": 1,
+   "indexes": [],
+   "nodes": [
+    "Aggregate",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.031,
+   "blocks": 3,
+   "rows": 1,
+   "indexes": [
+    "idx_exam_session_tasks_task_id"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Index Only Scan"
+   ],
+   "index_bytes": 1400832,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "38",
+  "table": "task_gen_calls",
+  "ddl": "CREATE INDEX \"idx_task_gen_calls_created_at\" ON \"task_gen_calls\" (\"created_at\")",
+  "query": "select count(c.id) as calls, coalesce(sum(c.input_tokens), 0) as inputTokens, coalesce(sum(c.output_tokens), 0) as outputTokens, coalesce(sum(c.cached_input_tokens), 0) as cachedTokens from task_gen_calls c where c.created_at >= now() - interval '30 days' and c.created_at < now() - interval '29 days'",
+  "before": {
+   "ms": 33.072,
+   "blocks": 8000,
+   "rows": 1,
+   "indexes": [],
+   "nodes": [
+    "Aggregate",
+    "Gather",
+    "Aggregate",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.893,
+   "blocks": 508,
+   "rows": 1,
+   "indexes": [
+    "idx_task_gen_calls_created_at"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 4513792,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "39",
+  "table": "task_gen_jobs",
+  "ddl": "CREATE INDEX \"idx_task_gen_jobs_created_at\" ON \"task_gen_jobs\" (\"created_at\")",
+  "query": "select count(j.id) as jobs, coalesce(sum(j.cost_usd), 0) as usd from task_gen_jobs j where j.created_at >= now() - interval '30 days' and j.created_at < now() - interval '29 days'",
+  "before": {
+   "ms": 6.59,
+   "blocks": 1528,
+   "rows": 1,
+   "indexes": [
+    "idx_task_gen_jobs_env_status"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.932,
+   "blocks": 533,
+   "rows": 1,
+   "indexes": [
+    "idx_task_gen_jobs_created_at"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 4513792,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "40",
+  "table": "task_gen_jobs",
+  "ddl": "CREATE INDEX \"idx_task_gen_jobs_status_finished_at\" ON \"task_gen_jobs\" (\"status\", \"finished_at\")",
+  "query": "SELECT * FROM task_gen_jobs WHERE status = 'DONE' AND cost_usd IS NOT NULL ORDER BY finished_at DESC LIMIT 200",
+  "before": {
+   "ms": 36.955,
+   "blocks": 11837,
+   "rows": 200,
+   "indexes": [],
+   "nodes": [
+    "Limit",
+    "Gather Merge",
+    "Sort",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.225,
+   "blocks": 185,
+   "rows": 200,
+   "indexes": [
+    "idx_task_gen_jobs_status_finished_at"
+   ],
+   "nodes": [
+    "Limit",
+    "Index Scan"
+   ],
+   "index_bytes": 6242304,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "41",
+  "table": "exam_participants",
+  "ddl": "CREATE INDEX \"idx_exam_participants_session_id_participant_id\" ON \"exam_participants\" (\"session_id\", \"participant_id\")",
+  "query": "select p.* from exam_participants p where p.session_id = '1266' order by p.participant_id",
+  "before": {
+   "ms": 0.063,
+   "blocks": 25,
+   "rows": 22,
+   "indexes": [
+    "exam_participants_session_id_email_key"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.056,
+   "blocks": 25,
+   "rows": 22,
+   "indexes": [
+    "idx_exam_participants_session_id_participant_id"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 31563776,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "42",
+  "table": "exam_audit_logs",
+  "ddl": "CREATE INDEX \"idx_exam_audit_logs_session_id_audit_id\" ON \"exam_audit_logs\" (\"session_id\", \"audit_id\")",
+  "query": "SELECT * FROM exam_audit_logs WHERE session_id = '29395' ORDER BY audit_id DESC LIMIT 20 OFFSET 0",
+  "before": {
+   "ms": 0.021,
+   "blocks": 18,
+   "rows": 15,
+   "indexes": [
+    "exam_audit_logs_session"
+   ],
+   "nodes": [
+    "Limit",
+    "Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.037,
+   "blocks": 19,
+   "rows": 15,
+   "indexes": [
+    "idx_exam_audit_logs_session_id_audit_id"
+   ],
+   "nodes": [
+    "Limit",
+    "Index Scan"
+   ],
+   "index_bytes": 31563776,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "43",
+  "table": "proctor_events",
+  "ddl": "CREATE INDEX \"idx_proctor_events_snapshot_deleted_at_participant_id_proctor\" ON \"proctor_events\" (\"snapshot_deleted_at\", \"participant_id\", \"proctor_event_id\")",
+  "query": "select e.* from proctor_events e CROSS JOIN exam_participants p JOIN exam_sessions p_session ON p.session_id = p_session.session_id where p.participant_id = e.participant_id and p_session.ends_at < now() - interval '180 days' and e.snapshot_key is not null and e.snapshot_deleted_at is null order by e.proctor_event_id",
+  "before": {
+   "ms": 266.22,
+   "blocks": 97281,
+   "rows": 18696,
+   "indexes": [],
+   "nodes": [
+    "Gather Merge",
+    "Sort",
+    "Hash Join",
+    "Hash Join"
+   ]
+  },
+  "after": {
+   "ms": 253.158,
+   "blocks": 79013,
+   "rows": 18696,
+   "indexes": [
+    "idx_proctor_events_snapshot_deleted_at_participant_id_proctor"
+   ],
+   "nodes": [
+    "Gather Merge",
+    "Sort",
+    "Hash Join",
+    "Hash Join"
+   ],
+   "index_bytes": 81018880,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "44",
+  "table": "scoring_batches",
+  "ddl": "CREATE INDEX \"idx_scoring_batches_status_batch_job_id\" ON \"scoring_batches\" (\"status\", \"batch_job_id\")",
+  "query": "select b.batch_job_id from scoring_batches b where b.status = 'WAITING' order by b.batch_job_id",
+  "before": {
+   "ms": 0.969,
+   "blocks": 81,
+   "rows": 3996,
+   "indexes": [
+    "uq_scoring_batches_open"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.475,
+   "blocks": 20,
+   "rows": 3996,
+   "indexes": [
+    "idx_scoring_batches_status_batch_job_id"
+   ],
+   "nodes": [
+    "Index Only Scan"
+   ],
+   "index_bytes": 6332416,
+   "used": true
+  },
+  "verdict": "있음(절대값 1ms 미만)"
+ },
+ {
+  "id": "45",
+  "table": "scorings",
+  "ddl": "CREATE INDEX \"idx_scorings_attempt_id_status_scoring_id\" ON \"scorings\" (\"attempt_id\", \"status\", \"scoring_id\")",
+  "query": "SELECT * FROM scorings WHERE attempt_id = '24698' AND status = 'DONE' ORDER BY scoring_id DESC LIMIT 1",
+  "before": {
+   "ms": 0.03,
+   "blocks": 5,
+   "rows": 1,
+   "indexes": [
+    "idx_scorings_attempt_id"
+   ],
+   "nodes": [
+    "Limit",
+    "Sort",
+    "Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.045,
+   "blocks": 4,
+   "rows": 1,
+   "indexes": [
+    "idx_scorings_attempt_id_status_scoring_id"
+   ],
+   "nodes": [
+    "Limit",
+    "Index Scan"
+   ],
+   "index_bytes": 40558592,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "46",
+  "table": "attempt_events",
+  "ddl": "CREATE INDEX \"idx_attempt_events_attempt_id_event_id\" ON \"attempt_events\" (\"attempt_id\", \"event_id\")",
+  "query": "SELECT * FROM attempt_events WHERE attempt_id = '686139' ORDER BY event_id",
+  "before": {
+   "ms": 0.023,
+   "blocks": 6,
+   "rows": 3,
+   "indexes": [
+    "idx_attempt_events_attempt_id"
+   ],
+   "nodes": [
+    "Sort",
+    "Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.026,
+   "blocks": 6,
+   "rows": 3,
+   "indexes": [
+    "idx_attempt_events_attempt_id_event_id"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 63070208,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "47",
+  "table": "attempt_events",
+  "ddl": "CREATE INDEX \"idx_attempt_events_attempt_id_type_event_id\" ON \"attempt_events\" (\"attempt_id\", \"type\", \"event_id\")",
+  "query": "SELECT * FROM attempt_events WHERE attempt_id = '462549' AND type = 'RUN' ORDER BY event_id",
+  "before": {
+   "ms": 0.027,
+   "blocks": 5,
+   "rows": 0,
+   "indexes": [
+    "idx_attempt_events_attempt_id"
+   ],
+   "nodes": [
+    "Sort",
+    "Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.018,
+   "blocks": 3,
+   "rows": 0,
+   "indexes": [
+    "idx_attempt_events_attempt_id_type_event_id"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 86040576,
+   "used": true
+  },
+  "verdict": "작음(1.3~2배)"
+ },
+ {
+  "id": "48",
+  "table": "attempt_report_history",
+  "ddl": "CREATE INDEX \"idx_attempt_report_history_attempt_id_history_id\" ON \"attempt_report_history\" (\"attempt_id\", \"history_id\")",
+  "query": "SELECT * FROM attempt_report_history WHERE attempt_id = '266544' ORDER BY history_id DESC",
+  "before": {
+   "ms": 0.014,
+   "blocks": 5,
+   "rows": 2,
+   "indexes": [
+    "attempt_report_history_attempt"
+   ],
+   "nodes": [
+    "Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.014,
+   "blocks": 6,
+   "rows": 2,
+   "indexes": [
+    "idx_attempt_report_history_attempt_id_history_id"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 6324224,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "49",
+  "table": "attempts",
+  "ddl": "CREATE INDEX \"idx_attempts_user_id_mode_started_at\" ON \"attempts\" (\"user_id\", \"mode\", \"started_at\")",
+  "query": "SELECT * FROM attempts WHERE user_id = '7469' AND mode = 'SELF' ORDER BY started_at DESC",
+  "before": {
+   "ms": 0.044,
+   "blocks": 7,
+   "rows": 2,
+   "indexes": [
+    "idx_attempts_user_id"
+   ],
+   "nodes": [
+    "Sort",
+    "Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.019,
+   "blocks": 6,
+   "rows": 2,
+   "indexes": [
+    "idx_attempts_user_id_mode_started_at"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 40583168,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "50",
+  "table": "attempts",
+  "ddl": "CREATE INDEX \"idx_attempts_participant_id_attempt_id\" ON \"attempts\" (\"participant_id\", \"attempt_id\")",
+  "query": "SELECT * FROM attempts WHERE participant_id = '612828' ORDER BY attempt_id",
+  "before": {
+   "ms": 0.029,
+   "blocks": 6,
+   "rows": 3,
+   "indexes": [
+    "attempts_participant_id_task_id_key"
+   ],
+   "nodes": [
+    "Sort",
+    "Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.022,
+   "blocks": 6,
+   "rows": 3,
+   "indexes": [
+    "idx_attempts_participant_id_attempt_id"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 31531008,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "51",
+  "table": "users",
+  "ddl": "CREATE INDEX \"idx_users_company_id_user_id\" ON \"users\" (\"company_id\", \"user_id\")",
+  "query": "select a.* from users a where a.company_id = '126' order by a.user_id",
+  "before": {
+   "ms": 0.076,
+   "blocks": 54,
+   "rows": 52,
+   "indexes": [
+    "idx_users_company_id"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.093,
+   "blocks": 54,
+   "rows": 52,
+   "indexes": [
+    "idx_users_company_id"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 9486336,
+   "used": false
+  },
+  "verdict": "없음(새 인덱스 안 씀)"
+ },
+ {
+  "id": "52",
+  "table": "users",
+  "ddl": "CREATE INDEX \"idx_users_company_id_role_name\" ON \"users\" (\"company_id\", \"role\", \"name\")",
+  "query": "SELECT * FROM users WHERE company_id = '126' ORDER BY role, name",
+  "before": {
+   "ms": 0.125,
+   "blocks": 54,
+   "rows": 52,
+   "indexes": [
+    "idx_users_company_id"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.18,
+   "blocks": 54,
+   "rows": 52,
+   "indexes": [
+    "idx_users_company_id"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 25993216,
+   "used": false
+  },
+  "verdict": "없음(새 인덱스 안 씀)"
+ },
+ {
+  "id": "53",
+  "table": "user_consents",
+  "ddl": "CREATE INDEX \"idx_user_consents_user_id_agreed_at\" ON \"user_consents\" (\"user_id\", \"agreed_at\")",
+  "query": "SELECT * FROM user_consents WHERE user_id = '227598' ORDER BY agreed_at DESC",
+  "before": {
+   "ms": 0.034,
+   "blocks": 5,
+   "rows": 2,
+   "indexes": [
+    "idx_user_consents_user"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.022,
+   "blocks": 5,
+   "rows": 2,
+   "indexes": [
+    "idx_user_consents_user_id_agreed_at"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 6324224,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "54",
+  "table": "company_inquiry_members",
+  "ddl": "CREATE INDEX \"idx_company_inquiry_members_inquiry_id_inquiry_member_id\" ON \"company_inquiry_members\" (\"inquiry_id\", \"inquiry_member_id\")",
+  "query": "SELECT * FROM company_inquiry_members WHERE inquiry_id = '66544' ORDER BY inquiry_member_id",
+  "before": {
+   "ms": 0.026,
+   "blocks": 5,
+   "rows": 2,
+   "indexes": [
+    "idx_company_inquiry_members_inquiry"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.027,
+   "blocks": 5,
+   "rows": 2,
+   "indexes": [
+    "idx_company_inquiry_members_inquiry_id_inquiry_member_id"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 6332416,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "55",
+  "table": "env_check_photos",
+  "ddl": "CREATE INDEX \"idx_env_check_photos_deleted_at_participant_id_env_check_phot\" ON \"env_check_photos\" (\"deleted_at\", \"participant_id\", \"env_check_photo_id\")",
+  "query": "select f.* from env_check_photos f CROSS JOIN exam_participants p where p.participant_id = f.participant_id and p.session_id = '1266' and f.storage_key is not null and f.deleted_at is null order by f.env_check_photo_id",
+  "before": {
+   "ms": 0.102,
+   "blocks": 96,
+   "rows": 5,
+   "indexes": [
+    "exam_participants_session_id_email_key",
+    "uq_env_check_photo"
+   ],
+   "nodes": [
+    "Sort",
+    "Nested Loop",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.134,
+   "blocks": 96,
+   "rows": 5,
+   "indexes": [
+    "exam_participants_session_id_email_key",
+    "uq_env_check_photo"
+   ],
+   "nodes": [
+    "Sort",
+    "Nested Loop",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 7929856,
+   "used": false
+  },
+  "verdict": "없음(새 인덱스 안 씀)"
+ },
+ {
+  "id": "56",
+  "table": "env_check_photos",
+  "ddl": "CREATE INDEX \"idx_env_check_photos_participant_id_env_check_photo_id\" ON \"env_check_photos\" (\"participant_id\", \"env_check_photo_id\")",
+  "query": "SELECT * FROM env_check_photos WHERE participant_id = '124324' ORDER BY env_check_photo_id",
+  "before": {
+   "ms": 0.016,
+   "blocks": 4,
+   "rows": 1,
+   "indexes": [
+    "uq_env_check_photo"
+   ],
+   "nodes": [
+    "Sort",
+    "Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.016,
+   "blocks": 4,
+   "rows": 1,
+   "indexes": [
+    "idx_env_check_photos_participant_id_env_check_photo_id"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 6168576,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "57",
+  "table": "exam_audit_logs",
+  "ddl": "CREATE INDEX \"idx_exam_audit_logs_company_id_audit_id\" ON \"exam_audit_logs\" (\"company_id\", \"audit_id\")",
+  "query": "SELECT * FROM exam_audit_logs WHERE company_id = '3825' ORDER BY audit_id DESC LIMIT 20 OFFSET 0",
+  "before": {
+   "ms": 0.025,
+   "blocks": 23,
+   "rows": 20,
+   "indexes": [
+    "exam_audit_logs_company"
+   ],
+   "nodes": [
+    "Limit",
+    "Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.022,
+   "blocks": 23,
+   "rows": 20,
+   "indexes": [
+    "idx_exam_audit_logs_company_id_audit_id"
+   ],
+   "nodes": [
+    "Limit",
+    "Index Scan"
+   ],
+   "index_bytes": 31563776,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "58",
+  "table": "exam_sessions",
+  "ddl": "CREATE INDEX \"idx_exam_sessions_company_id_starts_at\" ON \"exam_sessions\" (\"company_id\", \"starts_at\")",
+  "query": "SELECT * FROM exam_sessions WHERE company_id = '125' ORDER BY starts_at DESC",
+  "before": {
+   "ms": 0.035,
+   "blocks": 10,
+   "rows": 8,
+   "indexes": [
+    "idx_exam_sessions_company_id"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.04,
+   "blocks": 10,
+   "rows": 8,
+   "indexes": [
+    "idx_exam_sessions_company_id_starts_at"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 1589248,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "59",
+  "table": "proctor_event_frames",
+  "ddl": "CREATE INDEX \"idx_proctor_event_frames_session_id_deleted_at_frame_id\" ON \"proctor_event_frames\" (\"session_id\", \"deleted_at\", \"frame_id\")",
+  "query": "select f.* from proctor_event_frames f where f.session_id = '33234' and f.deleted_at is null order by f.frame_id",
+  "before": {
+   "ms": 0.068,
+   "blocks": 53,
+   "rows": 50,
+   "indexes": [
+    "idx_event_frames_session"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.066,
+   "blocks": 53,
+   "rows": 50,
+   "indexes": [
+    "idx_event_frames_session"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 81231872,
+   "used": false
+  },
+  "verdict": "없음(새 인덱스 안 씀)"
+ },
+ {
+  "id": "60",
+  "table": "proctor_event_frames",
+  "ddl": "CREATE INDEX \"idx_proctor_event_frames_event_id_offset_ms_source\" ON \"proctor_event_frames\" (\"event_id\", \"offset_ms\", \"source\")",
+  "query": "SELECT * FROM proctor_event_frames WHERE event_id = '1450115' ORDER BY offset_ms, source",
+  "before": {
+   "ms": 0.032,
+   "blocks": 5,
+   "rows": 2,
+   "indexes": [
+    "uq_event_frame"
+   ],
+   "nodes": [
+    "Sort",
+    "Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.024,
+   "blocks": 5,
+   "rows": 2,
+   "indexes": [
+    "idx_proctor_event_frames_event_id_offset_ms_source"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 81059840,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "61",
+  "table": "proctor_stream_packs",
+  "ddl": "CREATE INDEX \"idx_proctor_stream_packs_session_id_deleted_at_pack_id\" ON \"proctor_stream_packs\" (\"session_id\", \"deleted_at\", \"pack_id\")",
+  "query": "select p.* from proctor_stream_packs p where p.session_id = '16544' and p.deleted_at is null order by p.pack_id",
+  "before": {
+   "ms": 0.046,
+   "blocks": 6,
+   "rows": 4,
+   "indexes": [
+    "idx_stream_packs_session"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.047,
+   "blocks": 6,
+   "rows": 4,
+   "indexes": [
+    "idx_stream_packs_session"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 8142848,
+   "used": false
+  },
+  "verdict": "없음(새 인덱스 안 씀)"
+ },
+ {
+  "id": "62",
+  "table": "notifications",
+  "ddl": "CREATE INDEX \"idx_notifications_user_id_created_at_notification_id\" ON \"notifications\" (\"user_id\", \"created_at\", \"notification_id\")",
+  "query": "select n.* from notifications n where n.user_id = '7510' order by n.created_at desc, n.notification_id desc",
+  "before": {
+   "ms": 0.022,
+   "blocks": 9,
+   "rows": 6,
+   "indexes": [
+    "idx_notifications_user_recent"
+   ],
+   "nodes": [
+    "Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.033,
+   "blocks": 10,
+   "rows": 6,
+   "indexes": [
+    "idx_notifications_user_id_created_at_notification_id"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 81117184,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "63",
+  "table": "push_subscriptions",
+  "ddl": "CREATE INDEX \"idx_push_subscriptions_user_id_subscription_id\" ON \"push_subscriptions\" (\"user_id\", \"subscription_id\")",
+  "query": "SELECT * FROM push_subscriptions WHERE user_id = '7518' ORDER BY subscription_id",
+  "before": {
+   "ms": 0.022,
+   "blocks": 4,
+   "rows": 1,
+   "indexes": [
+    "idx_push_subscriptions_user"
+   ],
+   "nodes": [
+    "Sort",
+    "Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.014,
+   "blocks": 4,
+   "rows": 1,
+   "indexes": [
+    "idx_push_subscriptions_user_id_subscription_id"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 6324224,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "64",
+  "table": "rating_events",
+  "ddl": "CREATE INDEX \"idx_rating_events_user_id_scored_at_event_id\" ON \"rating_events\" (\"user_id\", \"scored_at\", \"event_id\")",
+  "query": "SELECT * FROM rating_events WHERE user_id = '43524' ORDER BY scored_at, event_id",
+  "before": {
+   "ms": 0.037,
+   "blocks": 4,
+   "rows": 1,
+   "indexes": [
+    "idx_rating_events_user"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.04,
+   "blocks": 4,
+   "rows": 1,
+   "indexes": [
+    "idx_rating_events_user_id_scored_at_event_id"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 7372800,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "65",
+  "table": "tier_cutoffs",
+  "ddl": "CREATE INDEX \"idx_tier_cutoffs_season_id_computed_at\" ON \"tier_cutoffs\" (\"season_id\", \"computed_at\")",
+  "query": "SELECT * FROM tier_cutoffs WHERE season_id = 3 ORDER BY computed_at DESC LIMIT 1",
+  "before": {
+   "ms": 0.023,
+   "blocks": 3,
+   "rows": 1,
+   "indexes": [
+    "idx_tier_cutoffs_season"
+   ],
+   "nodes": [
+    "Limit",
+    "Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.021,
+   "blocks": 3,
+   "rows": 1,
+   "indexes": [
+    "idx_tier_cutoffs_season_id_computed_at"
+   ],
+   "nodes": [
+    "Limit",
+    "Index Scan"
+   ],
+   "index_bytes": 32768,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "66",
+  "table": "short_answer_keys",
+  "ddl": "CREATE INDEX \"idx_short_answer_keys_question_id_answer_key_id\" ON \"short_answer_keys\" (\"question_id\", \"answer_key_id\")",
+  "query": "SELECT * FROM short_answer_keys WHERE question_id = '5992' ORDER BY answer_key_id",
+  "before": {
+   "ms": 0.055,
+   "blocks": 18,
+   "rows": 15,
+   "indexes": [
+    "short_answer_keys_question_id_accepted_key"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.056,
+   "blocks": 18,
+   "rows": 15,
+   "indexes": [
+    "idx_short_answer_keys_question_id_answer_key_id"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 6332416,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "67",
+  "table": "task_files",
+  "ddl": "CREATE INDEX \"idx_task_files_task_id_visibility_path\" ON \"task_files\" (\"task_id\", \"visibility\", \"path\")",
+  "query": "SELECT * FROM task_files WHERE task_id = '386' AND visibility = 'PUBLIC' ORDER BY path",
+  "before": {
+   "ms": 0.114,
+   "blocks": 70,
+   "rows": 25,
+   "indexes": [
+    "task_files_task_id_path_key"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.064,
+   "blocks": 28,
+   "rows": 25,
+   "indexes": [
+    "idx_task_files_task_id_visibility_path"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 21086208,
+   "used": true
+  },
+  "verdict": "있음(절대값 1ms 미만)"
+ },
+ {
+  "id": "68",
+  "table": "task_gen_jobs",
+  "ddl": "CREATE INDEX \"idx_task_gen_jobs_env_created_at\" ON \"task_gen_jobs\" (\"env\", \"created_at\")",
+  "query": "select j.* from task_gen_jobs j where j.env = 'prod' and (j.status in ('QUEUED','RUNNING') or (j.finished_at >= now() - interval '1 day' and j.seen_at is null)) order by j.created_at asc",
+  "before": {
+   "ms": 48.995,
+   "blocks": 11839,
+   "rows": 2125,
+   "indexes": [],
+   "nodes": [
+    "Gather Merge",
+    "Sort",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 37.679,
+   "blocks": 11839,
+   "rows": 2125,
+   "indexes": [],
+   "nodes": [
+    "Gather Merge",
+    "Sort",
+    "Seq Scan"
+   ],
+   "index_bytes": 6332416,
+   "used": false
+  },
+  "verdict": "없음(새 인덱스 안 씀)"
+ },
+ {
+  "id": "69",
+  "table": "task_gen_jobs",
+  "ddl": "CREATE INDEX \"idx_task_gen_jobs_batch_id_created_at\" ON \"task_gen_jobs\" (\"batch_id\", \"created_at\")",
+  "query": "SELECT * FROM task_gen_jobs WHERE batch_id = 'b10440' ORDER BY created_at",
+  "before": {
+   "ms": 0.053,
+   "blocks": 15,
+   "rows": 13,
+   "indexes": [
+    "idx_task_gen_jobs_batch"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.047,
+   "blocks": 15,
+   "rows": 13,
+   "indexes": [
+    "idx_task_gen_jobs_batch"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 6332416,
+   "used": false
+  },
+  "verdict": "없음(새 인덱스 안 씀)"
+ },
+ {
+  "id": "72",
+  "table": "exam_sessions",
+  "ddl": "CREATE INDEX \"idx_exam_sessions_canceled_at_starts_at\" ON \"exam_sessions\" (\"canceled_at\", \"starts_at\")",
+  "query": "select count(p.participant_id) from exam_participants p JOIN exam_sessions p_session ON p.session_id = p_session.session_id where p_session.canceled_at is null and p_session.starts_at >= now() - interval '30 days' and p_session.starts_at < now() - interval '29 days'",
+  "before": {
+   "ms": 13.034,
+   "blocks": 4862,
+   "rows": 1,
+   "indexes": [
+    "exam_participants_session_id_email_key"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Gather",
+    "Aggregate",
+    "Nested Loop"
+   ]
+  },
+  "after": {
+   "ms": 13.837,
+   "blocks": 4862,
+   "rows": 1,
+   "indexes": [
+    "exam_participants_session_id_email_key"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Gather",
+    "Aggregate",
+    "Nested Loop"
+   ],
+   "index_bytes": 1589248,
+   "used": false
+  },
+  "verdict": "없음(새 인덱스 안 씀)"
+ },
+ {
+  "id": "73",
+  "table": "scorings",
+  "ddl": "CREATE INDEX \"idx_scorings_attempt_id_started_at\" ON \"scorings\" (\"attempt_id\", \"started_at\")",
+  "query": "select distinct s.attempt_id from scorings s where s.attempt_id in ('546576','350508','677306','987018','903166','995794','792526','361663','185769','40539','333537','732822','419977','94362','961023','279773','671680','173019','866964','701822') and s.started_at >= now() - interval '30 days'",
+  "before": {
+   "ms": 0.13,
+   "blocks": 93,
+   "rows": 20,
+   "indexes": [
+    "idx_scorings_attempt_id"
+   ],
+   "nodes": [
+    "Unique",
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.077,
+   "blocks": 62,
+   "rows": 20,
+   "indexes": [
+    "idx_scorings_attempt_id_started_at"
+   ],
+   "nodes": [
+    "Unique",
+    "Index Only Scan"
+   ],
+   "index_bytes": 31539200,
+   "used": true
+  },
+  "verdict": "작음(1.3~2배)"
+ },
+ {
+  "id": "74",
+  "table": "attempts",
+  "ddl": "CREATE INDEX \"idx_attempts_deleted_at_mode_user_id\" ON \"attempts\" (\"deleted_at\", \"mode\", \"user_id\")",
+  "query": "select a.user_id as userId, count(a.attempt_id) as started, count(a.submitted_at) as submitted, max(a.started_at) as lastStartedAt from attempts a where a.user_id in ('7469','7470','7470','7470','7471','7471','7471','7471','7471','7472','7472','7472','7472','7472','7472','7474','7474','7474','7475','7475') and a.deleted_at is null and a.mode = 'SELF' group by a.user_id",
+  "before": {
+   "ms": 0.082,
+   "blocks": 44,
+   "rows": 6,
+   "indexes": [
+    "idx_attempts_user_id"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.109,
+   "blocks": 30,
+   "rows": 6,
+   "indexes": [
+    "idx_attempts_deleted_at_mode_user_id"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 27738112,
+   "used": true
+  },
+  "verdict": "작음(1.3~2배)"
+ },
+ {
+  "id": "75",
+  "table": "users",
+  "ddl": "CREATE INDEX \"idx_users_company_id_deleted_at_member_status_role\" ON \"users\" (\"company_id\", \"deleted_at\", \"member_status\", \"role\")",
+  "query": "select a.user_id from users a where a.company_id = '1' and a.deleted_at is null and a.member_status = 'ACTIVE' and a.role in ('MANAGER', 'PROCTOR')",
+  "before": {
+   "ms": 0.091,
+   "blocks": 63,
+   "rows": 2,
+   "indexes": [
+    "idx_users_company_id"
+   ],
+   "nodes": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.025,
+   "blocks": 7,
+   "rows": 2,
+   "indexes": [
+    "idx_users_company_id_deleted_at_member_status_role"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 3047424,
+   "used": true
+  },
+  "verdict": "있음(절대값 1ms 미만)"
+ },
+ {
+  "id": "77",
+  "table": "exam_participants",
+  "ddl": "CREATE INDEX \"idx_exam_participants_link_expired_at_session_id_last_seen_at\" ON \"exam_participants\" (\"link_expired_at\", \"session_id\", \"last_seen_at\")",
+  "query": "select p.* from exam_participants p join exam_sessions s ON p.session_id = s.session_id where p.last_seen_at is not null and p.last_seen_at < now() - interval '5 minutes' and p.link_expired_at is null and s.canceled_at is null and s.starts_at <= now() and s.ends_at > now()",
+  "before": {
+   "ms": 150.245,
+   "blocks": 38802,
+   "rows": 270,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Hash Join",
+    "Seq Scan",
+    "Hash"
+   ]
+  },
+  "after": {
+   "ms": 199.788,
+   "blocks": 38802,
+   "rows": 270,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Hash Join",
+    "Seq Scan",
+    "Hash"
+   ],
+   "index_bytes": 40542208,
+   "used": false
+  },
+  "verdict": "없음(새 인덱스 안 씀)"
+ },
+ {
+  "id": "78",
+  "table": "exam_participants",
+  "ddl": "CREATE INDEX \"idx_exam_participants_reminded_at_invite_status_session_id_pa\" ON \"exam_participants\" (\"reminded_at\", \"invite_status\", \"session_id\", \"participant_id\")",
+  "query": "select p.* from exam_participants p join exam_sessions s ON p.session_id = s.session_id where s.canceled_at is null and s.starts_at > now() and s.starts_at <= now() + interval '1 day' and p.reminded_at is null and p.invite_status = 'SENT' and p.participant_id > 0 order by p.participant_id",
+  "before": {
+   "ms": 21.818,
+   "blocks": 4293,
+   "rows": 1123,
+   "indexes": [
+    "exam_participants_session_id_email_key"
+   ],
+   "nodes": [
+    "Gather Merge",
+    "Sort",
+    "Nested Loop",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 17.696,
+   "blocks": 3086,
+   "rows": 1123,
+   "indexes": [
+    "idx_exam_participants_reminded_at_invite_status_session_id_pa"
+   ],
+   "nodes": [
+    "Sort",
+    "Nested Loop",
+    "Seq Scan",
+    "Index Scan"
+   ],
+   "index_bytes": 49561600,
+   "used": true
+  },
+  "verdict": "작음(1.3~2배)"
+ },
+ {
+  "id": "80",
+  "table": "exam_sessions",
+  "ddl": "CREATE INDEX \"idx_exam_sessions_canceled_at_ends_at\" ON \"exam_sessions\" (\"canceled_at\", \"ends_at\")",
+  "query": "select s.* from exam_sessions s where s.canceled_at is null and s.closed_at is not null and s.closed_at < s.ends_at and s.ends_at <= now() and s.ends_at > now() - interval '1 day' and exists (select 1 from attempts a CROSS JOIN exam_participants p where a.participant_id = p.participant_id and p.session_id = s.session_id and a.status in ('SOLVING', 'FOLLOWUP'))",
+  "before": {
+   "ms": 21.594,
+   "blocks": 10750,
+   "rows": 19,
+   "indexes": [
+    "attempts_participant_id_task_id_key",
+    "exam_participants_session_id_email_key",
+    "idx_exam_sessions_company_active"
+   ],
+   "nodes": [
+    "Nested Loop",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan",
+    "Nested Loop"
+   ]
+  },
+  "after": {
+   "ms": 22.803,
+   "blocks": 10569,
+   "rows": 19,
+   "indexes": [
+    "attempts_participant_id_task_id_key",
+    "exam_participants_session_id_email_key",
+    "idx_exam_sessions_canceled_at_ends_at"
+   ],
+   "nodes": [
+    "Nested Loop",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan",
+    "Nested Loop"
+   ],
+   "index_bytes": 1589248,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "81",
+  "table": "proctor_events",
+  "ddl": "CREATE INDEX \"idx_proctor_events_review_participant_id_type\" ON \"proctor_events\" (\"review\", \"participant_id\", \"type\")",
+  "query": "select p.session_id as sessionId, count(e.proctor_event_id) as open from proctor_events e CROSS JOIN exam_participants p where p.participant_id = e.participant_id and p.session_id in ('1266','1266','1266','1266','1266','1266','1266','1266','1266','1266','1267','1267','1267','1267','1267','1267','1267','1267','1267','1267') and e.review is null and e.type in ('NO_FACE','MULTI_FACE','PHONE_MOVED') group by p.session_id",
+  "before": {
+   "ms": 0.564,
+   "blocks": 267,
+   "rows": 2,
+   "indexes": [
+    "exam_participants_session_id_email_key",
+    "idx_proctor_events_participant_id"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Sort",
+    "Nested Loop",
+    "Bitmap Heap Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.708,
+   "blocks": 265,
+   "rows": 2,
+   "indexes": [
+    "exam_participants_session_id_email_key",
+    "idx_proctor_events_review_participant_id_type"
+   ],
+   "nodes": [
+    "Aggregate",
+    "Sort",
+    "Nested Loop",
+    "Bitmap Heap Scan"
+   ],
+   "index_bytes": 95903744,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "82",
+  "table": "exam_sessions",
+  "ddl": "CREATE INDEX \"idx_exam_sessions_server_vision_canceled_at_ends_at\" ON \"exam_sessions\" (\"server_vision\", \"canceled_at\", \"ends_at\")",
+  "query": "select s.session_id as sessionId, s.company_id as companyId, s.title as title, s.starts_at as startsAt, r.created_at as requestedAt, r.handled_at as handledAt, r.notified_at as notifiedAt from vision_server_requests r CROSS JOIN exam_sessions s where s.session_id = r.session_id and s.server_vision = true and s.canceled_at is null and s.ends_at > now() order by s.starts_at asc, r.request_id asc",
+  "before": {
+   "ms": 21.447,
+   "blocks": 2017,
+   "rows": 98,
+   "indexes": [],
+   "nodes": [
+    "Sort",
+    "Hash Join",
+    "Seq Scan",
+    "Hash"
+   ]
+  },
+  "after": {
+   "ms": 11.631,
+   "blocks": 511,
+   "rows": 98,
+   "indexes": [
+    "idx_exam_sessions_server_vision_canceled_at_ends_at"
+   ],
+   "nodes": [
+    "Sort",
+    "Hash Join",
+    "Seq Scan",
+    "Hash"
+   ],
+   "index_bytes": 2056192,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "84",
+  "table": "scoring_batches",
+  "ddl": "CREATE INDEX \"idx_scoring_batches_status_lease_until\" ON \"scoring_batches\" (\"status\", \"lease_until\")",
+  "query": "select b.* from scoring_batches b where b.status = 'WAITING' and b.outbox is not null and (b.lease_until is null or b.lease_until < now()) order by b.outbox_at, b.batch_job_id",
+  "before": {
+   "ms": 4.961,
+   "blocks": 81,
+   "rows": 3996,
+   "indexes": [
+    "uq_scoring_batches_open"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 4.982,
+   "blocks": 81,
+   "rows": 3996,
+   "indexes": [
+    "idx_scoring_batches_status_lease_until"
+   ],
+   "nodes": [
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 1679360,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "85",
+  "table": "scorings",
+  "ddl": "CREATE INDEX \"idx_scorings_status_attempt_id\" ON \"scorings\" (\"status\", \"attempt_id\")",
+  "query": "SELECT * FROM scorings WHERE attempt_id IN ('24698','24701','24702','24703','24703','24705','24705','24708','24709','24709','24710','24711','24714','24714','24715','24715','24716','24716','24717','24718') AND status = 'DONE'",
+  "before": {
+   "ms": 0.093,
+   "blocks": 64,
+   "rows": 7,
+   "indexes": [
+    "idx_scorings_attempt_id"
+   ],
+   "nodes": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.126,
+   "blocks": 49,
+   "rows": 7,
+   "indexes": [
+    "idx_scorings_status_attempt_id"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 28450816,
+   "used": true
+  },
+  "verdict": "작음(1.3~2배)"
+ },
+ {
+  "id": "86",
+  "table": "task_files",
+  "ddl": "CREATE INDEX \"idx_task_files_task_id_read_only\" ON \"task_files\" (\"task_id\", \"read_only\")",
+  "query": "select f.path from task_files f where f.task_id = '163' and f.read_only = true",
+  "before": {
+   "ms": 0.138,
+   "blocks": 76,
+   "rows": 4,
+   "indexes": [
+    "task_files_task_id_path_key"
+   ],
+   "nodes": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.037,
+   "blocks": 6,
+   "rows": 4,
+   "indexes": [
+    "idx_task_files_task_id_read_only"
+   ],
+   "nodes": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 1540096,
+   "used": true
+  },
+  "verdict": "있음(절대값 1ms 미만)"
+ },
+ {
+  "id": "87",
+  "table": "task_gen_calls",
+  "ddl": "CREATE INDEX \"idx_task_gen_calls_job_id_status\" ON \"task_gen_calls\" (\"job_id\", \"status\")",
+  "query": "SELECT 1 FROM task_gen_calls WHERE job_id = '45c48cce2e2d7fbdea1afc51c7c6ad26' AND status = 'PENDING' LIMIT 1",
+  "before": {
+   "ms": 0.036,
+   "blocks": 5,
+   "rows": 1,
+   "indexes": [
+    "uq_task_gen_call"
+   ],
+   "nodes": [
+    "Limit",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.035,
+   "blocks": 4,
+   "rows": 1,
+   "indexes": [
+    "idx_task_gen_calls_job_id_status"
+   ],
+   "nodes": [
+    "Limit",
+    "Index Only Scan"
+   ],
+   "index_bytes": 2490368,
+   "used": true
+  },
+  "verdict": "없음(써도 안 줄어듦)"
+ },
+ {
+  "id": "88",
+  "table": "task_gen_jobs",
+  "ddl": "CREATE INDEX \"idx_task_gen_jobs_status_id\" ON \"task_gen_jobs\" (\"status\", \"id\")",
+  "query": "select j.id from task_gen_jobs j where j.id in ('066763a699fbe4dc6205bac5d616162b','06679f5e6b120185f80fc4ba15268e80','0667a8a9f865649c4fa3014eb34418da','0667f1956ca7f8577bc01863603c4f48','0667f552d10337b4d16f6a154f399af9','06686390100d26abf3d2de3c0dc44944','0668840d55e1534544f5b37a8503f4fb','0668a01b2098b4335c37c1a1ac0dd71a','0668e20b3c9e9185b04b3d2a9dc8fa2d','066906620e978664f94cd28d5e2aed02','066964944d0ca7b8efa63fa0a5b56594','066999ed9322bd434f20ad5ec4dd6b48','066ad5d1a51ac35238676664673917d7','066af70e4e57044668b99bc3a4013057','066ca7bf90807fcd8e4f1eaef4e4e8f7','066cf29e8ff7adecddd9f47d662b59b5','066d47ae0c1f736b76f1df86c0cc9205','066d798d72836b03af5a4a692960a6e0','066d9599e6c75794dc42323aa17ed469','066dac329055466b3d5094adc421744f') and j.status = 'CANCELED'",
+  "before": {
+   "ms": 0.154,
+   "blocks": 80,
+   "rows": 0,
+   "indexes": [
+    "task_gen_jobs_pkey"
+   ],
+   "nodes": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.217,
+   "blocks": 12,
+   "rows": 0,
+   "indexes": [
+    "idx_task_gen_jobs_status_id"
+   ],
+   "nodes": [
+    "Index Only Scan"
+   ],
+   "index_bytes": 11853824,
+   "used": true
+  },
+  "verdict": "있음(절대값 1ms 미만)"
+ },
+ {
+  "id": "90",
+  "table": "season_results",
+  "ddl": "CREATE INDEX \"idx_season_results_user_id\" ON \"season_results\" (\"user_id\")",
+  "query": "select * from season_results where user_id = '17111'",
+  "before": {
+   "ms": 12.565,
+   "blocks": 1870,
+   "rows": 1,
+   "indexes": [],
+   "nodes": [
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.027,
+   "blocks": 4,
+   "rows": 1,
+   "indexes": [
+    "idx_season_results_user_id"
+   ],
+   "nodes": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 4161536,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "91",
+  "table": "company_inquiries",
+  "ddl": "CREATE INDEX \"idx_company_inquiries_company_id\" ON \"company_inquiries\" (\"company_id\")",
+  "query": "select * from company_inquiries where company_id = '1544'",
+  "before": {
+   "ms": 21.392,
+   "blocks": 6052,
+   "rows": 32,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.058,
+   "blocks": 33,
+   "rows": 32,
+   "indexes": [
+    "idx_company_inquiries_company_id"
+   ],
+   "nodes": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 1466368,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "92",
+  "table": "task_issue_reports",
+  "ddl": "CREATE INDEX \"idx_task_issue_reports_user_id\" ON \"task_issue_reports\" (\"user_id\")",
+  "query": "select * from task_issue_reports where user_id = '227598'",
+  "before": {
+   "ms": 23.955,
+   "blocks": 3710,
+   "rows": 2,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.03,
+   "blocks": 5,
+   "rows": 2,
+   "indexes": [
+    "idx_task_issue_reports_user_id"
+   ],
+   "nodes": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 4161536,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "93",
+  "table": "chat_attachments",
+  "ddl": "CREATE INDEX \"idx_chat_attachments_task_file_id\" ON \"chat_attachments\" (\"task_file_id\")",
+  "query": "select * from chat_attachments where task_file_id = '51128'",
+  "before": {
+   "ms": 15.719,
+   "blocks": 6452,
+   "rows": 2,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.022,
+   "blocks": 5,
+   "rows": 2,
+   "indexes": [
+    "idx_chat_attachments_task_file_id"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 3956736,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "95",
+  "table": "company_invites",
+  "ddl": "CREATE INDEX \"idx_company_invites_company_id\" ON \"company_invites\" (\"company_id\")",
+  "query": "select * from company_invites where company_id = '554'",
+  "before": {
+   "ms": 13.321,
+   "blocks": 3244,
+   "rows": 28,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.137,
+   "blocks": 30,
+   "rows": 28,
+   "indexes": [
+    "idx_company_invites_company_id"
+   ],
+   "nodes": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 1114112,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "96",
+  "table": "task_stars",
+  "ddl": "CREATE INDEX \"idx_task_stars_attempt_id\" ON \"task_stars\" (\"attempt_id\")",
+  "query": "select * from task_stars where attempt_id = '285554'",
+  "before": {
+   "ms": 8.545,
+   "blocks": 1505,
+   "rows": 2,
+   "indexes": [],
+   "nodes": [
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.028,
+   "blocks": 5,
+   "rows": 2,
+   "indexes": [
+    "idx_task_stars_attempt_id"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 3252224,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "100",
+  "table": "judge_verdicts",
+  "ddl": "CREATE INDEX \"idx_judge_verdicts_judge_call_id\" ON \"judge_verdicts\" (\"judge_call_id\")",
+  "query": "select * from judge_verdicts where judge_call_id = '33238'",
+  "before": {
+   "ms": 36.672,
+   "blocks": 8334,
+   "rows": 2,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.026,
+   "blocks": 5,
+   "rows": 2,
+   "indexes": [
+    "idx_judge_verdicts_judge_call_id"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 19726336,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "101",
+  "table": "scoring_batches",
+  "ddl": "CREATE INDEX \"idx_scoring_batches_scoring_id\" ON \"scoring_batches\" (\"scoring_id\")",
+  "query": "select * from scoring_batches where scoring_id = '443344'",
+  "before": {
+   "ms": 10.404,
+   "blocks": 3282,
+   "rows": 2,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.019,
+   "blocks": 5,
+   "rows": 2,
+   "indexes": [
+    "idx_scoring_batches_scoring_id"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 4423680,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "102",
+  "table": "question_sources",
+  "ddl": "CREATE INDEX \"idx_question_sources_task_file_id\" ON \"question_sources\" (\"task_file_id\")",
+  "query": "select * from question_sources where task_file_id = '175992'",
+  "before": {
+   "ms": 12.869,
+   "blocks": 2666,
+   "rows": 2,
+   "indexes": [],
+   "nodes": [
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.03,
+   "blocks": 5,
+   "rows": 2,
+   "indexes": [
+    "idx_question_sources_task_file_id"
+   ],
+   "nodes": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 3956736,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "J1",
+  "table": "users",
+  "ddl": "create index j_users_lower_email on users (lower(email))",
+  "query": "select a.* from users a where lower(a.email) in ('u7501@ex.com','u7502@ex.com','u7503@ex.com','u7504@ex.com','u7505@ex.com','u7506@ex.com','u7507@ex.com','u7508@ex.com','u7509@ex.com','u7510@ex.com','u7511@ex.com','u7512@ex.com','u7513@ex.com','u7514@ex.com','u7515@ex.com','u7516@ex.com','u7517@ex.com','u7518@ex.com','u7519@ex.com','u7520@ex.com') order by a.user_id",
+  "before": {
+   "ms": 53.399,
+   "blocks": 9024,
+   "rows": 20,
+   "indexes": [],
+   "nodes": [
+    "Gather Merge",
+    "Sort",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 7.633,
+   "blocks": 78,
+   "rows": 20,
+   "indexes": [
+    "j_users_lower_email"
+   ],
+   "nodes": [
+    "Gather Merge",
+    "Sort",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 9486336,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "J2",
+  "table": "company_invites",
+  "ddl": "create index j_invites_lower_email on company_invites (lower(email))",
+  "query": "select i.* from company_invites i where lower(i.email) = lower('u50@ex.com') and i.accepted_at is null",
+  "before": {
+   "ms": 15.832,
+   "blocks": 3244,
+   "rows": 1,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.024,
+   "blocks": 4,
+   "rows": 1,
+   "indexes": [
+    "j_invites_lower_email"
+   ],
+   "nodes": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 4628480,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "J3a",
+  "table": "attempts",
+  "ddl": "create index j_attempts_open on attempts (status, attempt_id) where status <> 'DONE'",
+  "query": "select a.attempt_id from attempts a where a.status = 'SCORING' order by a.attempt_id",
+  "before": {
+   "ms": 71.928,
+   "blocks": 35773,
+   "rows": 3332,
+   "indexes": [],
+   "nodes": [
+    "Gather Merge",
+    "Sort",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.626,
+   "blocks": 16,
+   "rows": 3332,
+   "indexes": [
+    "j_attempts_open"
+   ],
+   "nodes": [
+    "Index Only Scan"
+   ],
+   "index_bytes": 991232,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "J3b",
+  "table": "attempts",
+  "ddl": "create index j_attempts_open on attempts (status, attempt_id) where status <> 'DONE'",
+  "query": "select a.attempt_id from attempts a where a.status = 'FOLLOWUP' and (a.followups_done_at is null or a.followups_done_at < now() - interval '10 minutes')",
+  "before": {
+   "ms": 73.872,
+   "blocks": 35697,
+   "rows": 3332,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 3.334,
+   "blocks": 3351,
+   "rows": 3332,
+   "indexes": [
+    "j_attempts_open"
+   ],
+   "nodes": [
+    "Index Scan"
+   ],
+   "index_bytes": 991232,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "J4",
+  "table": "proctor_events",
+  "ddl": "create index j_events_received_at on proctor_events (received_at)",
+  "query": "select e.* from proctor_events e where e.received_at >= now() - interval '1 day' and e.type in ('NO_FACE','MULTI_FACE','PHONE_MOVED') and not exists (select 1 from proctor_event_frames f where f.event_id = e.proctor_event_id) order by e.received_at",
+  "before": {
+   "ms": 155.886,
+   "blocks": 60143,
+   "rows": 191,
+   "indexes": [
+    "uq_event_frame"
+   ],
+   "nodes": [
+    "Gather Merge",
+    "Sort",
+    "Nested Loop",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 8.33,
+   "blocks": 6835,
+   "rows": 191,
+   "indexes": [
+    "j_events_received_at",
+    "uq_event_frame"
+   ],
+   "nodes": [
+    "Sort",
+    "Nested Loop",
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 44949504,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "J5",
+  "table": "company_invites",
+  "ddl": "create index j_invites_company on company_invites (company_id)",
+  "query": "select * from company_invites where company_id = '554'",
+  "before": {
+   "ms": 8.708,
+   "blocks": 3244,
+   "rows": 28,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Seq Scan"
+   ]
+  },
+  "after": {
+   "ms": 0.058,
+   "blocks": 30,
+   "rows": 28,
+   "indexes": [
+    "j_invites_company"
+   ],
+   "nodes": [
+    "Bitmap Heap Scan",
+    "Bitmap Index Scan"
+   ],
+   "index_bytes": 1114112,
+   "used": true
+  },
+  "verdict": "있음"
+ },
+ {
+  "id": "J6",
+  "table": "exam_participants",
+  "ddl": "create index j_participants_last_seen on exam_participants (last_seen_at)",
+  "query": "select p.* from exam_participants p join exam_sessions s ON p.session_id = s.session_id where p.last_seen_at is not null and p.last_seen_at < now() - interval '5 minutes' and p.link_expired_at is null and s.canceled_at is null and s.starts_at <= now() and s.ends_at > now()",
+  "before": {
+   "ms": 122.253,
+   "blocks": 38802,
+   "rows": 270,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Hash Join",
+    "Seq Scan",
+    "Hash"
+   ]
+  },
+  "after": {
+   "ms": 102.061,
+   "blocks": 38802,
+   "rows": 270,
+   "indexes": [],
+   "nodes": [
+    "Gather",
+    "Hash Join",
+    "Seq Scan",
+    "Hash"
+   ],
+   "index_bytes": 22175744,
+   "used": false
+  },
+  "verdict": "없음(새 인덱스 안 씀)"
+ }
+]
