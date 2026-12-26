@@ -36,7 +36,7 @@ function IssueForm() {
 
   return (
     <form className="form" onSubmit={submit}>
-      <TextInput label="이름 (어디에서 쓰는지)" value={name} onChange={setName} maxLength={30} autoComplete="off" isRequired htmlName="name" />
+      <TextInput label="이름 (어디에서 쓰는지)" value={name} onChange={setName} maxLength={30} autoComplete="off" required htmlName="name" />
       <div className="row start">
         <Button type="submit" variant="primary" disabled={issue.isPending} label={issue.isPending ? '발급하는 중' : '토큰 발급'} />
       </div>
