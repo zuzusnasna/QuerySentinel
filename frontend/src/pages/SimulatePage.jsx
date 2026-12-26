@@ -11,6 +11,13 @@ import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import ImpactTable from '../components/ImpactTable.jsx'
 import StorageCost from '../components/StorageCost.jsx'
 import { formatTime } from '../format.js'
+import { ProgressBar } from '@astryxdesign/core/ProgressBar'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { TextArea } from '@astryxdesign/core/TextArea'
+import { Banner } from '@astryxdesign/core/Banner'
+import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton'
+import Button from '../components/Button.jsx'
 
 const KINDS = { DDL: '스키마 변경', GROWTH: '데이터 증가' }
 
@@ -32,11 +39,9 @@ export default function SimulatePage() {
       <header className="page-head">
         <h1>미리 시험하기</h1>
         <p className="prose">테이블을 복제한 임시 스키마에서 감시 쿼리가 얼마나 달라지는지 측정합니다. 대상 DB는 바뀌지 않습니다.</p>
-        <div className="segmented" role="group" aria-label="시험 종류">
-          {Object.entries(KINDS).map(([key, label]) => (
-            <button key={key} type="button" aria-pressed={kind === key} onClick={() => setParams({ kind: key })}>{label}</button>
-          ))}
-        </div>
+        <ToggleButtonGroup label="시험 종류" value={kind} onChange={(key) => { if (key) setParams({ kind: key }) }}>
+          {Object.entries(KINDS).map(([key, label]) => <ToggleButton key={key} value={key} label={label} />)}
+        </ToggleButtonGroup>
       </header>
       {!canEdit ? <p className="muted">보기 권한이라 지난 시험 결과만 볼 수 있습니다.</p> : kind === 'DDL'
         ? <DdlForm key={params.get('ddl')} initial={params.get('ddl') ?? ''} running={running} />
@@ -45,7 +50,7 @@ export default function SimulatePage() {
         <h2>최근 시험</h2>
         {recent.isPending && <Loading />}
         <ErrorMessage error={recent.error} onRetry={recent.refetch} />
-        {recent.data?.length === 0 && <p className="empty">아직 시험한 기록이 없습니다.</p>}
+        {recent.data?.length === 0 && <EmptyState title="아직 시험한 기록이 없습니다." isCompact />}
         {recent.data?.map((experiment, index) => <Experiment key={experiment.id} experiment={experiment} open={index === 0} />)}
       </section>
     </>
@@ -64,14 +69,11 @@ function DdlForm({ initial, running }) {
 
   return (
     <form className="form" onSubmit={submit}>
-      <label>
-        시험할 DDL (한 문장)
-        <textarea name="ddl" value={ddl} onChange={(event) => setDdl(event.target.value)} rows={3} maxLength={2000} spellCheck={false} required
-          placeholder="ALTER TABLE orders DROP INDEX idx_orders_user_created" />
-      </label>
+      <TextArea label="시험할 DDL (한 문장)" htmlName="ddl" value={ddl} onChange={setDdl} rows={3} htmlMaxLength={2000} spellCheck={false} required
+        placeholder="ALTER TABLE orders DROP INDEX idx_orders_user_created" />
       <p className="muted">인덱스 추가·삭제·이름 변경·숨김, 컬럼 추가·변경·삭제를 시험할 수 있습니다.</p>
       <div className="row start">
-        <button type="submit" className="primary" disabled={busy}>{busy ? '시험 중' : '영향 시험하기'}</button>
+        <Button type="submit" variant="primary" disabled={busy} label={busy ? '시험 중' : '영향 시험하기'} />
       </div>
       <ErrorMessage error={start.error} />
     </form>
@@ -90,13 +92,10 @@ function GrowthForm({ running }) {
 
   return (
     <form className="form" onSubmit={submit}>
-      <label>
-        데이터를 몇 배로 늘릴까요? (2~10)
-        <input type="number" name="factor" min={2} max={10} step={1} value={factor} onChange={(event) => setFactor(event.target.value)} required />
-      </label>
+      <TextInput label="데이터를 몇 배로 늘릴까요? (2~10)" type="number" htmlName="factor" min={2} max={10} step={1} value={factor} onChange={setFactor} required />
       <p className="muted">기존 행의 값을 반복해 늘립니다. 회원 수처럼 값의 종류가 함께 늘어나는 서비스라면 실제보다 느리게 나올 수 있습니다.</p>
       <div className="row start">
-        <button type="submit" className="primary" disabled={busy}>{busy ? '시험 중' : '늘려서 측정하기'}</button>
+        <Button type="submit" variant="primary" disabled={busy} label={busy ? '시험 중' : '늘려서 측정하기'} />
       </div>
       <ErrorMessage error={start.error} />
     </form>
@@ -111,7 +110,7 @@ function Experiment({ experiment, open }) {
       <div role="status">
         <p><strong>{title}</strong></p>
         <p className="muted">테이블을 복제해 변경 전후를 측정하고 있습니다. 데이터가 크면 몇 분 걸릴 수 있습니다.</p>
-        <div className="progress" />
+        <ProgressBar className="progress" label="진행 중" isLabelHidden isIndeterminate />
       </div>
     )
   }
@@ -119,7 +118,7 @@ function Experiment({ experiment, open }) {
     <details className="experiment" open={open}>
       <summary><strong>{title}</strong> <span className="muted">{formatTime(experiment.finishedAt)} · {summarize(experiment)}</span></summary>
       <div className="verification">
-        {message && <p className={`notice ${status === 'SKIPPED' ? 'warn' : 'fail'}`}>{message}</p>}
+        {message && <Banner status={status === 'SKIPPED' ? 'warning' : 'error'} title={message} />}
         {ddl && <CodeBlock label="시험한 DDL" code={`${ddl};`} />}
         <StorageCost {...experiment} />
         {impacts?.length > 0 && <ImpactTable impacts={impacts} caption={kind === 'DDL' ? '이 테이블을 쓰는 감시 쿼리' : `데이터가 ${factor}배일 때`} />}

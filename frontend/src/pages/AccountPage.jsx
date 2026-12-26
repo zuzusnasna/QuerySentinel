@@ -4,6 +4,8 @@ import { api } from '../api/client.js'
 import { useSignOutStore } from '../api/signOutStore.js'
 import { ROLES } from '../api/useSession.js'
 import { ErrorMessage } from '../components/Feedback.jsx'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import Button from '../components/Button.jsx'
 
 const EMPTY = { current: '', next: '', again: '' }
 
@@ -17,7 +19,7 @@ export default function AccountPage({ session }) {
     },
     onSuccess: () => useSignOutStore.getState().signOut('비밀번호를 바꿨습니다. 새 비밀번호로 다시 로그인하세요.'),
   })
-  const change = (event) => setForm({ ...form, [event.target.name]: event.target.value })
+  const password = (name) => ({ type: 'password', htmlName: name, value: form[name], onChange: (value) => setForm({ ...form, [name]: value }), required: true })
 
   function submit(event) {
     event.preventDefault()
@@ -37,20 +39,11 @@ export default function AccountPage({ session }) {
         <form className="form narrow" onSubmit={submit}>
           <h2>비밀번호 바꾸기</h2>
           <input type="text" name="username" value={username} autoComplete="username" readOnly hidden />
-          <label>
-            지금 비밀번호
-            <input type="password" name="current" value={form.current} onChange={change} autoComplete="current-password" required />
-          </label>
-          <label>
-            새 비밀번호 (12자 이상)
-            <input type="password" name="next" value={form.next} onChange={change} autoComplete="new-password" minLength={12} required />
-          </label>
-          <label>
-            새 비밀번호 확인
-            <input type="password" name="again" value={form.again} onChange={change} autoComplete="new-password" required />
-          </label>
+          <TextInput label="지금 비밀번호" {...password('current')} autoComplete="current-password" />
+          <TextInput label="새 비밀번호 (12자 이상)" {...password('next')} autoComplete="new-password" minLength={12} />
+          <TextInput label="새 비밀번호 확인" {...password('again')} autoComplete="new-password" />
           <div className="row start">
-            <button type="submit" className="primary" disabled={save.isPending}>{save.isPending ? '바꾸는 중' : '비밀번호 바꾸기'}</button>
+            <Button type="submit" variant="primary" disabled={save.isPending} label={save.isPending ? '바꾸는 중' : '비밀번호 바꾸기'} />
           </div>
           <p className="muted">바꾸면 다른 기기를 포함한 모든 로그인이 끝납니다.</p>
           <ErrorMessage error={save.error} />
