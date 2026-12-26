@@ -1,13 +1,13 @@
 /* 색, 글자, 배치와 공통 요소. 화면별 배치는 overview.css, 그래프와 그림은 charts.css에 둔다 */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#fff, #0c0f0d);
-  --card: light-dark(#fff, #0c0f0d);
-  --tint: light-dark(#f2f2ef, #17211b);
-  --ink: light-dark(#1b1d1c, #cfe3d4);
-  --muted: light-dark(#5b605d, #8a9a8f);
-  --line: light-dark(#cfd1cd, #27332b);
-  --field: light-dark(#7f8581, #5f7266);
+  --bg: light-dark(#fff, #000);
+  --card: light-dark(#fff, #000);
+  --tint: light-dark(#f2f2ef, #1a1a1a);
+  --ink: light-dark(#1b1d1c, #f2f2f2);
+  --muted: light-dark(#5b605d, #a3a3a3);
+  --line: light-dark(#cfd1cd, #2e2e2e);
+  --field: light-dark(#7f8581, #767676);
   --link: var(--ink);
   --action: var(--ink);
   --on-action: var(--bg);
@@ -17,14 +17,14 @@
   --fail-tint: light-dark(#fbeceb, #331a17);
   --warn: light-dark(#7a4b00, #f2bd5c);
   --warn-tint: light-dark(#f7f1e4, #2b2414);
-  --ok: light-dark(#2f5f45, #86d6a4);
-  --ok-tint: light-dark(#edf2ee, #17281f);
+  --ok: light-dark(#2f5f45, #7fd09b);
+  --ok-tint: light-dark(#edf2ee, #12251a);
 
   /* 그림에 칠하는 면. 정상은 옅게 두어 느려진 것이 먼저 보이게 한다 */
   --fill-fail: light-dark(#b0211a, #ff8672);
   --fill-warn: light-dark(#c08a2e, #f2bd5c);
-  --fill-ok: light-dark(#aebbb1, #4f7a61);
-  --fill-idle: light-dark(#cfd1cd, #3a453d);
+  --fill-ok: light-dark(#aebbb1, #566b5d);
+  --fill-idle: light-dark(#cfd1cd, #3d3d3d);
 
   --radius: 2px;
   --mono: 'Nanum Gothic Coding', ui-monospace, Consolas, monospace;
@@ -38,6 +38,12 @@
 }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
+/* 초록 터미널. 어두운 화면의 값 가운데 바탕과 글자 계열만 바꾼다 */
+:root[data-palette='green'] {
+  color-scheme: dark;
+  --bg: #0c0f0d; --card: #0c0f0d; --tint: #17211b; --ink: #cfe3d4; --muted: #8a9a8f; --line: #27332b; --field: #5f7266;
+  --ok: #86d6a4; --ok-tint: #17281f; --fill-ok: #4f7a61; --fill-idle: #3a453d;
+}
 
 *, ::before, ::after { box-sizing: border-box; min-width: 0; }
 body, h1, h2, h3, h4, p, dl, dd, figure { margin: 0; }
