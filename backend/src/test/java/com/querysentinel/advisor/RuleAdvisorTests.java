@@ -348,6 +348,13 @@ class RuleAdvisorTests {
 	}
 
 	@Test
+	void turnsCountOfAnotherTablesKeyIntoExists() {
+		assertThat(advise("SELECT o.id FROM orders o WHERE (SELECT COUNT(i.id) FROM items i WHERE i.order_id = o.id) >= 1", List.of(), null))
+			.extracting(Draft::rewrittenSql)
+			.anySatisfy(sql -> assertThat(sql).contains("EXISTS (SELECT 1 FROM items i"));
+	}
+
+	@Test
 	void offersEachRangeColumn() {
 		assertThat(advise("SELECT id FROM orders WHERE created_at >= '2026-01-01' AND user_id > 5", List.of(fullScan("orders")), null))
 			.extracting(Draft::ddl)

@@ -216,7 +216,7 @@ final class LogicConditions {
 		if (inner.getJoins() != null || !(inner.getFromItem() instanceof Table table) || !(counted instanceof Column column)) {
 			return false;
 		}
-		TableInfo info = columns.tables().get(QueryShapeAnalyzer.clean(table.getName()));
+		TableInfo info = columns.schema().get(QueryShapeAnalyzer.clean(table.getName()));
 		String qualifier = column.getTable() == null || column.getTable().getName() == null ? null : QueryShapeAnalyzer.clean(column.getTable().getName());
 		return info != null && (qualifier == null || qualifier.equals(RelationRule.alias(table)))
 				&& RelationRule.primaryKey(info).equals(List.of(QueryShapeAnalyzer.clean(column.getColumnName())));

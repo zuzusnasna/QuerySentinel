@@ -1,0 +1,170 @@
+[
+ {
+  "id": "distinct-join",
+  "kind": "distinct-join",
+  "group": "rewrite",
+  "domain": "big",
+  "query": "SELECT DISTINCT c.id, c.email FROM customers c JOIN orders o ON o.customer_id = c.id WHERE c.country = 'KR' AND o.total > 500"
+ },
+ {
+  "id": "latest-row",
+  "kind": "latest-row",
+  "group": "rewrite",
+  "domain": "big",
+  "query": "SELECT x.id, x.vehicle_id FROM (SELECT id, vehicle_id, ROW_NUMBER() OVER (PARTITION BY vehicle_id ORDER BY id DESC) AS rn FROM trips) x WHERE x.rn = 1"
+ },
+ {
+  "id": "aggregate-after-join",
+  "kind": "aggregate-after-join",
+  "group": "rewrite",
+  "domain": "big",
+  "query": "SELECT c.id, c.name, s.amount FROM customers c JOIN (SELECT customer_id, SUM(total) AS amount FROM orders GROUP BY customer_id) s ON s.customer_id = c.id WHERE c.id < 100"
+ },
+ {
+  "id": "or-across-join",
+  "kind": "or-across-join",
+  "group": "rewrite",
+  "domain": "big",
+  "query": "SELECT o.id, c.email FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.order_no = 'O0000500010' OR c.email = 'user5@mail.test'"
+ },
+ {
+  "id": "count-exists",
+  "kind": "count-exists",
+  "group": "rewrite",
+  "domain": "big",
+  "query": "SELECT v.id FROM vehicles v WHERE (SELECT COUNT(t.id) FROM trips t WHERE t.vehicle_id = v.id) >= 1 AND v.depot_id = 7"
+ },
+ {
+  "id": "not-or",
+  "kind": "not-or",
+  "group": "rewrite",
+  "domain": "big",
+  "query": "SELECT id, total FROM orders WHERE NOT (created_at < '2026-12-01' OR created_at >= '2026-12-02')"
+ },
+ {
+  "id": "global-top",
+  "kind": "global-top",
+  "group": "rewrite",
+  "domain": "big",
+  "query": "SELECT z.id, z.total FROM (SELECT id, total, created_at, ROW_NUMBER() OVER (ORDER BY created_at DESC, id DESC) AS pos FROM orders) z WHERE z.pos <= 25"
+ },
+ {
+  "id": "scalar-max",
+  "kind": "scalar-max",
+  "group": "rewrite",
+  "domain": "big",
+  "query": "SELECT v.id, (SELECT MAX(t.started_at) FROM trips t WHERE t.vehicle_id = v.id) AS last_trip FROM vehicles v WHERE v.depot_id = 3"
+ },
+ {
+  "id": "date-function",
+  "kind": "date-function",
+  "group": "rewrite",
+  "domain": "big",
+  "query": "SELECT COUNT(*) FROM orders WHERE DATE(created_at) = '2026-03-15'"
+ },
+ {
+  "id": "covering-aggregate",
+  "kind": "covering-aggregate",
+  "group": "rewrite",
+  "domain": "big",
+  "query": "SELECT status, COUNT(*) AS n, SUM(total) AS amount FROM orders WHERE created_at >= '2026-03-01' AND created_at < '2026-03-20' GROUP BY status"
+ },
+ {
+  "id": "arithmetic",
+  "kind": "arithmetic",
+  "group": "rewrite",
+  "domain": "big",
+  "query": "SELECT id FROM orders WHERE total * 2 > 1998"
+ },
+ {
+  "id": "wasted-range",
+  "kind": "wasted-range",
+  "group": "rewrite",
+  "domain": "big",
+  "query": "SELECT id, total FROM orders WHERE status = 'hold' AND customer_id IN (5, 6, 7, 8) AND created_at >= '2026-06-01'"
+ },
+ {
+  "id": "pg-distinct-join",
+  "kind": "distinct-join",
+  "group": "rewrite",
+  "domain": "pg_big",
+  "query": "SELECT DISTINCT c.id, c.email FROM customers c JOIN orders o ON o.customer_id = c.id WHERE c.country = 'KR' AND o.total > 500"
+ },
+ {
+  "id": "pg-latest-row",
+  "kind": "latest-row",
+  "group": "rewrite",
+  "domain": "pg_big",
+  "query": "SELECT x.id, x.vehicle_id FROM (SELECT id, vehicle_id, ROW_NUMBER() OVER (PARTITION BY vehicle_id ORDER BY id DESC) AS rn FROM trips) x WHERE x.rn = 1"
+ },
+ {
+  "id": "pg-aggregate-after-join",
+  "kind": "aggregate-after-join",
+  "group": "rewrite",
+  "domain": "pg_big",
+  "query": "SELECT c.id, c.name, s.amount FROM customers c JOIN (SELECT customer_id, SUM(total) AS amount FROM orders GROUP BY customer_id) s ON s.customer_id = c.id WHERE c.id < 100"
+ },
+ {
+  "id": "pg-or-across-join",
+  "kind": "or-across-join",
+  "group": "rewrite",
+  "domain": "pg_big",
+  "query": "SELECT o.id, c.email FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.order_no = 'O0000500010' OR c.email = 'user5@mail.test'"
+ },
+ {
+  "id": "pg-count-exists",
+  "kind": "count-exists",
+  "group": "rewrite",
+  "domain": "pg_big",
+  "query": "SELECT v.id FROM vehicles v WHERE (SELECT COUNT(t.id) FROM trips t WHERE t.vehicle_id = v.id) >= 1 AND v.depot_id = 7"
+ },
+ {
+  "id": "pg-not-or",
+  "kind": "not-or",
+  "group": "rewrite",
+  "domain": "pg_big",
+  "query": "SELECT id, total FROM orders WHERE NOT (created_at < '2026-12-01' OR created_at >= '2026-12-02')"
+ },
+ {
+  "id": "pg-global-top",
+  "kind": "global-top",
+  "group": "rewrite",
+  "domain": "pg_big",
+  "query": "SELECT z.id, z.total FROM (SELECT id, total, created_at, ROW_NUMBER() OVER (ORDER BY created_at DESC, id DESC) AS pos FROM orders) z WHERE z.pos <= 25"
+ },
+ {
+  "id": "pg-scalar-max",
+  "kind": "scalar-max",
+  "group": "rewrite",
+  "domain": "pg_big",
+  "query": "SELECT v.id, (SELECT MAX(t.started_at) FROM trips t WHERE t.vehicle_id = v.id) AS last_trip FROM vehicles v WHERE v.depot_id = 3"
+ },
+ {
+  "id": "pg-date-function",
+  "kind": "date-function",
+  "group": "rewrite",
+  "domain": "pg_big",
+  "query": "SELECT COUNT(*) FROM orders WHERE DATE(created_at) = '2026-03-15'"
+ },
+ {
+  "id": "pg-covering-aggregate",
+  "kind": "covering-aggregate",
+  "group": "rewrite",
+  "domain": "pg_big",
+  "query": "SELECT status, COUNT(*) AS n, SUM(total) AS amount FROM orders WHERE created_at >= '2026-03-01' AND created_at < '2026-03-20' GROUP BY status"
+ },
+ {
+  "id": "pg-arithmetic",
+  "kind": "arithmetic",
+  "group": "rewrite",
+  "domain": "pg_big",
+  "query": "SELECT id FROM orders WHERE total * 2 > 1998"
+ },
+ {
+  "id": "pg-wasted-range",
+  "kind": "wasted-range",
+  "group": "rewrite",
+  "domain": "pg_big",
+  "query": "SELECT id, total FROM orders WHERE status = 'hold' AND customer_id IN (5, 6, 7, 8) AND created_at >= '2026-06-01'"
+ }
+]
