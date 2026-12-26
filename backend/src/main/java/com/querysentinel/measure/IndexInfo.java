@@ -16,6 +16,11 @@ public record IndexInfo(String table, String name, boolean unique, List<String> 
 		return partial != null;
 	}
 
+	/** 정렬 방향을 뺀 컬럼 이름. 값을 찾는 조건에는 방향이 상관없다. */
+	public List<String> names() {
+		return columns.stream().map(column -> column.replace(" DESC", "")).toList();
+	}
+
 	/** 이 인덱스의 앞부분이 주어진 컬럼 순서와 같으면 참. */
 	public boolean startsWith(List<String> prefix) {
 		return columns.size() >= prefix.size() && columns.subList(0, prefix.size()).equals(prefix);

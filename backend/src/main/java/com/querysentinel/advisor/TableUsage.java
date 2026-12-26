@@ -98,7 +98,7 @@ class TableUsage {
 
 	/** 이 테이블의 조건 컬럼으로 시작하는 인덱스가 있는지 */
 	boolean isIndexed(TableInfo info) {
-		return info.indexes().stream().map(index -> index.columns().getFirst()).anyMatch(first -> equality.contains(first) || range.contains(first));
+		return info.indexes().stream().map(index -> index.names().getFirst()).anyMatch(first -> equality.contains(first) || range.contains(first));
 	}
 
 }

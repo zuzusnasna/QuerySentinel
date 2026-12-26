@@ -63,6 +63,21 @@ class StaticReviewTests {
 		assertThat(codes(sql)).isEmpty();
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = { "SELECT * FROM logs WHERE session_id = ? ORDER BY audit_id DESC LIMIT ? OFFSET ?",
+			"SELECT id FROM logs WHERE session_id = ? ORDER BY audit_id LIMIT 20",
+			"SELECT id FROM logs WHERE session_id = ? AND audit_id > ?",
+			"SELECT id FROM logs WHERE actor_id = ? ORDER BY audit_id LIMIT 20" })
+	void descendingIndexesAlreadyServeTheQuery(String sql) {
+		Map<String, TableInfo> schema = Map.of("logs",
+				new TableInfo("logs", 1_000_000, Map.of("id", "bigint", "session_id", "bigint", "actor_id", "bigint", "audit_id", "bigint"),
+						List.of(new IndexInfo("logs", "logs_session", false, List.of("session_id", "audit_id DESC")),
+								new IndexInfo("logs", "logs_actor", false, List.of("actor_id DESC", "audit_id DESC")))));
+
+		assertThat(StaticReview.review(sql, schema)).extracting(StaticIssue::code)
+			.doesNotContain("SORT_WITHOUT_INDEX", "MISSING_INDEX", "PARTIAL_INDEX");
+	}
+
 	@Test
 	void wrappedColumnsComeWithTheRewrittenQuery() {
 		assertThat(StaticReview.review("SELECT id FROM orders WHERE DATE(created_at) = '2026-01-31'", SCHEMA))

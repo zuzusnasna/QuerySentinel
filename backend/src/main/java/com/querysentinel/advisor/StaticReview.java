@@ -188,11 +188,11 @@ public final class StaticReview {
 		return usages.size() == 1 && schema.get(usages.getFirst().table)
 			.indexes()
 			.stream()
-			.anyMatch(index -> usages.getFirst().equality.contains(index.columns().getFirst()));
+			.anyMatch(index -> usages.getFirst().equality.contains(index.names().getFirst()));
 	}
 
 	private static boolean isJoinIndexed(TableInfo table, TableUsage usage) {
-		return table.indexes().stream().anyMatch(index -> usage.join.contains(index.columns().getFirst()));
+		return table.indexes().stream().anyMatch(index -> usage.join.contains(index.names().getFirst()));
 	}
 
 	/** @param lookedUp 다른 테이블의 행마다 조인 컬럼으로 찾는 테이블인지 */
@@ -270,7 +270,7 @@ public final class StaticReview {
 
 	/** 유니크 인덱스의 모든 컬럼이 등치 조건이면 많아야 한 행이라 더 좁힐 것이 없다. */
 	private static boolean findsOneRow(TableInfo table, TableUsage usage) {
-		return table.indexes().stream().anyMatch(index -> index.unique() && usage.equality.containsAll(index.columns()));
+		return table.indexes().stream().anyMatch(index -> index.unique() && usage.equality.containsAll(index.names()));
 	}
 
 	/** InnoDB의 보조 인덱스 끝에는 기본 키가 붙어 있어, 등치로 찾은 행은 이미 기본 키 순서다. */
@@ -283,7 +283,7 @@ public final class StaticReview {
 
 	/** 인덱스의 앞에서부터 이어서 조건에 쓰인 컬럼 수 */
 	private static long covered(IndexInfo index, Set<String> searched) {
-		return index.columns().stream().takeWhile(searched::contains).count();
+		return index.names().stream().takeWhile(searched::contains).count();
 	}
 
 	private static String sortColumns(TableUsage usage) {
