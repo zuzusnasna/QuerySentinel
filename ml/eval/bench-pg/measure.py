@@ -1,4 +1,4 @@
-"""diag5.json의 DDL 항목과 사람이 낸 판정을 임시 DB에서 인덱스 전후로 잰다. 결과는 results.json, results.md."""
+"""diag7.json(지금 코드의 진단, DIAG로 바꾼다)의 DDL 항목과 사람이 낸 판정을 임시 DB에서 인덱스 전후로 잰다. 결과는 results.json, results.md."""
 import json, os, re, statistics, subprocess, sys
 
 RUNS = 6  # 첫 번은 캐시를 데우는 용도로 버린다
@@ -68,6 +68,27 @@ FK = {90: "season_results.user_id", 91: "company_inquiries.company_id", 92: "tas
       102: "question_sources.task_file_id"}
 
 
+A, U = "@attempts.task_id", "@attempts.user_id"
+# 예전 진단에 없던 쿼리: (쿼리 앞부분, 조건에 있는 글자) → 값
+NEW = {
+    ("select a.user_id as userId, a.attempt_id as attemptId", "r.updated_at >= ?"): [A, A, D30, NOW],
+    ("select a.mode as mode, a.task_id as taskId", "a.started_at >= ?"): [D30, D29],
+    ("select a.attempt_id as id, a.user_id as userId", "a.forked_from_checkpoint_id is null"): [],
+    ("select a.mode as mode, t.model as model", "t.created_at >= ?"): [D30, D29],
+    ("select e.* from proctor_events e where e.received_at >= ?", "server_vision"): [ago("1 day"), "'NO_FACE','MULTI_FACE','PHONE_MOVED'"],
+    ("select j.model as model", "s.started_at >= ?"): [D30, D29],
+    ("select a.user_id as userId, r.report as report", "a.user_id in (?)"): ["@@attempts.user_id"],
+    ("select u.user_id as userId, u.mmr as mmr", "a.member_status"): [],
+    ("select a.attempt_id from attempts a where a.user_id = ?", "asked.task_id = ?"): [U, A],
+}
+
+
+def specs_for(sql, old):
+    if sql in old:
+        return old[sql]
+    return next((v for (start, part), v in NEW.items() if sql.startswith(start) and part in sql), None)
+
+
 def value(spec):
     if isinstance(spec, tuple):
         return pick(*spec)
@@ -125,17 +146,19 @@ def verdict(before, after):
 
 
 def main():
-    findings = json.load(open("diag5.json", encoding="utf-8"))["report"]["findings"]
+    previous = json.load(open("diag5.json", encoding="utf-8"))["report"]["findings"]
+    old = {previous[i - 1]["places"][0]["sql"]: v for i, v in V.items() if previous[i - 1]["places"]}
+    findings = json.load(open(os.environ.get("DIAG", "diag7.json"), encoding="utf-8"))["report"]["findings"]
     jobs = []
     for i, f in enumerate(findings, 1):
         if not f.get("ddl") or f["ddl"].startswith("DROP"):
             continue
-        if i in FK:
-            table, column = FK[i].split(".")
-            jobs.append((str(i), table, f["ddl"], f"select * from {table} where {column} = ?", ["@" + FK[i]]))
+        if f["code"] == "REFERENCE_WITHOUT_INDEX":
+            table, column = f["table"], re.search(r'\("?(\w+)', f["ddl"].split(" ON ")[1])[1]
+            jobs.append((str(i), table, f["ddl"], f"select * from {table} where {column} = ?", [f"@{table}.{column}"]))
         else:
             sql = f["places"][0]["sql"] if f["places"] else None
-            jobs.append((str(i), f["table"], f["ddl"], sql, V.get(i)))
+            jobs.append((str(i), f["table"], f["ddl"], sql, specs_for(sql, old) if sql else None))
     jobs += [
         ("J1", "users", "create index j_users_lower_email on users (lower(email))",
          "select a.* from users a where lower(a.email) in (?) order by a.user_id", ["@@users.email"]),
@@ -151,7 +174,7 @@ def main():
         ("J5", "company_invites", "create index j_invites_company on company_invites (company_id)",
          "select * from company_invites where company_id = ?", ["@company_invites.company_id"]),
         ("J6", "exam_participants", "create index j_participants_last_seen on exam_participants (last_seen_at)",
-         findings[76]["places"][0]["sql"], [ago("5 minutes"), NOW, NOW]),
+         previous[76]["places"][0]["sql"], [ago("5 minutes"), NOW, NOW]),
     ]
     only = set(sys.argv[1:])
     results = []

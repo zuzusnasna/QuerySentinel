@@ -1,0 +1,1833 @@
+{
+ "report": {
+  "kind": "PROJECT",
+  "basis": "PROJECT",
+  "files": 1424,
+  "tables": 72,
+  "queries": 275,
+  "unsupported": 10,
+  "findings": [
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "tasks",
+    "tableRows": null,
+    "reason": "tasks 테이블을 base_task_id(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_tasks_base_task_id_task_id\" ON \"tasks\" (\"base_task_id\", \"task_id\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/taskgen/service/TaskFixSnapshotService.java",
+      "line": 70,
+      "sql": "select code, description, requirements from tasks where base_task_id = ? order by task_id",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/attempt/repository/AttemptReportRepository.java",
+      "line": 53,
+      "sql": "select a.user_id as userId, a.attempt_id as attemptId, a.forked_from_checkpoint_id as forkedFrom, r.report as report, r.updated_at as scoredAt, u.nickname as nickname, u.ranking_public as rankingPublic from attempt_reports r CROSS JOIN attempts a CROSS JOIN users u where r.attempt_id = a.attempt_id and u.user_id = a.user_id and a.task_id in (select t.task_id from tasks t where t.task_id = ? or t.base_task_id = ?) and a.mode = 'SELF' and a.deleted_at is null and u.role = 'USER' and u.member_status = 'ACTIVE' and r.updated_at >= ? and r.updated_at < ?",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/task/repository/TaskRepository.java",
+      "line": 20,
+      "sql": "SELECT * FROM tasks WHERE base_task_id = ?",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/taskgen/service/TaskTransferService.java",
+      "line": 112,
+      "sql": "select task_id, code, parent_task_id from tasks where task_id = ? or base_task_id = ? order by (case when task_id = ? then 0 else 1 end), task_id",
+      "stats": null
+     }
+    ],
+    "placeCount": 4
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "users",
+    "tableRows": null,
+    "reason": "users 테이블을 role, created_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_users_role_created_at\" ON \"users\" (\"role\", \"created_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/auth/repository/AuthAccountRepository.java",
+      "line": 72,
+      "sql": "select count(a.user_id) from users a where a.role = 'USER' and a.created_at >= ? and a.created_at < ?",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/auth/repository/AuthAccountRepository.java",
+      "line": 83,
+      "sql": "select a.* from users a where a.member_status <> 'WITHDRAWN' and a.role in (?) and (lower(a.name) like ? or lower(a.email) like ?) order by a.created_at desc, a.user_id desc",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/auth/repository/AuthAccountRepository.java",
+      "line": 89,
+      "sql": "select count(a.user_id) from users a where a.member_status <> 'WITHDRAWN' and a.role in (?) and (lower(a.name) like ? or lower(a.email) like ?)",
+      "stats": null
+     }
+    ],
+    "placeCount": 3
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "exam_sessions",
+    "tableRows": null,
+    "reason": "exam_sessions 테이블을 canceled_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_exam_sessions_canceled_at_starts_at\" ON \"exam_sessions\" (\"canceled_at\", \"starts_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/exam/repository/ExamParticipantRepository.java",
+      "line": 171,
+      "sql": "select count(p.participant_id) from exam_participants p JOIN exam_sessions p_session ON p.session_id = p_session.session_id where p_session.canceled_at is null and p_session.starts_at >= ? and p_session.starts_at < ?",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/exam/repository/ExamSessionRepository.java",
+      "line": 81,
+      "sql": "select count(s.session_id) from exam_sessions s where s.canceled_at is null and s.starts_at >= ? and s.starts_at < ?",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/exam/repository/ExamSessionRepository.java",
+      "line": 28,
+      "sql": "select s.* from exam_sessions s where s.participants_csv_key is not null and ((s.canceled_at is not null and s.canceled_at <= ?) or (s.canceled_at is null and s.ends_at <= ?)) and not exists (select 1 from exam_participants p where p.session_id = s.session_id and p.purged_at is null) order by s.ends_at",
+      "stats": null
+     }
+    ],
+    "placeCount": 3
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "attempts",
+    "tableRows": null,
+    "reason": "attempts 테이블을 deleted_at, started_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_attempts_deleted_at_started_at\" ON \"attempts\" (\"deleted_at\", \"started_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/attempt/repository/AttemptReportRepository.java",
+      "line": 21,
+      "sql": "select a.mode as mode, a.task_id as taskId, r.report as report from attempt_reports r CROSS JOIN attempts a where r.attempt_id = a.attempt_id and a.deleted_at is null and a.started_at >= ? and a.started_at < ? and (a.user_id is null or a.user_id not in (select u.user_id from users u where u.role = 'ADMIN'))",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/attempt/repository/AttemptRepository.java",
+      "line": 168,
+      "sql": "select a.mode as mode, count(a.attempt_id) as started, count(a.submitted_at) as submitted from attempts a where a.deleted_at is null and a.started_at >= ? and a.started_at < ? and (a.user_id is null or a.user_id not in (select u.user_id from users u where u.role = 'ADMIN')) group by a.mode",
+      "stats": null
+     }
+    ],
+    "placeCount": 2
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "attempts",
+    "tableRows": null,
+    "reason": "attempts 테이블을 status(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_attempts_status_attempt_id\" ON \"attempts\" (\"status\", \"attempt_id\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/attempt/repository/AttemptRepository.java",
+      "line": 66,
+      "sql": "select a.attempt_id from attempts a where a.status = ? order by a.attempt_id",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/attempt/repository/AttemptRepository.java",
+      "line": 41,
+      "sql": "SELECT COUNT(*) FROM attempts WHERE status = ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 2
+   },
+   {
+    "severity": "HIGH",
+    "code": "FUNCTION_ON_COLUMN",
+    "title": "컬럼을 가공해 비교해서 인덱스를 못 씁니다",
+    "table": "users",
+    "tableRows": null,
+    "reason": "`lower(a.email) IN (?)`는 행마다 값을 계산해야 비교할 수 있어, 컬럼에 인덱스가 있어도 전체를 읽습니다.",
+    "fix": "컬럼은 그대로 두고 비교하는 값을 바꿉니다. 예: `DATE(created_at) = ?`는 `created_at >= 시작 AND created_at < 다음 날`로 씁니다. `lower(email)`처럼 바꿀 수 없는 식이면 그 식 그대로 표현식 인덱스를 만듭니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/auth/repository/AuthAccountRepository.java",
+      "line": 31,
+      "sql": "select a.email from users a where lower(a.email) in (?) order by a.user_id",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/auth/repository/AuthAccountRepository.java",
+      "line": 35,
+      "sql": "select a.* from users a where lower(a.email) in (?) order by a.user_id",
+      "stats": null
+     }
+    ],
+    "placeCount": 2
+   },
+   {
+    "severity": "HIGH",
+    "code": "FUNCTION_ON_COLUMN",
+    "title": "컬럼을 가공해 비교해서 인덱스를 못 씁니다",
+    "table": "users",
+    "tableRows": null,
+    "reason": "`lower(a.name) LIKE ?`, `lower(a.email) LIKE ?`는 행마다 값을 계산해야 비교할 수 있어, 컬럼에 인덱스가 있어도 전체를 읽습니다.",
+    "fix": "컬럼은 그대로 두고 비교하는 값을 바꿉니다. 예: `DATE(created_at) = ?`는 `created_at >= 시작 AND created_at < 다음 날`로 씁니다. `lower(email)`처럼 바꿀 수 없는 식이면 그 식 그대로 표현식 인덱스를 만듭니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/auth/repository/AuthAccountRepository.java",
+      "line": 83,
+      "sql": "select a.* from users a where a.member_status <> 'WITHDRAWN' and a.role in (?) and (lower(a.name) like ? or lower(a.email) like ?) order by a.created_at desc, a.user_id desc",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/auth/repository/AuthAccountRepository.java",
+      "line": 89,
+      "sql": "select count(a.user_id) from users a where a.member_status <> 'WITHDRAWN' and a.role in (?) and (lower(a.name) like ? or lower(a.email) like ?)",
+      "stats": null
+     }
+    ],
+    "placeCount": 2
+   },
+   {
+    "severity": "HIGH",
+    "code": "FUNCTION_ON_COLUMN",
+    "title": "컬럼을 가공해 비교해서 인덱스를 못 씁니다",
+    "table": "users",
+    "tableRows": null,
+    "reason": "`UPPER(email) = ?`는 행마다 값을 계산해야 비교할 수 있어, 컬럼에 인덱스가 있어도 전체를 읽습니다.",
+    "fix": "컬럼은 그대로 두고 비교하는 값을 바꿉니다. 예: `DATE(created_at) = ?`는 `created_at >= 시작 AND created_at < 다음 날`로 씁니다. `lower(email)`처럼 바꿀 수 없는 식이면 그 식 그대로 표현식 인덱스를 만듭니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/auth/repository/AuthAccountRepository.java",
+      "line": 23,
+      "sql": "SELECT * FROM users WHERE UPPER(email) = ?",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/auth/repository/AuthAccountRepository.java",
+      "line": 24,
+      "sql": "SELECT 1 FROM users WHERE UPPER(email) = ? LIMIT 1",
+      "stats": null
+     }
+    ],
+    "placeCount": 2
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "credit_purchases",
+    "tableRows": null,
+    "reason": "credit_purchases 테이블을 status, confirmation_started_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_credit_purchases_status_confirmation_started_at\" ON \"credit_purchases\" (\"status\", \"confirmation_started_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/credit/repository/CreditPurchaseRepository.java",
+      "line": 25,
+      "sql": "SELECT * FROM credit_purchases WHERE status = ? AND confirmation_started_at < ? ORDER BY purchase_id LIMIT ? OFFSET ?",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/credit/repository/CreditPurchaseRepository.java",
+      "line": 28,
+      "sql": "SELECT COUNT(*) FROM credit_purchases WHERE status = ? AND confirmation_started_at < ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 2
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "vision_server_requests",
+    "tableRows": null,
+    "reason": "vision_server_requests 테이블을 notified_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_vision_server_requests_notified_at_request_id\" ON \"vision_server_requests\" (\"notified_at\", \"request_id\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/exam/repository/VisionServerRequestRepository.java",
+      "line": 33,
+      "sql": "select r.session_id from vision_server_requests r where r.handled_at is not null and r.notified_at is null order by r.request_id",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/exam/repository/VisionServerRequestRepository.java",
+      "line": 36,
+      "sql": "SELECT 1 FROM vision_server_requests WHERE handled_at IS NOT NULL AND notified_at IS NULL LIMIT 1",
+      "stats": null
+     }
+    ],
+    "placeCount": 2
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "prompt_versions",
+    "tableRows": null,
+    "reason": "prompt_versions 테이블을 name(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_prompt_versions_name_version_id\" ON \"prompt_versions\" (\"name\", \"version_id\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/scoring/repository/PromptVersionRepository.java",
+      "line": 10,
+      "sql": "SELECT * FROM prompt_versions WHERE name = ? ORDER BY version_id LIMIT 1",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/scoring/repository/PromptVersionRepository.java",
+      "line": 14,
+      "sql": "SELECT 1 FROM prompt_versions WHERE name = ? LIMIT 1",
+      "stats": null
+     }
+    ],
+    "placeCount": 2
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "tasks",
+    "tableRows": null,
+    "reason": "tasks 테이블을 parent_task_id(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_tasks_parent_task_id\" ON \"tasks\" (\"parent_task_id\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/task/repository/TaskRepository.java",
+      "line": 23,
+      "sql": "SELECT * FROM tasks WHERE parent_task_id IN (?)",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/task/service/TaskDeleteService.java",
+      "line": 52,
+      "sql": "select count(*) from tasks where parent_task_id = ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 2
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "task_gen_jobs",
+    "tableRows": null,
+    "reason": "task_gen_jobs 테이블을 created_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_task_gen_jobs_created_at\" ON \"task_gen_jobs\" (\"created_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/taskgen/repository/TaskGenJobRepository.java",
+      "line": 137,
+      "sql": "select count(j.id) as jobs, coalesce(sum(j.cost_usd), 0) as usd from task_gen_jobs j where j.created_at >= ? and j.created_at < ?",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/taskgen/repository/TaskGenJobRepository.java",
+      "line": 34,
+      "sql": "SELECT * FROM task_gen_jobs ORDER BY created_at DESC LIMIT 30",
+      "stats": null
+     }
+    ],
+    "placeCount": 2
+   },
+   {
+    "severity": "HIGH",
+    "code": "FUNCTION_ON_COLUMN",
+    "title": "컬럼을 가공해 비교해서 인덱스를 못 씁니다",
+    "table": null,
+    "tableRows": null,
+    "reason": "`coalesce(i_task.base_task_id, i.task_id) = ?`는 행마다 값을 계산해야 비교할 수 있어, 컬럼에 인덱스가 있어도 전체를 읽습니다.",
+    "fix": "컬럼은 그대로 두고 비교하는 값을 바꿉니다. 예: `DATE(created_at) = ?`는 `created_at >= 시작 AND created_at < 다음 날`로 씁니다. `lower(email)`처럼 바꿀 수 없는 식이면 그 식 그대로 표현식 인덱스를 만듭니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/taskissue/repository/TaskIssueRepository.java",
+      "line": 13,
+      "sql": "select i.* from task_issue_reports i JOIN tasks i_task ON i.task_id = i_task.task_id where (? is null or coalesce(i_task.base_task_id, i.task_id) = ?) and (? is null or i.category = ?) and (? is null or i.status = ?)",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/taskissue/repository/TaskIssueRepository.java",
+      "line": 19,
+      "sql": "select count(i.issue_id) from task_issue_reports i JOIN tasks i_task ON i.task_id = i_task.task_id where (? is null or coalesce(i_task.base_task_id, i.task_id) = ?) and (? is null or i.category = ?) and (? is null or i.status = ?)",
+      "stats": null
+     }
+    ],
+    "placeCount": 2
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "service_announcements",
+    "tableRows": null,
+    "reason": "service_announcements 테이블을 closed_at, ends_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_service_announcements_closed_at_ends_at\" ON \"service_announcements\" (\"closed_at\", \"ends_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/announcement/repository/AnnouncementRepository.java",
+      "line": 13,
+      "sql": "select a.* from service_announcements a where a.closed_at is null and (a.ends_at is null or a.ends_at > ?) order by a.announcement_id desc",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "attempts",
+    "tableRows": null,
+    "reason": "attempts 테이블을 status, followups_done_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_attempts_status_followups_done_at\" ON \"attempts\" (\"status\", \"followups_done_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/attempt/repository/AttemptRepository.java",
+      "line": 70,
+      "sql": "select a.attempt_id from attempts a where a.status = ? and (a.followups_done_at is null or a.followups_done_at < ?)",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "FUNCTION_ON_COLUMN",
+    "title": "컬럼을 가공해 비교해서 인덱스를 못 씁니다",
+    "table": null,
+    "tableRows": null,
+    "reason": "`coalesce(t.base_task_id, t.task_id) = coalesce(asked.base_task_id, asked.task_id)`는 행마다 값을 계산해야 비교할 수 있어, 컬럼에 인덱스가 있어도 전체를 읽습니다.",
+    "fix": "컬럼은 그대로 두고 비교하는 값을 바꿉니다. 예: `DATE(created_at) = ?`는 `created_at >= 시작 AND created_at < 다음 날`로 씁니다. `lower(email)`처럼 바꿀 수 없는 식이면 그 식 그대로 표현식 인덱스를 만듭니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/attempt/repository/AttemptRepository.java",
+      "line": 196,
+      "sql": "select a.attempt_id from attempts a where a.user_id = ? and a.mode = 'SELF' and a.task_id in (select t.task_id from tasks t CROSS JOIN tasks asked where asked.task_id = ? and coalesce(t.base_task_id, t.task_id) = coalesce(asked.base_task_id, asked.task_id)) and a.forked_from_checkpoint_id is null order by a.started_at asc, a.attempt_id asc",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "attempts",
+    "tableRows": null,
+    "reason": "attempts 테이블을 mode, forked_from_checkpoint_id(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_attempts_mode_forked_from_checkpoint_id_started_at_attemp\" ON \"attempts\" (\"mode\", \"forked_from_checkpoint_id\", \"started_at\", \"attempt_id\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/attempt/repository/AttemptRepository.java",
+      "line": 214,
+      "sql": "select a.attempt_id as id, a.user_id as userId, coalesce(t.base_task_id, t.task_id) as taskId from attempts a CROSS JOIN tasks t where t.task_id = a.task_id and a.mode = 'SELF' and a.forked_from_checkpoint_id is null and a.user_id is not null order by a.started_at asc, a.attempt_id asc",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "attempts",
+    "tableRows": null,
+    "reason": "attempts 테이블을 forked_from_checkpoint_id(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_attempts_forked_from_checkpoint_id\" ON \"attempts\" (\"forked_from_checkpoint_id\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/attempt/repository/AttemptRepository.java",
+      "line": 90,
+      "sql": "SELECT * FROM attempts WHERE forked_from_checkpoint_id IN (?)",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "chat_turns",
+    "tableRows": null,
+    "reason": "chat_turns 테이블을 role, created_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_chat_turns_role_created_at\" ON \"chat_turns\" (\"role\", \"created_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/attempt/repository/ChatTurnRepository.java",
+      "line": 51,
+      "sql": "select a.mode as mode, t.model as model, count(t.turn_id) as calls, coalesce(sum(t.input_tokens), 0) as inputTokens, coalesce(sum(t.output_tokens), 0) as outputTokens from chat_turns t CROSS JOIN attempts a where t.attempt_id = a.attempt_id and t.role = 'AI' and t.created_at >= ? and t.created_at < ? group by a.mode, t.model",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "users",
+    "tableRows": null,
+    "reason": "users 테이블을 deleted_at, member_status, role(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_users_deleted_at_member_status_role\" ON \"users\" (\"deleted_at\", \"member_status\", \"role\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/auth/repository/AuthAccountRepository.java",
+      "line": 57,
+      "sql": "select a.user_id from users a where a.deleted_at is null and a.member_status = 'ACTIVE' and a.role = 'ADMIN'",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "users",
+    "tableRows": null,
+    "reason": "users 테이블을 member_status, deleted_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_users_member_status_deleted_at\" ON \"users\" (\"member_status\", \"deleted_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/auth/repository/AuthAccountRepository.java",
+      "line": 79,
+      "sql": "select count(a.user_id) from users a where a.member_status = 'WITHDRAWN' and a.deleted_at >= ? and a.deleted_at < ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "FUNCTION_ON_COLUMN",
+    "title": "컬럼을 가공해 비교해서 인덱스를 못 씁니다",
+    "table": "company_invites",
+    "tableRows": null,
+    "reason": "`lower(i.email) = lower(?)`는 행마다 값을 계산해야 비교할 수 있어, 컬럼에 인덱스가 있어도 전체를 읽습니다.",
+    "fix": "컬럼은 그대로 두고 비교하는 값을 바꿉니다. 예: `DATE(created_at) = ?`는 `created_at >= 시작 AND created_at < 다음 날`로 씁니다. `lower(email)`처럼 바꿀 수 없는 식이면 그 식 그대로 표현식 인덱스를 만듭니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/company/repository/CompanyInviteRepository.java",
+      "line": 22,
+      "sql": "select i.* from company_invites i where lower(i.email) = lower(?) and i.accepted_at is null",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "company_invites",
+    "tableRows": null,
+    "reason": "company_invites 테이블을 accepted_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_company_invites_accepted_at\" ON \"company_invites\" (\"accepted_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/company/repository/CompanyInviteRepository.java",
+      "line": 22,
+      "sql": "select i.* from company_invites i where lower(i.email) = lower(?) and i.accepted_at is null",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "credit_ledger",
+    "tableRows": null,
+    "reason": "credit_ledger 테이블을 reason, created_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_credit_ledger_reason_created_at\" ON \"credit_ledger\" (\"reason\", \"created_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/credit/repository/CreditLedgerRepository.java",
+      "line": 17,
+      "sql": "select l.* from credit_ledger l where l.reason = 'CHAT_HOLD' and l.created_at < ? and not exists (select 1 from credit_ledger r where r.refund_of_ledger_id = l.ledger_id) order by l.ledger_id asc",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "credit_purchases",
+    "tableRows": null,
+    "reason": "credit_purchases 테이블을 paid_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_credit_purchases_paid_at\" ON \"credit_purchases\" (\"paid_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/credit/repository/CreditPurchaseRepository.java",
+      "line": 42,
+      "sql": "select count(p.purchase_id) as count, coalesce(sum(p.amount_krw), 0) as amountKrw from credit_purchases p where p.paid_at >= ? and p.paid_at < ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "credit_purchases",
+    "tableRows": null,
+    "reason": "credit_purchases 테이블을 status, refunded_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_credit_purchases_status_refunded_at\" ON \"credit_purchases\" (\"status\", \"refunded_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/credit/repository/CreditPurchaseRepository.java",
+      "line": 46,
+      "sql": "select count(p.purchase_id) as count, coalesce(sum(p.amount_krw), 0) as amountKrw from credit_purchases p where p.status = 'REFUNDED' and p.refunded_at >= ? and p.refunded_at < ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "credit_purchases",
+    "tableRows": null,
+    "reason": "credit_purchases 테이블을 user_id(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_credit_purchases_user_id_purchase_id\" ON \"credit_purchases\" (\"user_id\", \"purchase_id\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/credit/repository/CreditPurchaseRepository.java",
+      "line": 19,
+      "sql": "SELECT * FROM credit_purchases WHERE user_id = ? ORDER BY purchase_id DESC LIMIT ? OFFSET ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "credit_purchases",
+    "tableRows": null,
+    "reason": "credit_purchases 테이블을 status, refund_started_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_credit_purchases_status_refund_started_at\" ON \"credit_purchases\" (\"status\", \"refund_started_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/credit/repository/CreditPurchaseRepository.java",
+      "line": 21,
+      "sql": "SELECT * FROM credit_purchases WHERE status = ? AND refund_started_at < ? ORDER BY purchase_id LIMIT ? OFFSET ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "proctor_event_frames",
+    "tableRows": null,
+    "reason": "proctor_event_frames 테이블을 session_id(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_proctor_event_frames_session_id_event_id_frame_id\" ON \"proctor_event_frames\" (\"session_id\", \"event_id\", \"frame_id\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/exam/repository/ProctorEventFrameRepository.java",
+      "line": 37,
+      "sql": "select f.event_id as eventId, count(f.frame_id) as count from proctor_event_frames f where f.session_id = ? group by f.event_id",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "proctor_events",
+    "tableRows": null,
+    "reason": "proctor_events 테이블을 received_at, type(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_proctor_events_type_received_at\" ON \"proctor_events\" (\"type\", \"received_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/exam/repository/ProctorEventRepository.java",
+      "line": 25,
+      "sql": "select e.* from proctor_events e where e.received_at >= ? and e.type in (?) and not exists (select 1 from proctor_event_frames f where f.event_id = e.proctor_event_id) and e.participant_id in (select p.participant_id from exam_participants p JOIN exam_sessions p_session ON p.session_id = p_session.session_id where p_session.server_vision = true) order by e.received_at",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "rating_events",
+    "tableRows": null,
+    "reason": "rating_events 테이블을 season_id(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_rating_events_season_id\" ON \"rating_events\" (\"season_id\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/rating/repository/RatingEventRepository.java",
+      "line": 16,
+      "sql": "SELECT * FROM rating_events WHERE season_id <= ? ORDER BY user_id, scored_at, event_id",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "users",
+    "tableRows": null,
+    "reason": "users 테이블을 role, member_status(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_users_role_member_status\" ON \"users\" (\"role\", \"member_status\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/rating/repository/UserRatingRepository.java",
+      "line": 29,
+      "sql": "select u.user_id as userId, u.mmr as mmr, u.rated_count as ratedCount, u.season_id as seasonId, u.season_rated_count as seasonRatedCount, a.nickname as nickname, a.ranking_public as rankingPublic from user_ratings u CROSS JOIN users a where a.user_id = u.user_id and a.role = 'USER' and a.member_status = 'ACTIVE'",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "scorings",
+    "tableRows": null,
+    "reason": "scorings 테이블을 started_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_scorings_started_at\" ON \"scorings\" (\"started_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/scoring/repository/JudgeCallRepository.java",
+      "line": 36,
+      "sql": "select j.model as model, count(j.judge_call_id) as calls, coalesce(sum(j.input_tokens), 0) as inputTokens, coalesce(sum(j.output_tokens), 0) as outputTokens, coalesce(sum(j.cached_tokens), 0) as cachedTokens, coalesce(sum(case when j.batch = true then j.input_tokens else 0 end), 0) as batchInputTokens, coalesce(sum(case when j.batch = true then j.output_tokens else 0 end), 0) as batchOutputTokens from judge_calls j CROSS JOIN scorings s where j.scoring_id = s.scoring_id and s.started_at >= ? and s.started_at < ? group by j.model",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "scoring_batches",
+    "tableRows": null,
+    "reason": "scoring_batches 테이블을 attempt_id, status(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_scoring_batches_attempt_id_status\" ON \"scoring_batches\" (\"attempt_id\", \"status\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/scoring/repository/ScoringBatchRepository.java",
+      "line": 16,
+      "sql": "SELECT 1 FROM scoring_batches WHERE attempt_id = ? AND status = ? LIMIT 1",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "FUNCTION_ON_COLUMN",
+    "title": "컬럼을 가공해 비교해서 인덱스를 못 씁니다",
+    "table": null,
+    "tableRows": null,
+    "reason": "`coalesce(s.heartbeat_at, s.started_at) < ?`는 행마다 값을 계산해야 비교할 수 있어, 컬럼에 인덱스가 있어도 전체를 읽습니다.",
+    "fix": "컬럼은 그대로 두고 비교하는 값을 바꿉니다. 예: `DATE(created_at) = ?`는 `created_at >= 시작 AND created_at < 다음 날`로 씁니다. `lower(email)`처럼 바꿀 수 없는 식이면 그 식 그대로 표현식 인덱스를 만듭니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/scoring/repository/ScoringRepository.java",
+      "line": 43,
+      "sql": "select s.* from scorings s where s.status = 'RUNNING' and coalesce(s.heartbeat_at, s.started_at) < ? and not exists (select b.batch_job_id from scoring_batches b where b.scoring_id = s.scoring_id and b.status = 'WAITING')",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "tasks",
+    "tableRows": null,
+    "reason": "tasks 테이블을 usage, status(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_tasks_usage_status\" ON \"tasks\" (\"usage\", \"status\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/task/repository/TaskRepository.java",
+      "line": 18,
+      "sql": "SELECT * FROM tasks WHERE usage = ? AND status IN (?) ORDER BY task_id",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "attempts",
+    "tableRows": null,
+    "reason": "attempts 테이블을 task_id(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_attempts_task_id\" ON \"attempts\" (\"task_id\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/task/service/TaskDeleteService.java",
+      "line": 46,
+      "sql": "select count(*) from attempts where task_id = ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "task_gen_calls",
+    "tableRows": null,
+    "reason": "task_gen_calls 테이블을 created_at(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_task_gen_calls_created_at\" ON \"task_gen_calls\" (\"created_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/taskgen/repository/TaskGenCallRepository.java",
+      "line": 43,
+      "sql": "select count(c.id) as calls, coalesce(sum(c.input_tokens), 0) as inputTokens, coalesce(sum(c.output_tokens), 0) as outputTokens, coalesce(sum(c.cached_input_tokens), 0) as cachedTokens from task_gen_calls c where c.created_at >= ? and c.created_at < ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "HIGH",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "task_gen_jobs",
+    "tableRows": null,
+    "reason": "task_gen_jobs 테이블을 status(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_task_gen_jobs_status_finished_at\" ON \"task_gen_jobs\" (\"status\", \"finished_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/taskgen/repository/TaskGenJobRepository.java",
+      "line": 37,
+      "sql": "SELECT * FROM task_gen_jobs WHERE status = ? AND cost_usd IS NOT NULL ORDER BY finished_at DESC LIMIT 200",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "MEDIUM",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "task_questions",
+    "tableRows": null,
+    "reason": "task_questions 테이블을 task_id, stage, active(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다. 행 수를 모르고 시각 컬럼이 없어 계속 쌓이는 테이블인지 알 수 없으므로 주의로 낮췄습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_task_questions_task_id_stage_active_seq\" ON \"task_questions\" (\"task_id\", \"stage\", \"active\", \"seq\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/task/repository/TaskQuestionRepository.java",
+      "line": 10,
+      "sql": "SELECT * FROM task_questions WHERE task_id = ? AND stage = ? AND active = TRUE ORDER BY seq",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/taskgen/service/TaskFixSnapshotService.java",
+      "line": 63,
+      "sql": "select question_id, content from task_questions where task_id = ? and stage = 'TASK' and active = true order by seq",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/task/service/TaskDeleteService.java",
+      "line": 25,
+      "sql": "select question_id from task_questions where task_id = ?",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/taskgen/service/TaskFixSnapshotService.java",
+      "line": 88,
+      "sql": "select s.question_id, f.path from question_sources s join task_questions q on q.question_id = s.question_id join task_files f on f.task_file_id = s.task_file_id where q.task_id = ? order by s.question_id, f.path",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/taskgen/service/TaskTransferService.java",
+      "line": 65,
+      "sql": "select question_id from task_questions where task_id in (?)",
+      "stats": null
+     }
+    ],
+    "placeCount": 5
+   },
+   {
+    "severity": "MEDIUM",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "question_choices",
+    "tableRows": null,
+    "reason": "question_choices 테이블을 question_id(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다. 행 수를 모르고 시각 컬럼이 없어 계속 쌓이는 테이블인지 알 수 없으므로 주의로 낮췄습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_question_choices_question_id_choice_id\" ON \"question_choices\" (\"question_id\", \"choice_id\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/task/repository/QuestionChoiceRepository.java",
+      "line": 10,
+      "sql": "SELECT * FROM question_choices WHERE question_id = ? ORDER BY choice_id",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/task/repository/QuestionChoiceRepository.java",
+      "line": 12,
+      "sql": "SELECT * FROM question_choices WHERE question_id IN (?) ORDER BY seq",
+      "stats": null
+     }
+    ],
+    "placeCount": 2
+   },
+   {
+    "severity": "MEDIUM",
+    "code": "SORT_WITHOUT_INDEX",
+    "title": "찾은 행을 매번 다시 정렬합니다",
+    "table": "scorings",
+    "tableRows": null,
+    "reason": "조건에 맞는 인덱스는 있지만 scoring_id 순서가 들어 있지 않아, 맞는 행을 모두 읽어 정렬한 뒤 잘라 냅니다.",
+    "fix": "조건 컬럼 뒤에 정렬 컬럼을 붙인 인덱스를 쓰면 필요한 만큼만 읽고 멈춥니다.",
+    "ddl": "CREATE INDEX \"idx_scorings_attempt_id_status_scoring_id\" ON \"scorings\" (\"attempt_id\", \"status\", \"scoring_id\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/scoring/repository/ScoringRepository.java",
+      "line": 15,
+      "sql": "SELECT * FROM scorings WHERE attempt_id = ? AND status = ? ORDER BY scoring_id DESC LIMIT 1",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "MEDIUM",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "task_files",
+    "tableRows": null,
+    "reason": "task_files 테이블을 path(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다. 행 수를 모르고 시각 컬럼이 없어 계속 쌓이는 테이블인지 알 수 없으므로 주의로 낮췄습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_task_files_path\" ON \"task_files\" (\"path\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/task/repository/TaskFileRepository.java",
+      "line": 15,
+      "sql": "SELECT * FROM task_files WHERE path = ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "MEDIUM",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "task_questions",
+    "tableRows": null,
+    "reason": "task_questions 테이블을 task_id, stage(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다. 행 수를 모르고 시각 컬럼이 없어 계속 쌓이는 테이블인지 알 수 없으므로 주의로 낮췄습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_task_questions_task_id_stage_seq\" ON \"task_questions\" (\"task_id\", \"stage\", \"seq\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/task/repository/TaskQuestionRepository.java",
+      "line": 12,
+      "sql": "SELECT * FROM task_questions WHERE task_id = ? AND stage = ? ORDER BY seq",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "MEDIUM",
+    "code": "MISSING_INDEX",
+    "title": "조건에 맞는 인덱스가 없습니다",
+    "table": "exam_session_tasks",
+    "tableRows": null,
+    "reason": "exam_session_tasks 테이블을 task_id(으)로 찾는데 이 컬럼으로 시작하는 인덱스가 없어 전체를 읽습니다. 행 수를 모르고 시각 컬럼이 없어 계속 쌓이는 테이블인지 알 수 없으므로 주의로 낮췄습니다.",
+    "fix": "조건과 정렬에 쓰는 컬럼으로 복합 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_exam_session_tasks_task_id\" ON \"exam_session_tasks\" (\"task_id\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/task/service/TaskDeleteService.java",
+      "line": 49,
+      "sql": "select count(*) from exam_session_tasks where task_id = ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "VARIABLE_OFFSET",
+    "title": "뒤쪽 페이지에서 느려질 수 있습니다",
+    "table": "credit_purchases",
+    "tableRows": null,
+    "reason": "OFFSET이 커질수록 읽고 버리는 행이 늘어납니다.",
+    "fix": "끝까지 넘겨 보는 화면이면 마지막으로 본 값부터 이어 읽는 방식을 씁니다. 앞쪽 몇 쪽만 본다면 그대로 둬도 됩니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/credit/repository/CreditPurchaseRepository.java",
+      "line": 19,
+      "sql": "SELECT * FROM credit_purchases WHERE user_id = ? ORDER BY purchase_id DESC LIMIT ? OFFSET ?",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/credit/repository/CreditPurchaseRepository.java",
+      "line": 21,
+      "sql": "SELECT * FROM credit_purchases WHERE status = ? AND refund_started_at < ? ORDER BY purchase_id LIMIT ? OFFSET ?",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/credit/repository/CreditPurchaseRepository.java",
+      "line": 25,
+      "sql": "SELECT * FROM credit_purchases WHERE status = ? AND confirmation_started_at < ? ORDER BY purchase_id LIMIT ? OFFSET ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 3
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "attempts",
+    "tableRows": null,
+    "reason": "deleted_at, mode, user_id 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "ID 컬럼의 인덱스는 보통 몇 행만 남기므로 그대로 둡니다. ID 하나에 행이 수천 건 이상이면 복합 인덱스로 바꿉니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/attempt/repository/AttemptReportRepository.java",
+      "line": 35,
+      "sql": "select a.user_id as userId, r.report as report from attempt_reports r CROSS JOIN attempts a where r.attempt_id = a.attempt_id and a.user_id in (?) and a.deleted_at is null and a.mode = 'SELF'",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/attempt/repository/AttemptRepository.java",
+      "line": 184,
+      "sql": "select a.user_id as userId, count(a.attempt_id) as started, count(a.submitted_at) as submitted, max(a.started_at) as lastStartedAt from attempts a where a.user_id in (?) and a.deleted_at is null and a.mode = 'SELF' group by a.user_id",
+      "stats": null
+     }
+    ],
+    "placeCount": 2
+   },
+   {
+    "severity": "LOW",
+    "code": "VARIABLE_OFFSET",
+    "title": "뒤쪽 페이지에서 느려질 수 있습니다",
+    "table": "exam_audit_logs",
+    "tableRows": null,
+    "reason": "OFFSET이 커질수록 읽고 버리는 행이 늘어납니다.",
+    "fix": "끝까지 넘겨 보는 화면이면 마지막으로 본 값부터 이어 읽는 방식을 씁니다. 앞쪽 몇 쪽만 본다면 그대로 둬도 됩니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/exam/repository/ExamAuditLogRepository.java",
+      "line": 16,
+      "sql": "SELECT * FROM exam_audit_logs WHERE session_id = ? ORDER BY audit_id DESC LIMIT ? OFFSET ?",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/exam/repository/ExamAuditLogRepository.java",
+      "line": 18,
+      "sql": "SELECT * FROM exam_audit_logs WHERE company_id = ? ORDER BY audit_id DESC LIMIT ? OFFSET ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 2
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "scorings",
+    "tableRows": null,
+    "reason": "attempt_id, started_at 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "ID 컬럼의 인덱스는 보통 몇 행만 남기므로 그대로 둡니다. ID 하나에 행이 수천 건 이상이면 복합 인덱스로 바꿉니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/scoring/repository/ScoringRepository.java",
+      "line": 60,
+      "sql": "select distinct s.attempt_id from scorings s where s.attempt_id in (?) and s.started_at >= ?",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/scoring/repository/ScoringRepository.java",
+      "line": 18,
+      "sql": "SELECT COUNT(*) FROM scorings WHERE attempt_id = ? AND started_at > ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 2
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "scorings",
+    "tableRows": null,
+    "reason": "status, attempt_id 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "ID 컬럼의 인덱스는 보통 몇 행만 남기므로 그대로 둡니다. ID 하나에 행이 수천 건 이상이면 복합 인덱스로 바꿉니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/scoring/repository/ScoringRepository.java",
+      "line": 20,
+      "sql": "SELECT * FROM scorings WHERE attempt_id IN (?) AND status = ?",
+      "stats": null
+     },
+     {
+      "source": "pAIr-back/loadtest/submit_load.py",
+      "line": 199,
+      "sql": "select count(*) from scorings where status='ERROR' and attempt_id in (?)",
+      "stats": null
+     }
+    ],
+    "placeCount": 2
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "attempt_events",
+    "tableRows": null,
+    "reason": "attempt_id, type 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "ID 컬럼의 인덱스는 보통 몇 행만 남기므로 그대로 둡니다. ID 하나에 행이 수천 건 이상이면 복합 인덱스로 바꿉니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/attempt/repository/AttemptEventRepository.java",
+      "line": 14,
+      "sql": "SELECT * FROM attempt_events WHERE attempt_id = ? AND type = ? ORDER BY event_id",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "attempts",
+    "tableRows": null,
+    "reason": "user_id, mode, forked_from_checkpoint_id 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "ID 컬럼의 인덱스는 보통 몇 행만 남기므로 그대로 둡니다. ID 하나에 행이 수천 건 이상이면 복합 인덱스로 바꿉니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/attempt/repository/AttemptRepository.java",
+      "line": 196,
+      "sql": "select a.attempt_id from attempts a where a.user_id = ? and a.mode = 'SELF' and a.task_id in (select t.task_id from tasks t CROSS JOIN tasks asked where asked.task_id = ? and coalesce(t.base_task_id, t.task_id) = coalesce(asked.base_task_id, asked.task_id)) and a.forked_from_checkpoint_id is null order by a.started_at asc, a.attempt_id asc",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "attempts",
+    "tableRows": null,
+    "reason": "user_id, mode 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "ID 컬럼의 인덱스는 보통 몇 행만 남기므로 그대로 둡니다. ID 하나에 행이 수천 건 이상이면 복합 인덱스로 바꿉니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/attempt/repository/AttemptRepository.java",
+      "line": 14,
+      "sql": "SELECT * FROM attempts WHERE user_id = ? AND mode = ? ORDER BY started_at DESC",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "users",
+    "tableRows": null,
+    "reason": "company_id, deleted_at, member_status, role 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "ID 컬럼의 인덱스는 보통 몇 행만 남기므로 그대로 둡니다. ID 하나에 행이 수천 건 이상이면 복합 인덱스로 바꿉니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/auth/repository/AuthAccountRepository.java",
+      "line": 52,
+      "sql": "select a.user_id from users a where a.company_id = ? and a.deleted_at is null and a.member_status = 'ACTIVE' and a.role in ('MANAGER', 'PROCTOR')",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "UNBOUNDED_READ",
+    "title": "조건 없이 테이블 전체를 가져옵니다",
+    "table": "company_inquiries",
+    "tableRows": null,
+    "reason": "WHERE와 LIMIT이 없어 데이터가 늘어나는 만큼 느려지고 메모리도 많이 씁니다.",
+    "fix": "코드표처럼 늘 작은 테이블이 아니면 조건이나 LIMIT을 둡니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/company/repository/CompanyInquiryRepository.java",
+      "line": 15,
+      "sql": "SELECT * FROM company_inquiries ORDER BY created_at DESC",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "VARIABLE_OFFSET",
+    "title": "뒤쪽 페이지에서 느려질 수 있습니다",
+    "table": "credit_ledger",
+    "tableRows": null,
+    "reason": "OFFSET이 커질수록 읽고 버리는 행이 늘어납니다.",
+    "fix": "끝까지 넘겨 보는 화면이면 마지막으로 본 값부터 이어 읽는 방식을 씁니다. 앞쪽 몇 쪽만 본다면 그대로 둬도 됩니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/credit/repository/CreditLedgerRepository.java",
+      "line": 12,
+      "sql": "SELECT * FROM credit_ledger WHERE user_id = ? ORDER BY ledger_id DESC LIMIT ? OFFSET ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "exam_participants",
+    "tableRows": null,
+    "reason": "link_expired_at, last_seen_at 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "ID 컬럼의 인덱스는 보통 몇 행만 남기므로 그대로 둡니다. ID 하나에 행이 수천 건 이상이면 복합 인덱스로 바꿉니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/exam/repository/ExamParticipantRepository.java",
+      "line": 106,
+      "sql": "select p.* from exam_participants p join exam_sessions s ON p.session_id = s.session_id where p.last_seen_at is not null and p.last_seen_at < ? and p.link_expired_at is null and s.canceled_at is null and s.starts_at <= ? and s.ends_at > ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "exam_participants",
+    "tableRows": null,
+    "reason": "reminded_at, invite_status, participant_id 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "ID 컬럼의 인덱스는 보통 몇 행만 남기므로 그대로 둡니다. ID 하나에 행이 수천 건 이상이면 복합 인덱스로 바꿉니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/exam/repository/ExamParticipantRepository.java",
+      "line": 134,
+      "sql": "select p.* from exam_participants p join exam_sessions s ON p.session_id = s.session_id where s.canceled_at is null and s.starts_at > ? and s.starts_at <= ? and p.reminded_at is null and p.invite_status = 'SENT' and p.participant_id > ? order by p.participant_id",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "FUNCTION_ON_COLUMN",
+    "title": "컬럼을 가공해 비교해서 인덱스를 못 씁니다",
+    "table": "exam_participants",
+    "tableRows": null,
+    "reason": "`lower(p.email) IN (?)`는 행마다 값을 계산해야 비교할 수 있어, 컬럼에 인덱스가 있어도 전체를 읽습니다. 다만 다른 조건의 인덱스로 먼저 좁히므로 영향은 작을 수 있습니다.",
+    "fix": "컬럼은 그대로 두고 비교하는 값을 바꿉니다. 예: `DATE(created_at) = ?`는 `created_at >= 시작 AND created_at < 다음 날`로 씁니다. `lower(email)`처럼 바꿀 수 없는 식이면 그 식 그대로 표현식 인덱스를 만듭니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/exam/repository/ExamParticipantRepository.java",
+      "line": 161,
+      "sql": "select p.email from exam_participants p where p.session_id = ? and lower(p.email) in (?)",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "exam_sessions",
+    "tableRows": null,
+    "reason": "canceled_at, ends_at 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "지금 조건만으로 충분히 좁혀지면 그대로 두고, 읽는 행이 많으면 복합 인덱스로 바꿉니다.",
+    "ddl": "CREATE INDEX \"idx_exam_sessions_canceled_at_ends_at\" ON \"exam_sessions\" (\"canceled_at\", \"ends_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/exam/repository/ExamSessionRepository.java",
+      "line": 59,
+      "sql": "select s.* from exam_sessions s where s.canceled_at is null and s.closed_at is not null and s.closed_at < s.ends_at and s.ends_at <= ? and s.ends_at > ? and exists (select 1 from attempts a CROSS JOIN exam_participants p where a.participant_id = p.participant_id and p.session_id = s.session_id and a.status in ('SOLVING', 'FOLLOWUP'))",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "UNBOUNDED_READ",
+    "title": "조건 없이 테이블 전체를 가져옵니다",
+    "table": "exam_sessions",
+    "tableRows": null,
+    "reason": "WHERE와 LIMIT이 없어 데이터가 늘어나는 만큼 느려지고 메모리도 많이 씁니다.",
+    "fix": "코드표처럼 늘 작은 테이블이 아니면 조건이나 LIMIT을 둡니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/exam/repository/ExamSessionRepository.java",
+      "line": 21,
+      "sql": "SELECT * FROM exam_sessions ORDER BY starts_at DESC",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "proctor_events",
+    "tableRows": null,
+    "reason": "review, type 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "ID 컬럼의 인덱스는 보통 몇 행만 남기므로 그대로 둡니다. ID 하나에 행이 수천 건 이상이면 복합 인덱스로 바꿉니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/exam/repository/ProctorEventRepository.java",
+      "line": 62,
+      "sql": "select p.session_id as sessionId, count(e.proctor_event_id) as open from proctor_events e CROSS JOIN exam_participants p where p.participant_id = e.participant_id and p.session_id in (?) and e.review is null and e.type in (?) group by p.session_id",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "exam_sessions",
+    "tableRows": null,
+    "reason": "server_vision, canceled_at, ends_at 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "지금 조건만으로 충분히 좁혀지면 그대로 두고, 읽는 행이 많으면 복합 인덱스로 바꿉니다.",
+    "ddl": "CREATE INDEX \"idx_exam_sessions_server_vision_canceled_at_ends_at\" ON \"exam_sessions\" (\"server_vision\", \"canceled_at\", \"ends_at\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/exam/repository/VisionServerRequestRepository.java",
+      "line": 59,
+      "sql": "select s.session_id as sessionId, s.company_id as companyId, s.title as title, s.starts_at as startsAt, r.created_at as requestedAt, r.handled_at as handledAt, r.notified_at as notifiedAt from vision_server_requests r CROSS JOIN exam_sessions s where s.session_id = r.session_id and s.server_vision = true and s.canceled_at is null and s.ends_at > ? order by s.starts_at asc, r.request_id asc",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "UNBOUNDED_READ",
+    "title": "조건 없이 테이블 전체를 가져옵니다",
+    "table": "prompt_versions",
+    "tableRows": null,
+    "reason": "WHERE와 LIMIT이 없어 데이터가 늘어나는 만큼 느려지고 메모리도 많이 씁니다.",
+    "fix": "코드표처럼 늘 작은 테이블이 아니면 조건이나 LIMIT을 둡니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/scoring/repository/PromptVersionRepository.java",
+      "line": 16,
+      "sql": "SELECT * FROM prompt_versions ORDER BY created_at, version_id",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "SELECT_LARGE_COLUMNS",
+    "title": "큰 컬럼까지 모두 읽습니다",
+    "table": "scoring_batches",
+    "tableRows": null,
+    "reason": "SELECT *로 batches, known까지 읽습니다. 이런 컬럼은 따로 저장된 페이지를 더 읽어야 할 때가 많습니다.",
+    "fix": "화면에 필요한 컬럼만 적습니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/scoring/repository/ScoringBatchRepository.java",
+      "line": 26,
+      "sql": "select * from scoring_batches where batch_job_id = ? and status = 'WAITING'",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "scoring_batches",
+    "tableRows": null,
+    "reason": "status, lease_until 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "지금 조건만으로 충분히 좁혀지면 그대로 두고, 읽는 행이 많으면 복합 인덱스로 바꿉니다.",
+    "ddl": "CREATE INDEX \"idx_scoring_batches_status_lease_until\" ON \"scoring_batches\" (\"status\", \"lease_until\")",
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/scoring/repository/ScoringBatchRepository.java",
+      "line": 34,
+      "sql": "select b.* from scoring_batches b where b.status = 'WAITING' and b.outbox is not null and (b.lease_until is null or b.lease_until < ?) order by b.outbox_at, b.batch_job_id",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "scorings",
+    "tableRows": null,
+    "reason": "attempt_id, status 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "ID 컬럼의 인덱스는 보통 몇 행만 남기므로 그대로 둡니다. ID 하나에 행이 수천 건 이상이면 복합 인덱스로 바꿉니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/scoring/repository/ScoringRepository.java",
+      "line": 22,
+      "sql": "SELECT * FROM scorings WHERE attempt_id = ? AND status = ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "task_files",
+    "tableRows": null,
+    "reason": "task_id, read_only 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "ID 컬럼의 인덱스는 보통 몇 행만 남기므로 그대로 둡니다. ID 하나에 행이 수천 건 이상이면 복합 인덱스로 바꿉니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/task/repository/TaskFileRepository.java",
+      "line": 20,
+      "sql": "select f.path from task_files f where f.task_id = ? and f.read_only = true",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "task_files",
+    "tableRows": null,
+    "reason": "task_id, visibility 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "ID 컬럼의 인덱스는 보통 몇 행만 남기므로 그대로 둡니다. ID 하나에 행이 수천 건 이상이면 복합 인덱스로 바꿉니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/task/repository/TaskFileRepository.java",
+      "line": 11,
+      "sql": "SELECT * FROM task_files WHERE task_id = ? AND visibility = ? ORDER BY path",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "UNBOUNDED_READ",
+    "title": "조건 없이 테이블 전체를 가져옵니다",
+    "table": "tasks",
+    "tableRows": null,
+    "reason": "WHERE와 LIMIT이 없어 데이터가 늘어나는 만큼 느려지고 메모리도 많이 씁니다.",
+    "fix": "코드표처럼 늘 작은 테이블이 아니면 조건이나 LIMIT을 둡니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/task/repository/TaskRepository.java",
+      "line": 16,
+      "sql": "SELECT * FROM tasks ORDER BY task_id",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "PARTIAL_INDEX",
+    "title": "인덱스가 조건의 일부만 좁힙니다",
+    "table": "task_gen_calls",
+    "tableRows": null,
+    "reason": "job_id, status 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
+    "fix": "ID 컬럼의 인덱스는 보통 몇 행만 남기므로 그대로 둡니다. ID 하나에 행이 수천 건 이상이면 복합 인덱스로 바꿉니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/taskgen/repository/TaskGenCallRepository.java",
+      "line": 21,
+      "sql": "SELECT 1 FROM task_gen_calls WHERE job_id = ? AND status = ? LIMIT 1",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "VARIABLE_OFFSET",
+    "title": "뒤쪽 페이지에서 느려질 수 있습니다",
+    "table": "task_gen_jobs",
+    "tableRows": null,
+    "reason": "OFFSET이 커질수록 읽고 버리는 행이 늘어납니다.",
+    "fix": "끝까지 넘겨 보는 화면이면 마지막으로 본 값부터 이어 읽는 방식을 씁니다. 앞쪽 몇 쪽만 본다면 그대로 둬도 됩니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [
+     {
+      "source": "pAIr-back/backend/src/main/java/com/pair/domain/taskgen/repository/TaskGenJobRepository.java",
+      "line": 21,
+      "sql": "SELECT * FROM task_gen_jobs WHERE env = ? AND status = ? ORDER BY created_at LIMIT ? OFFSET ?",
+      "stats": null
+     }
+    ],
+    "placeCount": 1
+   },
+   {
+    "severity": "LOW",
+    "code": "REFERENCE_WITHOUT_INDEX",
+    "title": "다른 테이블을 가리키는 컬럼에 인덱스가 없습니다",
+    "table": "season_results",
+    "tableRows": null,
+    "reason": "user_id로 찾거나 조인하면 season_results 전체를 읽습니다. PostgreSQL은 외래 키에 인덱스를 자동으로 만들지 않아, 가리키는 행을 지울 때도 전체를 읽습니다.",
+    "fix": "이 컬럼으로 찾거나 조인하는 쿼리가 있으면 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_season_results_user_id\" ON \"season_results\" (\"user_id\")",
+    "rewrittenSql": null,
+    "places": [],
+    "placeCount": 0
+   },
+   {
+    "severity": "LOW",
+    "code": "REFERENCE_WITHOUT_INDEX",
+    "title": "다른 테이블을 가리키는 컬럼에 인덱스가 없습니다",
+    "table": "company_inquiries",
+    "tableRows": null,
+    "reason": "company_id로 찾거나 조인하면 company_inquiries 전체를 읽습니다. PostgreSQL은 외래 키에 인덱스를 자동으로 만들지 않아, 가리키는 행을 지울 때도 전체를 읽습니다.",
+    "fix": "이 컬럼으로 찾거나 조인하는 쿼리가 있으면 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_company_inquiries_company_id\" ON \"company_inquiries\" (\"company_id\")",
+    "rewrittenSql": null,
+    "places": [],
+    "placeCount": 0
+   },
+   {
+    "severity": "LOW",
+    "code": "REFERENCE_WITHOUT_INDEX",
+    "title": "다른 테이블을 가리키는 컬럼에 인덱스가 없습니다",
+    "table": "task_issue_reports",
+    "tableRows": null,
+    "reason": "user_id로 찾거나 조인하면 task_issue_reports 전체를 읽습니다. PostgreSQL은 외래 키에 인덱스를 자동으로 만들지 않아, 가리키는 행을 지울 때도 전체를 읽습니다.",
+    "fix": "이 컬럼으로 찾거나 조인하는 쿼리가 있으면 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_task_issue_reports_user_id\" ON \"task_issue_reports\" (\"user_id\")",
+    "rewrittenSql": null,
+    "places": [],
+    "placeCount": 0
+   },
+   {
+    "severity": "LOW",
+    "code": "REFERENCE_WITHOUT_INDEX",
+    "title": "다른 테이블을 가리키는 컬럼에 인덱스가 없습니다",
+    "table": "chat_attachments",
+    "tableRows": null,
+    "reason": "task_file_id로 찾거나 조인하면 chat_attachments 전체를 읽습니다. PostgreSQL은 외래 키에 인덱스를 자동으로 만들지 않아, 가리키는 행을 지울 때도 전체를 읽습니다.",
+    "fix": "이 컬럼으로 찾거나 조인하는 쿼리가 있으면 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_chat_attachments_task_file_id\" ON \"chat_attachments\" (\"task_file_id\")",
+    "rewrittenSql": null,
+    "places": [],
+    "placeCount": 0
+   },
+   {
+    "severity": "LOW",
+    "code": "MANY_INDEXES",
+    "title": "인덱스가 많습니다",
+    "table": "credit_ledger",
+    "tableRows": null,
+    "reason": "인덱스가 8개라 INSERT, UPDATE, DELETE마다 모두 갱신해야 합니다.",
+    "fix": "인덱스 화면에서 감시 쿼리가 쓰지 않는 인덱스를 확인해 정리합니다.",
+    "ddl": null,
+    "rewrittenSql": null,
+    "places": [],
+    "placeCount": 0
+   },
+   {
+    "severity": "LOW",
+    "code": "REFERENCE_WITHOUT_INDEX",
+    "title": "다른 테이블을 가리키는 컬럼에 인덱스가 없습니다",
+    "table": "company_invites",
+    "tableRows": null,
+    "reason": "company_id로 찾거나 조인하면 company_invites 전체를 읽습니다. PostgreSQL은 외래 키에 인덱스를 자동으로 만들지 않아, 가리키는 행을 지울 때도 전체를 읽습니다.",
+    "fix": "이 컬럼으로 찾거나 조인하는 쿼리가 있으면 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_company_invites_company_id\" ON \"company_invites\" (\"company_id\")",
+    "rewrittenSql": null,
+    "places": [],
+    "placeCount": 0
+   },
+   {
+    "severity": "LOW",
+    "code": "REFERENCE_WITHOUT_INDEX",
+    "title": "다른 테이블을 가리키는 컬럼에 인덱스가 없습니다",
+    "table": "task_stars",
+    "tableRows": null,
+    "reason": "attempt_id로 찾거나 조인하면 task_stars 전체를 읽습니다. PostgreSQL은 외래 키에 인덱스를 자동으로 만들지 않아, 가리키는 행을 지울 때도 전체를 읽습니다.",
+    "fix": "이 컬럼으로 찾거나 조인하는 쿼리가 있으면 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_task_stars_attempt_id\" ON \"task_stars\" (\"attempt_id\")",
+    "rewrittenSql": null,
+    "places": [],
+    "placeCount": 0
+   },
+   {
+    "severity": "LOW",
+    "code": "REDUNDANT_INDEX",
+    "title": "다른 인덱스와 겹치는 인덱스입니다",
+    "table": "checkpoints",
+    "tableRows": null,
+    "reason": "idx_checkpoints_attempt_id의 컬럼은 attempt_id의 앞부분과 같아, 조회에는 도움이 되지 않고 쓸 때마다 갱신 비용만 듭니다.",
+    "fix": "pg_stat_user_indexes의 idx_scan이 늘지 않는지 본 뒤 지웁니다. 운영 중이면 DROP INDEX CONCURRENTLY를 씁니다.",
+    "ddl": "DROP INDEX \"idx_checkpoints_attempt_id\"",
+    "rewrittenSql": null,
+    "places": [],
+    "placeCount": 0
+   },
+   {
+    "severity": "LOW",
+    "code": "REDUNDANT_INDEX",
+    "title": "다른 인덱스와 겹치는 인덱스입니다",
+    "table": "company_inquiry_members",
+    "tableRows": null,
+    "reason": "idx_company_inquiry_members_inquiry의 컬럼은 inquiry_id의 앞부분과 같아, 조회에는 도움이 되지 않고 쓸 때마다 갱신 비용만 듭니다.",
+    "fix": "pg_stat_user_indexes의 idx_scan이 늘지 않는지 본 뒤 지웁니다. 운영 중이면 DROP INDEX CONCURRENTLY를 씁니다.",
+    "ddl": "DROP INDEX \"idx_company_inquiry_members_inquiry\"",
+    "rewrittenSql": null,
+    "places": [],
+    "placeCount": 0
+   },
+   {
+    "severity": "LOW",
+    "code": "REDUNDANT_INDEX",
+    "title": "다른 인덱스와 겹치는 인덱스입니다",
+    "table": "snapshot_retention_extensions",
+    "tableRows": null,
+    "reason": "idx_retention_ext_session의 컬럼은 uq_retention_ext_seq의 앞부분과 같아, 조회에는 도움이 되지 않고 쓸 때마다 갱신 비용만 듭니다.",
+    "fix": "pg_stat_user_indexes의 idx_scan이 늘지 않는지 본 뒤 지웁니다. 운영 중이면 DROP INDEX CONCURRENTLY를 씁니다.",
+    "ddl": "DROP INDEX \"idx_retention_ext_session\"",
+    "rewrittenSql": null,
+    "places": [],
+    "placeCount": 0
+   },
+   {
+    "severity": "LOW",
+    "code": "REFERENCE_WITHOUT_INDEX",
+    "title": "다른 테이블을 가리키는 컬럼에 인덱스가 없습니다",
+    "table": "judge_verdicts",
+    "tableRows": null,
+    "reason": "judge_call_id로 찾거나 조인하면 judge_verdicts 전체를 읽습니다. PostgreSQL은 외래 키에 인덱스를 자동으로 만들지 않아, 가리키는 행을 지울 때도 전체를 읽습니다.",
+    "fix": "이 컬럼으로 찾거나 조인하는 쿼리가 있으면 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_judge_verdicts_judge_call_id\" ON \"judge_verdicts\" (\"judge_call_id\")",
+    "rewrittenSql": null,
+    "places": [],
+    "placeCount": 0
+   },
+   {
+    "severity": "LOW",
+    "code": "REFERENCE_WITHOUT_INDEX",
+    "title": "다른 테이블을 가리키는 컬럼에 인덱스가 없습니다",
+    "table": "scoring_batches",
+    "tableRows": null,
+    "reason": "scoring_id로 찾거나 조인하면 scoring_batches 전체를 읽습니다. PostgreSQL은 외래 키에 인덱스를 자동으로 만들지 않아, 가리키는 행을 지울 때도 전체를 읽습니다.",
+    "fix": "이 컬럼으로 찾거나 조인하는 쿼리가 있으면 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_scoring_batches_scoring_id\" ON \"scoring_batches\" (\"scoring_id\")",
+    "rewrittenSql": null,
+    "places": [],
+    "placeCount": 0
+   },
+   {
+    "severity": "LOW",
+    "code": "REFERENCE_WITHOUT_INDEX",
+    "title": "다른 테이블을 가리키는 컬럼에 인덱스가 없습니다",
+    "table": "question_sources",
+    "tableRows": null,
+    "reason": "task_file_id로 찾거나 조인하면 question_sources 전체를 읽습니다. PostgreSQL은 외래 키에 인덱스를 자동으로 만들지 않아, 가리키는 행을 지울 때도 전체를 읽습니다.",
+    "fix": "이 컬럼으로 찾거나 조인하는 쿼리가 있으면 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_question_sources_task_file_id\" ON \"question_sources\" (\"task_file_id\")",
+    "rewrittenSql": null,
+    "places": [],
+    "placeCount": 0
+   },
+   {
+    "severity": "LOW",
+    "code": "REFERENCE_WITHOUT_INDEX",
+    "title": "다른 테이블을 가리키는 컬럼에 인덱스가 없습니다",
+    "table": "chunks",
+    "tableRows": null,
+    "reason": "task_id로 찾거나 조인하면 chunks 전체를 읽습니다. PostgreSQL은 외래 키에 인덱스를 자동으로 만들지 않아, 가리키는 행을 지울 때도 전체를 읽습니다.",
+    "fix": "이 컬럼으로 찾거나 조인하는 쿼리가 있으면 인덱스를 추가합니다.",
+    "ddl": "CREATE INDEX \"idx_chunks_task_id\" ON \"chunks\" (\"task_id\")",
+    "rewrittenSql": null,
+    "places": [],
+    "placeCount": 0
+   }
+  ],
+  "notes": [
+   "PostgreSQL을 쓰는 프로젝트로 보고 분석했습니다. GIN 같은 btree가 아닌 인덱스는 분석하지 않습니다.",
+   "프로젝트 안의 테이블 정의를 기준으로 분석했습니다.",
+   "행 수를 몰라 작은 테이블의 문제도 심각하게 표시될 수 있습니다. rowcounts.csv를 zip에 함께 넣으면 반영합니다."
+  ]
+ }
+}

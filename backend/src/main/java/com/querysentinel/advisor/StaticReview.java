@@ -14,6 +14,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.sf.jsqlparser.schema.Table;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.Select;
@@ -204,7 +205,8 @@ public final class StaticReview {
 		searched.addAll(usage.range);
 		List<String> candidate = IndexRule.candidate(table, usage, !lookedUp).orElse(List.of());
 		if (!usage.isIndexed(table) && !(lookedUp && isJoinIndexed(table, usage))) {
-			if (!candidate.isEmpty()) {
+			// 지우지 않은 행은 대부분이라, 그 조건만으로는 인덱스가 읽을 양을 줄이지 못한다
+			if (!candidate.isEmpty() && !(usage.range.isEmpty() && searched.equals(Set.of("deleted_at")))) {
 				// 참/거짓만으로는 절반 가까이 남아 인덱스의 효과가 작다
 				boolean flagsOnly = usage.sort.isEmpty() && searched.stream().allMatch(column -> FLAG_TYPES.contains(table.columns().get(column)));
 				issues.add(new StaticIssue(flagsOnly ? Severity.LOW : bySize(Severity.HIGH, table), "MISSING_INDEX", "조건에 맞는 인덱스가 없습니다", table.name(),
@@ -214,7 +216,13 @@ public final class StaticReview {
 			}
 			return;
 		}
-		if (candidate.isEmpty() || findsOneRow(table, usage)) {
+		// 값을 받아 찾는 컬럼. 다른 테이블의 행마다 찾을 때는 조인 컬럼도 값이 정해진다
+		Set<String> given = new LinkedHashSet<>(usage.equality);
+		given.addAll(usage.listed);
+		if (lookedUp) {
+			given.addAll(usage.join);
+		}
+		if (candidate.isEmpty() || findsOneRow(table, given)) {
 			return;
 		}
 		if (limited && !usage.sort.isEmpty() && !usage.extreme && usage.range.isEmpty() && !sortedByPrimaryKey(table, usage)) {
@@ -223,9 +231,12 @@ public final class StaticReview {
 					"조건 컬럼 뒤에 정렬 컬럼을 붙인 인덱스를 쓰면 필요한 만큼만 읽고 멈춥니다.", candidate, null));
 		}
 		else if (searched.size() >= 2 && table.indexes().stream().noneMatch(index -> covered(index, searched) >= 2)) {
+			boolean narrow = fewRowsPerKey(table, given);
 			issues.add(new StaticIssue(Severity.LOW, "PARTIAL_INDEX", "인덱스가 조건의 일부만 좁힙니다", table.name(),
 					String.join(", ", searched) + " 조건 가운데 하나만 인덱스로 찾고 나머지는 행을 읽은 뒤 걸러 냅니다.",
-					"지금 조건만으로 충분히 좁혀지면 그대로 두고, 읽는 행이 많으면 복합 인덱스로 바꿉니다.", candidate, null));
+					narrow ? "ID 컬럼의 인덱스는 보통 몇 행만 남기므로 그대로 둡니다. ID 하나에 행이 수천 건 이상이면 복합 인덱스로 바꿉니다."
+							: "지금 조건만으로 충분히 좁혀지면 그대로 두고, 읽는 행이 많으면 복합 인덱스로 바꿉니다.",
+					narrow ? List.of() : candidate, null));
 		}
 	}
 
@@ -272,8 +283,33 @@ public final class StaticReview {
 	}
 
 	/** 유니크 인덱스의 모든 컬럼이 등치 조건이면 많아야 한 행이라 더 좁힐 것이 없다. */
-	private static boolean findsOneRow(TableInfo table, TableUsage usage) {
-		return table.indexes().stream().anyMatch(index -> index.unique() && usage.equality.containsAll(index.names()));
+	private static boolean findsOneRow(TableInfo table, Set<String> given) {
+		// 부분 인덱스는 조건이 맞을 때만 유니크하다
+		return table.indexes().stream().anyMatch(index -> index.unique() && !index.isPartial() && given.containsAll(index.names()));
+	}
+
+	/**
+	 * ID 컬럼의 인덱스가 이미 있으면 한 값에 딸린 행은 대개 몇 건이라, 컬럼을 덧붙여도 빨라지지 않는다. 가리키는 테이블과
+	 * 견줘 한 값에 {@value #SMALL_ROWS}행 이상인 것을 알 때만 다르게 본다.
+	 */
+	private boolean fewRowsPerKey(TableInfo table, Set<String> given) {
+		return table.indexes()
+			.stream()
+			.map(index -> index.names().getFirst())
+			.filter(column -> column.endsWith("_id") && given.contains(column))
+			.anyMatch(column -> {
+				long parents = parentRows(column.substring(0, column.length() - "_id".length()));
+				return parents <= 0 || table.estimatedRows() == UNKNOWN_ROWS || table.estimatedRows() / parents < SMALL_ROWS;
+			});
+	}
+
+	private long parentRows(String name) {
+		return Stream.of(name, name + "s", name + "es", name.replaceAll("y$", "ies"))
+			.map(schema::get)
+			.filter(Objects::nonNull)
+			.mapToLong(TableInfo::estimatedRows)
+			.findFirst()
+			.orElse(UNKNOWN_ROWS);
 	}
 
 	/** InnoDB의 보조 인덱스 끝에는 기본 키가 붙어 있어, 등치로 찾은 행은 이미 기본 키 순서다. */
