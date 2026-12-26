@@ -1,8 +1,27 @@
-# QuerySentinel
+<div align="center">
 
-프로젝트나 DB를 넣으면 **조회와 인덱스의 성능 문제를 찾고, 고치는 방법까지 검증해서 보여주는** 플랫폼입니다. 등록한 쿼리는 계속 감시해 변경 뒤의 성능 회귀도 잡습니다.
+# 🔎 QuerySentinel
 
-기존 도구는 "쿼리가 느려졌다"까지만 알려줍니다. QuerySentinel은 아래까지 알려주는 것을 목표로 합니다.
+**느린 쿼리를 찾고, 고치는 방법을 격리 DB에서 실측해 보여주는 자체 호스팅 도구**
+
+![Java](https://img.shields.io/badge/Java-21-orange) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.0-6DB33F) ![React](https://img.shields.io/badge/React-19-61DAFB) ![MySQL](https://img.shields.io/badge/MySQL-8.4-4479A1) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-supported-4169E1)
+
+<img src="docs/images/login.jpg" alt="QuerySentinel 로그인 화면: 200,000행을 읽고 10행을 쓰는 쿼리를 찾아냅니다" width="720">
+
+[빠른 시작](#7-전체-실행-순서) · [화면](#화면) · [진단](#진단) · [CI에서 점검하기](#ci에서-점검하기) · [운영](docs/operations.md)
+
+</div>
+
+프로젝트나 DB를 넣으면 **조회와 인덱스의 성능 문제를 찾고, 고치는 방법까지 검증해서 보여줍니다.** 등록한 쿼리는 정해진 시각마다 다시 재서 변경 뒤의 성능 회귀를 잡습니다.
+
+| | 하는 일 |
+|---|---|
+| 🩺 **진단** | 프로젝트 파일이나 연결한 DB에서 느려질 쿼리와 인덱스 문제를 찾습니다 |
+| 🛠 **수정안** | LLM 없이 규칙만으로 인덱스·재작성안을 만듭니다(로컬 LLM은 선택) |
+| 🧪 **실측 검증** | 샌드박스에 적용해 시간·읽은 행·결과 동일성을 확인합니다 |
+| 🚦 **CI 게이트** | 성능이 나빠지면 빌드를 실패시킵니다 |
+
+상시 모니터링 도구(APM)를 대신하지는 않습니다. 아래를 알려주는 것이 목표입니다.
 
 - **왜** 느려졌는지 (실행 계획 전후 비교)
 - **무엇으로** 고칠지 (실행 가능한 DDL/쿼리 수정안. `EXPLAIN` 기반 규칙이 만들고, 켜 두면 규칙이 못 고친 쿼리는 로컬 LLM에 물음)
