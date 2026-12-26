@@ -1,6 +1,6 @@
 package com.querysentinel.audit;
 
-import com.querysentinel.account.LoginUser;
+import com.querysentinel.team.TeamMember;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,7 +12,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerMapping;
 
-/** 로그인한 사용자가 상태를 바꾸려 한 요청과 데이터 내보내기를 결과와 함께 남긴다. 로그인은 SecurityConfig가 남긴다. */
+/** 로그인한 사용자나 API 토큰이 상태를 바꾸려 한 요청과 데이터 내보내기를 결과와 함께 남긴다. 로그인은 SecurityConfig가 남긴다. */
 public class AuditFilter extends OncePerRequestFilter {
 
 	private static final String EXPORT = "/api/dataset/export";
@@ -53,7 +53,7 @@ public class AuditFilter extends OncePerRequestFilter {
 		String action = request.getMethod() + " " + (pattern == null ? path : pattern);
 		Object note = request.getAttribute(AuditLog.NOTE);
 		String target = pattern == null || pattern.toString().equals(path) ? null : path;
-		Long teamId = login.getPrincipal() instanceof LoginUser user ? user.getTeamId() : null;
+		Long teamId = login.getPrincipal() instanceof TeamMember member ? member.getTeamId() : null;
 		auditLog.record(teamId, login.getName(), action.substring(0, Math.min(action.length(), MAX_ACTION)),
 				note != null ? note.toString() : target, status, request.getRemoteAddr());
 	}

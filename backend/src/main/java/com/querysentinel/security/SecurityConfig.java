@@ -2,21 +2,25 @@ package com.querysentinel.security;
 
 import com.querysentinel.account.AccountFilter;
 import com.querysentinel.account.AccountService;
+import com.querysentinel.account.ApiTokenFilter;
+import com.querysentinel.account.ApiTokens;
 import com.querysentinel.account.LoginLimiter;
-import com.querysentinel.account.LoginUser;
 import com.querysentinel.account.SsoLogin;
 import com.querysentinel.audit.AuditFilter;
 import com.querysentinel.audit.AuditLog;
 import com.querysentinel.common.Problems;
+import com.querysentinel.team.TeamMember;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -41,6 +45,26 @@ class SecurityConfig {
 
 	private static final Set<String> SSO_REASONS = Set.of(SsoLogin.PENDING, SsoLogin.DISABLED);
 
+	/** API 토큰은 점검 실행 하나만 할 수 있다. 쿠키를 쓰지 않으므로 CSRF 토큰도, 세션도 없다. */
+	@Bean
+	@Order(1)
+	SecurityFilterChain tokenChain(HttpSecurity http, ApiTokens tokens, AuditLog audit) throws Exception {
+		return http.securityMatcher(ApiTokenFilter::carriesToken)
+			.authorizeHttpRequests(requests -> requests.requestMatchers(HttpMethod.POST, "/api/checks/run")
+				.hasRole("CI")
+				.anyRequest()
+				.denyAll())
+			.csrf(csrf -> csrf.disable())
+			.logout(logout -> logout.disable())
+			.requestCache(cache -> cache.disable())
+			.sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			.exceptionHandling(errors -> errors.accessDeniedHandler((request, response, denied) -> Problems.write(response,
+					HttpStatus.FORBIDDEN, "API 토큰으로는 점검 실행만 할 수 있습니다.")))
+			.addFilterBefore(new ApiTokenFilter(tokens, audit), UsernamePasswordAuthenticationFilter.class)
+			.addFilterBefore(new AuditFilter(audit), ExceptionTranslationFilter.class)
+			.build();
+	}
+
 	@Bean
 	SecurityFilterChain filterChain(HttpSecurity http, LoginLimiter limiter, AccountService accounts, AuditLog audit,
 			SsoLogin ssoLogin)
@@ -50,7 +74,7 @@ class SecurityConfig {
 				.permitAll()
 				.requestMatchers("/api/account/**")
 				.authenticated()
-				.requestMatchers("/api/users/**", "/api/audit/**", "/api/dataset/**")
+				.requestMatchers("/api/users/**", "/api/audit/**", "/api/dataset/**", "/api/tokens/**")
 				.hasAnyRole("ADMIN", "OPERATOR")
 				.requestMatchers("/api/teams/**")
 				.hasRole("OPERATOR")
@@ -128,7 +152,7 @@ class SecurityConfig {
 	}
 
 	private static Long team(Authentication login) {
-		return login.getPrincipal() instanceof LoginUser user ? user.getTeamId() : null;
+		return login.getPrincipal() instanceof TeamMember member ? member.getTeamId() : null;
 	}
 
 	@Bean

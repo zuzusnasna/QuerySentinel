@@ -21,6 +21,7 @@ const QueryDetailPage = lazy(() => import('./pages/QueryDetailPage.jsx'))
 const SimulatePage = lazy(() => import('./pages/SimulatePage.jsx'))
 const SlowLogPage = lazy(() => import('./pages/SlowLogPage.jsx'))
 const TeamsPage = lazy(() => import('./pages/TeamsPage.jsx'))
+const TokensPage = lazy(() => import('./pages/TokensPage.jsx'))
 const UsersPage = lazy(() => import('./pages/UsersPage.jsx'))
 
 export default function App() {
@@ -64,6 +65,7 @@ export default function App() {
             <NavItem to="/simulate">미리 시험하기</NavItem>
             {isManager(role) && <NavItem to="/users">계정</NavItem>}
             {isManager(role) && <NavItem to="/audit">작업 기록</NavItem>}
+            {isManager(role) && <NavItem to="/tokens">API 토큰</NavItem>}
             {role === 'OPERATOR' && <NavItem to="/teams">팀</NavItem>}
           </nav>
         )}
@@ -95,6 +97,7 @@ export default function App() {
               <Route path="/account" element={<AccountPage session={session.data} />} />
               {isManager(role) && <Route path="/users" element={<UsersPage />} />}
               {isManager(role) && <Route path="/audit" element={<AuditPage />} />}
+              {isManager(role) && <Route path="/tokens" element={<TokensPage />} />}
               {role === 'OPERATOR' && <Route path="/teams" element={<TeamsPage />} />}
               <Route path="*" element={<p className="empty">없는 화면입니다. <Link to="/">대시보드로 가기</Link></p>} />
             </Routes>}

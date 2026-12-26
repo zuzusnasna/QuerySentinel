@@ -1,0 +1,30 @@
+# 예시: 배포나 마이그레이션 뒤에 쿼리 회귀를 점검한다. 쓰려는 저장소의 .github/workflows/에 복사한다.
+# 준비: 화면의 "API 토큰"에서 토큰을 발급해 저장소 Secrets의 QS_API_TOKEN에, 서버 주소를 Variables의 QS_URL에 넣는다.
+# 서버는 러너에서 접속할 수 있어야 하고(기본 설정은 그 PC에서만 받는다), 점검할 쿼리의 기준이 측정돼 있어야 한다.
+# 점검은 지금 서버에 연결한 DB를 잰다. 이 작업 앞에서 변경을 그 DB(스테이징)에 먼저 적용한다.
+# 시크릿을 주지 않는 포크 PR에서는 돌리지 않는다.
+name: query-check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  query-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      # ci/check-gate.mjs를 이 저장소에 함께 복사해 둔다
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node ci/check-gate.mjs
+        env:
+          QS_URL: ${{ vars.QS_URL }}
+          QS_API_TOKEN: ${{ secrets.QS_API_TOKEN }}
+          # QS_FAIL_ON: WARN

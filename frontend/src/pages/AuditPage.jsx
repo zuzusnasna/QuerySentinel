@@ -19,6 +19,8 @@ const ACTIONS = {
   'PUT /api/teams/{id}/connection': '팀 DB 연결',
   'PUT /api/teams/{id}/alert': '팀 알림 변경',
   'POST /api/teams/{id}/alert/test': '팀 시험 알림',
+  'POST /api/tokens': 'API 토큰 발급',
+  'DELETE /api/tokens/{id}': 'API 토큰 폐기',
   'PUT /api/llm': '로컬 LLM 켜기·끄기',
   'POST /api/diagnoses/database': '연결된 DB 진단',
   'POST /api/diagnoses/project': '프로젝트 진단',

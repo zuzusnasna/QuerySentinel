@@ -359,6 +359,16 @@ docker exec querysentinel-sandbox-mysql sh /sample-app/apply.sh restore-index
 
 검증한 수정안은 `GET /api/dataset/export`에서 JSONL로 받습니다.
 
+### CI에서 점검하기
+
+**API 토큰** 화면(관리·운영 권한)에서 토큰을 발급하면, 로그인 없이 우리 팀의 전체 점검을 실행할 수 있습니다. 토큰은 발급할 때 한 번만 보이고 서버에는 해시만 남습니다. 점검 실행 말고는 아무것도 할 수 없고, 폐기하면 바로 막힙니다. 발급·폐기·사용은 작업 기록에 남습니다.
+
+```powershell
+$env:QS_URL = 'http://localhost:8081'; $env:QS_API_TOKEN = 'qs_...'; node ci/check-gate.mjs
+```
+
+종료 코드는 0 통과, 1 회귀, 2 점검하지 못함(토큰·연결 문제, 점검할 쿼리 없음)입니다. `QS_FAIL_ON=WARN`이면 경고도 실패로 봅니다. 기준이 없는 쿼리는 점검하지 않습니다. GitHub Actions 예시는 [ci/query-check.example.yml](ci/query-check.example.yml)에 있습니다.
+
 ## 8. 서비스로 띄우기
 
 HTTPS 프록시, 지표, 백업·복구는 [docs/operations.md](docs/operations.md)를 봅니다.
