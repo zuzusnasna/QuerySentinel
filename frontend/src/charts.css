@@ -23,7 +23,6 @@ i.now { background: var(--action); }
 .baseline-key { display: flex; align-items: center; gap: 8px; font-size: 15px; }
 .baseline-key::before { content: ''; width: 24px; border-top: 2px dashed var(--muted); }
 .trend { padding-top: 14px; border-top: 1px solid var(--ink); }
-.trend .table-scroll { border: 0; }
 .chart { position: relative; }
 .chart svg { display: block; }
 .chart text { fill: var(--muted); font-size: 14px; }

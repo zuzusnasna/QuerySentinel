@@ -71,7 +71,7 @@ a:not([class]):hover { text-decoration-thickness: 2px; }
 section, .verification, .form, .page-head, .trend { display: flex; flex-direction: column; gap: 16px; }
 .page-head { align-items: stretch; gap: 10px; }
 .page-head > a { align-self: flex-start; }
-.sheet, .empty, .experiment, form.form, .code-block { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.sheet, .experiment, form.form, .code-block { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
 .suggestion { display: flex; flex-direction: column; gap: 14px; }
 
 /* 이름과 내용을 짝지은 목록 */
@@ -107,11 +107,8 @@ section, .verification, .form, .page-head, .trend { display: flex; flex-directio
 .nowrap { white-space: nowrap; }
 .name { font-weight: 700; }
 .narrow { max-width: 560px; }
-.empty { padding: 36px 20px; text-align: center; color: var(--muted); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-.notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; font-weight: 400; color: var(--ink); background: var(--fail-tint); border: 1px solid var(--fail); border-radius: var(--radius); }
-.notice.warn { background: var(--warn-tint); border-color: var(--warn); }
 
 .points, .steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; max-width: 76ch; }
 .steps { gap: 24px; }
@@ -125,7 +122,6 @@ h4 + .points, h4 + p { margin-top: 6px; }
 .experiment { padding: 6px 20px; }
 .experiment[open] { padding-bottom: 20px; }
 
-.table-scroll { overflow-x: auto; border-bottom: 1px solid var(--line); }
 thead { border-bottom: 1px solid var(--ink); }
 table { width: 100%; border-collapse: collapse; }
 caption { text-align: left; font-weight: 700; padding: 14px 12px 6px; }
