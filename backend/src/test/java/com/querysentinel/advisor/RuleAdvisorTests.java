@@ -333,6 +333,21 @@ class RuleAdvisorTests {
 	}
 
 	@Test
+	void indexesCorrelatedMaximum() {
+		PlanRow looked = new PlanRow("DEPENDENT SUBQUERY", "i", "ref", "k", "k", 900L, 100.0, null);
+		assertThat(advise("SELECT o.id, (SELECT MAX(i.id) FROM items i WHERE i.order_id = o.id) FROM orders o WHERE o.id2 = 1", List.of(looked), null))
+			.extracting(Draft::ddl)
+			.anySatisfy(ddl -> assertThat(ddl).endsWith("ON `items` (`order_id`, `id`)"));
+	}
+
+	@Test
+	void indexesWhenCurrentIndexReadsFarMoreThanMatches() {
+		PlanRow partial = new PlanRow("SIMPLE", "orders", "range", "idx_id2", "idx_id2", 900L, 100.0, "Using index condition");
+		var drafts = advisor.advise(new AdvisorInput("SELECT * FROM orders WHERE user_id = 1 AND id2 > 5", schema(), null, measurement(List.of(partial), List.of()), 7L));
+		assertThat(drafts).extracting(Draft::ddl).containsExactly("CREATE INDEX `idx_orders_user_id_id2` ON `orders` (`user_id`, `id2`)");
+	}
+
+	@Test
 	void offersEachRangeColumn() {
 		assertThat(advise("SELECT id FROM orders WHERE created_at >= '2026-01-01' AND user_id > 5", List.of(fullScan("orders")), null))
 			.extracting(Draft::ddl)

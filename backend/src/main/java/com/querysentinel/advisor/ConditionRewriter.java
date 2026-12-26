@@ -85,6 +85,10 @@ class ConditionRewriter {
 			// 풀 것이 있을 때만 바꾼다. 컬럼만 있는 NOT은 DB가 스스로 뒤집는다
 			int before = changes.size();
 			Expression rewritten = rewrite(opposite);
+			// NOT (a OR b)는 뒤집으면 AND가 되어 인덱스 범위가 된다
+			if (changes.size() == before && Condition.plain(not.getExpression()) instanceof OrExpression) {
+				return changed(List.of(expression), opposite.toString());
+			}
 			return changes.size() == before ? expression : rewritten instanceof OrExpression ? new ParenthesedExpressionList<>(rewritten) : rewritten;
 		}
 		String replaced = replacement(expression);

@@ -11,6 +11,10 @@ import net.sf.jsqlparser.expression.AnalyticExpression;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.ExpressionVisitorAdapter;
 import net.sf.jsqlparser.expression.Function;
+import net.sf.jsqlparser.expression.LongValue;
+import net.sf.jsqlparser.expression.operators.relational.ComparisonOperator;
+import net.sf.jsqlparser.expression.operators.relational.MinorThan;
+import net.sf.jsqlparser.expression.operators.relational.MinorThanEquals;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
 import net.sf.jsqlparser.schema.Column;
@@ -19,6 +23,7 @@ import net.sf.jsqlparser.statement.select.AllColumns;
 import net.sf.jsqlparser.statement.select.AllTableColumns;
 import net.sf.jsqlparser.statement.select.GroupByElement;
 import net.sf.jsqlparser.statement.select.Join;
+import net.sf.jsqlparser.statement.select.Limit;
 import net.sf.jsqlparser.statement.select.OrderByElement;
 import net.sf.jsqlparser.statement.select.ParenthesedSelect;
 import net.sf.jsqlparser.statement.select.PlainSelect;
@@ -43,6 +48,7 @@ final class RelationRule {
 		if (select instanceof PlainSelect plain) {
 			existsInsteadOfDistinct(plain, schema, changes);
 			latestPerGroup(plain, schema, changes);
+			firstOfAll(plain, schema, changes);
 			aggregateAfterJoin(plain, schema, changes);
 		}
 	}
@@ -158,6 +164,66 @@ final class RelationRule {
 		inner.setWhere(where == null ? condition : new AndExpression(ConditionRewriter.parse("(" + where + ")"), condition));
 		select.setWhere(kept.stream().reduce(AndExpression::new).orElse(null));
 		changes.add("모든 행에 번호를 매겨 첫 행만 고르는 대신, 그룹마다 `" + (order.isAsc() ? "MIN" : "MAX") + "(" + column + ")`인 행만 읽습니다.");
+	}
+
+	/** 전체에 번호를 매겨 앞의 n개를 고르는 것은, 순서가 하나로 정해지면 {@code ORDER BY ... LIMIT n}과 같다. */
+	private static void firstOfAll(PlainSelect select, Map<String, TableInfo> schema, List<String> changes) {
+		if (select.getJoins() != null || select.getWhere() == null || !(select.getFromItem() instanceof ParenthesedSelect from)
+				|| !(from.getSelect() instanceof PlainSelect inner) || !(inner.getFromItem() instanceof Table table) || inner.getJoins() != null
+				|| inner.getGroupBy() != null || inner.getHaving() != null || inner.getDistinct() != null || inner.getOrderByElements() != null
+				|| inner.getLimit() != null || inner.getOffset() != null || inner.getFetch() != null || inner.getWithItemsList() != null) {
+			return;
+		}
+		Map<String, TableInfo> tables = new LinkedHashMap<>();
+		if (!add(tables, table, schema) || inner.getWhere() != null && inner.getWhere().toString().matches("(?is).*\\b(RAND|RANDOM|SELECT)\\b.*")) {
+			return;
+		}
+		SelectItem<?> numbered = null;
+		for (SelectItem<?> item : inner.getSelectItems()) {
+			if (item.getExpression() instanceof AnalyticExpression window && numbered == null && item.getAlias() != null && "ROW_NUMBER".equalsIgnoreCase(window.getName())
+					&& (window.getPartitionExpressionList() == null || window.getPartitionExpressionList().isEmpty()) && window.getWindowElement() == null && window.getFilterExpression() == null
+					&& window.getOrderByElements() != null) {
+				numbered = item;
+			}
+			// 다른 이름을 붙이면 ORDER BY가 그 이름을 가리킬 수 있다
+			else if (!(item.getExpression() instanceof Column column && (item.getAlias() == null || clean(item.getAlias().getName()).equals(clean(column.getColumnName()))))) {
+				return;
+			}
+		}
+		if (numbered == null || inner.getSelectItems().size() < 2) {
+			return;
+		}
+		List<OrderByElement> order = ((AnalyticExpression) numbered.getExpression()).getOrderByElements();
+		List<String> sorted = order.stream().map(each -> each.getExpression() instanceof Column column ? clean(column.getColumnName()) : "").toList();
+		List<String> key = primaryKey(tables.get(alias(table)));
+		if (key.isEmpty() || sorted.contains("") || !sorted.containsAll(key)) {
+			return;
+		}
+		String rank = clean(numbered.getAlias().getName());
+		List<Expression> kept = new ArrayList<>(OrRule.split(select.getWhere(), false));
+		Long limit = null;
+		for (Expression each : kept) {
+			if ((each instanceof MinorThan || each instanceof MinorThanEquals) && each instanceof ComparisonOperator compared
+					&& compared.getLeftExpression() instanceof Column column && rank.equals(clean(column.getColumnName()))
+					&& compared.getRightExpression() instanceof LongValue value) {
+				limit = each instanceof MinorThan ? value.getValue() - 1 : value.getValue();
+				kept.remove(each);
+				break;
+			}
+		}
+		String rest = select.getSelectItems() + " " + kept + " " + select.getOrderByElements() + " " + select.getGroupBy() + " " + select.getHaving();
+		if (limit == null || limit <= 0 || select.getSelectItems().stream()
+			.anyMatch(item -> item.getExpression() instanceof AllColumns || item.getExpression() instanceof AllTableColumns)
+				|| rest.toLowerCase().matches("(?s).*\\b" + java.util.regex.Pattern.quote(rank) + "\\b.*")) {
+			return;
+		}
+		inner.getSelectItems().remove(numbered);
+		inner.setOrderByElements(order);
+		Limit first = new Limit();
+		first.setRowCount(new LongValue(limit));
+		inner.setLimit(first);
+		select.setWhere(kept.stream().reduce(AndExpression::new).orElse(null));
+		changes.add("전체 행에 번호를 매긴 뒤 고르는 대신, 정렬해 앞의 " + limit + "행만 읽습니다. 정렬에 기본 키가 있어 고르는 행이 같습니다.");
 	}
 
 	/** {@code p JOIN (SELECT k, SUM(x) FROM c GROUP BY k) ON k = p.id WHERE p의 조건}: 먼저 조인하면 필요한 그룹만 집계한다. */
