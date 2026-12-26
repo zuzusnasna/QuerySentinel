@@ -45,3 +45,4 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: node --test ../ci/check-gate.test.mjs

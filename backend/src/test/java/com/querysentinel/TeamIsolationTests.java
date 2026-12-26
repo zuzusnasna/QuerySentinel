@@ -110,6 +110,8 @@ class TeamIsolationTests {
 		long experiment = send("admin", "POST", "/api/experiments/growth", Map.of("factor", 2), 202).get("id").asLong();
 		long account = send("admin", "GET", "/api/users?search=admin", null, 200).get(0).get("id").asLong();
 		long diagnosis = send("admin", "POST", "/api/diagnoses/database", null, 200).get("id").asLong();
+		long token = send("admin", "POST", "/api/tokens", Map.of("name", "ci"), 201).get("id").asLong();
+		defaultTeamIds.put("tokens", token);
 		defaultTeamIds.putAll(Map.of("queries", query, "suggestions", suggestion, "verifications", verification,
 				"experiments", experiment, "users", account, "diagnoses", diagnosis));
 		await("admin", "/api/verifications/" + verification);
@@ -138,7 +140,7 @@ class TeamIsolationTests {
 			send("shop-admin", parts[0], path, bodies.get(endpoint), 404);
 			tried++;
 		}
-		assertThat(tried).isGreaterThanOrEqualTo(16);
+		assertThat(tried).isGreaterThanOrEqualTo(17);
 		send("admin", "GET", "/api/queries/" + defaultTeamIds.get("queries"), null, 200);
 	}
 
