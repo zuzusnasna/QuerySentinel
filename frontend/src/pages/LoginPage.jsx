@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
 import { useSignOutStore } from '../api/signOutStore.js'
 import { ErrorMessage } from '../components/Feedback.jsx'
+import Owl from '../components/Owl.jsx'
 import RowField from '../components/RowField.jsx'
 import ThemeSwitch from '../components/ThemeSwitch.jsx'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -55,6 +56,7 @@ export default function LoginPage({ session: { ssoName } }) {
   return (
     <div className="login">
       <div className="login-art">
+        <Owl size={96} />
         <p>200,000행을 읽고 10행을 쓰는 쿼리를 찾아냅니다</p>
         <RowField read={200_000} returned={10} />
       </div>

@@ -5,9 +5,9 @@ import { useAction } from '../api/useAction.js'
 import { useCanEdit } from '../api/useSession.js'
 import CheckStrip from '../components/CheckStrip.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
-import IndexCabinets from '../components/IndexCabinets.jsx'
 import NextActions from '../components/NextActions.jsx'
-import StateBadge from '../components/StateBadge.jsx'
+import Owl from '../components/Owl.jsx'
+import WorstQuery from '../components/WorstQuery.jsx'
 import StatusTimeline from '../components/StatusTimeline.jsx'
 import { formatCount, formatImprovement, formatMs, formatRatio, formatTime } from '../format.js'
 import { STATES } from '../states.js'
@@ -32,13 +32,19 @@ export default function DashboardPage() {
   if (summary.isPending) return <Loading />
   if (summary.isError) return <ErrorMessage error={summary.error} onRetry={summary.refetch} />
   if (summary.data.queries.length === 0) return <Empty />
+  const slow = slowest(summary.data.queries)
   return (
     <>
       <Overview summary={summary.data} />
-      <NextActions slow={slowest(summary.data.queries)} />
-      <StatusTimeline queries={summary.data.queries} />
-      <Fixes fixes={summary.data.fixes ?? []} />
-      <QueryTable queries={summary.data.queries} />
+      <div className={slow.length ? 'dash two' : 'dash'}>
+        <div className="pane">
+          <QueryTable queries={summary.data.queries} />
+          <NextActions slow={slow} />
+          <StatusTimeline queries={summary.data.queries} />
+          <Fixes fixes={summary.data.fixes ?? []} />
+        </div>
+        {slow.length > 0 && <WorstQuery key={slow[0].id} id={slow[0].id} name={slow[0].name} />}
+      </div>
     </>
   )
 }
@@ -52,19 +58,21 @@ function Overview({ summary }) {
   const attention = fail + warn
   const slow = slowest(queries)
   return (
-    <IndexCabinets queries={bySeverity(queries)} slow={slow}>
+    <header className="hero">
+      <Owl kind={fail ? 'fail' : warn ? 'warn' : unchecked === queries.length ? 'idle' : 'ok'} size={112} />
       <div className="say">
+        <p className="prompt" aria-hidden="true">querysentinel $ check --all</p>
         <h1>{attention ? `쿼리 ${queries.length}개 중 ${attention}개가 느려졌습니다` : unchecked === queries.length ? '점검을 시작하세요' : '느려진 쿼리가 없습니다'}</h1>
-        <dl className="opinion"><dt className="visually-hidden">요약</dt><dd><Opinion summary={summary} /></dd></dl>
+        <p className="muted">{checkedAt ? `마지막 점검 ${formatTime(checkedAt)}` : '점검 전'}. 실패 {fail}, 경고 {warn}, 정상 {summary.ok}</p>
+        <dl className={`bubble ${fail ? 'fail' : warn ? 'warn' : ''}`}><dt className="visually-hidden">요약</dt><dd><Opinion summary={summary} /></dd></dl>
         <div className="row start">
           {slow.length > 0 && <Button variant="primary" label="원인과 수정안" href={`/queries/${slow[0].id}`} />}
           {canEdit && <Button variant={slow.length ? 'secondary' : 'primary'} label={checkAll.isPending ? '점검 중' : '전체 다시 점검'} onClick={() => checkAll.mutate()}
             disabled={checkAll.isPending || queries.every((query) => query.state === 'NO_BASELINE')} />}
         </div>
-        <p className="muted">{checkedAt ? `마지막 점검 ${formatTime(checkedAt)}` : '점검 전'}</p>
         <ErrorMessage error={checkAll.error} />
       </div>
-    </IndexCabinets>
+    </header>
   )
 }
 
@@ -179,7 +187,7 @@ function QueryRow({ query }) {
         {owner && <p className="muted">담당 {owner}</p>}
         {mute && <p className="muted">{formatTime(mute.until)}까지 알림 끔</p>}
       </TableHeaderCell>
-      <TableCell data-label="상태"><StateBadge state={state} /></TableCell>
+      <TableCell data-label="상태"><span className="state"><Owl kind={tone} /><span className={tone}>{STATES[state].label}</span></span></TableCell>
       <TableCell data-label="최근 점검"><CheckStrip history={history} baselineMs={baselineMs} /></TableCell>
       <TableCell data-label="실행 시간" className="number">
         <span className={mark(timeRatio)}>{formatMs(latest?.execTimeMs)}</span>
@@ -197,6 +205,7 @@ function Empty() {
   return (
     <section className="overview">
       <div className="verdict">
+        <Owl kind="idle" size={112} />
         <h1>느린 조회와 빠진 인덱스를 찾습니다</h1>
         <p>프로젝트 파일을 올리거나 DB를 연결하면 문제와 수정 방법을 보여줍니다. 중요한 쿼리를 등록해 두면 느려졌을 때 알려줍니다.</p>
         <div className="row start">

@@ -1,14 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
-import CabinetStage from '../cabinet/CabinetStage.jsx'
-import { describeCabinets } from '../cabinet/describe.js'
-import { drawerOfFinding } from '../cabinet/model.js'
-import Pager from '../cabinet/Pager.jsx'
-import { useIndexes, usePages } from '../cabinet/useCabinets.js'
 import CopyButton from '../components/CopyButton.jsx'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import FindingDetail from '../components/FindingDetail.jsx'
+import Owl from '../components/Owl.jsx'
 import { countByTable, countLabel, SEVERITIES } from '../findings.js'
 import { formatCount, formatMs, formatTime } from '../format.js'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
@@ -27,18 +23,12 @@ function Report({ diagnosis }) {
   // 고른 문제와 거른 상태를 주소에 남겨, 새로 고치거나 링크를 공유해도 그대로 보이게 한다
   const [params, setParams] = useSearchParams()
   const connected = basis === 'DATABASE'
-  const indexes = useIndexes(connected && findings.length > 0)
   const severity = params.get('severity') ?? ''
   const table = params.get('table') ?? ''
   const shown = findings.map((finding, index) => ({ finding, index }))
     .filter(({ finding }) => (!severity || finding.severity === severity) && (!table || finding.table === table))
   const chosen = params.get('f') ?? String(shown[0]?.index)
   const current = shown.find(({ index }) => String(index) === chosen)
-  const { cabinets, shown: placed, ...paging } = usePages(indexes.data ?? [], findings.map((each) => each.table), current?.finding.table)
-  const drawers = findings.map((finding) => drawerOfFinding(cabinets, finding))
-  const focus = Math.max(0, placed.findIndex((each) => each.table === current?.finding.table))
-  const picked = current && drawers[current.index]
-
   function update(changes) {
     setParams((previous) => {
       for (const [key, value] of Object.entries(changes)) {
@@ -49,25 +39,9 @@ function Report({ diagnosis }) {
     }, { replace: true })
   }
 
-  function pickDrawer({ key }) {
-    const index = findings.findIndex((_, each) => drawers[each]?.key === key)
-    if (index < 0) return
-    update({ f: index, severity: '', table: '' })
-    requestAnimationFrame(() => document.getElementById(`finding-${index}`)?.scrollIntoView({ block: 'nearest' }))
-  }
-
   return (
     <>
-      {placed.length > 0 ? (
-        <>
-          <CabinetStage cabinets={placed} focus={focus} open={picked ? { [picked.key]: 0.62 } : {}} label={describeCabinets(placed)}
-            tickets={drawers.map((drawer, index) => drawer && { key: drawer.key, text: index + 1, urgent: findings[index].severity === 'HIGH' }).filter(Boolean)}
-            onPick={pickDrawer}>
-            <Overview diagnosis={diagnosis} />
-          </CabinetStage>
-          <Pager {...paging} />
-        </>
-      ) : <Overview diagnosis={diagnosis} />}
+      <Overview diagnosis={diagnosis} />
       {notes.length > 0 && <aside className="notes" aria-label="결과를 읽을 때 알아둘 점"><ul>{notes.map((note) => <li key={note}>{note}</li>)}</ul></aside>}
       {findings.length > 0 && <Findings findings={findings} shown={shown} current={current} connected={connected} severity={severity} table={table} update={update} />}
     </>
@@ -81,6 +55,7 @@ function Overview({ diagnosis: { name, createdAt, createdBy, report } }) {
   return (
     <header className="page-head say">
       <Link to="/diagnose">진단 목록으로 돌아가기</Link>
+      <Owl kind={count('HIGH') ? 'fail' : findings.length ? 'warn' : 'ok'} size={64} />
       <h1>{findings.length === 0 ? '찾은 문제가 없습니다' : `찾은 문제 ${formatCount(findings.length)}개`}</h1>
       {findings.length > 0 && <p>{countLabel({ high: count('HIGH'), medium: count('MEDIUM'), low: count('LOW') })}. {read}를 분석했습니다.</p>}
       {findings.length === 0 && <p>{read}를 분석했습니다.</p>}

@@ -13,3 +13,6 @@ export const isUnproven = ({ ruleCode, verification }) => ruleCode === 'LLM' && 
 export function suggestionTitle({ type, ddl }) {
   return type === 'REWRITE' && ddl ? '쿼리 재작성과 인덱스 추가' : TYPES[type]
 }
+
+/** 맨 앞에서 권할 수정안. 캐시 제안, 거절되거나 밀려난 것, 확인 안 된 LLM 답은 뺀다 */
+export const firstFix = (suggestions) => suggestions.find((each) => each.type !== 'CACHE' && each.guardStatus !== 'REJECTED' && !each.superseded && !isUnproven(each))
