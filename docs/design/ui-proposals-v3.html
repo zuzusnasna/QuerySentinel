@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuerySentinel UI 시안 D·E·F (예시 데이터)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+body{font:15px/1.6 "Gothic A1","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+code,pre,.mono{font-family:"Nanum Gothic Coding",Consolas,monospace}
+pre{white-space:pre-wrap}
+button{font:inherit;color:inherit;cursor:pointer}
+ul{list-style:none}
+svg{display:block;width:100%;height:100%}
+
+#ctl{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;padding:8px 16px;background:#222;color:#ddd;font-size:13px}
+#ctl div{display:flex;gap:4px;flex-wrap:wrap}
+#ctl button{background:none;border:1px solid #555;padding:4px 12px;min-height:36px;border-radius:4px}
+#ctl button[aria-pressed=true]{background:#fff;border-color:#fff;color:#000}
+#ctl p{margin-left:auto;color:#ffd479}
+#about{padding:10px 16px;background:#fff7e0;color:#111;border-bottom:1px solid #e8d9a8;font-size:14px}
+
+nav{display:flex;flex-wrap:wrap;gap:0 20px;align-items:center;padding:4px 20px;border-bottom:1px solid currentColor}
+nav a{display:flex;align-items:center;min-height:44px;color:inherit;text-decoration:none}
+nav a.on{font-weight:700;box-shadow:inset 0 -3px 0 currentColor}
+nav b{margin-right:8px}
+main{max-width:1180px;margin:0 auto;padding:24px 20px 64px}
+h1{font-size:clamp(23px,4vw,32px);line-height:1.3;letter-spacing:-.02em}
+.sub{margin:6px 0 24px;opacity:.75;max-width:70ch}
+.btn{min-height:44px;padding:0 16px;border:1px solid currentColor;background:none}
+
+/* D 낭비 격자: 칸 = 읽은 행 */
+.d{background:#f3f1ea;color:#171714;min-height:90vh}
+.d .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
+.d article{border-top:3px solid #171714;padding-top:10px}
+.d h2{font-size:15px;min-height:3.2em}
+.d .waffle{aspect-ratio:2/1;margin:8px 0;background:#c9c5b8;position:relative;
+  -webkit-mask:repeating-linear-gradient(90deg,#000 0 4%,#0000 4% 5%),repeating-linear-gradient(#000 0 8%,#0000 8% 10%);-webkit-mask-composite:source-in;
+  mask:repeating-linear-gradient(90deg,#000 0 4%,#0000 4% 5%),repeating-linear-gradient(#000 0 8%,#0000 8% 10%);mask-composite:intersect}
+.d .waffle i{position:absolute;left:0;top:0;background:#171714}
+.d .waffle.full{background:#d4432f}
+.d .waffle.none{background:none;border:2px dashed #8d897c;-webkit-mask:none;mask:none;display:grid;place-items:center;color:#5d594f}
+.d .big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.d .btn{margin-top:8px}
+
+/* E 교정지: SQL 위에 빨간 펜 */
+.e{background:#fff;color:#1c1c1c;min-height:90vh}
+.e .sheet{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);border-top:1px solid #d9d9d9;padding:22px 0;gap:28px}
+.e pre{font-size:16px;line-height:2.4;background:repeating-linear-gradient(#0000 0 37px,#e7eef7 37px 38px)}
+.e mark{background:none;color:inherit;text-decoration:underline wavy #c9251c 2px;text-underline-offset:6px}
+.e mark sup{color:#c9251c;font-weight:700;margin-left:2px}
+.e .note{border-left:2px solid #c9251c;padding-left:14px;color:#8d1a13}
+.e .note pre{background:none;line-height:1.7;font-size:13px;color:#1c1c1c;margin:8px 0}
+.e .note .btn{color:#1c1c1c}
+.e .src{font-size:13px;color:#666}
+.e .blank pre{color:#999}
+
+/* F 감시 레인: 점검 이력이 파형 */
+.f{background:#0d1110;color:#d8e2dc;min-height:90vh}
+.f .lane{display:grid;grid-template-columns:220px minmax(0,1fr) 150px;gap:16px;align-items:center;border-bottom:1px solid #223029;padding:6px 0;min-height:72px}
+.f .lane strong{display:block}
+.f .lane small{color:#8aa397}
+.f .wave{height:56px}
+.f .val{text-align:right;font-size:22px;font-variant-numeric:tabular-nums}
+.f .fail{color:#ff6b57}
+.f .warn{color:#f2b544}
+.f .ok{color:#7fd6a4}
+.f .flat{color:#566a60}
+.f .open{background:#151d1a;border-left:3px solid #ff6b57;padding:14px 16px;margin:0 0 6px}
+.f pre{color:#d8e2dc;background:#0d1110;padding:12px;margin:8px 0}
+
+@media(max-width:760px){
+  #ctl p{margin:0;width:100%}
+  .e .sheet{grid-template-columns:minmax(0,1fr)}
+  .f .lane{grid-template-columns:minmax(0,1fr) auto}
+  .f .wave{grid-column:1/-1;grid-row:2}
+}
+</style>
+</head>
+<body>
+<div id="ctl">
+  <div data-k="v" role="group" aria-label="시안"><button data-x="d">D 낭비 격자</button><button data-x="e">E 교정지</button><button data-x="f">F 감시 레인</button></div>
+  <div data-k="s" role="group" aria-label="화면"><button data-x="dash">대시보드</button><button data-x="diag">진단 결과</button></div>
+  <div data-k="st" role="group" aria-label="상태"><button data-x="off">DB 미연결</button><button data-x="done">점검 후</button></div>
+  <p>모든 이름·수치는 예시입니다. 실측값이 아닙니다.</p>
+</div>
+<p id="about"></p>
+<div id="screen"></div>
+
+<script>
+const num = (n) => n.toLocaleString('ko-KR')
+// 쓰는 값은 지금 API가 주는 것과 같은 모양이다(점검 이력, 읽은 행·돌려준 행, SQL, DDL, 호출 위치).
+const QUERIES = [
+  {name:'회원별 최근 주문', state:'fail', read:200000, sent:10, h:[.2,.21,.2,.22,.2,.21,.2,.22,48,55,61,61]},
+  {name:'상태별 주문 집계', state:'warn', read:41000, sent:8, h:[29,28,30,29,31,29,30,29,44,52,60,61]},
+  {name:'상품 상세', state:'ok', read:12, sent:12, h:[.3,.28,.29,.31,.28,.27,.29,.3,.28,.29,.28,.28]},
+  {name:'이메일로 회원 찾기', state:'ok', read:1, sent:1, h:[.2,.21,.2,.19,.2,.22,.2,.21,.2,.2,.21,.2]},
+]
+const FIXES = [
+  {table:'orders', title:'user_id 조건에 쓸 인덱스가 없습니다', src:'OrderMapper.xml:12', places:4, count:7, read:200000, sent:10,
+    sql:'SELECT id, total_amount\nFROM orders\nWHERE <m>user_id = ?</m>\nORDER BY <m>created_at DESC</m>\nLIMIT 20', ddl:'CREATE INDEX idx_orders_user\n  ON orders (user_id, created_at);'},
+  {table:'users', title:'컬럼을 함수로 감싸 인덱스를 못 씁니다', src:'UserRepository.java:31', places:6, count:9, read:300000, sent:3,
+    sql:'SELECT email\nFROM users\nWHERE <m>lower(email)</m> IN (?)\nORDER BY user_id', ddl:'CREATE INDEX idx_users_email_lower\n  ON users ((lower(email)));'},
+  {table:'task_gen_jobs', title:'모든 컬럼을 읽습니다', src:'JobStore.java:19', places:11, count:11, read:null, sent:null,
+    sql:'SELECT <m>*</m>\nFROM task_gen_jobs\nWHERE id = ?', ddl:null},
+]
+const ko = {fail:'실패', warn:'경고', ok:'정상'}
+const head = (title, sub) => `<h1>${title}</h1><p class="sub">${sub}</p>`
+const OFF = ['느린지 아직 알 수 없습니다', 'DB가 연결되지 않아 읽은 행과 실행 시간이 없습니다.']
+const ON = ['4개 중 2개가 느려졌습니다', '마지막 점검 09:10 (예시)']
+const connect = '<p style="margin-bottom:24px"><button class="btn">DB 연결하기</button></p>'
+const waste = (read, sent) => Math.round(read / Math.max(1, sent))
+
+function waffle(x, off) {
+  if (off || x.read === null) return '<div class="waffle none">행 수 모름</div>'
+  const used = x.sent / x.read
+  // 돌려준 비율만큼만 검게 칠한다. 아주 작아도 한 칸은 보인다
+  return `<div class="waffle ${used < .5 ? 'full' : ''}" role="img" aria-label="${num(x.read)}행을 읽어 ${num(x.sent)}행을 돌려줌"><i style="width:${used < .1 ? 4 : 100}%;height:${used < .1 ? 8 : used * 100}%"></i></div>`
+}
+const rowsText = (x, off) => off || x.read === null ? '<span class="big">?</span>' : `<span class="big">${num(x.read)}</span>행 읽고 <b>${num(x.sent)}</b>행 사용`
+const card = (title, x, off, extra) => `<article><h2>${title}</h2>${waffle(x, off)}<p>${rowsText(x, off)}</p>${extra}</article>`
+
+function wave(q, off) {
+  if (off) return '<svg class="flat" viewBox="0 0 110 40" preserveAspectRatio="none" role="img" aria-label="신호 없음"><path d="M0 20H110" stroke="currentColor" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/></svg>'
+  const base = q.h[0], max = Math.max(...q.h, base * 3)
+  const pts = q.h.map((v, i) => `${i * 10},${38 - (v / max) * 34}`).join(' ')
+  return `<svg class="${q.state}" viewBox="0 0 110 40" preserveAspectRatio="none" role="img" aria-label="최근 점검 ${q.h.length}회, 처음 ${q.h[0]}ms, 지금 ${q.h.at(-1)}ms"><path d="M0 ${38 - (base / max) * 34}H110" stroke="#566a60" stroke-dasharray="2 4" vector-effect="non-scaling-stroke"/><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`
+}
+const lane = (name, sub, q, off, val, cls) => `<div class="lane"><div><strong>${name}</strong><small>${sub}</small></div><div class="wave">${wave(q, off)}</div><div class="val ${cls}">${val}</div></div>`
+
+const mark = (sql, off) => { let i = 0; return sql.replace(/<m>(.*?)<\/m>/g, (_, t) => off ? t : `<mark>${t}<sup>${++i}</sup></mark>`) }
+const sheet = (x, off) => `<div class="sheet"><div><p class="src">${x.src} 외 ${x.places - 1}곳, ${x.table}</p><pre>${mark(x.sql, false)}</pre></div>
+  <div class="note"><strong>${x.title}</strong><p>${off || x.read === null ? '테이블 크기를 몰라 얼마나 급한지는 모릅니다.' : `${num(x.read)}행을 읽고 ${num(x.sent)}행을 씁니다.`} 같은 원인 ${x.count}건.</p>
+  ${x.ddl ? `<pre>${x.ddl}</pre><button class="btn">SQL 복사</button>` : '<p>필요한 컬럼만 적으세요.</p>'}</div></div>`
+
+const ABOUT = {
+  d: 'D: 읽은 행 가운데 실제로 쓴 행만 검게 칠합니다. 지금 로그인 화면의 격자를 제품 전체의 얼굴로 삼습니다. 낭비가 숫자를 읽기 전에 보입니다. 단점: 읽은 행과 돌려준 행이 없으면 빈 칸이 많아집니다.',
+  e: 'E: SQL이 화면의 주인공입니다. 문제 있는 곳에 빨간 펜 밑줄을 긋고 옆에 고칠 SQL을 답니다. 개발자 도구답고 가장 가볍습니다. 단점: 밑줄 위치는 지금 API에 없어 새로 만들어야 하고, 대시보드는 덜 인상적입니다.',
+  f: 'F: 쿼리마다 점검 이력이 한 줄의 파형입니다. 감시(Sentinel)라는 이름에 맞고, 언제 느려졌는지가 바로 보입니다. 단점: 진단 결과에는 이력이 없어 파형이 대시보드에서만 힘을 냅니다.',
+}
+
+const VIEWS = {
+  d: {
+    dash: (off) => head(...(off ? OFF : ON)) + (off ? connect : '') + `<div class="grid">${QUERIES.map((q) => card(`${ko[q.state] && !off ? ko[q.state] + ', ' : ''}${q.name}`, q, off, off ? '' : `<p>${q.h[0]} → ${q.h.at(-1)} ms</p>`)).join('')}</div>`,
+    diag: (off) => head(off ? '얼마나 낭비하는지 아직 모릅니다' : '어디에서 가장 많이 버리는가', '문제 102건, 원인 31개. 아래는 그중 3개입니다.') + (off ? connect : '') +
+      `<div class="grid">${[...FIXES].sort((a, b) => (b.read ?? -1) - (a.read ?? -1)).map((x) => card(`${x.table}: ${x.title}`, x, off, `<p>${x.src} 외 ${x.places - 1}곳, ${x.count}건</p>${x.ddl ? '<button class="btn">SQL 복사</button>' : ''}`)).join('')}</div>`,
+  },
+  e: {
+    dash: (off) => head(...(off ? OFF : ON)) + (off ? connect + `<div class="sheet blank"><pre>-- 감시 중인 쿼리가 없습니다.\n-- DB를 연결하고 SELECT를 등록하세요.</pre></div>` : sheet(FIXES[0], false) + `<ul>${QUERIES.slice(1).map((q) => `<li class="sheet" style="padding:10px 0"><strong>${q.name}</strong><span>${ko[q.state]}, ${q.h.at(-1)} ms</span></li>`).join('')}</ul>`),
+    diag: (off) => head(off ? '코드에서 찾은 후보입니다' : '원인 31개를 급한 순서로 교정합니다', '문제 102건 중 3개만 보입니다.') + (off ? connect : '') + FIXES.map((x) => sheet(x, off)).join(''),
+  },
+  f: {
+    dash: (off) => head(...(off ? OFF : ON)) + (off ? connect : '') + QUERIES.map((q) => lane(q.name, off ? '신호 없음' : ko[q.state], q, off, off ? '?' : `${q.h.at(-1)} ms`, off ? 'flat' : q.state)).join('') +
+      (off ? '' : `<div class="open"><strong>회원별 최근 주문: 9번째 점검부터 느려졌습니다</strong><p>${num(200000)}행을 읽고 10행을 씁니다.</p><pre>${FIXES[0].ddl}</pre><button class="btn">SQL 복사</button></div>`),
+    diag: (off) => head(off ? '신호 없이 코드만 봤습니다' : '행을 많이 버리는 원인부터', '문제 102건, 원인 31개. 진단에는 이력이 없어 한 행을 쓰려고 읽은 행 수를 보입니다.') + (off ? connect : '') +
+      [...FIXES].sort((a, b) => (b.read === null ? -1 : waste(b.read, b.sent)) - (a.read === null ? -1 : waste(a.read, a.sent))).map((x) => `<div class="lane"><div><strong>${x.table}</strong><small>${x.count}건</small></div><div>${x.title}<br><small>${x.src} 외 ${x.places - 1}곳</small></div><div class="val ${off || x.read === null ? 'flat' : 'fail'}">${off || x.read === null ? '?' : num(waste(x.read, x.sent)) + '배'}</div></div>`).join(''),
+  },
+}
+
+const state = {v: 'd', s: 'dash', st: 'done', ...Object.fromEntries(new URLSearchParams(location.hash.slice(1)))}
+function draw() {
+  history.replaceState(null, '', '#' + new URLSearchParams(state))
+  document.getElementById('about').textContent = ABOUT[state.v]
+  const tabs = ['현황', '진단', '시험', '설정'].map((m, i) => `<a href="#" class="${(state.s === 'dash' ? 0 : 1) === i ? 'on' : ''}">${m}</a>`).join('')
+  document.getElementById('screen').innerHTML = `<div class="${state.v}"><nav aria-label="주 메뉴"><b>QuerySentinel</b>${tabs}</nav><main>${VIEWS[state.v][state.s](state.st === 'off')}</main></div>`
+  for (const g of document.querySelectorAll('#ctl [data-k]'))
+    for (const b of g.children) b.setAttribute('aria-pressed', state[g.dataset.k] === b.dataset.x)
+}
+addEventListener('click', (e) => {
+  const el = e.target.closest('button, a')
+  if (el?.tagName === 'A') e.preventDefault()
+  const key = el?.parentElement.dataset.k
+  if (!key) return
+  state[key] = el.dataset.x
+  draw()
+})
+draw()
+</script>
+</body>
+</html>

@@ -27,7 +27,7 @@ export default function IndexesPage() {
 
       {redundant.map((index) => (
         <Card className="suggestion" padding={6} key={`${index.table}.${index.name}`}>
-          <h3>{index.table}.{index.name}</h3>
+          <h2>{index.table}.{index.name}</h2>
           <p className="prose">
             <code>({index.columns.join(', ')})</code>는 <code>{index.coveredBy}</code>의 앞부분에 이미 들어 있습니다.
             {index.usedBy.length > 0 && ` 최근 측정에서 이 인덱스를 쓴 쿼리: ${index.usedBy.join(', ')}.`}

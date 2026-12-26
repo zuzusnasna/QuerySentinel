@@ -29,10 +29,19 @@ const TeamsPage = lazy(() => import('./pages/TeamsPage.jsx'))
 const TokensPage = lazy(() => import('./pages/TokensPage.jsx'))
 const UsersPage = lazy(() => import('./pages/UsersPage.jsx'))
 
+// 화면 읽기 프로그램과 브라우저 탭에서 화면을 구분할 수 있게 한다
+const TITLES = [['/queries/import', '느린 쿼리 가져오기'], ['/queries/', '쿼리 상세'], ['/queries', '쿼리 관리'], ['/diagnose/', '진단 결과'], ['/diagnose', '진단'],
+  ['/indexes', '인덱스 점검'], ['/simulate', '미리 시험하기'], ['/users', '계정'], ['/audit', '작업 기록'], ['/tokens', 'API 토큰'], ['/teams', '팀'], ['/account', '내 계정']]
+
 export default function App() {
   const queryClient = useQueryClient()
   const session = useSession()
   const { pathname } = useLocation()
+  const title = session.data?.authenticated === false ? '로그인' : pathname === '/' ? '대시보드' : TITLES.find(([path]) => pathname.startsWith(path))?.[1]
+
+  useEffect(() => {
+    document.title = title ? `${title} - QuerySentinel` : 'QuerySentinel'
+  }, [title])
 
   useEffect(() => {
     // 세션이 끝나면 다음 사람에게 앞의 데이터가 보이지 않게 비우고 로그인 화면으로 간다
@@ -105,7 +114,7 @@ export default function App() {
               {isManager(role) && <Route path="/audit" element={<AuditPage />} />}
               {isManager(role) && <Route path="/tokens" element={<TokensPage />} />}
               {role === 'OPERATOR' && <Route path="/teams" element={<TeamsPage />} />}
-              <Route path="*" element={<EmptyState title="없는 화면입니다." actions={<Button label="대시보드로 가기" href="/" />} />} />
+              <Route path="*" element={<EmptyState title="없는 화면입니다." headingLevel={1} actions={<Button label="대시보드로 가기" href="/" />} />} />
             </Routes>}
           </Suspense>
         </PageBoundary>

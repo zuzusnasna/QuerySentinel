@@ -47,6 +47,9 @@ h1, h2, h3, h4, strong, b { font-weight: 700; }
 body { line-height: 1.6; }
 /* Astryx 표에는 바깥 테두리가 없다. 마지막 행 아래 선을 되살린다 */
 table.stack, table.plan { border-bottom: 1px solid var(--line); }
+/* Astryx 머리 칸은 한 줄로 자른다. 행 머리에는 느려진 이유가 들어가므로 접어 보인다 */
+tbody .astryx-table-header-cell { white-space: normal; overflow: visible; }
+.code-head .astryx-button { flex: none; }
 h1, h2, h3, h4 { line-height: 1.35; letter-spacing: -0.02em; }
 h1 { font-size: 28px; }
 h2 { font-size: 18px; }
@@ -204,6 +207,8 @@ form.form { padding: 20px 0 0; border: 0; border-top: 1px solid var(--ink); }
 
 /* 휴대폰에서는 줄마다 카드 하나로 바꾼다 */
 @media (max-width: 640px) {
+  /* 좁은 폭에서는 메뉴를 옆으로 밀지 않고 접어, 모든 항목이 보이게 한다 */
+  .topbar nav { flex-wrap: wrap; column-gap: 10px; overflow-x: visible; }
   h1 { font-size: 26px; }
   .shell > main { padding-top: 20px; gap: 32px; }
   .who span { display: none; }
