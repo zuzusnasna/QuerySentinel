@@ -104,7 +104,7 @@ public class OllamaClient {
 		}
 	}
 
-	public static boolean isPrivate(InetAddress address) {
+	static boolean isPrivate(InetAddress address) {
 		byte[] bytes = address.getAddress();
 		boolean uniqueLocalV6 = bytes.length == 16 && (bytes[0] & 0xFE) == 0xFC;
 		return address.isLoopbackAddress() || address.isSiteLocalAddress() || uniqueLocalV6;
