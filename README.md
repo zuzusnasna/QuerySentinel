@@ -369,7 +369,7 @@ docker exec querysentinel-sandbox-mysql sh /sample-app/apply.sh restore-index
 $env:QS_URL = 'http://localhost:8081'; $env:QS_API_TOKEN = 'qs_...'; node ci/check-gate.mjs
 ```
 
-종료 코드는 0 통과, 1 회귀, 2 점검하지 못함(토큰·연결 문제, 점검할 쿼리 없음)입니다. `QS_FAIL_ON=WARN`이면 경고도 실패로 봅니다. 기준이 없는 쿼리는 점검하지 않습니다. GitHub Actions 예시는 [ci/query-check.example.yml](ci/query-check.example.yml)에 있습니다.
+종료 코드는 0 통과, 1 회귀, 2 점검하지 못함(토큰·연결 문제, 점검할 쿼리 없음)입니다. `QS_FAIL_ON=WARN`이면 경고도 실패로 봅니다. 기준이 없는 쿼리는 점검하지 않으며, 몇 개인지 경고로 알립니다. 다른 점검이 돌고 있으면 30초 간격으로 5번까지 다시 합니다. 토큰으로 받는 결과에는 파라미터 값이 없지만, 실패 사유에 DB 오류 원문이 담길 수 있으니 CI 로그를 누가 보는지 확인하세요. GitHub Actions 예시는 [ci/query-check.example.yml](ci/query-check.example.yml)에 있습니다.
 
 ## 8. 서비스로 띄우기
 

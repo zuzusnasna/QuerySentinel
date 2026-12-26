@@ -37,11 +37,15 @@ public class ApiTokenFilter extends OncePerRequestFilter {
 		this.audit = audit;
 	}
 
-	/** 토큰을 들고 온 /api 요청인지. 이런 요청은 로그인 세션을 보지 않는다. */
+	/**
+	 * 우리 토큰을 들고 온 /api 요청인지. 이런 요청은 로그인 세션을 보지 않는다. 앞단의 인증 프록시가 붙이는 다른 Bearer
+	 * 헤더는 건드리지 않는다.
+	 */
 	public static boolean carriesToken(HttpServletRequest request) {
 		String header = request.getHeader(HttpHeaders.AUTHORIZATION);
 		return request.getRequestURI().startsWith("/api/") && header != null
-				&& header.regionMatches(true, 0, BEARER, 0, BEARER.length());
+				&& header.regionMatches(true, 0, BEARER, 0, BEARER.length())
+				&& header.startsWith(ApiTokens.PREFIX, BEARER.length());
 	}
 
 	@Override

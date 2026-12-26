@@ -43,7 +43,7 @@ public class ApiTokens {
 	/** 발급한 계정 a가 토큰 t를 지금도 만들 수 있는지. 관리 권한은 자기 팀만, 운영 권한은 모든 팀이다 */
 	private static final String ISSUER_ALLOWED = "(a.active = 1 AND (a.role = 'OPERATOR' OR (a.role = 'ADMIN' AND a.team_id = t.team_id)))";
 
-	private static final String PREFIX = "qs_";
+	static final String PREFIX = "qs_";
 
 	private static final int RANDOM_BYTES = 32;
 

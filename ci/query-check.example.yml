@@ -13,6 +13,10 @@ on:
 permissions:
   contents: read
 
+# 점검이 겹치면 서로 느려진다
+concurrency:
+  group: query-check
+
 jobs:
   query-check:
     runs-on: ubuntu-latest
@@ -20,6 +24,8 @@ jobs:
     steps:
       # ci/check-gate.mjs를 이 저장소에 함께 복사해 둔다
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22

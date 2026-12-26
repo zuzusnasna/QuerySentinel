@@ -89,6 +89,10 @@ class ApiTokenTests {
 			assertThat(check.get("queryName").asString()).isEqualTo("주문 조회");
 		});
 		assertThat(run.getCookies()).isEmpty();
+		// 파라미터 값은 개인 정보일 수 있어 토큰에는 주지 않는다. 로그인한 화면에는 그대로 준다
+		assertThat(json.readTree(run.getContentAsString()))
+			.allSatisfy(check -> assertThat(check.get("variants")).isEmpty());
+		assertThat(send("admin", "POST", "/api/queries/" + query + "/check", null, 200).get("variants")).isNotEmpty();
 
 		for (String path : List.of("/api/queries", "/api/tokens", "/api/users", "/api/audit", "/api/session")) {
 			withToken(token, "GET", path, 403);
@@ -129,6 +133,32 @@ class ApiTokenTests {
 		assertThat(records).contains("api-admin POST /api/tokens 201 old", "api-admin DELETE /api/tokens/{id} 204 old",
 				"token#" + id + " old POST /api/checks/run 200", "token#" + id + " old POST /api/checks/run 401 폐기한 토큰");
 		assertThat(records.toString()).doesNotContain(token);
+	}
+
+	/** 기준이 없는 쿼리는 점검하지 않는다. 게이트가 그 사실을 모르고 통과시키지 않게 몇 개인지 알려 준다. */
+	@Test
+	void tellsHowManyQueriesWereNotChecked() throws Exception {
+		String token = issue("admin", "count").get("token").asString();
+		// 다른 테스트가 남긴 쿼리도 함께 세므로 늘어난 수를 본다
+		int before = unchecked(token);
+		long id = send("admin", "POST", "/api/queries",
+				Map.of("name", "기준 없음", "sql", "SELECT id FROM orders WHERE id = 2", "params", List.of()), 201)
+			.get("id")
+			.asLong();
+		assertThat(unchecked(token)).isEqualTo(before + 1);
+		call("admin", "DELETE", "/api/queries/" + id, null, 204);
+	}
+
+	private int unchecked(String token) throws Exception {
+		return Integer.parseInt(withToken(token, "POST", "/api/checks/run", 200).getHeader("X-Unchecked-Queries"));
+	}
+
+	/** 앞단의 인증 프록시가 붙이는 Authorization 헤더는 우리 토큰이 아니다. 로그인한 화면이 그대로 동작해야 한다. */
+	@Test
+	void foreignBearerHeaderDoesNotReplaceTheLogin() throws Exception {
+		perform(MockMvcRequestBuilders.request(HttpMethod.GET, URI.create("/api/queries"))
+			.header("Authorization", "Bearer eyJhbGciOiJSUzI1NiJ9.proxy.token")
+			.with(user(accounts.loadUserByUsername("api-admin"))), 200);
 	}
 
 	@Test
