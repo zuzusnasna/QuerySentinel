@@ -1,0 +1,49 @@
+{
+ "id": "d-ref-notifications",
+ "kind": "missing-index",
+ "group": "index",
+ "domain": "forum",
+ "query": "select id, user_id, type from notifications where ref_id=12345 and type='LIKE' order by id",
+ "solved": true,
+ "before_ms": 250.44,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_notifications_ref_id_type_id` ON `notifications` (`ref_id`, `type`, `id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.13,
+    "min_ms": 0.11,
+    "max_ms": 0.25,
+    "reads": 2,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "8bec766bf89760a7",
+     "8bec766bf89760a7"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "notifications",
+      "accessType": "ref",
+      "possibleKeys": "idx_notifications_ref_id_type_id",
+      "key": "idx_notifications_ref_id_type_id",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

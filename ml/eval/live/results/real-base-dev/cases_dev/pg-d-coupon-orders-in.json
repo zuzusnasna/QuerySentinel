@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-coupon-orders-in",
+ "kind": "in-list",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select id, order_no, coupon_code, total_amount from orders where coupon_code in ('CPN3','CPN14','CPN159') and status='PAID' order by id",
+ "solved": true,
+ "before_ms": 27.381,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_orders_status_coupon_code\" ON \"orders\" (\"status\", \"coupon_code\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.067,
+    "min_ms": 0.065,
+    "max_ms": 0.07999999999999999,
+    "examined": 25,
+    "reads": 25,
+    "rows": 25,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_status_coupon_code",
+      "rows": 23,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Sort  (cost=79.78..79.83 rows=23 width=34) (actual time=0.027..0.028 rows=25 loops=1)\n  Sort Key: id\n  Sort Method: quicksort  Memory: 26kB\n  Buffers: shared hit=32\n  ->  Index Scan using idx_orders_status_coupon_code on orders  (cost=0.42..79.26 rows=23 width=34) (actual time=0.010..0.022 rows=25 loops=1)\n        Index Cond: (((status)::text = 'PAID'::text) AND ((coupon_code)::text = ANY ('{CPN3,CPN14,CPN159}'::text[])))\n        Buffers: shared hit=32\nPlanning Time: 0.033 ms\nExecution Time: 0.034 ms",
+    "result": [
+     25,
+     "0d04367d41e2be0e",
+     "394404a38a8e96d7"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

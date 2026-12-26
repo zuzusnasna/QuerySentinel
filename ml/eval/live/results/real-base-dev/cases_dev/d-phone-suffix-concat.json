@@ -1,0 +1,19 @@
+{
+ "id": "d-phone-suffix-concat",
+ "kind": "expression",
+ "group": "rewrite",
+ "domain": "mall",
+ "query": "select id, name, phone from customers where concat(phone,'')='01000037000'",
+ "solved": false,
+ "before_ms": 24.31,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "CACHE_RESULT",
+   "type": "CACHE",
+   "ddl": null,
+   "sql": null,
+   "outcome": "ADVICE"
+  }
+ ]
+}

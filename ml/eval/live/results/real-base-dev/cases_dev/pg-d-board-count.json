@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-board-count",
+ "kind": "count",
+ "group": "rewrite",
+ "domain": "pg_forum",
+ "query": "select count(p1_0.id) from posts p1_0 left join users u1_0 on u1_0.id=p1_0.author_id left join boards b1_0 on b1_0.id=p1_0.board_id where p1_0.board_id=2 and p1_0.status='PUBLISHED' and p1_0.deleted_at is null",
+ "solved": true,
+ "before_ms": 35.129,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_posts_board_id_status_deleted_at_id\" ON \"posts\" (\"board_id\", \"status\", \"deleted_at\", \"id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 30.634,
+    "min_ms": 29.258,
+    "max_ms": 33.426,
+    "examined": 39552,
+    "reads": 39552,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "p1_0",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_posts_board_id_status_deleted_at_id",
+      "rows": 39757,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Aggregate  (cost=59540.04..59540.05 rows=1 width=8) (actual time=30.757..30.758 rows=1 loops=1)\n  Buffers: shared hit=29793\n  ->  Bitmap Heap Scan on posts p1_0  (cost=1643.33..59440.64 rows=39757 width=8) (actual time=5.522..29.311 rows=39552 loops=1)\n        Recheck Cond: ((board_id = 2) AND ((status)::text = 'PUBLISHED'::text) AND (deleted_at IS NULL))\n        Heap Blocks: exact=29508\n        Buffers: shared hit=29793\n        ->  Bitmap Index Scan on idx_posts_board_id_status_deleted_at_id  (cost=0.00..1633.39 rows=39757 width=0) (actual time=2.482..2.482 rows=39552 loops=1)\n              Index Cond: ((board_id = 2) AND ((status)::text = 'PUBLISHED'::text) AND (deleted_at IS NULL))\n              Buffers: shared hit=285\nPlanning Time: 0.122 ms\nExecution Time: 30.782 ms",
+    "result": [
+     1,
+     "27cf200992c29baa",
+     "27cf200992c29baa"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

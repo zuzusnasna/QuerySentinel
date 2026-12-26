@@ -1,0 +1,48 @@
+# 실서비스 모양 느린 쿼리 평가 (ml/eval/live/real)
+
+Hibernate/JPA, MyBatis, QueryDSL이 만드는 모양의 쿼리를 MySQL 8.4와 PostgreSQL 17.6에서 재어, 실제로 느리고(20ms 이상) 결과가 같으면서 2배 이상 빠른 정답안이 확인된 것만 문제로 씁니다.
+
+| 세트 | 도메인 | 파일 | 용도 |
+|---|---|---|---|
+| 개발용 | mall(주문·결제), forum(게시판·알림) | `problems_dev.py` → `cases_dev.json` | 규칙을 고칠 때 봐도 됨 |
+| 봉인용 | ride(예약·운행), saas(다중 테넌트) | `holdout/` | **규칙을 고치는 쪽은 열지 않음.** 건수만 봅니다 |
+
+봉인용은 커밋한 상태로 동결합니다. 내용을 보고 규칙을 고쳤다면 더는 봉인용이 아닙니다.
+
+## 다시 재기
+
+`ml/eval/live/`에서 실행합니다. 임시 컨테이너만 씁니다(`querysentinel-*`은 쓰지 않음).
+
+```powershell
+docker run -d --name qs-real-mysql -p 127.0.0.1:3397:3306 -e MYSQL_ROOT_PASSWORD=eval mysql:8.4 --innodb-buffer-pool-size=2G --innodb-flush-log-at-trx-commit=0 --skip-log-bin --default-time-zone=+09:00 --performance-schema-consumer-events-statements-history=ON
+docker run -d --name qs-real-pg --shm-size=1g -p 127.0.0.1:5497:5432 -e POSTGRES_PASSWORD=eval -e POSTGRES_DB=eval postgres:17.6 -c shared_buffers=1GB -c max_wal_size=4GB -c synchronous_commit=off -c timezone=Asia/Seoul -c work_mem=16MB
+$env:QS_EVAL_MYSQL="qs-real-mysql"; $env:QS_EVAL_MYSQL_PORT="3397"; $env:QS_EVAL_PG="qs-real-pg"; $env:QS_EVAL_PG_PORT="5497"
+python bridge.py
+python real/load.py mall forum ride saas
+python run_rules.py real-base-dev real/cases_dev.json
+python run_rules.py real-base-hold real/holdout/cases_hold.json
+python run_rules.py real-base-dev --report
+```
+
+문제를 고쳤을 때만 `python real/verify.py problems_dev cases_dev.json`, `python real/verify.py problems_hold holdout/cases_hold.json`으로 다시 만듭니다.
+
+## 판정
+
+`run_rules.py` 그대로입니다. 규칙이 낸 수정안을 모두 적용해 재고, 결과가 같고 개선이 확인되며 가장 좋은 정답안이 줄인 양의 70% 이상을 줄이면 해결로 셉니다.
+
+## 기준값
+
+아래 `BASELINE.md`에 있습니다.
+
+## 유형 참고
+
+문제와 데이터는 직접 작성했고 남의 쿼리를 옮기지 않았습니다. 유형은 널리 알려진 ORM·SQL 성능 문제를 바탕으로 했으며, 깊은 OFFSET은 [Use The Index, Luke – No Offset](https://use-the-index-luke.com/no-offset)을 확인했습니다. 나머지 유형은 작성자의 일반 지식이며 따로 출처를 확인하지 않았습니다. pAIr의 SQL은 옮기지 않았습니다.
+
+## 한계
+
+- 데이터는 가짜이고 컬럼 사이 상관관계가 거의 없습니다. 편중은 거듭제곱 분포 하나뿐입니다.
+- 외래 키 제약, 긴 트랜잭션, 동시 부하, 차가운 캐시는 없습니다. 쓰기 비용은 재지 않습니다.
+- 20ms 문턱은 이 PC 기준입니다. PostgreSQL은 병렬 스캔이 빨라 같은 문제가 MySQL에서만 남은 경우가 많습니다.
+- 정답안은 작성자가 생각한 것 가운데 가장 빠른 것입니다. 더 좋은 안이 있으면 70% 기준이 느슨한 셈입니다.
+- 작성자는 이전 작업에서 인덱스 규칙 코드 일부(`StaticReview`, `IndexRule`, `TableUsage`)와 그 시험을 읽었고, 규칙 세션의 메모도 보았습니다. 봉인용이 규칙을 전혀 모르는 사람이 만든 것은 아닙니다. 문제는 규칙이 고칠 수 있는지로 고르지 않았습니다.
+- 첫 실측에서 문제를 걸러낸 뒤, 빠르거나 0행이던 것은 상수를 바꾸고 문제를 더했습니다. 규칙 결과를 보기 전입니다.

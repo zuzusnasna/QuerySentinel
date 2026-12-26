@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-system-notifications",
+ "kind": "missing-index",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select id, user_id, message from notifications where type='SYSTEM' and created_at>='2025-12-30' order by id",
+ "solved": true,
+ "before_ms": 41.307,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_notifications_type_created_at\" ON \"notifications\" (\"type\", \"created_at\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.088,
+    "min_ms": 0.081,
+    "max_ms": 0.095,
+    "examined": 50,
+    "reads": 50,
+    "rows": 50,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "notifications",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_notifications_type_created_at",
+      "rows": 57,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Sort  (cost=213.47..213.62 rows=57 width=87) (actual time=0.042..0.043 rows=50 loops=1)\n  Sort Key: id\n  Sort Method: quicksort  Memory: 30kB\n  Buffers: shared hit=38\n  ->  Index Scan using idx_notifications_type_created_at on notifications  (cost=0.43..211.81 rows=57 width=87) (actual time=0.011..0.035 rows=50 loops=1)\n        Index Cond: (((type)::text = 'SYSTEM'::text) AND (created_at >= '2025-12-30 00:00:00'::timestamp without time zone))\n        Buffers: shared hit=38\nPlanning Time: 0.034 ms\nExecution Time: 0.051 ms",
+    "result": [
+     50,
+     "5394c5941b3149ee",
+     "23aa67469b1d16d8"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

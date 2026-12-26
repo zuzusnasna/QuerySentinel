@@ -1,0 +1,49 @@
+{
+ "id": "d-tracking-lookup",
+ "kind": "missing-index",
+ "group": "index",
+ "domain": "mall",
+ "query": "select id, order_id, status, shipped_at from shipments where tracking_no='600003111108'",
+ "solved": true,
+ "before_ms": 113.04,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_shipments_tracking_no` ON `shipments` (`tracking_no`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.11,
+    "min_ms": 0.1,
+    "max_ms": 0.14,
+    "reads": 2,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "08900b551a11477f",
+     "08900b551a11477f"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "shipments",
+      "accessType": "ref",
+      "possibleKeys": "idx_shipments_tracking_no",
+      "key": "idx_shipments_tracking_no",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

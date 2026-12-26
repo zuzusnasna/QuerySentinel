@@ -1,0 +1,204 @@
+{
+ "id": "pg-d-customer-last-order",
+ "kind": "latest-per-group",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select c.id, c.email, o.id, o.created_at from customers c join orders o on o.customer_id=c.id where c.grade='VIP' and o.created_at=(select max(o2.created_at) from orders o2 where o2.customer_id=c.id) order by c.id, o.id",
+ "solved": true,
+ "before_ms": 211.514,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_customers_grade\" ON \"customers\" (\"grade\")",
+   "sql": null,
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 203.794,
+    "min_ms": 182.85299999999998,
+    "max_ms": 206.125,
+    "examined": 1012363,
+    "reads": 1012363,
+    "rows": 909,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_customers_grade",
+      "rows": 947,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 1000000,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": true
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "o2",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer",
+      "rows": 16,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Sort  (cost=90195.03..90195.04 rows=1 width=46) (actual time=239.977..240.003 rows=909 loops=1)\n  Sort Key: c.id, o.id\n  Sort Method: quicksort  Memory: 81kB\n  Buffers: shared hit=37744, temp read=2686 written=2686\n  ->  Hash Join  (cost=51269.29..90195.02 rows=1 width=46) (actual time=204.289..239.794 rows=909 loops=1)\n        Hash Cond: ((c.id = o.customer_id) AND ((SubPlan 1) = o.created_at))\n        Buffers: shared hit=37744, temp read=2686 written=2686\n        ->  Index Scan using idx_customers_grade on customers c  (cost=0.29..1104.95 rows=947 width=30) (actual time=0.012..0.863 rows=987 loops=1)\n              Index Cond: ((grade)::text = 'VIP'::text)\n              Buffers: shared hit=809\n        ->  Hash  (cost=30409.00..30409.00 rows=1000000 width=24) (actual time=201.869..201.870 rows=1000000 loops=1)\n              Buckets: 524288  Batches: 2  Memory Usage: 31466kB\n              Buffers: shared hit=20409, temp written=2682\n              ->  Seq Scan on orders o  (cost=0.00..30409.00 rows=1000000 width=24) (actual time=0.010..78.913 rows=1000000 loops=1)\n                    Buffers: shared hit=20409\n        SubPlan 1\n          ->  Aggregate  (cost=67.45..67.46 rows=1 width=8) (actual time=0.008..0.008 rows=1 loops=1896)\n                Buffers: shared hit=16526\n                ->  Bitmap Heap Scan on orders o2  (cost=4.55..67.41 rows=16 width=8) (actual time=0.003..0.007 rows=6 loops=1896)\n                      Recheck Cond: (customer_id = c.id)\n                      Heap Blocks: exact=10836\n                      Buffers: shared hit=16526\n                      ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..4.54 rows=16 width=0) (actual time=0.001..0.001 rows=6 loops=1896)\n                            Index Cond: (customer_id = c.id)\n                            Buffers: shared hit=5690\nPlanning:\n  Buffers: shared hit=16\nPlanning Time: 0.223 ms\nExecution Time: 240.243 ms",
+    "result": [
+     909,
+     "9af120b173394d62",
+     "33bf69c7e6690a56"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_orders_created_at_customer_id\" ON \"orders\" (\"created_at\", \"customer_id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 20.585,
+    "min_ms": 18.908,
+    "max_ms": 21.173,
+    "examined": 205922,
+    "reads": 205922,
+    "rows": 909,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 947,
+      "filtered": 0.49,
+      "extra": "Using where; Using filesort",
+      "derived": false,
+      "fullTableScan": true
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_created_at_customer_id",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "o2",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer",
+      "rows": 16,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Sort  (cost=76359.81..76359.81 rows=1 width=46) (actual time=21.687..21.724 rows=909 loops=1)\n  Sort Key: c.id, o.id\n  Sort Method: quicksort  Memory: 81kB\n  Buffers: shared hit=14485\n  ->  Nested Loop  (cost=67.88..76359.80 rows=1 width=46) (actual time=0.396..21.556 rows=909 loops=1)\n        Buffers: shared hit=14485\n        ->  Seq Scan on customers c  (cost=0.00..4969.00 rows=947 width=30) (actual time=0.009..10.707 rows=987 loops=1)\n              Filter: ((grade)::text = 'VIP'::text)\n              Rows Removed by Filter: 199013\n              Buffers: shared hit=2469\n        ->  Index Scan using idx_orders_created_at_customer_id on orders o  (cost=67.88..75.38 rows=1 width=24) (actual time=0.002..0.002 rows=1 loops=987)\n              Index Cond: ((created_at = (SubPlan 1)) AND (customer_id = c.id))\n              Buffers: shared hit=3636\n              SubPlan 1\n                ->  Aggregate  (cost=67.45..67.46 rows=1 width=8) (actual time=0.008..0.009 rows=1 loops=987)\n                      Buffers: shared hit=8380\n                      ->  Bitmap Heap Scan on orders o2  (cost=4.55..67.41 rows=16 width=8) (actual time=0.003..0.008 rows=5 loops=987)\n                            Recheck Cond: (customer_id = c.id)\n                            Heap Blocks: exact=5418\n                            Buffers: shared hit=8380\n                            ->  Bitmap Index Scan on idx_orders_customer  (cost=0.00..4.54 rows=16 width=0) (actual time=0.002..0.002 rows=5 loops=987)\n                                  Index Cond: (customer_id = c.id)\n                                  Buffers: shared hit=2962\nPlanning:\n  Buffers: shared hit=16\nPlanning Time: 0.222 ms\nExecution Time: 21.795 ms",
+    "result": [
+     909,
+     "9af120b173394d62",
+     "33bf69c7e6690a56"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_orders_customer_id_created_at\" ON \"orders\" (\"customer_id\", \"created_at\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 13.231,
+    "min_ms": 12.622,
+    "max_ms": 13.981,
+    "examined": 201974,
+    "reads": 201974,
+    "rows": 909,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 947,
+      "filtered": 0.49,
+      "extra": "Using where; Using filesort",
+      "derived": false,
+      "fullTableScan": true
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_orders_customer_id_created_at",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "o2",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_customer_id_created_at",
+      "rows": 16,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Sort  (cost=13147.53..13147.53 rows=1 width=46) (actual time=13.172..13.199 rows=909 loops=1)\n  Sort Key: c.id, o.id\n  Sort Method: quicksort  Memory: 81kB\n  Buffers: shared hit=9067\n  ->  Nested Loop  (cost=1.13..13147.52 rows=1 width=46) (actual time=0.045..13.064 rows=909 loops=1)\n        Buffers: shared hit=9067\n        ->  Seq Scan on customers c  (cost=0.00..4969.00 rows=947 width=30) (actual time=0.007..8.906 rows=987 loops=1)\n              Filter: ((grade)::text = 'VIP'::text)\n              Rows Removed by Filter: 199013\n              Buffers: shared hit=2469\n        ->  Index Scan using idx_orders_customer_id_created_at on orders o  (cost=1.13..8.63 rows=1 width=24) (actual time=0.002..0.002 rows=1 loops=987)\n              Index Cond: ((customer_id = c.id) AND (created_at = (SubPlan 2)))\n              Buffers: shared hit=3636\n              SubPlan 2\n                ->  Result  (cost=0.70..0.71 rows=1 width=8) (actual time=0.002..0.002 rows=1 loops=987)\n                      Buffers: shared hit=2962\n                      InitPlan 1\n                        ->  Limit  (cost=0.42..0.70 rows=1 width=8) (actual time=0.002..0.002 rows=1 loops=987)\n                              Buffers: shared hit=2962\n                              ->  Index Only Scan Backward using idx_orders_customer_id_created_at on orders o2  (cost=0.42..4.75 rows=16 width=8) (actual time=0.002..0.002 rows=1 loops=987)\n                                    Index Cond: ((customer_id = c.id) AND (created_at IS NOT NULL))\n                                    Heap Fetches: 0\n                                    Buffers: shared hit=2962\nPlanning:\n  Buffers: shared hit=16\nPlanning Time: 0.161 ms\nExecution Time: 13.238 ms",
+    "result": [
+     909,
+     "9af120b173394d62",
+     "33bf69c7e6690a56"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

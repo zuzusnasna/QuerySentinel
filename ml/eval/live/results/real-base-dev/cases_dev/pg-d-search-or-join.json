@@ -1,0 +1,19 @@
+{
+ "id": "pg-d-search-or-join",
+ "kind": "or-across-tables",
+ "group": "rewrite",
+ "domain": "pg_mall",
+ "query": "select o.id, o.order_no from orders o join customers c on c.id=o.customer_id where c.email='user4321@example.com' or o.order_no='ORD0000004321' order by o.id",
+ "solved": false,
+ "before_ms": 101.34,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "CACHE_RESULT",
+   "type": "CACHE",
+   "ddl": null,
+   "sql": null,
+   "outcome": "ADVICE"
+  }
+ ]
+}

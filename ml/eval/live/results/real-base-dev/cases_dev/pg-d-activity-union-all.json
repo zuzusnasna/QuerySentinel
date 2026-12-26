@@ -1,0 +1,116 @@
+{
+ "id": "pg-d-activity-union-all",
+ "kind": "union-sort",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select 'P' k, id, created_at from posts where author_id=9 union all select 'C', id, created_at from comments where author_id=9 order by created_at desc, k, id desc limit 20",
+ "solved": false,
+ "before_ms": 86.12299999999999,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_posts_author_id\" ON \"posts\" (\"author_id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": false,
+   "after": {
+    "ms": 54.471000000000004,
+    "min_ms": 51.735,
+    "max_ms": 56.622,
+    "examined": 2001091,
+    "reads": 2001091,
+    "rows": 20,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "posts",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_posts_author_id",
+      "rows": 659,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "comments",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 1083,
+      "filtered": 0.14,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Limit  (cost=62505.61..62507.94 rows=20 width=48) (actual time=53.155..56.636 rows=20 loops=1)\n  Buffers: shared hit=4496 read=43662\n  ->  Gather Merge  (cost=62505.61..62867.30 rows=3100 width=48) (actual time=53.153..56.629 rows=20 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=4496 read=43662\n        ->  Sort  (cost=61505.58..61509.46 rows=1550 width=48) (actual time=44.631..44.633 rows=16 loops=3)\n              Sort Key: posts.created_at DESC, ('P'::text), posts.id DESC\n              Sort Method: top-N heapsort  Memory: 27kB\n              Buffers: shared hit=4496 read=43662\n              Worker 0:  Sort Method: top-N heapsort  Memory: 27kB\n              Worker 1:  Sort Method: top-N heapsort  Memory: 27kB\n              ->  Parallel Append  (cost=0.00..61464.34 rows=1550 width=48) (actual time=0.240..44.308 rows=1278 loops=3)\n                    Buffers: shared hit=4452 read=43662\n                    ->  Parallel Bitmap Heap Scan on posts  (cost=17.11..4018.09 rows=659 width=48) (actual time=0.445..4.818 rows=1090 loops=1)\n                          Recheck Cond: (author_id = 9)\n                          Buffers: shared hit=1092\n                          ->  Bitmap Index Scan on idx_posts_author_id  (cost=0.00..16.82 rows=1120 width=0) (actual time=0.339..0.339 rows=1090 loops=1)\n                                Index Cond: (author_id = 9)\n                                Buffers: shared hit=8\n                    ->  Parallel Seq Scan on comments  (cost=0.00..57438.50 rows=1083 width=48) (actual time=0.112..42.585 rows=915 loops=3)\n                          Filter: (author_id = 9)\n                          Rows Removed by Filter: 665752\n                          Buffers: shared hit=3360 read=43662\nPlanning Time: 0.096 ms\nExecution Time: 56.661 ms",
+    "result": [
+     20,
+     "07f1d966171e56f7",
+     "0639ae222a88b70d"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_comments_author_id\" ON \"comments\" (\"author_id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": false,
+   "after": {
+    "ms": 47.483999999999995,
+    "min_ms": 46.964,
+    "max_ms": 50.763,
+    "examined": 802742,
+    "reads": 802742,
+    "rows": 20,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "comments",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_comments_author_id",
+      "rows": 1647,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "posts",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 467,
+      "filtered": 0.14,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Limit  (cost=75727.43..75729.76 rows=20 width=48) (actual time=41.807..46.548 rows=20 loops=1)\n  Buffers: shared hit=64249\n  ->  Gather Merge  (cost=75727.43..76108.72 rows=3268 width=48) (actual time=41.805..46.543 rows=20 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=64249\n        ->  Sort  (cost=74727.40..74731.49 rows=1634 width=48) (actual time=33.403..33.405 rows=14 loops=3)\n              Sort Key: comments.created_at DESC, ('C'::text), comments.id DESC\n              Sort Method: top-N heapsort  Memory: 27kB\n              Buffers: shared hit=64249\n              Worker 0:  Sort Method: top-N heapsort  Memory: 27kB\n              Worker 1:  Sort Method: top-N heapsort  Memory: 27kB\n              ->  Parallel Append  (cost=0.00..74683.92 rows=1634 width=48) (actual time=0.337..33.158 rows=1278 loops=3)\n                    Buffers: shared hit=64205\n                    ->  Parallel Bitmap Heap Scan on comments  (cost=38.13..8976.15 rows=1647 width=48) (actual time=0.784..4.068 rows=2744 loops=1)\n                          Recheck Cond: (author_id = 9)\n                          Buffers: shared hit=2672\n                          ->  Bitmap Index Scan on idx_comments_author_id  (cost=0.00..37.43 rows=2800 width=0) (actual time=0.543..0.543 rows=2744 loops=1)\n                                Index Cond: (author_id = 9)\n                                Buffers: shared hit=9\n                    ->  Parallel Seq Scan on posts  (cost=0.00..65699.60 rows=467 width=48) (actual time=0.170..31.725 rows=363 loops=3)\n                          Filter: (author_id = 9)\n                          Rows Removed by Filter: 266303\n                          Buffers: shared hit=61533\nPlanning Time: 0.098 ms\nExecution Time: 46.575 ms",
+    "result": [
+     20,
+     "07f1d966171e56f7",
+     "0639ae222a88b70d"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

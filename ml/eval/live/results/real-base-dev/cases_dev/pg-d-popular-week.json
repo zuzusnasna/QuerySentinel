@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-popular-week",
+ "kind": "filter-sort",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select id, title, like_count, created_at from posts where created_at>='2025-12-24' and status='PUBLISHED' order by like_count desc, id desc limit 10",
+ "solved": true,
+ "before_ms": 47.88,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_posts_status_created_at\" ON \"posts\" (\"status\", \"created_at\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 1.343,
+    "min_ms": 1.24,
+    "max_ms": 1.579,
+    "examined": 7138,
+    "reads": 7138,
+    "rows": 10,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "posts",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_posts_status_created_at",
+      "rows": 8064,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=18155.52..18155.55 rows=10 width=47) (actual time=1.499..1.501 rows=10 loops=1)\n  Buffers: shared hit=629\n  ->  Sort  (cost=18155.52..18175.68 rows=8064 width=47) (actual time=1.499..1.499 rows=10 loops=1)\n        Sort Key: like_count DESC, id DESC\n        Sort Method: top-N heapsort  Memory: 27kB\n        Buffers: shared hit=629\n        ->  Index Scan using idx_posts_status_created_at on posts  (cost=0.42..17981.26 rows=8064 width=47) (actual time=0.013..0.884 rows=7138 loops=1)\n              Index Cond: (((status)::text = 'PUBLISHED'::text) AND (created_at >= '2025-12-24 00:00:00'::timestamp without time zone))\n              Buffers: shared hit=629\nPlanning Time: 0.050 ms\nExecution Time: 1.509 ms",
+    "result": [
+     10,
+     "2f384e1cacc92b32",
+     "87de9c7398bd4741"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

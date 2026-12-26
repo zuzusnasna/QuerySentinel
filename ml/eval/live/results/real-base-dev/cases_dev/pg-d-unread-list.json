@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-unread-list",
+ "kind": "filter-sort",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select n1_0.id, n1_0.created_at, n1_0.message, n1_0.read_at, n1_0.ref_id, n1_0.type, n1_0.user_id from notifications n1_0 where n1_0.user_id=1 and n1_0.read_at is null order by n1_0.created_at desc, n1_0.id desc limit 20",
+ "solved": true,
+ "before_ms": 37.135,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_notifications_user_id_read_at_created_at_id\" ON \"notifications\" (\"user_id\", \"read_at\", \"created_at\", \"id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 6.2490000000000006,
+    "min_ms": 5.91,
+    "max_ms": 6.848999999999999,
+    "examined": 5706,
+    "reads": 5706,
+    "rows": 20,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "n1_0",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_notifications_user_id_read_at_created_at_id",
+      "rows": 5684,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=15486.88..15486.93 rows=20 width=117) (actual time=6.730..6.734 rows=20 loops=1)\n  Buffers: shared hit=5332\n  ->  Sort  (cost=15486.88..15501.09 rows=5684 width=117) (actual time=6.729..6.731 rows=20 loops=1)\n        Sort Key: created_at DESC, id DESC\n        Sort Method: top-N heapsort  Memory: 30kB\n        Buffers: shared hit=5332\n        ->  Bitmap Heap Scan on notifications n1_0  (cost=198.69..15335.63 rows=5684 width=117) (actual time=0.757..5.639 rows=5706 loops=1)\n              Recheck Cond: ((user_id = 1) AND (read_at IS NULL))\n              Heap Blocks: exact=5294\n              Buffers: shared hit=5332\n              ->  Bitmap Index Scan on idx_notifications_user_id_read_at_created_at_id  (cost=0.00..197.27 rows=5684 width=0) (actual time=0.326..0.327 rows=5706 loops=1)\n                    Index Cond: ((user_id = 1) AND (read_at IS NULL))\n                    Buffers: shared hit=38\nPlanning Time: 0.044 ms\nExecution Time: 6.747 ms",
+    "result": [
+     20,
+     "48a7a529fcac3cde",
+     "3198877e05852f92"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

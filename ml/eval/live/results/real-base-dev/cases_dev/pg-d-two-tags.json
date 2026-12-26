@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-two-tags",
+ "kind": "intersect-by-group",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select post_id from post_tags where tag_id in (10,11) group by post_id having count(distinct tag_id)=2 order by post_id",
+ "solved": true,
+ "before_ms": 21.173000000000002,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_post_tags_tag_id\" ON \"post_tags\" (\"tag_id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 7.316,
+    "min_ms": 7.0969999999999995,
+    "max_ms": 7.5360000000000005,
+    "examined": 9844,
+    "reads": 9844,
+    "rows": 12,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "post_tags",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_post_tags_tag_id",
+      "rows": 9080,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "GroupAggregate  (cost=8846.97..9028.28 rows=45 width=8) (actual time=6.294..7.692 rows=12 loops=1)\n  Group Key: post_id\n  Filter: (count(DISTINCT tag_id) = 2)\n  Rows Removed by Filter: 9799\n  Buffers: shared hit=5582\n  ->  Sort  (cost=8846.97..8869.67 rows=9080 width=16) (actual time=6.250..6.522 rows=9844 loops=1)\n        Sort Key: post_id, tag_id\n        Sort Method: quicksort  Memory: 692kB\n        Buffers: shared hit=5582\n        ->  Bitmap Heap Scan on post_tags  (cost=103.22..8250.03 rows=9080 width=16) (actual time=0.948..5.468 rows=9844 loops=1)\n              Recheck Cond: (tag_id = ANY ('{10,11}'::bigint[]))\n              Heap Blocks: exact=5570\n              Buffers: shared hit=5582\n              ->  Bitmap Index Scan on idx_post_tags_tag_id  (cost=0.00..100.95 rows=9080 width=0) (actual time=0.475..0.476 rows=9844 loops=1)\n                    Index Cond: (tag_id = ANY ('{10,11}'::bigint[]))\n                    Buffers: shared hit=12\nPlanning Time: 0.105 ms\nExecution Time: 7.747 ms",
+    "result": [
+     12,
+     "19dadb88ae1f947a",
+     "4f3c965329e99543"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

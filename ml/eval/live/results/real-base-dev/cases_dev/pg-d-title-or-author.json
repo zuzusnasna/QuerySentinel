@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-title-or-author",
+ "kind": "or-across-columns",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select id, title from posts where author_id=4444 or title='spring mini question 12345' order by id",
+ "solved": true,
+ "before_ms": 41.660000000000004,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "OR_INDEXES",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_posts_author_id\" ON \"posts\" (\"author_id\");\nCREATE INDEX \"idx_posts_title\" ON \"posts\" (\"title\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.081,
+    "min_ms": 0.077,
+    "max_ms": 0.125,
+    "examined": 15,
+    "reads": 15,
+    "rows": 15,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "posts",
+      "accessType": "index_merge",
+      "possibleKeys": null,
+      "key": "idx_posts_author_id,idx_posts_title",
+      "rows": 13,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Sort  (cost=60.82..60.86 rows=13 width=35) (actual time=0.039..0.040 rows=15 loops=1)\n  Sort Key: id\n  Sort Method: quicksort  Memory: 25kB\n  Buffers: shared hit=21\n  ->  Bitmap Heap Scan on posts  (cost=8.95..60.58 rows=13 width=35) (actual time=0.019..0.035 rows=15 loops=1)\n        Recheck Cond: ((author_id = 4444) OR ((title)::text = 'spring mini question 12345'::text))\n        Heap Blocks: exact=15\n        Buffers: shared hit=21\n        ->  BitmapOr  (cost=8.95..8.95 rows=13 width=0) (actual time=0.014..0.015 rows=0 loops=1)\n              Buffers: shared hit=6\n              ->  Bitmap Index Scan on idx_posts_author_id  (cost=0.00..4.51 rows=12 width=0) (actual time=0.006..0.006 rows=15 loops=1)\n                    Index Cond: (author_id = 4444)\n                    Buffers: shared hit=3\n              ->  Bitmap Index Scan on idx_posts_title  (cost=0.00..4.43 rows=1 width=0) (actual time=0.008..0.008 rows=0 loops=1)\n                    Index Cond: ((title)::text = 'spring mini question 12345'::text)\n                    Buffers: shared hit=3\nPlanning Time: 0.031 ms\nExecution Time: 0.047 ms",
+    "result": [
+     15,
+     "a7b0176b50c6b8a3",
+     "1af45982d31759f4"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

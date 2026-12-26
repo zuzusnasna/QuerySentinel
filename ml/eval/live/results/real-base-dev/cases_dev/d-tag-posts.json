@@ -1,0 +1,69 @@
+{
+ "id": "d-tag-posts",
+ "kind": "missing-join-index",
+ "group": "index",
+ "domain": "forum",
+ "query": "select p.id, p.title, p.created_at from post_tags pt join posts p on p.id=pt.post_id join tags t on t.id=pt.tag_id where t.name='tag900' order by p.id desc limit 20",
+ "solved": false,
+ "before_ms": 909.4,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_post_tags_post_id_tag_id` ON `post_tags` (`post_id`, `tag_id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": false,
+   "after": {
+    "ms": 129.22,
+    "min_ms": 125.79,
+    "max_ms": 130.56,
+    "reads": 1200235,
+    "examined": 1200253,
+    "rows": 20,
+    "result": [
+     20,
+     "c27a323111904995",
+     "47970c2d552b7e73"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "t",
+      "accessType": "const",
+      "possibleKeys": "PRIMARY,uk_tags_name",
+      "key": "uk_tags_name",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using index; Using temporary; Using filesort"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "pt",
+      "accessType": "range",
+      "possibleKeys": "idx_post_tags_post,idx_post_tags_post_id_tag_id",
+      "key": "idx_post_tags_post_id_tag_id",
+      "rows": 598535,
+      "filtered": 10.0,
+      "extra": "Using where; Using index"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "p",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

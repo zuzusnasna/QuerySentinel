@@ -1,0 +1,49 @@
+{
+ "id": "d-daily-buyers",
+ "kind": "count-distinct",
+ "group": "index",
+ "domain": "mall",
+ "query": "select count(distinct customer_id) from orders where created_at>='2025-11-01' and created_at<'2025-11-02'",
+ "solved": true,
+ "before_ms": 102.14,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_orders_created_at` ON `orders` (`created_at`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 1.48,
+    "min_ms": 1.36,
+    "max_ms": 1.5,
+    "reads": 1371,
+    "examined": 1370,
+    "rows": 1,
+    "result": [
+     1,
+     "6e5f2977867477f6",
+     "6e5f2977867477f6"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_customer,idx_orders_created_at",
+      "key": "idx_orders_created_at",
+      "rows": 1370,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

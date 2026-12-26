@@ -1,0 +1,64 @@
+{
+ "id": "pg-d-top-customers",
+ "kind": "aggregate-then-join",
+ "group": "rewrite",
+ "domain": "pg_mall",
+ "query": "select c.id, c.name, c.email, sum(o.total_amount) s from orders o join customers c on c.id=o.customer_id where o.created_at>='2025-12-01' group by c.id, c.name, c.email order by s desc, c.id limit 10",
+ "solved": false,
+ "before_ms": 82.88199999999999,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_orders_created_at\" ON \"orders\" (\"created_at\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": false,
+   "after": {
+    "ms": 65.943,
+    "min_ms": 63.163000000000004,
+    "max_ms": 66.985,
+    "examined": 241096,
+    "reads": 241096,
+    "rows": 10,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_created_at",
+      "rows": 42641,
+      "filtered": 100.0,
+      "extra": "Using temporary; Using filesort",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 200000,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Limit  (cost=10841.25..10841.27 rows=10 width=72) (actual time=79.577..79.582 rows=10 loops=1)\n  Buffers: shared hit=3425\n  ->  Sort  (cost=10841.25..10947.85 rows=42641 width=72) (actual time=79.575..79.579 rows=10 loops=1)\n        Sort Key: (sum(o.total_amount)) DESC, c.id\n        Sort Method: top-N heapsort  Memory: 26kB\n        Buffers: shared hit=3425\n        ->  HashAggregate  (cost=9386.78..9919.79 rows=42641 width=72) (actual time=67.793..75.300 rows=29826 loops=1)\n              Group Key: c.id\n              Batches: 1  Memory Usage: 13841kB\n              Buffers: shared hit=3425\n              ->  Hash Join  (cost=6969.43..9173.58 rows=42641 width=46) (actual time=37.104..53.112 rows=41096 loops=1)\n                    Hash Cond: (o.customer_id = c.id)\n                    Buffers: shared hit=3425\n                    ->  Index Scan using idx_orders_created_at on orders o  (cost=0.42..2092.64 rows=42641 width=14) (actual time=0.014..4.227 rows=41096 loops=1)\n                          Index Cond: (created_at >= '2025-12-01 00:00:00'::timestamp without time zone)\n                          Buffers: shared hit=956\n                    ->  Hash  (cost=4469.00..4469.00 rows=200000 width=40) (actual time=36.856..36.857 rows=200000 loops=1)\n                          Buckets: 262144  Batches: 1  Memory Usage: 16350kB\n                          Buffers: shared hit=2469\n                          ->  Seq Scan on customers c  (cost=0.00..4469.00 rows=200000 width=40) (actual time=0.019..10.966 rows=200000 loops=1)\n                                Buffers: shared hit=2469\nPlanning:\n  Buffers: shared hit=19\nPlanning Time: 0.391 ms\nExecution Time: 80.350 ms",
+    "result": [
+     10,
+     "ebf8fbfa7523987e",
+     "2b84b82bbb293444"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

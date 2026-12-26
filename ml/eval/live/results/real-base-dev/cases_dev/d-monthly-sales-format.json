@@ -1,0 +1,49 @@
+{
+ "id": "d-monthly-sales-format",
+ "kind": "function-on-column",
+ "group": "rewrite",
+ "domain": "mall",
+ "query": "select count(*), sum(total_amount) from orders where date_format(created_at,'%Y-%m')='2025-02'",
+ "solved": true,
+ "before_ms": 145.67,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "UNWRAP_CONDITION",
+   "type": "REWRITE",
+   "ddl": "CREATE INDEX `idx_orders_created_at` ON `orders` (`created_at`)",
+   "sql": "SELECT count(*), sum(total_amount) FROM orders WHERE created_at >= '2025-02-01 00:00:00' AND created_at < '2025-03-01 00:00:00'",
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 31.73,
+    "min_ms": 31.07,
+    "max_ms": 32.54,
+    "reads": 38357,
+    "examined": 38356,
+    "rows": 1,
+    "result": [
+     1,
+     "a36f87faa52ff696",
+     "a36f87faa52ff696"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "orders",
+      "accessType": "range",
+      "possibleKeys": "idx_orders_created_at",
+      "key": "idx_orders_created_at",
+      "rows": 75294,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+{
+ "id": "d-recent-by-ids",
+ "kind": "in-list",
+ "group": "index",
+ "domain": "forum",
+ "query": "select post_id, count(*) from comments where post_id in (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20) and deleted_at is null group by post_id order by post_id",
+ "solved": true,
+ "before_ms": 23.12,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_comments_deleted_at_post_id` ON `comments` (`deleted_at`, `post_id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 1.38,
+    "min_ms": 1.32,
+    "max_ms": 1.79,
+    "reads": 9519,
+    "examined": 9499,
+    "rows": 20,
+    "result": [
+     20,
+     "f10d61fd3f169807",
+     "3e77384615e1e07a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "comments",
+      "accessType": "range",
+      "possibleKeys": "idx_comments_post,idx_comments_deleted_at_post_id",
+      "key": "idx_comments_deleted_at_post_id",
+      "rows": 9499,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

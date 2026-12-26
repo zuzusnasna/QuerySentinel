@@ -1,0 +1,69 @@
+{
+ "id": "d-board-list-deep",
+ "kind": "deep-offset",
+ "group": "rewrite",
+ "domain": "forum",
+ "query": "select p.id, p.title, p.body, p.view_count, p.created_at from posts p where p.board_id=1 and p.status='PUBLISHED' order by p.id desc limit 20 offset 100000",
+ "solved": false,
+ "before_ms": 123.23,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "DEFER_OFFSET",
+   "type": "REWRITE",
+   "ddl": null,
+   "sql": "SELECT p.id, p.title, p.body, p.view_count, p.created_at FROM posts p JOIN (SELECT `id` FROM posts p WHERE p.board_id = 1 AND p.status = 'PUBLISHED' ORDER BY p.id DESC LIMIT 20 OFFSET 100000) AS qs_page USING (`id`) ORDER BY p.id DESC",
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 109.81,
+    "min_ms": 108.46,
+    "max_ms": 115.66,
+    "reads": 107613,
+    "examined": 60,
+    "rows": 20,
+    "result": [
+     20,
+     "067d2a276ff2b71e",
+     "fbb039b6ef79a928"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 34406,
+      "filtered": 100.0,
+      "extra": "Using temporary; Using filesort"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "p",
+      "accessType": "eq_ref",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_posts_board",
+      "key": "idx_posts_board",
+      "rows": 344064,
+      "filtered": 10.0,
+      "extra": "Using where; Backward index scan"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

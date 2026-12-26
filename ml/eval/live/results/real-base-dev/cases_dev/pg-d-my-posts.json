@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-my-posts",
+ "kind": "filter-sort",
+ "group": "index",
+ "domain": "pg_forum",
+ "query": "select id, title, created_at from posts where author_id=5 order by created_at desc, id desc limit 30",
+ "solved": true,
+ "before_ms": 39.883,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_posts_author_id_created_at_id\" ON \"posts\" (\"author_id\", \"created_at\", \"id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.077,
+    "min_ms": 0.068,
+    "max_ms": 0.089,
+    "examined": 30,
+    "reads": 30,
+    "rows": 30,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "posts",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_posts_author_id_created_at_id",
+      "rows": 1867,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Limit  (cost=0.42..119.86 rows=30 width=43) (actual time=0.009..0.033 rows=30 loops=1)\n  Buffers: shared hit=33\n  ->  Index Scan Backward using idx_posts_author_id_created_at_id on posts  (cost=0.42..7433.09 rows=1867 width=43) (actual time=0.008..0.031 rows=30 loops=1)\n        Index Cond: (author_id = 5)\n        Buffers: shared hit=33\nPlanning Time: 0.032 ms\nExecution Time: 0.038 ms",
+    "result": [
+     30,
+     "0d7ccec613189d31",
+     "7e8fa0ad6ded3d84"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

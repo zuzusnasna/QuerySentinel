@@ -1,0 +1,116 @@
+{
+ "id": "d-recent-signups-posts",
+ "kind": "scalar-subquery",
+ "group": "index",
+ "domain": "forum",
+ "query": "select u.id, u.nickname, (select count(*) from posts p where p.author_id=u.id) from users u where u.id between 1 and 30 order by u.id",
+ "solved": true,
+ "before_ms": 2842.17,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "JOIN_SUBQUERY",
+   "type": "REWRITE",
+   "ddl": null,
+   "sql": "SELECT u.id, u.nickname, COALESCE(qs_agg1.qs_value, 0) FROM users u LEFT JOIN (SELECT p.author_id AS qs_key, count(*) AS qs_value FROM posts p GROUP BY p.author_id) AS qs_agg1 ON qs_agg1.qs_key = u.id WHERE u.id BETWEEN 1 AND 30 ORDER BY u.id",
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 367.86,
+    "min_ms": 364.72,
+    "max_ms": 382.79,
+    "reads": 1774758,
+    "examined": 60,
+    "rows": 30,
+    "result": [
+     30,
+     "49bd15c52fea8d5b",
+     "8a7c171a9c1d6300"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "u",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 30,
+      "filtered": 100.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "PRIMARY",
+      "table": "<derived2>",
+      "accessType": "ref",
+      "possibleKeys": "<auto_key0>",
+      "key": "<auto_key0>",
+      "rows": 10,
+      "filtered": 100.0,
+      "extra": null
+     },
+     {
+      "selectType": "DERIVED",
+      "table": "p",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 749714,
+      "filtered": 100.0,
+      "extra": "Using temporary"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_posts_author_id` ON `posts` (`author_id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 3.4,
+    "min_ms": 3.39,
+    "max_ms": 3.49,
+    "reads": 42246,
+    "examined": 42215,
+    "rows": 30,
+    "result": [
+     30,
+     "49bd15c52fea8d5b",
+     "8a7c171a9c1d6300"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "u",
+      "accessType": "range",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 30,
+      "filtered": 100.0,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "p",
+      "accessType": "ref",
+      "possibleKeys": "idx_posts_author_id",
+      "key": "idx_posts_author_id",
+      "rows": 4,
+      "filtered": 100.0,
+      "extra": "Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

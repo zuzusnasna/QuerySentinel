@@ -1,0 +1,49 @@
+{
+ "id": "d-product-sold-qty",
+ "kind": "missing-join-index",
+ "group": "index",
+ "domain": "mall",
+ "query": "select sum(oi.quantity), sum(oi.quantity*oi.unit_price) from order_items oi where oi.product_id=4321",
+ "solved": true,
+ "before_ms": 214.21,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_order_items_product_id` ON `order_items` (`product_id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.34,
+    "min_ms": 0.32,
+    "max_ms": 0.37,
+    "reads": 91,
+    "examined": 90,
+    "rows": 1,
+    "result": [
+     1,
+     "1505fc55efe3097a",
+     "1505fc55efe3097a"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "oi",
+      "accessType": "ref",
+      "possibleKeys": "idx_order_items_product_id",
+      "key": "idx_order_items_product_id",
+      "rows": 90,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

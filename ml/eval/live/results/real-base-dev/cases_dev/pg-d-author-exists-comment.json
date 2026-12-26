@@ -1,0 +1,124 @@
+{
+ "id": "pg-d-author-exists-comment",
+ "kind": "join-duplicates",
+ "group": "rewrite",
+ "domain": "pg_forum",
+ "query": "select distinct u.id, u.nickname from users u join comments c on c.author_id=u.id where u.status='BANNED' order by u.id",
+ "solved": true,
+ "before_ms": 69.697,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "SIMPLIFY_QUERY",
+   "type": "REWRITE",
+   "ddl": null,
+   "sql": "SELECT u.id, u.nickname FROM users u WHERE u.status = 'BANNED' AND EXISTS (SELECT 1 FROM comments c WHERE c.author_id = u.id) ORDER BY u.id",
+   "outcome": "ERROR",
+   "problem": "ERROR: could not resize shared memory segment \"/PostgreSQL.1077846320\" to 16777216 bytes: No space left on device"
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_users_status_id\" ON \"users\" (\"status\", \"id\")",
+   "sql": null,
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 59.186,
+    "min_ms": 57.586999999999996,
+    "max_ms": 62.617000000000004,
+    "examined": 2003163,
+    "reads": 2003163,
+    "rows": 1045,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 833387,
+      "filtered": 100.0,
+      "extra": "Using filesort",
+      "derived": false,
+      "fullTableScan": true
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "u",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_users_status_id",
+      "rows": 967,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Unique  (cost=60468.44..60731.57 rows=967 width=24) (actual time=91.776..94.324 rows=1045 loops=1)\n  Buffers: shared hit=4304 read=45326\n  ->  Gather Merge  (cost=60468.44..60721.90 rows=1934 width=24) (actual time=91.775..94.170 rows=2684 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=4304 read=45326\n        ->  Unique  (cost=59468.42..59498.65 rows=967 width=24) (actual time=89.990..90.278 rows=895 loops=3)\n              Buffers: shared hit=4304 read=45326\n              ->  Sort  (cost=59468.42..59478.50 rows=4030 width=24) (actual time=89.989..90.084 rows=3314 loops=3)\n                    Sort Key: u.id, u.nickname\n                    Sort Method: quicksort  Memory: 225kB\n                    Buffers: shared hit=4304 read=45326\n                    Worker 0:  Sort Method: quicksort  Memory: 231kB\n                    Worker 1:  Sort Method: quicksort  Memory: 236kB\n                    ->  Hash Join  (cost=1683.54..59227.09 rows=4030 width=24) (actual time=1.385..89.273 rows=3314 loops=3)\n                          Hash Cond: (c.author_id = u.id)\n                          Buffers: shared hit=4272 read=45326\n                          ->  Parallel Seq Scan on comments c  (cost=0.00..55355.87 rows=833387 width=8) (actual time=0.020..46.372 rows=666667 loops=3)\n                                Buffers: shared hit=1696 read=45326\n                          ->  Hash  (cost=1671.45..1671.45 rows=967 width=24) (actual time=1.295..1.296 rows=1054 loops=3)\n                                Buckets: 2048 (originally 1024)  Batches: 1 (originally 1)  Memory Usage: 74kB\n                                Buffers: shared hit=2522\n                                ->  Index Scan using idx_users_status_id on users u  (cost=0.42..1671.45 rows=967 width=24) (actual time=0.035..1.164 rows=1054 loops=3)\n                                      Index Cond: ((status)::text = 'BANNED'::text)\n                                      Buffers: shared hit=2522\nPlanning:\n  Buffers: shared hit=8\nPlanning Time: 0.159 ms\nExecution Time: 94.374 ms",
+    "result": [
+     1045,
+     "9a3beed5bb7f9480",
+     "154e02c034ca0d93"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_comments_author_id\" ON \"comments\" (\"author_id\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 9.431000000000001,
+    "min_ms": 9.059,
+    "max_ms": 9.572000000000001,
+    "examined": 209486,
+    "reads": 209486,
+    "rows": 1045,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "u",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 569,
+      "filtered": 0.53,
+      "extra": "Using where; Using temporary; Using filesort",
+      "derived": false,
+      "fullTableScan": true
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "c",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_comments_author_id",
+      "rows": 32,
+      "filtered": 100.0,
+      "extra": "Using index",
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Unique  (cost=7237.50..7353.54 rows=967 width=24) (actual time=10.880..12.307 rows=1045 loops=1)\n  Buffers: shared hit=6961\n  ->  Gather Merge  (cost=7237.50..7348.71 rows=967 width=24) (actual time=10.879..12.209 rows=1045 loops=1)\n        Workers Planned: 1\n        Workers Launched: 1\n        Buffers: shared hit=6961\n        ->  Sort  (cost=6237.49..6239.91 rows=967 width=24) (actual time=9.440..9.461 rows=522 loops=2)\n              Sort Key: u.id, u.nickname\n              Sort Method: quicksort  Memory: 50kB\n              Buffers: shared hit=6961\n              Worker 0:  Sort Method: quicksort  Memory: 44kB\n              ->  HashAggregate  (cost=6179.87..6189.54 rows=967 width=24) (actual time=9.280..9.335 rows=522 loops=2)\n                    Group Key: u.id, u.nickname\n                    Batches: 1  Memory Usage: 129kB\n                    Buffers: shared hit=6945\n                    Worker 0:  Batches: 1  Memory Usage: 97kB\n                    ->  Nested Loop  (cost=0.43..6151.43 rows=5688 width=24) (actual time=0.042..8.512 rows=4972 loops=2)\n                          Buffers: shared hit=6945\n                          ->  Parallel Seq Scan on users u  (cost=0.00..3531.59 rows=569 width=24) (actual time=0.018..6.638 rows=527 loops=2)\n                                Filter: ((status)::text = 'BANNED'::text)\n                                Rows Removed by Filter: 99473\n                                Buffers: shared hit=2061\n                          ->  Index Only Scan using idx_comments_author_id on comments c  (cost=0.43..4.28 rows=32 width=8) (actual time=0.002..0.003 rows=9 loops=1054)\n                                Index Cond: (author_id = u.id)\n                                Heap Fetches: 0\n                                Buffers: shared hit=4884\nPlanning:\n  Buffers: shared hit=16\nPlanning Time: 0.150 ms\nExecution Time: 12.360 ms",
+    "result": [
+     1045,
+     "9a3beed5bb7f9480",
+     "154e02c034ca0d93"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

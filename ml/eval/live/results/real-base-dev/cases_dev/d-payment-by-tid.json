@@ -1,0 +1,49 @@
+{
+ "id": "d-payment-by-tid",
+ "kind": "missing-index",
+ "group": "index",
+ "domain": "mall",
+ "query": "select id, order_id, method, status, amount, paid_at from payments where tid=md5('tid424242')",
+ "solved": true,
+ "before_ms": 142.5,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_payments_tid` ON `payments` (`tid`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.12,
+    "min_ms": 0.12,
+    "max_ms": 0.14,
+    "reads": 2,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "4117288156e9aa96",
+     "4117288156e9aa96"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "payments",
+      "accessType": "ref",
+      "possibleKeys": "idx_payments_tid",
+      "key": "idx_payments_tid",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

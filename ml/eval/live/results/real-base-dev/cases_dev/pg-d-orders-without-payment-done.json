@@ -1,0 +1,116 @@
+{
+ "id": "pg-d-orders-without-payment-done",
+ "kind": "not-in",
+ "group": "rewrite",
+ "domain": "pg_mall",
+ "query": "select count(*) from orders o where o.created_at>='2025-12-25' and o.id not in (select p.order_id from payments p where p.status='DONE')",
+ "solved": false,
+ "before_ms": 347.852,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_orders_created_at\" ON \"orders\" (\"created_at\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": false,
+   "after": {
+    "ms": 269.576,
+    "min_ms": 266.419,
+    "max_ms": 282.04100000000005,
+    "examined": 1008220,
+    "reads": 1008220,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "range",
+      "possibleKeys": null,
+      "key": "idx_orders_created_at",
+      "rows": 4154,
+      "filtered": 8.24,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": false
+     },
+     {
+      "selectType": "SUBQUERY",
+      "table": "p",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 918367,
+      "filtered": 91.97,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Aggregate  (cost=28286.87..28286.88 rows=1 width=8) (actual time=297.041..297.043 rows=1 loops=1)\n  Buffers: shared hit=13244\n  ->  Index Scan using idx_orders_created_at on orders o  (cost=27845.34..28276.48 rows=4154 width=0) (actual time=294.877..297.013 rows=677 loops=1)\n        Index Cond: (created_at >= '2025-12-25 00:00:00'::timestamp without time zone)\n        Filter: (NOT (ANY (id = (hashed SubPlan 1).col1)))\n        Rows Removed by Filter: 7543\n        Buffers: shared hit=13244\n        SubPlan 1\n          ->  Seq Scan on payments p  (cost=0.00..25549.00 rows=918367 width=8) (actual time=0.011..67.612 rows=919668 loops=1)\n                Filter: ((status)::text = 'DONE'::text)\n                Rows Removed by Filter: 80332\n                Buffers: shared hit=13049\nPlanning:\n  Buffers: shared hit=4\nPlanning Time: 0.107 ms\nExecution Time: 300.237 ms",
+    "result": [
+     1,
+     "0bc242a8ad51e71a",
+     "0bc242a8ad51e71a"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_payments_status\" ON \"payments\" (\"status\")",
+   "sql": null,
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 334.752,
+    "min_ms": 331.21799999999996,
+    "max_ms": 365.406,
+    "examined": 4000002,
+    "reads": 4000002,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 1730,
+      "filtered": 0.07,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": true
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "p",
+      "accessType": "ALL",
+      "possibleKeys": null,
+      "key": null,
+      "rows": 921467,
+      "filtered": 91.97,
+      "extra": "Using where",
+      "derived": false,
+      "fullTableScan": true
+     }
+    ],
+    "tree": "Finalize Aggregate  (cost=55516.21..55516.22 rows=1 width=8) (actual time=367.934..371.968 rows=1 loops=1)\n  Buffers: shared hit=59556\n  ->  Gather  (cost=55515.99..55516.20 rows=2 width=8) (actual time=361.107..371.958 rows=3 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=59556\n        ->  Partial Aggregate  (cost=54515.99..54516.00 rows=1 width=8) (actual time=360.586..360.587 rows=1 loops=3)\n              Buffers: shared hit=59556\n              ->  Parallel Seq Scan on orders o  (cost=27852.67..54511.67 rows=1730 width=0) (actual time=359.932..360.576 rows=226 loops=3)\n                    Filter: ((created_at >= '2025-12-25 00:00:00'::timestamp without time zone) AND (NOT (ANY (id = (hashed SubPlan 1).col1))))\n                    Rows Removed by Filter: 333108\n                    Buffers: shared hit=59556\n                    SubPlan 1\n                      ->  Seq Scan on payments p  (cost=0.00..25549.00 rows=921467 width=8) (actual time=0.029..69.790 rows=919668 loops=3)\n                            Filter: ((status)::text = 'DONE'::text)\n                            Rows Removed by Filter: 80332\n                            Buffers: shared hit=39147\nPlanning Time: 0.088 ms\nExecution Time: 374.453 ms",
+    "result": [
+     1,
+     "0bc242a8ad51e71a",
+     "0bc242a8ad51e71a"
+    ],
+    "used": false,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

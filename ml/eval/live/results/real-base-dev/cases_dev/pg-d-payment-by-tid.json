@@ -1,0 +1,52 @@
+{
+ "id": "pg-d-payment-by-tid",
+ "kind": "missing-index",
+ "group": "index",
+ "domain": "pg_mall",
+ "query": "select id, order_id, method, status, amount, paid_at from payments where tid=md5('tid424242')",
+ "solved": true,
+ "before_ms": 22.15,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX \"idx_payments_tid\" ON \"payments\" (\"tid\")",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.052,
+    "min_ms": 0.049999999999999996,
+    "max_ms": 0.052,
+    "examined": 1,
+    "reads": 1,
+    "rows": 1,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "payments",
+      "accessType": "ref",
+      "possibleKeys": null,
+      "key": "idx_payments_tid",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null,
+      "derived": false,
+      "fullTableScan": false
+     }
+    ],
+    "tree": "Index Scan using idx_payments_tid on payments  (cost=0.42..8.44 rows=1 width=40) (actual time=0.009..0.009 rows=1 loops=1)\n  Index Cond: ((tid)::text = '9289dd2973906a7b3b3ac65efb1ff053'::text)\n  Buffers: shared hit=4\nPlanning Time: 0.036 ms\nExecution Time: 0.014 ms",
+    "result": [
+     1,
+     "27876656cb997330",
+     "27876656cb997330"
+    ],
+    "used": true,
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

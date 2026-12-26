@@ -1,0 +1,49 @@
+{
+ "id": "d-unread-count",
+ "kind": "count",
+ "group": "index",
+ "domain": "forum",
+ "query": "select count(n1_0.id) from notifications n1_0 where n1_0.user_id=2 and n1_0.read_at is null",
+ "solved": true,
+ "before_ms": 28.63,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_notifications_user_id_read_at_id` ON `notifications` (`user_id`, `read_at`, `id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.21,
+    "min_ms": 0.2,
+    "max_ms": 0.61,
+    "reads": 1065,
+    "examined": 1064,
+    "rows": 1,
+    "result": [
+     1,
+     "d9321066bf3c9557",
+     "d9321066bf3c9557"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "n1_0",
+      "accessType": "ref",
+      "possibleKeys": "idx_notifications_user,idx_notifications_user_id_read_at_id",
+      "key": "idx_notifications_user_id_read_at_id",
+      "rows": 1064,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

@@ -1,0 +1,49 @@
+{
+ "id": "d-tracking-number-type",
+ "kind": "implicit-conversion",
+ "group": "rewrite",
+ "domain": "mall",
+ "query": "select id, order_id, status from shipments where tracking_no=600002333331",
+ "solved": true,
+ "before_ms": 98.55,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "UNWRAP_CONDITION",
+   "type": "REWRITE",
+   "ddl": "CREATE INDEX `idx_shipments_tracking_no` ON `shipments` (`tracking_no`)",
+   "sql": "SELECT id, order_id, status FROM shipments WHERE tracking_no = '600002333331'",
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.11,
+    "min_ms": 0.1,
+    "max_ms": 0.13,
+    "reads": 2,
+    "examined": 1,
+    "rows": 1,
+    "result": [
+     1,
+     "6c14ec5e4b48fc24",
+     "6c14ec5e4b48fc24"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "shipments",
+      "accessType": "ref",
+      "possibleKeys": "idx_shipments_tracking_no",
+      "key": "idx_shipments_tracking_no",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": null
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

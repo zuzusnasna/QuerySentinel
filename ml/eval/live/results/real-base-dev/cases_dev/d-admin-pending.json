@@ -1,0 +1,49 @@
+{
+ "id": "d-admin-pending",
+ "kind": "filter-sort",
+ "group": "index",
+ "domain": "mall",
+ "query": "select o1_0.id, o1_0.channel, o1_0.coupon_code, o1_0.created_at, o1_0.customer_id, o1_0.deleted_at, o1_0.memo, o1_0.order_no, o1_0.status, o1_0.total_amount, o1_0.updated_at from orders o1_0 where o1_0.status='PENDING' and o1_0.deleted_at is null order by o1_0.created_at, o1_0.id limit 50",
+ "solved": true,
+ "before_ms": 183.36,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_orders_status_deleted_at_created_at_id` ON `orders` (`status`, `deleted_at`, `created_at`, `id`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 0.38,
+    "min_ms": 0.35,
+    "max_ms": 0.48,
+    "reads": 50,
+    "examined": 50,
+    "rows": 50,
+    "result": [
+     50,
+     "d4dde3c2dd1367fc",
+     "a0870d98de9425d6"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "o1_0",
+      "accessType": "ref",
+      "possibleKeys": "idx_orders_status_deleted_at_created_at_id",
+      "key": "idx_orders_status_deleted_at_created_at_id",
+      "rows": 4924,
+      "filtered": 100.0,
+      "extra": "Using index condition"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}

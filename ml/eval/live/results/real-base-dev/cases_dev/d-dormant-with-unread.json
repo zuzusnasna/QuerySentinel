@@ -1,0 +1,153 @@
+{
+ "id": "d-dormant-with-unread",
+ "kind": "semi-join",
+ "group": "index",
+ "domain": "forum",
+ "query": "select u.id, u.login_id from users u where u.status='DORMANT' and u.created_at>='2025-12-01' and (select count(*) from notifications n where n.user_id=u.id and n.read_at is null)>0 order by u.id",
+ "solved": true,
+ "before_ms": 23.59,
+ "different": false,
+ "drafts": [
+  {
+   "rule": "UNWRAP_CONDITION",
+   "type": "REWRITE",
+   "ddl": null,
+   "sql": "SELECT u.id, u.login_id FROM users u WHERE u.status = 'DORMANT' AND u.created_at >= '2025-12-01' AND EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = u.id AND n.read_at IS NULL) ORDER BY u.id",
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 28.9,
+    "min_ms": 28.28,
+    "max_ms": 30.86,
+    "reads": 200785,
+    "examined": 200559,
+    "rows": 44,
+    "result": [
+     44,
+     "ba4ef5990bdc73f1",
+     "22b982a99ce28287"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "SIMPLE",
+      "table": "u",
+      "accessType": "index",
+      "possibleKeys": "PRIMARY",
+      "key": "PRIMARY",
+      "rows": 199260,
+      "filtered": 3.33,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "SIMPLE",
+      "table": "n",
+      "accessType": "ref",
+      "possibleKeys": "idx_notifications_user",
+      "key": "idx_notifications_user",
+      "rows": 9,
+      "filtered": 10.0,
+      "extra": "Using where; FirstMatch(u)"
+     }
+    ],
+    "rewrite": true,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_users_status_created_at` ON `users` (`status`, `created_at`)",
+   "sql": null,
+   "outcome": "VERIFIED",
+   "correct": true,
+   "after": {
+    "ms": 2.27,
+    "min_ms": 2.19,
+    "max_ms": 2.49,
+    "reads": 1157,
+    "examined": 932,
+    "rows": 44,
+    "result": [
+     44,
+     "ba4ef5990bdc73f1",
+     "22b982a99ce28287"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "u",
+      "accessType": "range",
+      "possibleKeys": "idx_users_status_created_at",
+      "key": "idx_users_status_created_at",
+      "rows": 268,
+      "filtered": 100.0,
+      "extra": "Using index condition; Using where; Using filesort"
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "n",
+      "accessType": "ref",
+      "possibleKeys": "idx_notifications_user",
+      "key": "idx_notifications_user",
+      "rows": 9,
+      "filtered": 10.0,
+      "extra": "Using where"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  },
+  {
+   "rule": "ADD_INDEX",
+   "type": "INDEX",
+   "ddl": "CREATE INDEX `idx_notifications_read_at_user_id` ON `notifications` (`read_at`, `user_id`)",
+   "sql": null,
+   "outcome": "NO_IMPROVEMENT",
+   "correct": false,
+   "after": {
+    "ms": 21.39,
+    "min_ms": 20.94,
+    "max_ms": 22.26,
+    "reads": 200320,
+    "examined": 200050,
+    "rows": 44,
+    "result": [
+     44,
+     "ba4ef5990bdc73f1",
+     "22b982a99ce28287"
+    ],
+    "used": true,
+    "plan": [
+     {
+      "selectType": "PRIMARY",
+      "table": "u",
+      "accessType": "index",
+      "possibleKeys": null,
+      "key": "PRIMARY",
+      "rows": 199260,
+      "filtered": 3.33,
+      "extra": "Using where"
+     },
+     {
+      "selectType": "DEPENDENT SUBQUERY",
+      "table": "n",
+      "accessType": "ref",
+      "possibleKeys": "idx_notifications_user,idx_notifications_read_at_user_id",
+      "key": "idx_notifications_read_at_user_id",
+      "rows": 1,
+      "filtered": 100.0,
+      "extra": "Using where; Using index"
+     }
+    ],
+    "rewrite": false,
+    "same": true,
+    "same_order": true
+   }
+  }
+ ]
+}
