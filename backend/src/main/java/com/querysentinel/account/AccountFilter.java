@@ -33,7 +33,8 @@ public class AccountFilter extends OncePerRequestFilter {
 
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {
-		return !request.getRequestURI().startsWith("/api/");
+		// 지표도 로그인으로 보호하므로, 중지하거나 권한을 낮춘 계정의 남은 세션을 여기서도 막는다
+		return !request.getRequestURI().startsWith("/api/") && !request.getRequestURI().startsWith("/actuator/metrics");
 	}
 
 	/** 회사에서 막은 사람이 계속 쓰지 못하게, SSO로 들어온 로그인은 쓰고 있어도 12시간마다 다시 확인한다. */

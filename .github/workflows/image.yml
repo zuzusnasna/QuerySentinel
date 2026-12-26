@@ -1,0 +1,21 @@
+name: image
+
+# 배포 이미지가 빌드되는지만 본다. 레지스트리는 정하지 않았으므로 게시하지 않는다
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f docker/Dockerfile -t querysentinel:${{ github.sha }} .

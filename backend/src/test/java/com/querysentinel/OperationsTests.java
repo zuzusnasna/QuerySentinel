@@ -50,6 +50,8 @@ class OperationsTests {
 		assertThat(get("/api/dataset/export").statusCode()).isEqualTo(401);
 		assertThat(get("/actuator/env").statusCode()).isIn(401, 403, 404);
 		assertThat(get("/actuator/health").statusCode()).isEqualTo(200);
+		assertThat(get("/actuator/metrics").statusCode()).isEqualTo(401);
+		assertThat(get("/actuator/metrics/querysentinel.jobs").statusCode()).isEqualTo(401);
 		assertThat(get("/api/session").body()).isEqualTo("{\"authenticated\":false,\"username\":null,\"role\":null,\"mustChangePassword\":false,\"sso\":false,\"ssoName\":null,\"teamName\":null}");
 
 		assertThat(login("wrong-password").statusCode()).isEqualTo(401);
@@ -60,6 +62,7 @@ class OperationsTests {
 			.contains("HttpOnly", "SameSite=Lax"));
 		assertThat(get("/api/session").body()).contains("\"username\":\"admin\"", "\"role\":\"OPERATOR\"", "\"teamName\":\"기본 팀\"");
 		assertThat(get("/api/queries").statusCode()).isEqualTo(200);
+		assertThat(get("/actuator/metrics/querysentinel.jobs?tag=kind:llm").body()).contains("\"value\":0.0");
 
 		assertThat(post("/api/checks/run", "", false).statusCode()).isEqualTo(403);
 		assertThat(post("/api/checks/run", "", true).statusCode()).isEqualTo(200);
@@ -84,6 +87,7 @@ class OperationsTests {
 		viewer.port = port;
 		assertThat(viewer.login("kim", "temporary-pw-1").statusCode()).isEqualTo(204);
 		assertThat(viewer.get("/api/queries").statusCode()).isEqualTo(403);
+		assertThat(viewer.get("/actuator/metrics").statusCode()).isEqualTo(403);
 		assertThat(viewer.json("POST", "/api/account/password", "{\"current\":\"wrong\",\"next\":\"my-own-password\"}").statusCode())
 			.isEqualTo(400);
 		assertThat(viewer.json("POST", "/api/account/password", "{\"current\":\"temporary-pw-1\",\"next\":\"my-own-password\"}")

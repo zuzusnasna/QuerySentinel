@@ -4,9 +4,9 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile
-    image: querysentinel
+    image: ${QS_IMAGE:-querysentinel}
     container_name: querysentinel-app
-    profiles: ["app"]
+    profiles: ["app", "tls"]
     restart: unless-stopped
     environment:
       QS_PASSWORD: ${QS_PASSWORD:?Set QS_PASSWORD in .env}
@@ -47,6 +47,26 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+
+  # HTTPS를 끝내는 리버스 프록시. `--profile tls`를 붙이면 app과 함께 뜬다. 도메인과 인증서는 .env로 정한다(docs/operations.md).
+  proxy:
+    image: caddy:2.11.9-alpine
+    container_name: querysentinel-proxy
+    profiles: ["tls"]
+    restart: unless-stopped
+    environment:
+      QS_DOMAIN: ${QS_DOMAIN:-localhost}
+      QS_TLS: ${QS_TLS:-internal}
+    ports:
+      - "${QS_TLS_BIND:-127.0.0.1}:${QS_HTTP_PORT:-80}:80"
+      - "${QS_TLS_BIND:-127.0.0.1}:${QS_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${QS_CERT_DIR:-./certs}:/certs:ro
+      - querysentinel_caddy_data:/data
+    depends_on:
+      app:
+        condition: service_healthy
 
   # 도구 자체가 쓰는 DB (쿼리 목록, 측정 결과, 수정안 이력 저장)
   mysql:
@@ -99,7 +119,7 @@ services:
   # 로컬 LLM 실행 서버(Ollama). 기업의 쿼리·스키마를 외부로 보내지 않기 위해 로컬에서 돌린다.
   # 기본으로는 뜨지 않고 `--profile llm`을 붙였을 때만 실행된다. 모델은 따로 받아야 한다.
   ollama:
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.40.26
     container_name: querysentinel-ollama
     profiles: ["llm"]
     restart: unless-stopped
@@ -112,3 +132,4 @@ volumes:
   querysentinel_mysql_data:
   querysentinel_sandbox_mysql_data:
   querysentinel_ollama_data:
+  querysentinel_caddy_data:

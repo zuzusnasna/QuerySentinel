@@ -62,6 +62,9 @@ class SecurityConfig {
 				.hasAnyRole("EDITOR", "ADMIN", "OPERATOR")
 				.requestMatchers("/actuator/health")
 				.permitAll()
+				// 지표는 모든 팀의 합계라 운영자만 본다
+				.requestMatchers("/actuator/metrics", "/actuator/metrics/**")
+				.hasRole("OPERATOR")
 				.requestMatchers("/actuator/**")
 				.denyAll()
 				.anyRequest()

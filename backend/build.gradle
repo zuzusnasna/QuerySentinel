@@ -1,5 +1,6 @@
 plugins {
 	id 'java'
+	id 'jacoco'
 	id 'org.springframework.boot' version '4.0.9'
 	id 'io.spring.dependency-management' version '1.1.7'
 }
@@ -45,4 +46,12 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// 커버리지는 build/reports/jacoco/test/ 아래에 남는다
+	finalizedBy 'jacocoTestReport'
+}
+
+tasks.named('jacocoTestReport') {
+	reports {
+		xml.required = true
+	}
 }

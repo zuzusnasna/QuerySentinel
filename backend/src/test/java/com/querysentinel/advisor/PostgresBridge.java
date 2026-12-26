@@ -76,7 +76,8 @@ final class PostgresBridge {
 		var constructor = QueryMeasurer.class.getDeclaredConstructors()[0];
 		constructor.setAccessible(true);
 		Object measurer = constructor.newInstance(null, new SchemaReader(),
-				new QsProperties(null, null, null, new QsProperties.Measure(samples, TIMEOUT_SECONDS, 1), null, null, null, null, null));
+				new QsProperties(null, null, null, new QsProperties.Measure(samples, TIMEOUT_SECONDS, 1), null, null, null, null, null),
+				new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
 		// 한 번에 하나만 재도록 잠그는 것은 도구 DB가 있어야 해서, 잠근 뒤의 메서드를 바로 부른다
 		var method = QueryMeasurer.class.getDeclaredMethod("measureAlone", SqlDatabase.class, String.class, SelectParser.Parsed.class);
 		method.setAccessible(true);

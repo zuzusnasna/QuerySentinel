@@ -1,0 +1,5 @@
+# QS_TLS: internal(자체 서명 CA), 이메일(공인 인증서 자동 발급), 또는 "/certs/fullchain.pem /certs/privkey.pem"
+{$QS_DOMAIN} {
+	tls {$QS_TLS}
+	reverse_proxy app:8081
+}
