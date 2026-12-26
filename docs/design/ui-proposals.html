@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuerySentinel UI 시안</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Pretendard,"Malgun Gothic",system-ui,sans-serif;font-size:14px;line-height:1.55;background:#888;color:#111}
+code,pre,.mono{font-family:"Cascadia Code",Consolas,monospace}
+pre{white-space:pre-wrap;word-break:break-all;font-size:12.5px}
+.pick{position:sticky;top:0;z-index:9;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 16px;background:#222;color:#bbb}
+.pick button{font:inherit;padding:6px 14px;border:1px solid #555;background:none;color:#ddd;border-radius:6px;cursor:pointer}
+.pick button[aria-pressed=true]{background:#fff;color:#000}
+.pick small{margin-left:auto}
+section{min-height:calc(100vh - 52px)}
+section[hidden]{display:none}
+
+/* A 작업대 */
+#a{background:#12151b;color:#d7dce5;display:grid;grid-template-columns:300px 1fr 340px;grid-template-rows:auto 1fr}
+#a header{grid-column:1/-1;display:flex;gap:20px;padding:12px 18px;border-bottom:1px solid #262c37;flex-wrap:wrap}
+#a header span{color:#8b93a3}
+#a aside,#a main,#a .side{padding:16px}
+#a aside{border-right:1px solid #262c37}
+#a .side{border-left:1px solid #262c37}
+#a .item{padding:10px;border-radius:8px;margin-bottom:4px}
+#a .item.on{background:#1f2733;outline:1px solid #3b82f6}
+#a .item b{display:block;font-weight:600}
+#a .item small{color:#8b93a3}
+#a .gain{float:right;color:#4ade80;font-weight:700}
+#a pre{background:#0c0e12;padding:14px;border-radius:8px;margin:8px 0 18px}
+#a h3{font-size:12px;color:#8b93a3;font-weight:600}
+#a .bar{height:22px;border-radius:4px;margin:4px 0 12px;background:#f87171}
+#a .bar.ok{background:#4ade80;width:4%}
+#a button{width:100%;padding:10px;border:0;border-radius:8px;background:#3b82f6;color:#fff;font:inherit;font-weight:600;margin-bottom:8px}
+#a button.sub{background:#262c37}
+
+/* B 진단서 */
+#b{background:#faf8f3;padding:48px 20px}
+#b .page{max-width:720px;margin:0 auto}
+#b .kicker{color:#8a6d3b;font-weight:700}
+#b h1{font-size:34px;line-height:1.3;margin:8px 0 16px;word-break:keep-all}
+#b .lead{font-size:17px;color:#444;margin-bottom:36px}
+#b article{border-top:2px solid #111;padding:20px 0 28px}
+#b article h2{font-size:20px;margin-bottom:8px}
+#b .num{display:flex;gap:32px;margin:14px 0;flex-wrap:wrap}
+#b .num strong{display:block;font-size:28px}
+#b .num span{color:#666;font-size:12px}
+#b pre{background:#fff;border:1px solid #ddd6c6;padding:14px}
+#b .later{border-top:1px solid #ccc;padding:14px 0;color:#555}
+
+/* C 지도 */
+#c{background:#fff;padding:24px}
+#c h1{font-size:22px;margin-bottom:4px}
+#c p.sub{color:#666;margin-bottom:20px}
+#c .map{display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:64px;gap:4px;margin-bottom:24px}
+#c .t{border-radius:6px;padding:8px;font-size:12px;overflow:hidden;background:#f1f1f1}
+#c .t b{display:block;font-size:13px}
+#c .hi{background:#c2410c;color:#fff}
+#c .mid{background:#fdba74}
+#c .lo{background:#ffedd5}
+#c .sel{outline:3px solid #111}
+#c table{width:100%;border-collapse:collapse}
+#c th,#c td{text-align:left;padding:10px 8px;border-bottom:1px solid #e5e5e5;vertical-align:top}
+#c th{font-size:12px;color:#666}
+#c .tag{padding:2px 8px;border-radius:99px;font-size:12px;white-space:nowrap;background:#dcfce7}
+#c .tag.no{background:#e5e7eb}
+
+@media(max-width:900px){
+  #a{display:block}
+  #a aside,#a .side{border:0;border-bottom:1px solid #262c37}
+  #c .map{grid-template-columns:repeat(4,1fr)}
+  #c .map .t{grid-column:span 2!important}
+  #c table{display:block;overflow-x:auto}
+}
+</style>
+</head>
+<body>
+<nav class="pick">
+  <button data-v="a" aria-pressed="true">A. 작업대</button>
+  <button data-v="b" aria-pressed="false">B. 진단서</button>
+  <button data-v="c" aria-pressed="false">C. 지도</button>
+  <small>화면의 시간·블록 수치는 모두 예시이며 실측값이 아닙니다</small>
+</nav>
+
+<section id="a">
+  <header><b>QuerySentinel</b><span>pAIr · PostgreSQL</span><span>실측 확인 12</span><span>미확인 90</span></header>
+  <aside>
+    <div class="item on"><span class="gain">-96%</span><b>users · lower(email)</b><small>실측 확인 · 호출 잦음</small></div>
+    <div class="item"><span class="gain">-91%</span><b>attempts · status</b><small>실측 확인 · 주기 작업</small></div>
+    <div class="item"><span class="gain">-74%</span><b>task_questions · task_id</b><small>실측 확인</small></div>
+    <div class="item"><span class="gain">?</span><b>proctor_events · received_at</b><small>아직 재지 않음</small></div>
+    <div class="item"><span class="gain" style="color:#8b93a3">0%</span><b>notifications · user_id</b><small>효과 없음 · 기존 인덱스 있음</small></div>
+  </aside>
+  <main>
+    <h3>느린 쿼리 · AuthAccountRepository.java:31</h3>
+    <pre>select a.email from users a
+where <mark>lower(a.email)</mark> in (?)
+order by a.user_id</pre>
+    <h3>고치는 SQL</h3>
+    <pre>create index concurrently idx_users_email_lower
+  on users (lower(email));</pre>
+    <h3>왜</h3>
+    <p>컬럼을 함수로 감싸 비교해서 email의 UNIQUE 인덱스를 쓰지 못합니다.</p>
+  </main>
+  <div class="side">
+    <h3>적용 전 · 184 ms</h3><div class="bar"></div>
+    <h3>적용 후 · 7 ms</h3><div class="bar ok"></div>
+    <p style="color:#8b93a3;margin-bottom:16px">30만 행 · 결과 동일 확인</p>
+    <button>SQL 복사</button><button class="sub">마이그레이션 파일로 받기</button>
+  </div>
+</section>
+
+<section id="b" hidden>
+  <div class="page">
+    <div class="kicker">pAIr 데이터베이스 진단서 · 2026-12-26</div>
+    <h1>지금 고칠 것은 3가지입니다</h1>
+    <p class="lead">102건을 찾았지만, 재 보고 효과가 확인된 것만 앞에 둡니다. 나머지는 뒤에 접어 둡니다.</p>
+    <article>
+      <h2>1. 이메일 조회가 회원 전체를 읽습니다</h2>
+      <p>초대와 일괄 등록이 <code>lower(email)</code>로 비교해서 기존 인덱스가 쓰이지 않습니다.</p>
+      <div class="num"><div><strong>184 → 7ms</strong><span>응답 시간</span></div><div><strong>30만 → 3</strong><span>읽은 행</span></div></div>
+      <pre>create index concurrently idx_users_email_lower on users (lower(email));</pre>
+    </article>
+    <article>
+      <h2>2. 채점 대기 작업이 응시 전체를 훑습니다</h2>
+      <p>주기 작업이 <code>status</code>로 찾는데 인덱스가 없습니다. 대기 중인 행만 담는 작은 인덱스면 됩니다.</p>
+      <div class="num"><div><strong>96 → 2ms</strong><span>응답 시간</span></div><div><strong>100만 → 2만</strong><span>읽은 행</span></div></div>
+      <pre>create index concurrently idx_attempts_open on attempts (status, attempt_id)
+  where status in ('SOLVING','FOLLOWUP');</pre>
+    </article>
+    <div class="later">▸ 재 보니 효과가 없었던 제안 5건</div>
+    <div class="later">▸ 아직 재지 못한 것 90건</div>
+  </div>
+</section>
+
+<section id="c" hidden>
+  <h1>어느 테이블이 아픈가</h1>
+  <p class="sub">칸이 넓을수록 행이 많고, 색이 진할수록 줄일 수 있는 양이 큽니다.</p>
+  <div class="map">
+    <div class="t hi sel" style="grid-column:span 4;grid-row:span 2"><b>users</b>30만 행 · 문제 9</div>
+    <div class="t hi" style="grid-column:span 5;grid-row:span 2"><b>attempts</b>100만 행 · 문제 8</div>
+    <div class="t mid" style="grid-column:span 3;grid-row:span 2"><b>proctor_events</b>200만 행 · 문제 2</div>
+    <div class="t mid" style="grid-column:span 3"><b>credit_purchases</b>문제 6</div>
+    <div class="t lo" style="grid-column:span 3"><b>task_gen_jobs</b>문제 6</div>
+    <div class="t lo" style="grid-column:span 2"><b>exam_sessions</b>문제 5</div>
+    <div class="t" style="grid-column:span 2"><b>notifications</b>문제 없음</div>
+    <div class="t" style="grid-column:span 2"><b>tasks</b>작은 표</div>
+  </div>
+  <table>
+    <thead><tr><th>users의 문제</th><th>고치는 방법</th><th>효과</th><th>상태</th></tr></thead>
+    <tbody>
+      <tr><td><code>lower(email) in (…)</code></td><td class="mono">(lower(email))</td><td>184 → 7ms</td><td><span class="tag">실측 확인</span></td></tr>
+      <tr><td><code>company_id = ? order by user_id</code></td><td class="mono">(company_id, user_id)</td><td>3 → 2ms</td><td><span class="tag">효과 작음</span></td></tr>
+      <tr><td><code>upper(email) = ?</code></td><td class="mono">(upper(email))</td><td>-</td><td><span class="tag no">미측정</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<script>
+const buttons = document.querySelectorAll('.pick button')
+buttons.forEach(b => b.onclick = () => buttons.forEach(o => {
+  o.setAttribute('aria-pressed', o === b)
+  document.getElementById(o.dataset.v).hidden = o !== b
+}))
+</script>
+</body>
+</html>
