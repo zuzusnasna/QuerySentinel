@@ -7,6 +7,11 @@ import { useAction } from '../api/useAction.js'
 import { useCanEdit } from '../api/useSession.js'
 import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import { formatTime } from '../format.js'
+import { TableHeader, TableBody, TableRow, TableHeaderCell, TableCell, Table } from '@astryxdesign/core/Table'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { TextArea } from '@astryxdesign/core/TextArea'
+import Button from '../components/Button.jsx'
 
 export default function QueriesPage() {
   const queries = useQuery({ queryKey: ['queries'], queryFn: api.queries })
@@ -25,40 +30,38 @@ export default function QueriesPage() {
         <ErrorMessage error={remove.error} />
         {queries.isPending && <Loading />}
         <ErrorMessage error={queries.error} onRetry={queries.refetch} />
-        {queries.data?.length === 0 && <p className="empty">등록한 쿼리가 없습니다.</p>}
+        {queries.data?.length === 0 && <EmptyState title="등록한 쿼리가 없습니다." isCompact />}
         {queries.data?.length > 0 && (
-          <div className="table-scroll">
-            <table className="stack">
-              <thead>
-                <tr>
-                  <th scope="col">이름</th>
-                  <th scope="col">SQL</th>
-                  <th scope="col">등록</th>
-                  <th scope="col"><span className="visually-hidden">작업</span></th>
-                </tr>
-              </thead>
-              <tbody>
+          <Table className="stack">
+              <TableHeader>
+                <TableRow>
+                  <TableHeaderCell scope="col">이름</TableHeaderCell>
+                  <TableHeaderCell scope="col">SQL</TableHeaderCell>
+                  <TableHeaderCell scope="col">등록</TableHeaderCell>
+                  <TableHeaderCell scope="col"><span className="visually-hidden">작업</span></TableHeaderCell>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {queries.data.map((query) => (
-                  <tr key={query.id}>
-                    <td data-label="이름"><div><Link className="name" to={`/queries/${query.id}`}>{query.name}</Link>{query.owner && <p className="muted">담당 {query.owner}</p>}</div></td>
-                    <td data-label="SQL"><div><code className="sql-line">{query.sql}</code>{query.variantCount > 1 && <p className="muted">파라미터 {query.variantCount}세트</p>}</div></td>
-                    <td data-label="등록" className="nowrap">{formatTime(query.createdAt)}</td>
-                    <td>
-                      {canEdit && <button
-                        type="button"
-                        className="small"
-                        aria-label={`${query.name} 삭제`}
+                  <TableRow key={query.id}>
+                    <TableCell data-label="이름"><div><Link className="name" to={`/queries/${query.id}`}>{query.name}</Link>{query.owner && <p className="muted">담당 {query.owner}</p>}</div></TableCell>
+                    <TableCell data-label="SQL"><div><code className="sql-line">{query.sql}</code>{query.variantCount > 1 && <p className="muted">파라미터 {query.variantCount}세트</p>}</div></TableCell>
+                    <TableCell data-label="등록" className="nowrap">{formatTime(query.createdAt)}</TableCell>
+                    <TableCell>
+                      {canEdit && <Button
+                        variant="ghost"
+                        size="sm"
+                        label={`${query.name} 삭제`}
                         disabled={remove.isPending}
                         onClick={() => window.confirm(`'${query.name}' 감시를 그만둘까요?`) && remove.mutate(query.id)}
                       >
                         삭제
-                      </button>}
-                    </td>
-                  </tr>
+                      </Button>}
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </TableBody>
+            </Table>
         )}
       </section>
       {canEdit && (
@@ -111,24 +114,14 @@ function RegisterForm() {
   return (
     <form className="form" onSubmit={submit}>
       <h2>쿼리 등록</h2>
-      <label>
-        이름
-        <input name="name" value={form.name} onChange={change} maxLength={100} required />
-      </label>
-      <label>
-        SQL (SELECT 하나)
-        <textarea name="sql" value={form.sql} onChange={change} rows={5} spellCheck={false} required
-          placeholder="SELECT id, total_amount FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 20" />
-      </label>
-      <label>
-        파라미터 (? 순서대로 JSON 배열, 한 줄에 한 세트, 최대 5줄)
-        <textarea name="params" value={form.params} onChange={change} rows={2} spellCheck={false} placeholder={'[1234]\n[98765]'} />
-      </label>
+      <TextInput label="이름" htmlName="name" value={form.name} onChange={(_, event) => change(event)} maxLength={100} required />
+      <TextArea label="SQL (SELECT 하나)" htmlName="sql" value={form.sql} onChange={(_, event) => change(event)} rows={5} hasSpellCheck={false} required
+        placeholder="SELECT id, total_amount FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 20" />
+      <TextArea label="파라미터 (? 순서대로 JSON 배열, 한 줄에 한 세트, 최대 5줄)" htmlName="params" value={form.params} onChange={(_, event) => change(event)} rows={2} hasSpellCheck={false}
+        placeholder={'[1234]\n[98765]'} />
       <p className="muted">값에 따라 느려질 수 있으면 여러 줄로 적으세요. 모두 측정해 가장 나쁜 결과로 판정합니다.</p>
       <div className="row start">
-        <button type="submit" className="primary" disabled={register.isPending}>
-          {register.isPending ? '등록하고 기준 측정 중' : '등록하고 기준 측정'}
-        </button>
+        <Button type="submit" variant="primary" disabled={register.isPending} label={register.isPending ? '등록하고 기준 측정 중' : '등록하고 기준 측정'} />
         {register.isSuccess && (
           <span role="status">등록했습니다. <Link to={`/queries/${register.data.id}`}>{register.data.name} 보기</Link></span>
         )}

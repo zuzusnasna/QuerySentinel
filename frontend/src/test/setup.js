@@ -12,10 +12,13 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 }
 
+// Astryx는 화면 낭독용 빈 영역(role=alert, status)을 body에 만들어 둔다. 화면의 오류 안내와 겹쳐 잡히지 않게 테스트에서는 역할을 뺀다
+new MutationObserver(() => {
+  document.querySelectorAll('[data-astryx-live-region][role]').forEach((region) => region.removeAttribute('role'))
+}).observe(document.body, { childList: true, subtree: true })
+
 afterEach(() => {
   cleanup()
-  // Astryx가 body에 만드는 안내 영역은 언마운트 뒤에도 남아 다음 테스트의 role=alert와 겹친다
-  document.querySelectorAll('[data-astryx-live-region]').forEach((region) => region.remove())
   useSignOutStore.setState(useSignOutStore.getInitialState(), true)
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
