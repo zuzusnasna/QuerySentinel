@@ -133,6 +133,7 @@ function Usage() {
               <Link to={`/simulate?ddl=${encodeURIComponent(index.cleanup.hideDdl ?? index.cleanup.dropDdl)}`}>샌드박스에서 먼저 시험하기</Link>
             </article>
           ))}
+          <ErrorMessage error={trials.error} onRetry={trials.refetch} />
           {merges.map((merge) => <Merge key={`${merge.table}.${merge.indexes[0].name}`} merge={merge} trials={trials.data ?? []} />)}
           <p className="muted">이 도구는 위 DDL을 실행하지 않습니다.</p>
         </>
@@ -166,13 +167,14 @@ function Merge({ merge, trials }) {
           {trial.status !== 'DONE' && <Banner status="warning" title={`실측하지 못했습니다. ${trial.message ?? ''}`} />}
           {trial.status === 'DONE' && (
             <>
-              <Banner status={worse ? 'warning' : 'success'} title={worse ? `합치면 감시 쿼리 ${trial.impacts.length}개 가운데 ${worse}개가 느려집니다.` : `감시 쿼리 ${trial.impacts.length}개 모두 느려지지 않았습니다.`} />
+              <Banner status={worse ? 'warning' : merge.unchecked.length ? 'info' : 'success'} title={worse ? `합치면 감시 쿼리 ${trial.impacts.length}개 가운데 ${worse}개가 느려집니다.` : `감시 쿼리 ${trial.impacts.length}개 모두 느려지지 않았습니다.`} />
               <ImpactTable impacts={trial.impacts} caption={`${formatTime(trial.finishedAt)} 실측`} />
               <p className="muted">감시 중인 쿼리만 쟀습니다. 다른 쿼리는 느려질 수 있습니다.</p>
             </>
           )}
         </>
       )}
+      {merge.unchecked.length > 0 && <Banner status="warning" title={`${merge.unchecked.join(', ')}을(를) 쓰는 감시 쿼리가 없어, 실측해도 이 인덱스를 쓰던 조회는 확인되지 않습니다. 그 조회를 감시 쿼리로 등록한 뒤 다시 재세요.`} />}
       {canEdit && <Button label="샌드박스에서 실측" disabled={running || start.isPending} onClick={() => start.mutate(ddl)} />}
       <ErrorMessage error={start.error} />
     </article>

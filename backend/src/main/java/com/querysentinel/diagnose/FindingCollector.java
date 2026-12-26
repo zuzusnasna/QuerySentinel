@@ -153,8 +153,27 @@ final class FindingCollector {
 			.sorted(Comparator.comparingDouble((FoundQuery query) -> query.stats() == null ? 0 : query.stats().totalMs()).reversed())
 			.map(query -> new Place(query.source(), query.line(), query.generated() ? engine.write(query.sql()) : query.sql(), query.stats()))
 			.collect(Collectors.toCollection(LinkedHashSet::new));
-		return new Finding(lead.severity(), lead.code(), lead.title(), lead.table(), rows(lead.table()), lead.reason(), lead.fix(), engine.showDdl(ddl), engine.write(lead.rewrittenSql()),
+		Severity severity = lead.severity();
+		String reason = lead.reason();
+		if (severity == Severity.HIGH && group.stream().allMatch(each -> each.query().stats() == null) && maySmall(schema.get(lead.table()))) {
+			severity = Severity.MEDIUM;
+			reason += " 행 수를 모르고 시각 컬럼이 없어 계속 쌓이는 테이블인지 알 수 없으므로 주의로 낮췄습니다.";
+		}
+		return new Finding(severity, lead.code(), lead.title(), lead.table(), rows(lead.table()), reason, lead.fix(), engine.showDdl(ddl), engine.write(lead.rewrittenSql()),
 				places.stream().limit(MAX_PLACES).toList(), places.size());
+	}
+
+	/**
+	 * 행 수를 모르는 테이블 가운데 날짜·시각 컬럼이 없는 것. 코드표처럼 늘 작을 수 있다.
+	 * 시각 컬럼이 있으면 주문·이력처럼 행이 계속 쌓인다고 보고 심각을 유지한다.
+	 */
+	private static boolean maySmall(TableInfo table) {
+		return table != null && table.estimatedRows() == StaticReview.UNKNOWN_ROWS && !table.columns().isEmpty()
+				&& table.columns()
+					.entrySet()
+					.stream()
+					.noneMatch(column -> column.getKey().endsWith("_at") || column.getValue().startsWith("date")
+							|| column.getValue().startsWith("timestamp"));
 	}
 
 	private Long rows(String table) {

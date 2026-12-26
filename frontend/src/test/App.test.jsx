@@ -228,7 +228,7 @@ describe('인덱스 점검', () => {
       'GET /schema/index-usage': {
         unavailable: null, since: '2026-01-01T00:00:00Z', recent: true, caution: '복제본의 통계도 확인하세요.',
         unused: [{ table: 'items', name: 'idx_z', columns: ['z'], usedBy: [], cleanup: { hideDdl: null, showDdl: null, dropDdl: 'DROP z' } }],
-        merges: [{ table: 'items', indexes: [{ name: 'idx_cd', columns: ['c', 'd'], reads: 3 }, { name: 'idx_ce', columns: ['c', 'e'], reads: 1 }], columns: ['c', 'd', 'e'], createDdl: 'CREATE cde', dropDdls: ['DROP cd', 'DROP ce'] }],
+        merges: [{ table: 'items', indexes: [{ name: 'idx_cd', columns: ['c', 'd'], reads: 3 }, { name: 'idx_ce', columns: ['c', 'e'], reads: 1 }], columns: ['c', 'd', 'e'], createDdl: 'CREATE cde', dropDdls: ['DROP cd', 'DROP ce'], unchecked: [] }],
       },
     })
     expect(await screen.findByRole('heading', { name: '중복 인덱스 1개를 정리할 수 있습니다' })).toBeTruthy()
@@ -249,13 +249,14 @@ describe('인덱스 점검', () => {
       'GET /schema/indexes': [],
       'GET /schema/index-usage': {
         unavailable: null, since: null, recent: true, caution: '', unused: [],
-        merges: [{ table: 'items', indexes: [{ name: 'idx_cd', columns: ['c', 'd'], reads: 3 }, { name: 'idx_ce', columns: ['c', 'e'], reads: 1 }], columns: ['c', 'd', 'e'], createDdl: 'CREATE cde', dropDdls: ['DROP cd', 'DROP ce'] }],
+        merges: [{ table: 'items', indexes: [{ name: 'idx_cd', columns: ['c', 'd'], reads: 3 }, { name: 'idx_ce', columns: ['c', 'e'], reads: 1 }], columns: ['c', 'd', 'e'], createDdl: 'CREATE cde', dropDdls: ['DROP cd', 'DROP ce'], unchecked: ['idx_ce'] }],
       },
       'GET /experiments?kind=DDL': [trial],
       'POST /experiments/ddl': [202, { ...trial, status: 'PENDING' }],
     })
     expect(await screen.findByText('합치면 감시 쿼리 1개 가운데 1개가 느려집니다.')).toBeTruthy()
     expect(screen.getByText('느려짐')).toBeTruthy()
+    expect(screen.getByText(/idx_ce을\(를\) 쓰는 감시 쿼리가 없어/)).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: '샌드박스에서 실측' }))
     await waitFor(() => expect(calls).toContainEqual(['POST /experiments/ddl', { ddl: trial.ddl }]))
   })

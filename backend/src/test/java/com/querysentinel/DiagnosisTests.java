@@ -66,6 +66,10 @@ class DiagnosisTests {
 		JsonNode usage = send(MockMvcRequestBuilders.get("/api/schema/index-usage"), 200);
 		assertThat(usage.get("unavailable").isNull()).as(usage.toString()).isTrue();
 		assertThat(usage.get("caution").asString()).contains("복제본");
+		// 감시 쿼리가 없으니 통합 후보가 있다면 두 인덱스 모두 확인되지 않은 것으로 알려야 한다
+		for (JsonNode merge : usage.get("merges")) {
+			assertThat(merge.get("unchecked")).hasSize(2);
+		}
 		for (JsonNode index : usage.get("unused")) {
 			assertThat(index.at("/cleanup/dropDdl").asString()).startsWith("ALTER TABLE");
 		}
