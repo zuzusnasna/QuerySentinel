@@ -78,7 +78,7 @@ final class IndexRule {
 						RowPrediction.describe(input, null), null));
 				continue;
 			}
-			if (!needsIndex(row)) {
+			if (!needsIndex(row) && !readsFarMoreThanMatches(input, row)) {
 				continue;
 			}
 			// 키로 한 행씩 찾는 테이블은, 조건의 인덱스로 이 테이블부터 읽게 할 때만 이득이다
@@ -131,16 +131,21 @@ final class IndexRule {
 	private static Optional<List<String>> widened(TableInfo table, TableUsage usage, PlanRow row) {
 		if (!usage.aggregated || usage.referenced == null || usage.referenced.size() > MAX_WIDE_COVERING_COLUMNS
 				|| !("ref".equals(row.accessType()) || "range".equals(row.accessType()))
-				|| usage.equality.isEmpty() && usage.range.isEmpty()) {
+				|| usage.equality.isEmpty() && usage.range.isEmpty() && !usage.correlated) {
 			return Optional.empty();
 		}
 		List<String> columns = new ArrayList<>(usage.equality);
+		// 바깥 행마다 찾는 서브쿼리는 조인 컬럼이 등치 조건이다
+		if (usage.correlated) {
+			usage.join.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
+		}
 		usage.range.stream().findFirst().ifPresent(columns::add);
 		usage.referenced.stream().filter(column -> !columns.contains(column)).forEach(columns::add);
 		boolean useful = columns.size() > 1 && columns.size() <= MAX_WIDE_COVERING_COLUMNS
 				&& columns.stream().noneMatch(column -> NOT_INDEXABLE.contains(table.columns().get(column)))
 				&& table.indexes().stream().noneMatch(index -> covers(table, usage, index.columns())
-						&& (usage.equality.contains(index.columns().getFirst()) || usage.range.contains(index.columns().getFirst())));
+						&& (usage.equality.contains(index.columns().getFirst()) || usage.range.contains(index.columns().getFirst())
+								|| usage.correlated && usage.join.contains(index.columns().getFirst())));
 		return useful ? Optional.of(columns) : Optional.empty();
 	}
 
@@ -265,6 +270,12 @@ final class IndexRule {
 			.map(column -> column.endsWith(" DESC") ? name(column) : column + " DESC")
 			.toList()
 			.equals(wanted);
+	}
+
+	/** 인덱스를 타기는 하지만, 조건에 맞는 행보다 훨씬 많이 읽고 버린다 */
+	private static boolean readsFarMoreThanMatches(AdvisorInput input, PlanRow row) {
+		return ("ref".equals(row.accessType()) || "range".equals(row.accessType())) && input.matchingRows() != null
+				&& !input.current().isRowsPartial() && input.matchingRows() * 5 < input.current().getRowsExamined();
 	}
 
 	static boolean needsIndex(PlanRow row) {

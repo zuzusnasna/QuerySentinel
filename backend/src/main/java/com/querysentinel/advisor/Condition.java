@@ -29,7 +29,12 @@ record Condition(Expression left, String operator, Expression right, Columns col
 	static final Map<String, String> FLIPPED = Map.of("<", ">", "<=", ">=", ">", "<", ">=", "<=", "=", "=");
 
 	/** @param tables 이 SELECT의 FROM에 있는 테이블들. 별칭(소문자) → 테이블 */
-	record Columns(Map<String, TableInfo> tables) {
+	/** @param schema 서브쿼리의 테이블까지 담은 전체. 테이블 이름 → 테이블 */
+	record Columns(Map<String, TableInfo> tables, Map<String, TableInfo> schema) {
+
+		Columns(Map<String, TableInfo> tables) {
+			this(tables, tables);
+		}
 
 		private static final Set<String> TEXTS = Set.of("char", "varchar", "tinytext", "text", "mediumtext", "longtext");
 

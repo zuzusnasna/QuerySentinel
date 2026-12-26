@@ -12,7 +12,9 @@ import org.springframework.stereotype.Component;
 @Component
 class RuleAdvisor {
 
-	List<Draft> advise(AdvisorInput input) {
+	List<Draft> advise(AdvisorInput given) {
+		AdvisorInput input = new AdvisorInput(given.sql(), ConditionScan.trusted(SelectParser.parse(given.sql()).select(), given.schema()),
+				given.baseline(), given.current(), given.matchingRows());
 		List<Draft> drafts = new ArrayList<>(IndexRule.restoreMissing(input));
 		var rewrite = RewriteRule.unwrapConditions(input);
 		rewrite.ifPresent(drafts::add);

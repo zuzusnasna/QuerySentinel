@@ -56,7 +56,7 @@ final class RewriteRule {
 				.filter(table -> schema.containsKey(QueryShapeAnalyzer.clean(table.getName())))
 				.forEach(table -> tables.put(QueryShapeAnalyzer.clean(table.getAlias() == null ? table.getName() : table.getAlias().getName()),
 						schema.get(QueryShapeAnalyzer.clean(table.getName()))));
-			return new ConditionRewriter(tables).rewrite(each).stream();
+			return new ConditionRewriter(tables, schema).rewrite(each).stream();
 		}).toList();
 	}
 

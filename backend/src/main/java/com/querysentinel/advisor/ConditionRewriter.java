@@ -52,8 +52,8 @@ class ConditionRewriter {
 	private final List<String> changes = new ArrayList<>();
 
 	/** @param tables 이 SELECT의 FROM에 있는 테이블들. 별칭 → 테이블 */
-	ConditionRewriter(Map<String, TableInfo> tables) {
-		this.columns = new Condition.Columns(tables);
+	ConditionRewriter(Map<String, TableInfo> tables, Map<String, TableInfo> schema) {
+		this.columns = new Condition.Columns(tables, schema);
 	}
 
 	/** select의 조건을 직접 바꾸고, 바꾼 내용을 설명 목록으로 돌려준다. */
@@ -85,6 +85,10 @@ class ConditionRewriter {
 			// 풀 것이 있을 때만 바꾼다. 컬럼만 있는 NOT은 DB가 스스로 뒤집는다
 			int before = changes.size();
 			Expression rewritten = rewrite(opposite);
+			// NOT (a OR b)는 뒤집으면 AND가 되어 인덱스 범위가 된다
+			if (changes.size() == before && Condition.plain(not.getExpression()) instanceof OrExpression) {
+				return changed(List.of(expression), opposite.toString());
+			}
 			return changes.size() == before ? expression : rewritten instanceof OrExpression ? new ParenthesedExpressionList<>(rewritten) : rewritten;
 		}
 		String replaced = replacement(expression);

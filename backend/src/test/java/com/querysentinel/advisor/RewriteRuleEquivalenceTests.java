@@ -184,6 +184,13 @@ class RewriteRuleEquivalenceTests {
 			"SELECT x.id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY i ORDER BY j DESC) AS rn FROM r) x WHERE x.rn = 1",
 			"SELECT x.id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY i ORDER BY id DESC) AS rn FROM r) x WHERE x.rn <= 2",
 			"SELECT x.id, x.rn FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY i ORDER BY id DESC) AS rn FROM r) x WHERE x.rn = 1",
+			"SELECT x.id FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY t DESC) AS rn FROM r) x WHERE x.rn <= 10",
+			"SELECT x.id FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS rn FROM r) x WHERE x.rn > 10",
+			"SELECT x.id, x.rn FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS rn FROM r) x WHERE x.rn <= 10",
+			// 같은 이름의 CTE에는 r의 기본 키가 없다
+			"WITH r AS (SELECT j AS id FROM other) SELECT DISTINCT id FROM r",
+			"WITH r AS (SELECT j AS id, i FROM other) SELECT x.id FROM (SELECT id, i, ROW_NUMBER() OVER (ORDER BY id) AS rn FROM r) x WHERE x.rn <= 10",
+			"SELECT x.id FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS rn FROM r WHERE SYSDATE() > t) x WHERE x.rn <= 10",
 			"SELECT x.id FROM (SELECT id, RANK() OVER (PARTITION BY i ORDER BY id DESC) AS rn FROM r) x WHERE x.rn = 1",
 			"SELECT a.id, b.total FROM r a JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i) b ON b.i = a.id",
 			"SELECT a.id, b.total FROM r a JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i) b ON b.i = a.j WHERE a.i > 5",
@@ -212,6 +219,8 @@ class RewriteRuleEquivalenceTests {
 			BOTH  | SELECT a.id, b.id FROM r a JOIN r b ON b.id = a.j WHERE a.i = 5 OR b.i = 6                                            | UNION SELECT
 			BOTH  | SELECT a.id, a.s FROM r a JOIN r b ON a.j = b.id WHERE (a.i = 5 OR b.i = 6) AND a.d > 0                               | UNION SELECT
 			BOTH  | SELECT DISTINCT a.id FROM r a JOIN r b ON b.i = a.i                                                                 | EXISTS (SELECT 1 FROM r
+			BOTH  | SELECT x.id, x.i FROM (SELECT id, i, ROW_NUMBER() OVER (ORDER BY t DESC, id DESC) AS rn FROM r) x WHERE x.rn <= 10 | ORDER BY t DESC, id DESC LIMIT 10
+			BOTH  | SELECT x.id FROM (SELECT a.id, ROW_NUMBER() OVER (ORDER BY a.id) AS rn FROM r a WHERE a.i > 5) x WHERE x.rn < 6       | ORDER BY a.id LIMIT 5
 			MYSQL | SELECT id, i FROM r HAVING i = 5                                                                               | WHERE i = 5
 			MYSQL | SELECT id, t FROM r ORDER BY DATE(t), t, id LIMIT 20                                                                  | ORDER BY t, id LIMIT 20
 			MYSQL | SELECT id, t FROM r ORDER BY YEAR(t) DESC, t DESC, id LIMIT 20                                                        | ORDER BY t DESC, id LIMIT 20

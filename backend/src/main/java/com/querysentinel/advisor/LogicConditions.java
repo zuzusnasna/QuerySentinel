@@ -8,6 +8,8 @@ import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import com.querysentinel.measure.TableInfo;
+import net.sf.jsqlparser.schema.Table;
 import net.sf.jsqlparser.expression.DateTimeLiteralExpression;
 import net.sf.jsqlparser.expression.BinaryExpression;
 import net.sf.jsqlparser.expression.CaseExpression;
@@ -196,7 +198,8 @@ final class LogicConditions {
 				|| inner.getLimit() != null || inner.getOffset() != null || inner.getFetch() != null || inner.getDistinct() != null || inner.getFromItem() == null
 				|| inner.getWithItemsList() != null || inner.getSelectItems().size() != 1 || !(inner.getSelectItems().getFirst().getExpression() instanceof net.sf.jsqlparser.expression.Function count)
 				|| !"COUNT".equalsIgnoreCase(count.getName()) || count.isDistinct() || count.getParameters() == null || count.getParameters().size() != 1
-				|| !(count.getParameters().get(0) instanceof AllColumns || count.getParameters().get(0) instanceof LongValue)) {
+				|| !(count.getParameters().get(0) instanceof AllColumns || count.getParameters().get(0) instanceof LongValue
+						|| countsOnlyKey(inner, count.getParameters().get(0), condition.columns()))) {
 			return null;
 		}
 		String exists = switch (condition.operator() + condition.right()) {
@@ -205,7 +208,18 @@ final class LogicConditions {
 			default -> null;
 		};
 		String select = inner.toString();
-		return exists == null ? null : exists + "(" + select.replaceFirst("(?i)COUNT\\s*\\(\\s*(\\*|\\d+)\\s*\\)", "1") + ")";
+		return exists == null ? null : exists + "(" + select.replaceFirst("(?i)COUNT\\s*\\([^()]*\\)", "1") + ")";
+	}
+
+	/** 테이블 하나의 기본 키는 NULL이 없어, 세는 것은 행을 세는 것과 같다 */
+	private static boolean countsOnlyKey(PlainSelect inner, Expression counted, Condition.Columns columns) {
+		if (inner.getJoins() != null || !(inner.getFromItem() instanceof Table table) || !(counted instanceof Column column)) {
+			return false;
+		}
+		TableInfo info = columns.schema().get(QueryShapeAnalyzer.clean(table.getName()));
+		String qualifier = column.getTable() == null || column.getTable().getName() == null ? null : QueryShapeAnalyzer.clean(column.getTable().getName());
+		return info != null && (qualifier == null || qualifier.equals(RelationRule.alias(table)))
+				&& RelationRule.primaryKey(info).equals(List.of(QueryShapeAnalyzer.clean(column.getColumnName())));
 	}
 
 	/** MySQL은 {@code (a, b) > (1, 2)}로 인덱스 범위를 찾지 못한다. */

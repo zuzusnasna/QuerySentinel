@@ -209,6 +209,11 @@
 + (DATE(t) = '2026-03-15')
 + YEAR(t) = 2026 AND MONTH(t) = 3 OR ABS(i) = 5
 + (SELECT COUNT(*) FROM r x WHERE x.i = 5) > 0 AND i = 3
++ (SELECT COUNT(x.id) FROM r x WHERE x.j = 5) >= 1 AND i = 3
++ (SELECT COUNT(id) FROM r x WHERE x.j = -999) = 0 AND i = 3
+- (SELECT COUNT(x.j) FROM r x WHERE x.i = 5) > 0
++ NOT (t < '2026-03-01' OR t >= '2026-03-16')
++ NOT (i < 5 OR i > 20)
 # 뜻이 달라질 수 있어 바꾸지 않는다
 - YEAR(t) <> 2026
 - NOT (YEAR(t) = 2026)

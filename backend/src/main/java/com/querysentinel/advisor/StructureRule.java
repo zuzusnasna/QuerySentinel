@@ -53,7 +53,8 @@ final class StructureRule {
 	}
 
 	/** select를 직접 바꾸고, 바꾼 내용을 돌려준다. */
-	static List<String> simplify(Select select, Map<String, TableInfo> schema) {
+	static List<String> simplify(Select select, Map<String, TableInfo> given) {
+		Map<String, TableInfo> schema = ConditionScan.trusted(select, given);
 		boolean postgres = schema.values().stream().anyMatch(table -> !table.clustered());
 		List<String> changes = new ArrayList<>();
 		for (PlainSelect each : ConditionScan.of(select).selects) {
