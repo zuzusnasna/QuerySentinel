@@ -43,9 +43,9 @@ def refresh(s, case):
         raise RuntimeError(f"{case['id']}: 데이터가 문제를 만들 때와 다릅니다. db.py로 다시 만드세요.")
     speed = before["ms"] / case["before"]["ms"]
     good = [{**g, "after": {**g["after"], **{k: g["after"][k] * speed for k in ("ms", "min_ms", "max_ms")}}} for g in case["good"]]
-    # 생성 컬럼의 식은 문제를 만든 뒤에 백엔드가 읽기 시작했다
-    generated = {t["name"]: t["generated"] for t in read_tables(s, "live_" + case["domain"], [t["name"] for t in case["tables"]])}
-    tables = [{**t, "generated": generated[t["name"]]} for t in case["tables"]]
+    # 생성 컬럼의 식과 대소문자를 가리지 않는 컬럼은 문제를 만든 뒤에 백엔드가 읽기 시작했다
+    now = {t["name"]: t for t in read_tables(s, "live_" + case["domain"], [t["name"] for t in case["tables"]])}
+    tables = [{**t, **{k: now[t["name"]][k] for k in ("generated", "ignoringCase") if k in now[t["name"]]}} for t in case["tables"]]
     return {**case, "tables": tables, "before": {**before, "plan": case["plan"]}, "good": good}
 
 

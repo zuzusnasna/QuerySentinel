@@ -354,6 +354,23 @@ class RuleAdvisorTests {
 			.anySatisfy(sql -> assertThat(sql).contains("EXISTS (SELECT 1 FROM items i"));
 	}
 
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			SELECT x.id FROM (SELECT e.id, e.order_id, ROW_NUMBER() OVER (PARTITION BY e.order_id ORDER BY e.id DESC) AS rn FROM items e) x WHERE x.order_id = 5
+			WITH x AS (SELECT e.id, e.order_id AS owner, RANK() OVER (PARTITION BY e.order_id ORDER BY e.id) AS rn FROM items e) SELECT x.id FROM x WHERE x.owner = 5 AND x.rn = 1
+			SELECT x.id FROM (SELECT id, order_id FROM items) x WHERE x.order_id = 5
+			""")
+	void indexesColumnFilteredOutsideDerivedTable(String sql) {
+		assertThat(advise(sql, List.of(fullScan("e"), fullScan("items")), null)).extracting(Draft::ddl)
+			.anySatisfy(ddl -> assertThat(ddl).endsWith("ON `items` (`order_id`)"));
+	}
+
+	@Test
+	void doesNotPushFilterThroughWindowOverOtherRows() {
+		String sql = "SELECT x.id FROM (SELECT e.id, e.order_id, ROW_NUMBER() OVER (ORDER BY e.id) AS rn FROM items e) x WHERE x.order_id = 5";
+		assertThat(advise(sql, List.of(fullScan("e")), null)).extracting(Draft::ddl).noneSatisfy(ddl -> assertThat(ddl).contains("order_id"));
+	}
+
 	@Test
 	void offersEachRangeColumn() {
 		assertThat(advise("SELECT id FROM orders WHERE created_at >= '2026-01-01' AND user_id > 5", List.of(fullScan("orders")), null))

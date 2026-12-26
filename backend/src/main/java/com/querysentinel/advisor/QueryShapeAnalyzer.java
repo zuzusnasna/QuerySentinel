@@ -8,7 +8,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import net.sf.jsqlparser.expression.AnalyticExpression;
 import net.sf.jsqlparser.expression.Expression;
+import net.sf.jsqlparser.expression.operators.relational.ComparisonOperator;
 import net.sf.jsqlparser.expression.ExpressionVisitorAdapter;
 import net.sf.jsqlparser.expression.Function;
 import net.sf.jsqlparser.expression.operators.relational.ExistsExpression;
@@ -35,6 +37,12 @@ class QueryShapeAnalyzer {
 
 	final List<TableUsage> usages = new ArrayList<>();
 
+	/** CTE 이름 → 그 안에서 찾은 테이블과 SELECT */
+	private final Map<String, Inner> named = new java.util.HashMap<>();
+
+	private record Inner(PlainSelect select, List<TableUsage> usages) {
+	}
+
 	private final ConditionAnalyzer conditions = new ConditionAnalyzer(this);
 
 	QueryShapeAnalyzer(Map<String, TableInfo> schema) {
@@ -49,7 +57,13 @@ class QueryShapeAnalyzer {
 
 	void visit(Select select, List<TableUsage> outer) {
 		if (select.getWithItemsList() != null) {
-			select.getWithItemsList().forEach(with -> visit(with.getSelect(), List.of()));
+			select.getWithItemsList().forEach(with -> {
+				int before = usages.size();
+				visit(with.getSelect(), List.of());
+				if (with.getSelect() instanceof ParenthesedSelect body && body.getSelect() instanceof PlainSelect plain) {
+					named.put(clean(with.getAliasName()), new Inner(plain, List.copyOf(usages.subList(before, usages.size()))));
+				}
+			});
 		}
 		if (select instanceof ParenthesedSelect parenthesed) {
 			visit(parenthesed.getSelect(), outer);
@@ -64,7 +78,11 @@ class QueryShapeAnalyzer {
 
 	private void visitPlain(PlainSelect select, List<TableUsage> outer) {
 		List<TableUsage> own = new ArrayList<>();
+		int nested = usages.size();
 		addSource(select.getFromItem(), own);
+		if (select.getJoins() == null) {
+			filteredOutside(select, List.copyOf(usages.subList(nested, usages.size())));
+		}
 		List<Join> joins = select.getJoins() == null ? List.of() : select.getJoins();
 		List<List<TableUsage>> joined = new ArrayList<>();
 		for (Join join : joins) {
@@ -112,6 +130,40 @@ class QueryShapeAnalyzer {
 				visit(scalar, scope);
 			}
 		}
+	}
+
+	/**
+	 * 파생 테이블이나 CTE의 컬럼에 바깥에서 건 조건은 DB가 안쪽으로 내려 인덱스로 찾는다. 집계나 LIMIT가 없고,
+	 * 윈도 함수가 모두 그 컬럼으로 나눌 때만 그렇다.
+	 */
+	private void filteredOutside(PlainSelect select, List<TableUsage> below) {
+		Inner inner = select.getFromItem() instanceof ParenthesedSelect derived && derived.getSelect() instanceof PlainSelect body ? new Inner(body, below)
+				: select.getFromItem() instanceof Table table ? named.get(clean(table.getName())) : null;
+		if (inner == null || select.getWhere() == null || !(inner.select().getFromItem() instanceof Table from) || inner.select().getJoins() != null
+				|| inner.select().getGroupBy() != null || inner.select().getLimit() != null || inner.select().getOffset() != null || inner.select().getFetch() != null) {
+			return;
+		}
+		List<TableUsage> own = inner.usages().stream().filter(usage -> usage.alias.equals(RelationRule.alias(from))).limit(1).toList();
+		for (Expression each : OrRule.split(select.getWhere(), false)) {
+			if (!(each instanceof ComparisonOperator compared) || !(compared.getLeftExpression() instanceof Column outer)
+					|| !Condition.isConstant(compared.getRightExpression())) {
+				continue;
+			}
+			String name = clean(outer.getColumnName());
+			inner.select().getSelectItems().stream()
+				.filter(item -> item.getExpression() instanceof Column column
+						&& name.equals(clean(item.getAlias() == null ? column.getColumnName() : item.getAlias().getName())))
+				.map(item -> (Column) item.getExpression())
+				.filter(column -> partitionedBy(inner.select(), column))
+				.findFirst()
+				.ifPresent(column -> conditions.condition(ConditionRewriter.parse(column + " " + compared.getStringExpression() + " " + compared.getRightExpression()), own, own));
+		}
+	}
+
+	private static boolean partitionedBy(PlainSelect select, Column column) {
+		return select.getSelectItems().stream().map(SelectItem::getExpression).filter(AnalyticExpression.class::isInstance).map(AnalyticExpression.class::cast)
+			.allMatch(window -> window.getPartitionExpressionList() != null && window.getPartitionExpressionList().stream()
+				.anyMatch(each -> each instanceof Column partition && clean(partition.getColumnName()).equals(clean(column.getColumnName()))));
 	}
 
 	/** 외부 조인에서 짝이 없을 때 NULL로 채워지는 테이블. 내부 조인이면 비어 있다. */

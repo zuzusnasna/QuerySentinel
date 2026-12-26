@@ -24,9 +24,23 @@ final class NumberConditions {
 	static final List<Function<Condition, String>> RULES = List.of(NumberConditions::added, NumberConditions::subtracted, NumberConditions::multiplied,
 			NumberConditions::divided, NumberConditions::integerDivided, NumberConditions::floored, NumberConditions::ceiled, NumberConditions::truncated,
 			NumberConditions::rounded, NumberConditions::absolute, NumberConditions::negated, NumberConditions::signed, NumberConditions::greatest, NumberConditions::least,
-			NumberConditions::writtenAsText, NumberConditions::padded, NumberConditions::formatted, NumberConditions::castToNumber, NumberConditions::address);
+			NumberConditions::writtenAsText, NumberConditions::padded, NumberConditions::formatted, NumberConditions::castToNumber, NumberConditions::address,
+			NumberConditions::offsetKey);
 
 	private NumberConditions() {
+	}
+
+	/** {@code o.id + 5 = s.ref} → {@code o.id = s.ref - 5}. 왼쪽에 연산이 있을 때만 옮겨, 옮긴 것을 되돌리지 않는다. */
+	private static String offsetKey(Condition condition) {
+		Expression left = condition.left();
+		if (!condition.operator().equals("=") || !(left instanceof Addition || left instanceof Subtraction) || !(condition.right() instanceof Column other)) {
+			return null;
+		}
+		BinaryExpression moved = (BinaryExpression) left;
+		Expression column = Condition.plain(moved.getLeftExpression());
+		Long amount = Condition.number(Condition.plain(moved.getRightExpression()));
+		return amount == null || amount < 0 || !(column instanceof Column) || !condition.columns().isInteger(column) || !condition.columns().isInteger(other) ? null
+				: "%s = %s %s %d".formatted(column, other, left instanceof Addition ? "-" : "+", amount);
 	}
 
 	/** {@code 컬럼 + 5 > 100} → {@code 컬럼 > 95} */

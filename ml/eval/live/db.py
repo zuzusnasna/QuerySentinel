@@ -129,7 +129,8 @@ def read_tables(s, schema, names):
             ix = index.setdefault(name, {"table": t, "name": name, "unique": non_unique == "0", "columns": []})
             ix["columns"].append(col.lower() + ("" if sub == "NULL" else f"({sub})") + (" DESC" if order == "D" else ""))
         generated = {c.lower(): e for c, e in s.run(f"SELECT COLUMN_NAME, GENERATION_EXPRESSION FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='{schema}' AND TABLE_NAME='{t}' AND GENERATION_EXPRESSION <> ''")}
-        out.append({"name": t, "generated": generated, "estimatedRows": int(rows), "columns": {c.lower(): d.lower() for c, d in cols}, "indexes": list(index.values())})
+        ignoring = [c.lower() for (c,) in s.run(f"SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='{schema}' AND TABLE_NAME='{t}' AND RIGHT(COLLATION_NAME, 3) = '_ci'")]
+        out.append({"name": t, "ignoringCase": ignoring, "generated": generated, "estimatedRows": int(rows), "columns": {c.lower(): d.lower() for c, d in cols}, "indexes": list(index.values())})
     return out
 
 
