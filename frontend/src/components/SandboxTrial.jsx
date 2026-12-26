@@ -8,6 +8,9 @@ import { isInProgress } from '../api/verification.js'
 import { formatCount, formatImprovement, formatMs } from '../format.js'
 import BeforeAfter from './BeforeAfter.jsx'
 import { ErrorMessage } from './Feedback.jsx'
+import { ProgressBar } from '@astryxdesign/core/ProgressBar'
+import { Banner } from '@astryxdesign/core/Banner'
+import Button from './Button.jsx'
 
 /** 많이 달라진 쿼리부터 보이게, 읽은 행이나 시간이 몇 배 달라졌는지 */
 function change({ beforeRows, afterRows, beforeMs, afterMs }) {
@@ -34,14 +37,14 @@ export default function SandboxTrial({ ddl }) {
   return (
     <div className="trial">
       <div className="row start">
-        <button type="button" className="primary" disabled={running} onClick={() => start.mutate()}>{running ? '샌드박스에서 측정 중' : result ? '다시 측정' : '샌드박스에서 측정하기'}</button>
+        <Button variant="primary" disabled={running} onClick={() => start.mutate()} label={running ? '샌드박스에서 측정 중' : result ? '다시 측정' : '샌드박스에서 측정하기'} />
         <span className="muted">이 테이블을 쓰는 감시 쿼리를 복제한 임시 스키마에서 측정합니다. 대상 DB는 바뀌지 않습니다.</span>
       </div>
-      {running && <div className="progress" />}
+      {running && <ProgressBar className="progress" label="진행 중" isLabelHidden isIndeterminate />}
       <ErrorMessage error={start.error ?? experiments.error} />
       {result && !running && (
         <section aria-label="샌드박스 실측">
-          {result.message && <p className="notice warn">{result.message}</p>}
+          {result.message && <Banner status="warning" title={result.message} />}
           {result.impacts?.toSorted((a, b) => change(b) - change(a)).map((impact) => (
             <div className="impact" key={impact.queryId}>
               <Link className="name" to={`/queries/${impact.queryId}`}>{impact.name}</Link>

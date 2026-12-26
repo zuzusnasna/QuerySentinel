@@ -9,6 +9,11 @@ import Icon from '../components/Icon.jsx'
 import SeverityBar from '../components/SeverityBar.jsx'
 import { countLabel } from '../findings.js'
 import { formatCount, formatTime } from '../format.js'
+import { TableHeader, TableBody, TableRow, TableHeaderCell, TableCell, Table } from '@astryxdesign/core/Table'
+import { ProgressBar } from '@astryxdesign/core/ProgressBar'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { Card } from '@astryxdesign/core/Card'
+import Button from '../components/Button.jsx'
 
 const MAX_BYTES = 50 * 1024 * 1024
 
@@ -27,7 +32,7 @@ export default function DiagnosePage() {
         <h2>지난 진단</h2>
         {recent.isPending && <Loading />}
         <ErrorMessage error={recent.error} onRetry={recent.refetch} />
-        {recent.data?.length === 0 && <p className="empty">아직 진단한 기록이 없습니다.</p>}
+        {recent.data?.length === 0 && <EmptyState title="아직 진단한 기록이 없습니다." isCompact />}
         {recent.data?.length > 0 && <Recent diagnoses={recent.data} />}
       </section>
     </>
@@ -47,19 +52,19 @@ function Inputs() {
 
   return (
     <div className="inputs">
-      <section className="card">
+      <Card className="input-card">
         <h2>프로젝트나 스키마 파일</h2>
         <DropZone busy={busy} pending={project.isPending} onFile={project.mutate} />
         <ErrorMessage error={project.error} />
         <p className="muted">Java·Kotlin(JPA, MyBatis), Python, JavaScript·TypeScript, PHP, Go, Ruby, C#의 SQL과 DDL을 읽습니다. 올린 파일은 저장하지 않고, 결과에 담긴 쿼리만 남깁니다.</p>
-      </section>
-      <section className="card">
+      </Card>
+      <Card className="input-card">
         <h2>연결된 DB</h2>
         <p>팀에 연결된 DB의 테이블과 인덱스, 쿼리 실행 통계를 읽어 시간을 많이 쓴 문제부터 보여줍니다.</p>
-        <button type="button" className="primary" disabled={busy} onClick={() => database.mutate()}>{database.isPending ? '분석 중' : 'DB 진단하기'}</button>
-        {database.isPending && <div className="progress" />}
+        <Button variant="primary" disabled={busy} onClick={() => database.mutate()} label={database.isPending ? '분석 중' : 'DB 진단하기'} />
+        {database.isPending && <ProgressBar className="progress" label="진행 중" isLabelHidden isIndeterminate />}
         <ErrorMessage error={database.error} />
-      </section>
+      </Card>
     </div>
   )
 }
@@ -84,7 +89,7 @@ function DropZone({ busy, pending, onFile }) {
     <div className={`drop ${over ? 'over' : ''}`} onDragOver={(event) => { event.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={drop}>
       <Icon name="upload" />
       <p><strong>{pending ? '프로젝트를 분석하고 있습니다' : 'zip이나 .sql 파일을 여기에 놓으세요'}</strong></p>
-      {pending ? <div className="progress" /> : <button type="button" className="primary" disabled={busy} onClick={() => input.current.click()}>파일 고르기</button>}
+      {pending ? <ProgressBar className="progress" label="진행 중" isLabelHidden isIndeterminate /> : <Button variant="primary" label="파일 고르기" disabled={busy} onClick={() => input.current.click()} />}
       <input ref={input} type="file" accept=".zip,.sql" aria-label="진단할 파일" className="visually-hidden" tabIndex={-1} disabled={busy} onChange={pick} />
     </div>
   )
@@ -93,21 +98,19 @@ function DropZone({ busy, pending, onFile }) {
 function Recent({ diagnoses }) {
   const most = Math.max(...diagnoses.map(({ high, medium, low }) => high + medium + low))
   return (
-    <div className="table-scroll">
-      <table className="stack">
-        <thead><tr><th scope="col">대상</th><th scope="col">찾은 문제</th><th scope="col" className="number">분석한 쿼리</th><th scope="col">진단한 사람</th><th scope="col">시각</th></tr></thead>
-        <tbody>
+    <Table className="stack">
+        <TableHeader><TableRow><TableHeaderCell scope="col">대상</TableHeaderCell><TableHeaderCell scope="col">찾은 문제</TableHeaderCell><TableHeaderCell scope="col" className="number">분석한 쿼리</TableHeaderCell><TableHeaderCell scope="col">진단한 사람</TableHeaderCell><TableHeaderCell scope="col">시각</TableHeaderCell></TableRow></TableHeader>
+        <TableBody>
           {diagnoses.map((each) => (
-            <tr key={each.id}>
-              <th scope="row"><Link className="name" to={`/diagnose/${each.id}`}>{each.name}</Link></th>
-              <td data-label="찾은 문제"><div>{countLabel(each) ?? '없음'}<SeverityBar high={each.high} medium={each.medium} low={each.low} most={most} /></div></td>
-              <td data-label="분석한 쿼리" className="number">{formatCount(each.queries)}</td>
-              <td data-label="진단한 사람">{each.createdBy}</td>
-              <td data-label="시각" className="time">{formatTime(each.createdAt)}</td>
-            </tr>
+            <TableRow key={each.id}>
+              <TableHeaderCell scope="row"><Link className="name" to={`/diagnose/${each.id}`}>{each.name}</Link></TableHeaderCell>
+              <TableCell data-label="찾은 문제"><div>{countLabel(each) ?? '없음'}<SeverityBar high={each.high} medium={each.medium} low={each.low} most={most} /></div></TableCell>
+              <TableCell data-label="분석한 쿼리" className="number">{formatCount(each.queries)}</TableCell>
+              <TableCell data-label="진단한 사람">{each.createdBy}</TableCell>
+              <TableCell data-label="시각" className="time">{formatTime(each.createdAt)}</TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </TableBody>
+      </Table>
   )
 }

@@ -11,6 +11,8 @@ import { ErrorMessage, Loading } from '../components/Feedback.jsx'
 import FindingDetail from '../components/FindingDetail.jsx'
 import { countByTable, countLabel, SEVERITIES } from '../findings.js'
 import { formatCount, formatMs, formatTime } from '../format.js'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { ToggleButton, ToggleButtonGroup } from '@astryxdesign/core/ToggleButton'
 
 export default function DiagnosisPage() {
   const { id } = useParams()
@@ -95,23 +97,19 @@ function Findings({ findings, shown, current, connected, severity, table, update
   return (
     <section aria-label="찾은 문제">
       <div className="row">
-        <div className="segmented" role="group" aria-label="심각도로 거르기">
-          <button type="button" aria-pressed={!severity} onClick={() => update({ severity: '', f: '' })}>전체 {findings.length}</button>
-          {Object.entries(SEVERITIES).map(([key, { label }]) => (
-            <button key={key} type="button" aria-pressed={severity === key} onClick={() => update({ severity: key, f: '' })}>
-              {label} {count(key)}
-            </button>
-          ))}
-        </div>
+        <ToggleButtonGroup label="심각도로 거르기" value={severity || 'all'} onChange={(key) => key && update({ severity: key === 'all' ? '' : key, f: '' })}>
+          <ToggleButton value="all" label={`전체 ${findings.length}`} />
+          {Object.entries(SEVERITIES).map(([key, { label }]) => <ToggleButton key={key} value={key} label={`${label} ${count(key)}`} />)}
+        </ToggleButtonGroup>
         <div className="row">
           <select aria-label="테이블로 거르기" value={table} onChange={(event) => update({ table: event.target.value, f: '' })}>
             <option value="">모든 테이블</option>
             {countByTable(findings).map(({ table: each, HIGH, MEDIUM, LOW }) => <option key={each} value={each}>{each} ({HIGH + MEDIUM + LOW})</option>)}
           </select>
-          {ddl.length > 1 && <CopyButton className="" label={`SQL ${ddl.length}개 모두 복사`} text={ddl.map((each) => `${each};`).join('\n')} />}
+          {ddl.length > 1 && <CopyButton variant="secondary" label={`SQL ${ddl.length}개 모두 복사`} text={ddl.map((each) => `${each};`).join('\n')} />}
         </div>
       </div>
-      {shown.length === 0 && <p className="empty">조건에 맞는 문제가 없습니다.</p>}
+      {shown.length === 0 && <EmptyState title="조건에 맞는 문제가 없습니다." isCompact />}
       <ol className="findings">
         {shown.map(({ finding, index }) => {
           const opened = index === current?.index

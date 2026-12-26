@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import Icon from './Icon.jsx'
+import Button from './Button.jsx'
 
-export default function CopyButton({ text, label = '복사', name, className = 'small' }) {
+export default function CopyButton({ text, label = '복사', name, variant = 'ghost' }) {
   const [result, setResult] = useState(null)
 
   async function copy() {
@@ -14,5 +15,8 @@ export default function CopyButton({ text, label = '복사', name, className = '
     setTimeout(() => setResult(null), 1500)
   }
 
-  return <button type="button" className={className} onClick={copy} aria-label={result ?? name}><Icon name={result === '복사됨' ? 'check' : 'copy'} />{result ?? label}</button>
+  return (
+    <Button variant={variant} size={variant === 'ghost' ? 'sm' : 'md'} onClick={copy} label={result ?? name ?? label}
+      icon={<Icon name={result === '복사됨' ? 'check' : 'copy'} />}>{result ?? label}</Button>
+  )
 }

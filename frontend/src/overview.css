@@ -59,8 +59,7 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 
 /* 진단 입력 */
 .inputs { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; }
-.inputs .card { padding: 16px 0 0; border: 0; border-top: 1px solid var(--ink); }
-.inputs .card > button { align-self: flex-start; }
+.input-card > * + * { margin-top: 16px; }
 .drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 230px; padding: 24px; text-align: center; border: 1px dashed var(--field); border-radius: var(--radius); background: var(--bg); }
 .drop.over { border-color: var(--action); background: var(--action-tint); }
 .drop .icon { width: 40px; height: 40px; color: var(--action); }
@@ -70,7 +69,7 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 .notes li + li { margin-top: 6px; }
 .findings { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
 .findings > li { border-bottom: 1px solid var(--line); scroll-margin-top: 12px; }
-.findings > li > button { width: 100%; display: grid; grid-template-columns: 28px 44px minmax(0, 1.5fr) minmax(0, 1.2fr) 130px; gap: 14px; justify-content: stretch; padding: 10px 0; text-align: left; font-weight: 400; white-space: normal; background: none; border: 0; }
+.findings > li > button { min-height: 44px; font: inherit; color: inherit; cursor: pointer; width: 100%; display: grid; grid-template-columns: 28px 44px minmax(0, 1.5fr) minmax(0, 1.2fr) 130px; gap: 14px; justify-content: stretch; padding: 10px 0; text-align: left; font-weight: 400; white-space: normal; background: none; border: 0; }
 .findings > li > button:hover { background: none; }
 .findings > li > button:hover strong { text-decoration: underline; text-underline-offset: 4px; }
 .findings strong { font-weight: 400; }
@@ -111,6 +110,6 @@ figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; ali
 @media (max-width: 640px) {
   .fixes li { grid-template-columns: minmax(0, 1fr); }
   .fixes .muted { text-align: left; }
-  .findings > li > button { grid-template-columns: 22px 38px minmax(0, 1fr); gap: 10px; }
+  .findings > li > button { min-height: 44px; font: inherit; color: inherit; cursor: pointer; grid-template-columns: 22px 38px minmax(0, 1fr); gap: 10px; }
   .findings .where { display: none; }
 }
