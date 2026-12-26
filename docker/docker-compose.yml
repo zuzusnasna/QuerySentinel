@@ -1,3 +1,10 @@
+# 컨테이너 로그가 디스크를 채우지 않게 한다
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   # 화면과 API. `--profile app`을 붙였을 때만 빌드하고 띄운다(개발 중에는 IDE와 Vite로 실행).
   app:
@@ -8,6 +15,7 @@ services:
     container_name: querysentinel-app
     profiles: ["app", "tls"]
     restart: unless-stopped
+    logging: *logging
     environment:
       QS_PASSWORD: ${QS_PASSWORD:?Set QS_PASSWORD in .env}
       QS_RESET_ADMIN: ${QS_RESET_ADMIN:-false}
@@ -15,6 +23,7 @@ services:
       QS_ALERT_WEBHOOK_URL: ${QS_ALERT_WEBHOOK_URL:-}
       QS_BASE_URL: ${QS_BASE_URL:-http://localhost:8080}
       QS_CLIENT_IP_HEADER: ${QS_CLIENT_IP_HEADER:-(none)}
+      QS_METRICS_TOKEN: ${QS_METRICS_TOKEN:-}
       QS_RETENTION_DAYS: ${QS_RETENTION_DAYS:-90}
       QS_AUDIT_RETENTION_DAYS: ${QS_AUDIT_RETENTION_DAYS:-365}
       QS_PARALLEL_SERVERS: ${QS_PARALLEL_SERVERS:-4}
@@ -54,6 +63,7 @@ services:
     container_name: querysentinel-proxy
     profiles: ["tls"]
     restart: unless-stopped
+    logging: *logging
     environment:
       QS_DOMAIN: ${QS_DOMAIN:-localhost}
       QS_TLS: ${QS_TLS:-internal}
@@ -73,6 +83,7 @@ services:
     image: mysql:8.4
     container_name: querysentinel-mysql
     restart: unless-stopped
+    logging: *logging
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
       MYSQL_DATABASE: querysentinel
@@ -97,6 +108,7 @@ services:
     container_name: querysentinel-sandbox-mysql
     profiles: ["sample"]
     restart: unless-stopped
+    logging: *logging
     environment:
       MYSQL_ROOT_PASSWORD: ${SANDBOX_MYSQL_ROOT_PASSWORD:?Set SANDBOX_MYSQL_ROOT_PASSWORD in .env}
       MYSQL_DATABASE: sample
@@ -123,6 +135,7 @@ services:
     container_name: querysentinel-ollama
     profiles: ["llm"]
     restart: unless-stopped
+    logging: *logging
     ports:
       - "127.0.0.1:11434:11434"
     volumes:

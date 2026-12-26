@@ -10,6 +10,8 @@ case $mode in --check | --yes) ;; *) echo "사용법: $0 --check|--yes <백업.s
 gzip -t "$file"
 gzip -dc "$file" | tail -n 1 | grep -q '^-- Dump completed' || { echo "끝까지 저장되지 않은 백업입니다." >&2; exit 1; }
 
+require_root
+
 sql() {
 	docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$@"' mysql "$@"
 }
@@ -19,10 +21,16 @@ if [ "$mode" = --check ]; then
 	trap 'sql -e "DROP DATABASE IF EXISTS $db"' EXIT
 else
 	db=querysentinel
-	# 이 compose 밖에서 띄운 백엔드는 알 수 없으니 직접 꺼야 한다
-	if [ -n "$(docker compose --profile app ps -q --status running app)" ]; then
-		echo "app을 먼저 멈추세요: docker compose -f docker/docker-compose.yml --profile app stop app" >&2
+	# compose의 app이든 직접 띄운 백엔드든, 켜져 있으면 앱 계정의 접속이 남아 있다
+	clients=$(sql -N -e "SELECT COUNT(*) FROM information_schema.processlist WHERE user = 'qs_app'" | tr -d '\r')
+	if [ "$clients" != 0 ]; then
+		echo "도구 DB를 쓰는 app이 있습니다. 먼저 끄세요: docker compose -f docker/docker-compose.yml --profile app stop app (직접 띄운 백엔드도 끕니다)" >&2
 		exit 1
+	fi
+	# 복구가 중간에 실패해도 지금 상태로 돌아올 수 있게 먼저 저장한다. 지금 DB가 깨져 덤프할 수 없을 때만 건너뛴다
+	if [ -z "${QS_SKIP_SAFETY_BACKUP:-}" ]; then
+		echo "지금 상태를 먼저 저장합니다:"
+		sh "$root/docker/backup.sh" "$root/backups/before-restore"
 	fi
 fi
 sql -e "DROP DATABASE IF EXISTS $db; CREATE DATABASE $db"

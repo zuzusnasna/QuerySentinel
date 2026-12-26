@@ -11,14 +11,19 @@ import com.querysentinel.audit.AuditLog;
 import com.querysentinel.common.Problems;
 import com.querysentinel.team.TeamMember;
 import jakarta.servlet.http.HttpServletResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.Authentication;
@@ -62,6 +67,28 @@ class SecurityConfig {
 					HttpStatus.FORBIDDEN, "API 토큰으로는 점검 실행만 할 수 있습니다.")))
 			.addFilterBefore(new ApiTokenFilter(tokens, audit), UsernamePasswordAuthenticationFilter.class)
 			.addFilterBefore(new AuditFilter(audit), ExceptionTranslationFilter.class)
+			.build();
+	}
+
+	/** Prometheus는 로그인할 수 없어 전용 토큰으로 받는다. QS_METRICS_TOKEN이 비어 있으면 누구에게도 주지 않는다. */
+	@Bean
+	@Order(0)
+	SecurityFilterChain scrapeChain(HttpSecurity http, @Value("${querysentinel.metrics.token:}") String token) throws Exception {
+		if (!token.isEmpty() && token.length() < 32) {
+			throw new IllegalStateException("QS_METRICS_TOKEN은 32자 이상이어야 합니다.");
+		}
+		byte[] expected = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
+		return http.securityMatcher("/actuator/prometheus")
+			.authorizeHttpRequests(requests -> requests.anyRequest().access((authentication, context) -> {
+				String sent = context.getRequest().getHeader(HttpHeaders.AUTHORIZATION);
+				return new AuthorizationDecision(!token.isEmpty() && sent != null
+						&& MessageDigest.isEqual(expected, sent.getBytes(StandardCharsets.UTF_8)));
+			}))
+			.csrf(csrf -> csrf.disable())
+			.logout(logout -> logout.disable())
+			.requestCache(cache -> cache.disable())
+			.sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			.exceptionHandling(errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
 			.build();
 	}
 

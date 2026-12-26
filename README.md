@@ -506,17 +506,8 @@ GRANT pg_read_all_stats TO qs_target;
 
 ### 백업과 복구
 
-계정, 쿼리, 이력은 모두 도구 DB에 있습니다. 매일, 그리고 업데이트 전에 백업하세요. 스키마 변경은 앱이 뜰 때 Flyway가 적용하며, 되돌리려면 백업을 복구해야 합니다. 백업 파일에는 쿼리 파라미터와 비밀번호 해시가 있으므로 접근을 제한합니다.
+계정, 쿼리, 이력은 모두 도구 DB에 있습니다. 매일, 그리고 **업데이트 전에** 백업하세요. 스키마 변경은 앱이 뜰 때 Flyway가 적용하며 거꾸로 돌리는 스크립트가 없어, 되돌리려면 백업을 복구해야 합니다. 명령은 [docs/operations.md](docs/operations.md#백업과-복구-도구-db)를 따릅니다.
 
-```bash
-# 백업
-docker exec querysentinel-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --no-tablespaces --databases querysentinel' > querysentinel.sql
-
-# 복구: 앱을 멈추고 백업으로 덮어쓴다(지금 데이터는 사라진다)
-docker stop querysentinel-app
-docker exec -i querysentinel-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot' < querysentinel.sql
-docker start querysentinel-app
-```
 
 ### 알아 둘 한계
 
