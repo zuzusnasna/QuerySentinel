@@ -74,6 +74,7 @@ final class ConditionAnalyzer {
 				// 외부 조인에서 짝이 없는 행을 고르는 IS NULL은 인덱스로 찾을 수 없다
 				if (column != null && own.contains(column.usage()) && !column.usage().nullable) {
 					column.usage().equality.add(column.name());
+					column.usage().nulls.add(column.name());
 				}
 			}
 			case OrExpression or -> alternatives(or, own, scope);

@@ -29,6 +29,7 @@ import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
 import net.sf.jsqlparser.expression.operators.relational.Between;
 import net.sf.jsqlparser.expression.operators.relational.InExpression;
 import net.sf.jsqlparser.expression.operators.relational.IsNullExpression;
+import net.sf.jsqlparser.expression.operators.relational.LikeExpression;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.schema.Column;
@@ -205,6 +206,12 @@ class ConditionRewriter {
 		}
 		if (expression instanceof InExpression in && !in.isNot() && in.getRightExpression() instanceof ParenthesedExpressionList<?> values) {
 			return listed(Condition.plain(in.getLeftExpression()), values);
+		}
+		// 대소문자를 가리지 않는 컬럼은 LOWER, UPPER를 벗겨도 LIKE 결과가 같다
+		if (expression instanceof LikeExpression like && like.getLeftExpression() instanceof net.sf.jsqlparser.expression.Function cased
+				&& cased.getName().toUpperCase().matches("LOWER|UPPER|LCASE|UCASE") && cased.getParameters() != null && cased.getParameters().size() == 1
+				&& Condition.text(like.getRightExpression()) != null && columns.ignoresCase((Expression) cased.getParameters().get(0))) {
+			return cased.getParameters().get(0) + like.toString().substring(cased.toString().length());
 		}
 		if (!(expression instanceof BinaryExpression comparison) || !Condition.FLIPPED.containsKey(comparison.getStringExpression())) {
 			return null;

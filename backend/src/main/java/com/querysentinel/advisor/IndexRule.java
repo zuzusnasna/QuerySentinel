@@ -92,6 +92,18 @@ final class IndexRule {
 			boolean driving = "eq_ref".equals(row.accessType()) || isDriving(input.current().getPlan(), row, usage)
 					&& !couldBeLookedUp(usage, usages);
 			addIndex(input, select, usage, table, row, driving, drafts);
+			sortFirst(table, usage, driving).ifPresent(columns -> addDraft(input, select, usage, table, row, driving, columns, drafts));
+			// IN 서브쿼리처럼 먼저 읽혀도 조인 컬럼으로 찾게 바꿀 수 있어, 조인 컬럼부터인 것도 낸다
+			if (driving && !usage.join.isEmpty() && !usage.range.isEmpty()) {
+				addIndex(input, select, usage, table, row, false, drafts);
+			}
+			// 조건 없는 연결 테이블은 어느 쪽에서 들어올지 몰라 두 순서를 모두 낸다
+			if (!driving && !usage.hasFilter() && usage.join.size() == 2) {
+				String first = usage.join.iterator().next();
+				usage.join.remove(first);
+				usage.join.add(first);
+				addIndex(input, select, usage, table, row, false, drafts);
+			}
 			// 범위 조건이 여럿이면 어느 것이 더 거르는지 모르므로 다음 것도 내고 실측으로 고른다
 			if (usage.equality.isEmpty() && usage.range.size() > 1) {
 				String first = usage.range.iterator().next();
@@ -105,7 +117,11 @@ final class IndexRule {
 
 	private static void addIndex(AdvisorInput input, Select select, TableUsage usage, TableInfo table, PlanRow row, boolean driving,
 			List<Draft> drafts) {
-			candidate(table, usage, driving).ifPresent(columns -> {
+		candidate(table, usage, driving).ifPresent(columns -> addDraft(input, select, usage, table, row, driving, columns, drafts));
+	}
+
+	private static void addDraft(AdvisorInput input, Select select, TableUsage usage, TableInfo table, PlanRow row, boolean driving,
+			List<String> columns, List<Draft> drafts) {
 				String ddl = IndexDdl.create(table, columns);
 				boolean sorted = usage.range.isEmpty() && !usage.sort.isEmpty();
 				Long predicted = usage.extreme && sorted ? input.matchingRows() == null ? null : Long.valueOf(1)
@@ -124,7 +140,21 @@ final class IndexRule {
 				drafts.add(new Draft("ADD_INDEX", Type.INDEX, ddl, null, null,
 						reason(usage, row, columns, driving) + " 인덱스가 늘면 이 테이블의 쓰기 비용과 디스크 사용량도 늘어납니다.",
 						RowPrediction.describe(input, predicted), predicted));
-			});
+	}
+
+	/** PostgreSQL은 IS NULL 컬럼 뒤의 순서를 정렬에 쓰지 못하므로, IS NULL 컬럼을 정렬 컬럼 뒤로 보낸다. 해당이 없으면 비어 있다. */
+	static Optional<List<String>> sortFirst(TableInfo table, TableUsage usage, boolean driving) {
+		List<String> nulls = usage.nulls.stream().filter(usage.equality::contains).toList();
+		if (table.clustered() || usage.sort.isEmpty() || !usage.range.isEmpty() || nulls.isEmpty()) {
+			return Optional.empty();
+		}
+		List<String> equality = List.copyOf(usage.equality);
+		usage.equality.removeAll(nulls);
+		Optional<List<String>> found = candidate(table, usage, driving)
+			.map(columns -> Stream.concat(columns.stream(), nulls.stream().filter(column -> !columns.contains(column))).toList());
+		usage.equality.clear();
+		usage.equality.addAll(equality);
+		return found;
 	}
 
 	/** 범위를 인덱스로 찾아 집계하지만 다른 컬럼을 읽으러 본문에 가는 경우, 그 컬럼까지 담은 인덱스 */

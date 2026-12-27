@@ -4,6 +4,7 @@ import com.querysentinel.advisor.Suggestion.Type;
 import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.SelectParser;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import net.sf.jsqlparser.expression.AnalyticExpression;
 import net.sf.jsqlparser.expression.BinaryExpression;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.ExpressionVisitorAdapter;
@@ -29,6 +31,7 @@ import net.sf.jsqlparser.statement.select.Limit;
 import net.sf.jsqlparser.statement.select.OrderByElement;
 import net.sf.jsqlparser.statement.select.ParenthesedSelect;
 import net.sf.jsqlparser.statement.select.PlainSelect;
+import net.sf.jsqlparser.statement.select.SelectItem;
 import net.sf.jsqlparser.statement.select.Select;
 import net.sf.jsqlparser.statement.select.SetOperationList;
 import net.sf.jsqlparser.statement.select.UnionOp;
@@ -59,6 +62,7 @@ final class StructureRule {
 		List<String> changes = new ArrayList<>();
 		for (PlainSelect each : ConditionScan.of(select).selects) {
 			filterBeforeGrouping(each, changes);
+			filterBeforeNumbering(each, schema, changes);
 			distinctKey(each, schema, changes);
 			countedKey(each, schema, changes);
 			sortedByPlainColumn(each, schema, changes);
@@ -115,6 +119,70 @@ final class StructureRule {
 
 	private static Expression grouped(Expression condition) {
 		return condition instanceof net.sf.jsqlparser.expression.operators.conditional.OrExpression ? new ParenthesedExpressionList<>(condition) : condition;
+	}
+
+	private static final Set<String> EXACT_TYPES = Set.of("tinyint", "smallint", "mediumint", "int", "bigint", "date", "datetime", "timestamp");
+
+	/** 창 함수의 PARTITION BY 컬럼만 거르는 바깥 조건은, 번호를 매기기 전에 걸어도 남는 묶음과 번호가 같다. */
+	private static void filterBeforeNumbering(PlainSelect select, Map<String, TableInfo> schema, List<String> changes) {
+		if (select.getJoins() != null || select.getWhere() == null || !(select.getFromItem() instanceof ParenthesedSelect from)
+				|| !(from.getSelect() instanceof PlainSelect inner) || inner.getGroupBy() != null || inner.getHaving() != null || inner.getDistinct() != null
+				|| inner.getLimit() != null || inner.getOffset() != null || inner.getFetch() != null || inner.getWithItemsList() != null || from.getLimit() != null) {
+			return;
+		}
+		Set<String> partition = null;
+		Map<String, Column> outputs = new HashMap<>();
+		Set<String> repeated = new HashSet<>();
+		for (SelectItem<?> item : inner.getSelectItems()) {
+			if (item.getExpression() instanceof AnalyticExpression window) {
+				if (window.getPartitionExpressionList() == null) {
+					return;
+				}
+				Set<String> keys = ((List<?>) window.getPartitionExpressionList()).stream().map(Object::toString).collect(Collectors.toSet());
+				partition = partition == null ? keys : partition.stream().filter(keys::contains).collect(Collectors.toSet());
+				continue;
+			}
+			if (item.getExpression().toString().toUpperCase().matches("(?s).*\\bOVER\\b.*") || functions(item).stream().anyMatch(AGGREGATES::contains)) {
+				return;
+			}
+			if (item.getExpression() instanceof Column column) {
+				String name = QueryShapeAnalyzer.clean(item.getAlias() == null ? column.getColumnName() : item.getAlias().getName());
+				if (outputs.put(name, column) != null) {
+					repeated.add(name);
+				}
+			}
+		}
+		TableInfo table = partition == null ? null : onlyTable(inner, schema);
+		if (table == null) {
+			return;
+		}
+		outputs.keySet().removeAll(repeated);
+		// 글자 컬럼은 콜레이션에 따라 같은 묶음 안에서도 조건 결과가 다를 수 있다
+		outputs.values().removeIf(column -> !EXACT_TYPES.contains(table.columns().getOrDefault(QueryShapeAnalyzer.clean(column.getColumnName()), "")));
+		List<Expression> moved = new ArrayList<>();
+		List<Expression> kept = new ArrayList<>();
+		for (Expression each : OrRule.split(select.getWhere(), false)) {
+			List<Column> used = columns(each);
+			Set<String> keys = partition;
+			boolean usable = !used.isEmpty() && functions(each).stream().allMatch(name -> name.equals("in")) && !each.toString().toUpperCase().contains("SELECT")
+					&& used.stream().allMatch(column -> outputs.containsKey(QueryShapeAnalyzer.clean(column.getColumnName()))
+							&& keys.contains(outputs.get(QueryShapeAnalyzer.clean(column.getColumnName())).toString()));
+			(usable ? moved : kept).add(each);
+		}
+		if (moved.isEmpty()) {
+			return;
+		}
+		String before = moved.stream().map(Object::toString).collect(Collectors.joining(" AND "));
+		for (Expression each : moved) {
+			for (Column column : columns(each)) {
+				Column source = outputs.get(QueryShapeAnalyzer.clean(column.getColumnName()));
+				column.setTable(source.getTable());
+				column.setColumnName(source.getColumnName());
+			}
+		}
+		inner.setWhere(Stream.concat(Stream.ofNullable(inner.getWhere()), moved.stream()).map(StructureRule::grouped).reduce(AndExpression::new).orElseThrow());
+		select.setWhere(kept.stream().map(StructureRule::grouped).reduce(AndExpression::new).orElse(null));
+		changes.add("바깥에서 거르던 `" + before + "`는 PARTITION BY 컬럼 조건이라 안으로 옮겨, 번호를 매기기 전에 행을 거릅니다.");
 	}
 
 	/** 기본 키가 결과에 있으면 겹치는 행이 없다. */

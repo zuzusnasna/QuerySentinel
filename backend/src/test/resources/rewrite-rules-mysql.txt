@@ -305,3 +305,7 @@
 + (NULL IS NULL OR i = 5) AND j = 3
 + ('AB' IS NULL OR s = 'AB') AND (NULL IS NULL OR j = NULL)
 + COALESCE(t, '1970-01-01') = '1970-01-01'
++ LOWER(s) LIKE 'ab%'
++ UPPER(s) NOT LIKE 'AB%'
++ COALESCE(dt, dt) >= '2026-03-15'
+- LOWER(b) LIKE 'ab%'
