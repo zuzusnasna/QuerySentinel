@@ -530,6 +530,35 @@ GRANT SHOWPLAN TO qs_sandbox;
 - 확인하지 않은 것: 2019 이전 버전, Azure SQL, Windows 인증, 파티션 테이블, `dbo`가 아닌 스키마.
 - 드라이버는 [Microsoft JDBC Driver](https://github.com/microsoft/mssql-jdbc)(MIT)입니다.
 
+#### Oracle에 연결하기
+
+Oracle Database Free(23ai, `database/free:latest-lite` 이미지)에서만 확인했습니다. **팀** 화면에서 DB 종류를 Oracle로 고르고, 서비스 이름(예: `FREEPDB1`)과 검사할 스키마를 넣습니다.
+
+```sql
+CREATE USER qs_target IDENTIFIED BY "대상-비밀번호";
+CREATE USER qs_sandbox IDENTIFIED BY "샌드박스-비밀번호" QUOTA UNLIMITED ON 테이블스페이스;
+GRANT CREATE SESSION TO qs_target, qs_sandbox;
+GRANT CREATE TABLE TO qs_sandbox;
+-- 검사할 테이블마다
+GRANT SELECT ON 스키마.테이블 TO qs_target;
+GRANT SELECT ON 스키마.테이블 TO qs_sandbox;
+-- 실행 계획을 읽는 데 필요합니다
+GRANT SELECT ON v_$session TO qs_target;
+GRANT SELECT ON v_$session TO qs_sandbox;
+GRANT SELECT ON v_$sql_plan_statistics_all TO qs_target;
+GRANT SELECT ON v_$sql_plan_statistics_all TO qs_sandbox;
+```
+
+- 되는 것: 쿼리 등록과 측정, 인덱스 수정안, 샌드박스 검증, 연결한 DB 진단(스키마와 감시 쿼리).
+- **안 되는 것**: 쿼리 재작성 수정안, LLM 수정안, 실행 통계 진단, 미사용·통합 인덱스 점검, 스키마 변경 시험과 데이터 증가 시험, 슬로우 로그 가져오기, Oracle 프로젝트 파일 진단, 대소문자를 섞어 따옴표로 만든 이름.
+- 샌드박스는 새 스키마가 아니라 **샌드박스 계정 자신의 스키마**에 테이블을 복제합니다. 그 계정은 QuerySentinel만 쓰는 빈 계정이어야 하며, 다른 테이블이 있으면 연결을 거부합니다. 지우는 것은 표시해 둔 복제본뿐입니다.
+- 전체 스캔에서 읽은 행은 테이블 통계의 행 수로 셉니다. 통계가 오래됐으면 달라집니다. 시간은 도구에서 잰 값이라 네트워크 시간이 들어갑니다.
+- 외래 키와 트리거는 복제하지 않고, 비트맵·도메인 인덱스는 보지 않습니다.
+- Oracle의 조회문은 함수로 밖에 영향을 줄 수 있습니다. 도구가 `DBMS_`, `UTL_` 같은 내장 패키지와 DB 링크를 막지만, 마지막 방어선은 대상 계정의 권한입니다.
+- 전송을 암호화하지 않습니다. 신뢰할 수 있는 네트워크에서만 연결하세요.
+- 확인하지 않은 것: 19c 등 이전 버전, Enterprise·Autonomous, RAC, 파티션 테이블.
+- 드라이버는 Oracle JDBC(`ojdbc11`)이며 [Oracle 무료 배포 약관(FUTC)](https://www.oracle.com/downloads/licenses/oracle-free-license.html)을 따릅니다. jar를 배포할 때는 그 안의 `META-INF/license.txt`를 함께 두고, 드라이버에 따로 요금을 받지 않아야 합니다.
+
 #### PostgreSQL에 연결하기
 
 PostgreSQL 17에서 확인했습니다. **팀** 화면에서 DB 종류를 PostgreSQL로 고르고 데이터베이스 이름과 스키마(보통 `public`)를 넣습니다. 계정은 감시할 데이터베이스에서 관리자로 만듭니다.

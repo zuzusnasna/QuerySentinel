@@ -2,6 +2,7 @@ package com.querysentinel.common;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -62,7 +63,7 @@ final class SqlServerSyntax {
 		return result.toString();
 	}
 
-	private static int quoteEnd(String sql, int start, char close) {
+	static int quoteEnd(String sql, int start, char close) {
 		for (int i = start + 1; i < sql.length(); i++) {
 			if (sql.charAt(i) != close) {
 				continue;
@@ -77,24 +78,35 @@ final class SqlServerSyntax {
 	}
 
 	static String write(String sql) {
+		return write(sql, name -> "[" + name + "]");
+	}
+
+	/** @param name {@code `}로 감싼 이름을 DB의 표기로 바꾼다 */
+	static String write(String sql, UnaryOperator<String> name) {
 		StringBuilder result = new StringBuilder();
-		char quote = 0;
 		for (int i = 0; i < sql.length(); i++) {
 			char c = sql.charAt(i);
-			if (quote == 0) {
-				quote = c == '\'' || c == '`' ? c : 0;
-				result.append(c == '`' ? '[' : c);
+			if (c == '`') {
+				int end = sql.indexOf('`', i + 1);
+				result.append(name.apply(sql.substring(i + 1, end)));
+				i = end;
+				continue;
 			}
-			else if (c == '\\' && quote == '\'' && i + 1 < sql.length()) {
-				char next = sql.charAt(++i);
-				result.append(next == '\\' ? "\\" : next == '\'' ? "''" : "\\" + next);
+			result.append(c);
+			if (c != '\'') {
+				continue;
 			}
-			else if (c == quote) {
-				quote = 0;
-				result.append(c == '`' ? ']' : c);
-			}
-			else {
-				result.append(c);
+			while (++i < sql.length()) {
+				char inside = sql.charAt(i);
+				if (inside == '\\' && i + 1 < sql.length()) {
+					char next = sql.charAt(++i);
+					result.append(next == '\\' ? "\\" : next == '\'' ? "''" : "\\" + next);
+					continue;
+				}
+				result.append(inside);
+				if (inside == '\'') {
+					break;
+				}
 			}
 		}
 		return result.toString();
@@ -102,23 +114,28 @@ final class SqlServerSyntax {
 
 	/** SQL Server에는 {@code ALTER TABLE ... ADD INDEX}가 없다. */
 	static List<String> ddl(String ddl) {
+		return ddl(ddl, SqlServerSyntax::write, true);
+	}
+
+	/** @param dropNamesTable 인덱스를 지울 때 테이블 이름을 적는지 */
+	static List<String> ddl(String ddl, UnaryOperator<String> write, boolean dropNamesTable) {
 		Matcher alter = ALTER.matcher(ddl.strip());
 		if (!alter.matches()) {
-			return List.of(write(ddl.strip()));
+			return List.of(write.apply(ddl.strip()));
 		}
 		List<String> statements = new ArrayList<>();
 		for (String action : alter.group(2).split(",\\s*(?=(?i:ADD|DROP)\\b)")) {
 			Matcher add = ADD_INDEX.matcher(action.strip());
 			Matcher drop = DROP_KEY.matcher(action.strip());
 			if (add.matches()) {
-				statements.add(write("CREATE " + (add.group(1) == null ? "" : "UNIQUE ") + "INDEX " + add.group(2) + " ON "
+				statements.add(write.apply("CREATE " + (add.group(1) == null ? "" : "UNIQUE ") + "INDEX " + add.group(2) + " ON "
 						+ alter.group(1) + " " + add.group(3)));
 			}
 			else if (drop.matches()) {
-				statements.add(write("DROP INDEX " + drop.group(1) + " ON " + alter.group(1)));
+				statements.add(write.apply("DROP INDEX " + drop.group(1) + (dropNamesTable ? " ON " + alter.group(1) : "")));
 			}
 			else {
-				statements.add(write("ALTER TABLE " + alter.group(1) + " " + action.strip()));
+				statements.add(write.apply("ALTER TABLE " + alter.group(1) + " " + action.strip()));
 			}
 		}
 		return statements;

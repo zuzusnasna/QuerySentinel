@@ -97,12 +97,12 @@ public class SuggestionService {
 		List<Draft> drafts = advisor.advise(new AdvisorInput(sql, analysis.schema(), analysis.baseline(), current,
 				matchingRows(databases.of(teamId), sql)))
 			.stream()
-			// 재작성의 결과 비교를 SQL Server에서는 하지 못해 내지 않는다
-			.filter(draft -> draft.rewrittenSql() == null || databases.engine(teamId) != Engine.SQLSERVER)
+			// 재작성의 결과 비교를 하지 못하는 DB에는 내지 않는다
+			.filter(draft -> draft.rewrittenSql() == null || !databases.engine(teamId).isIndexOnly())
 			.map(draft -> databases.engine(teamId) == Engine.POSTGRES ? forPostgres(draft, sql, analysis.schema()) : draft)
 			.toList();
 		// LLM에 다시 물을 때는 새 답이 올 때까지 이전 답을 남긴다
-		boolean asksLlm = llmSwitch.isOn() && databases.engine(teamId) != Engine.SQLSERVER && drafts.stream().allMatch(draft -> draft.type() == Suggestion.Type.CACHE);
+		boolean asksLlm = llmSwitch.isOn() && !databases.engine(teamId).isIndexOnly() && drafts.stream().allMatch(draft -> draft.type() == Suggestion.Type.CACHE);
 		List<Suggestion> previous = suggestions.findByQueryIdAndSupersededFalseOrderById(queryId);
 		previous.stream()
 			.filter(suggestion -> drafts.stream().noneMatch(suggestion::isSameFix))

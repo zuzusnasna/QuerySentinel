@@ -30,7 +30,7 @@ record ConnectionSettings(Engine engine,
 		database = engine.isMysql() ? null : database;
 	}
 
-	@AssertTrue(message = "PostgreSQL과 SQL Server는 데이터베이스 이름이 필요합니다")
+	@AssertTrue(message = "PostgreSQL, SQL Server, Oracle은 데이터베이스(Oracle은 서비스) 이름이 필요합니다")
 	boolean isDatabaseGiven() {
 		return engine.isMysql() || database != null;
 	}
@@ -43,6 +43,9 @@ record ConnectionSettings(Engine engine,
 			// MySQL 접속처럼 전송은 암호화하되 서버 인증서는 확인하지 않는다
 			return "jdbc:sqlserver://" + host + ":" + port + ";databaseName=" + database
 					+ ";encrypt=true;trustServerCertificate=true;loginTimeout=5;applicationName=QuerySentinel";
+		}
+		if (engine == Engine.ORACLE) {
+			return "jdbc:oracle:thin:@//" + host + ":" + port + "/" + database + "?oracle.net.CONNECT_TIMEOUT=5000";
 		}
 		return "jdbc:mysql://" + host + ":" + port
 				+ "/?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&connectTimeout=5000&allowLoadLocalInfile=false";

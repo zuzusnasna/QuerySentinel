@@ -106,7 +106,7 @@ public class QueryService {
 				}
 			}
 			else {
-				statement.execute("EXPLAIN " + database.engine().write(sql));
+				statement.execute((database.engine() == Engine.ORACLE ? "EXPLAIN PLAN FOR " : "EXPLAIN ") + database.engine().write(sql));
 			}
 		}
 		catch (SQLException e) {

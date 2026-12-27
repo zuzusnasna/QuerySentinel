@@ -132,14 +132,14 @@ function RenameForm({ team, onSaved, onClose }) {
   )
 }
 
-const DEFAULT_PORTS = { MYSQL: 3306, POSTGRES: 5432, SQLSERVER: 1433 }
+const DEFAULT_PORTS = { MYSQL: 3306, POSTGRES: 5432, SQLSERVER: 1433, ORACLE: 1521 }
 
 function ConnectionForm({ team, onSaved, onClose }) {
   const { engine = 'MYSQL', host = '', port = DEFAULT_PORTS[engine], schema = '', targetUsername = '', sandboxUsername = '' } = team.connection ?? {}
   const [database, setDatabase] = useState(team.connection?.database ?? '')
   const [form, setForm] = useState({ engine, host, port, schema, targetUsername, targetPassword: '', sandboxUsername, sandboxPassword: '' })
   const connect = useAction(api.connectTeam, { onSuccess: () => onSaved(`${team.name}의 DB를 연결했습니다.`) })
-  const sqlServer = form.engine === 'SQLSERVER'
+  const indexOnly = form.engine === 'SQLSERVER' || form.engine === 'ORACLE'
   // MySQL은 스키마가 곧 데이터베이스다
   const needsDatabase = form.engine !== 'MYSQL'
 
@@ -171,11 +171,12 @@ function ConnectionForm({ team, onSaved, onClose }) {
             <option value="MYSQL">MySQL · MariaDB</option>
             <option value="POSTGRES">PostgreSQL</option>
             <option value="SQLSERVER">SQL Server</option>
+            <option value="ORACLE">Oracle</option>
           </select>
         </label>
         <TextInput label="호스트" {...field('host')} />
         <TextInput label="포트" {...field('port')} type="number" min={1} max={65535} />
-        {needsDatabase && <TextInput label="데이터베이스" {...field('database')} value={database} onChange={setDatabase} />}
+        {needsDatabase && <TextInput label={form.engine === 'ORACLE' ? '서비스 이름' : '데이터베이스'} {...field('database')} value={database} onChange={setDatabase} />}
         <TextInput label="스키마" {...field('schema')} />
         <TextInput label="대상 DB 아이디" {...field('targetUsername')} />
         <TextInput label="대상 DB 비밀번호" {...secret('targetPassword')} />
@@ -183,7 +184,7 @@ function ConnectionForm({ team, onSaved, onClose }) {
         <TextInput label="샌드박스 DB 비밀번호" {...secret('sandboxPassword')} />
       </div>
       {form.engine === 'MYSQL' && <p className="prose muted">MariaDB는 서버를 performance_schema=ON으로 띄워야 실행 통계 진단과 미사용 인덱스 점검이 됩니다. 측정과 검증은 꺼져 있어도 됩니다.</p>}
-      {sqlServer && <p className="prose muted">SQL Server는 인덱스 수정안과 검증까지만 됩니다. 쿼리 재작성, LLM 수정안, 실행 통계 진단, 인덱스 사용 점검, 스키마 변경·데이터 증가 시험, 슬로우 로그는 아직 없습니다.</p>}
+      {indexOnly && <p className="prose muted">SQL Server와 Oracle은 인덱스 수정안과 검증까지만 됩니다. 쿼리 재작성, LLM 수정안, 실행 통계 진단, 인덱스 사용 점검, 스키마 변경·데이터 증가 시험, 슬로우 로그는 아직 없습니다.</p>}
       <Buttons label="접속해 보고 저장" pendingLabel="접속해 보는 중" action={connect} onClose={onClose} />
     </form>
   )

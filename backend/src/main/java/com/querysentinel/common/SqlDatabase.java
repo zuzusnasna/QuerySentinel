@@ -6,6 +6,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -25,11 +26,14 @@ public class SqlDatabase implements AutoCloseable {
 	/** SQL Server의 주소에 적힌 데이터베이스. 다른 DB면 null */
 	private final String catalog;
 
+	private final String username;
+
 	/** @param readOnly PostgreSQL이면 이 접속의 모든 문장을 읽기 전용으로 실행한다 */
 	public SqlDatabase(String poolName, String url, String username, String password, boolean readOnly) {
 		this.engine = Engine.ofUrl(url) == Engine.MYSQL ? null : Engine.ofUrl(url);
 		Matcher name = DATABASE_NAME.matcher(url);
 		this.catalog = engine == Engine.SQLSERVER && name.find() ? name.group(1) : null;
+		this.username = username;
 		HikariConfig config = new HikariConfig();
 		config.setPoolName(poolName);
 		config.setJdbcUrl(url);
@@ -78,6 +82,10 @@ public class SqlDatabase implements AutoCloseable {
 			if (engine == Engine.POSTGRES) {
 				connection.setSchema(schema);
 			}
+			else if (engine() == Engine.ORACLE) {
+				// 샌드박스는 샌드박스 계정 자신의 스키마다. 풀이 되돌리지 않으므로 매번 정한다
+				connection.setSchema((schema.startsWith("sandbox_") ? username : schema).toUpperCase(Locale.ROOT));
+			}
 			else if (engine() == Engine.SQLSERVER) {
 				// 스키마는 계정의 기본 스키마를 쓰고, 샌드박스만 데이터베이스를 옮긴다
 				connection.setCatalog(schema.startsWith("sandbox_") ? schema : catalog);
@@ -110,6 +118,7 @@ public class SqlDatabase implements AutoCloseable {
 					case POSTGRES -> "SELECT system_identifier FROM pg_control_system()";
 					case MARIADB -> "SELECT @@server_uid";
 					case SQLSERVER -> "SELECT CONVERT(nvarchar(128), SERVERPROPERTY('ServerName'))";
+					case ORACLE -> "SELECT SYS_CONTEXT('USERENV', 'SERVER_HOST') || '/' || SYS_CONTEXT('USERENV', 'CON_NAME') FROM dual";
 					case MYSQL -> "SELECT @@server_uuid";
 				})) {
 			rs.next();

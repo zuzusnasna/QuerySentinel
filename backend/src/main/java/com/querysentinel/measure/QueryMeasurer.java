@@ -90,6 +90,7 @@ public class QueryMeasurer {
 					case MARIADB -> measureMariaDb(connection, statement, schema, parsed);
 					case MYSQL -> measure(connection, statement, schema, parsed);
 					case SQLSERVER -> measureSqlServer(connection, statement, schema, parsed);
+					case ORACLE -> measureOracle(connection, statement, schema, parsed);
 				};
 			}
 			catch (SQLException e) {
@@ -200,6 +201,14 @@ public class QueryMeasurer {
 		if (xml == null) {
 			throw new SQLException("실행 계획을 받지 못했습니다. 계정에 SHOWPLAN 권한이 있는지 확인하세요.");
 		}
+		double[] times = sample(statement, sql);
+		SqlServerPlan plan = SqlServerPlan.parse(xml, byName, primaryNames);
+		return new MeasuredValues(times[times.length / 2], times[0], times[times.length - 1], plan.rowsExamined(), rowsReturned,
+				plan.rows(), plan.tree(), indexes, times.length);
+	}
+
+	/** DB가 문장별 시간을 ms 아래로 알려 주지 않을 때 도구에서 잰 시간. 오름차순이다. */
+	private double[] sample(Statement statement, String sql) throws SQLException {
 		double[] times = new double[settings.samples()];
 		int count = 0;
 		for (double spent = 0; count < settings.samples() && spent < SAMPLING_BUDGET_MS; count++) {
@@ -213,9 +222,33 @@ public class QueryMeasurer {
 			spent += times[count];
 		}
 		Arrays.sort(times, 0, count);
-		SqlServerPlan plan = SqlServerPlan.parse(xml, byName, primaryNames);
-		return new MeasuredValues(times[count / 2], times[0], times[count - 1], plan.rowsExamined(), rowsReturned, plan.rows(),
-				plan.tree(), indexes, count);
+		return Arrays.copyOf(times, count);
+	}
+
+	/** 연산마다의 실제 행 수는 statistics_level=ALL로 한 번 실행하고 v$sql_plan_statistics_all에서 읽는다. */
+	private MeasuredValues measureOracle(Connection connection, Statement statement, String schema,
+			SelectParser.Parsed parsed) throws SQLException {
+		String sql = Engine.ORACLE.write(parsed.sql());
+		List<IndexInfo> indexes = indexes(connection, schema, parsed);
+		SqlDatabase.stream(statement);
+		long rowsReturned = 0;
+		OraclePlan plan;
+		statement.execute("ALTER SESSION SET statistics_level = ALL");
+		try {
+			try (ResultSet rs = statement.executeQuery(sql)) {
+				while (rs.next()) {
+					rowsReturned++;
+				}
+			}
+			// 바로 앞에 실행한 문장을 가리키므로, 다른 문장을 실행하기 전에 읽는다
+			plan = OraclePlan.read(connection, schema, indexes);
+		}
+		finally {
+			statement.execute("ALTER SESSION SET statistics_level = TYPICAL");
+		}
+		double[] times = sample(statement, sql);
+		return new MeasuredValues(times[times.length / 2], times[0], times[times.length - 1], plan.rowsExamined(), rowsReturned,
+				plan.rows(), plan.tree(), indexes, times.length);
 	}
 
 	private List<IndexInfo> indexes(Connection connection, String schema, SelectParser.Parsed parsed) throws SQLException {

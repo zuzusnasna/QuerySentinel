@@ -58,6 +58,7 @@ final class AccountPrivileges {
 		String excess = switch (Engine.of(connection)) {
 			case POSTGRES -> postgres(connection);
 			case SQLSERVER -> sqlServer(connection, sandbox);
+			case ORACLE -> oracle(connection, sandbox);
 			case MYSQL, MARIADB -> mysql(connection, sandbox);
 		};
 		if (excess != null) {
@@ -79,6 +80,22 @@ final class AccountPrivileges {
 	private static String sqlServer(Connection connection, boolean sandbox) throws SQLException {
 		List<String> found = column(connection, sandbox ? SQLSERVER_EXCESS.replace("'CONNECT SQL'", "'CONNECT SQL', 'CREATE ANY DATABASE'")
 				: SQLSERVER_EXCESS);
+		return found.isEmpty() ? null : found.getFirst();
+	}
+
+	/** 대상 계정은 접속과 SELECT만 한다. 샌드박스 계정은 자기 스키마에 테이블을 만든다. 자기 테이블이 있는 계정은 대상으로 쓰지 않는다. */
+	private static String oracle(Connection connection, boolean sandbox) throws SQLException {
+		String allowed = sandbox ? "('CREATE SESSION', 'CREATE TABLE')" : "('CREATE SESSION')";
+		String mine = "(SELECT USER FROM dual UNION ALL SELECT role FROM session_roles UNION ALL SELECT 'PUBLIC' FROM dual)";
+		String users = "(SELECT username FROM all_users WHERE oracle_maintained = 'N')";
+		String sql = "SELECT '시스템 권한 ' || privilege FROM session_privs WHERE privilege NOT IN " + allowed
+				+ " UNION ALL SELECT table_schema || '.' || table_name || ' 테이블의 ' || privilege FROM all_tab_privs "
+				+ "WHERE privilege IN ('INSERT', 'UPDATE', 'DELETE', 'ALTER', 'INDEX', 'REFERENCES', 'EXECUTE') AND grantee IN " + mine
+				+ " AND table_schema IN " + users
+				+ " UNION ALL SELECT table_schema || '.' || table_name || ' 컬럼의 ' || privilege FROM all_col_privs "
+				+ "WHERE privilege IN ('INSERT', 'UPDATE') AND grantee IN " + mine + " AND table_schema IN " + users
+				+ (sandbox ? "" : " UNION ALL SELECT '자기 테이블 ' || table_name || '의 쓰기' FROM user_tables");
+		List<String> found = column(connection, sql);
 		return found.isEmpty() ? null : found.getFirst();
 	}
 

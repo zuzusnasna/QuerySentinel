@@ -41,6 +41,10 @@ public class SandboxSchema {
 			SqlServerSandbox.create(database, schema, tables, maxCloneRows);
 			return schema;
 		}
+		if (isOracle(database)) {
+			OracleSandbox.create(database, tables, maxCloneRows);
+			return schema;
+		}
 		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 			for (String table : tables) {
 				requireCloneable(connection, database.schema(), table);
@@ -68,6 +72,10 @@ public class SandboxSchema {
 			SqlServerSandbox.applyDdl(database, schema, ddl);
 			return;
 		}
+		if (isOracle(database)) {
+			OracleSandbox.applyDdl(database, ddl, tables);
+			return;
+		}
 		try (Connection connection = database.sandbox().open(schema); Statement statement = connection.createStatement()) {
 			for (String each : database.sandbox().engine().ddl(ddl)) {
 				statement.execute(each);
@@ -83,6 +91,9 @@ public class SandboxSchema {
 		}
 		if (isSqlServer(database)) {
 			return SqlServerSandbox.indexBytes(database, schema);
+		}
+		if (isOracle(database)) {
+			return OracleSandbox.indexBytes(database);
 		}
 		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 			// MariaDB는 통계를 캐시하지 않고 이 변수도 없다
@@ -103,6 +114,11 @@ public class SandboxSchema {
 
 	/** 서버가 검증 도중 꺼졌을 때 남은 임시 스키마를 지운다. */
 	void dropLeftovers(TeamDatabase database) {
+		// Oracle의 샌드박스는 스키마가 아니라 샌드박스 계정에 남은 테이블이다
+		if (isOracle(database)) {
+			OracleSandbox.drop(database);
+			return;
+		}
 		List<String> leftovers = new ArrayList<>();
 		try (Connection connection = database.sandbox().open();
 				Statement statement = connection.createStatement();
@@ -128,7 +144,15 @@ public class SandboxSchema {
 		return database.sandbox().engine() == Engine.SQLSERVER;
 	}
 
+	private static boolean isOracle(TeamDatabase database) {
+		return database.sandbox().engine() == Engine.ORACLE;
+	}
+
 	private void dropSchema(TeamDatabase database, String schema) {
+		if (isOracle(database)) {
+			OracleSandbox.drop(database);
+			return;
+		}
 		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 			statement.execute(isPostgres(database) ? "DROP SCHEMA IF EXISTS " + PostgresSandbox.quote(schema) + " CASCADE"
 					: "DROP DATABASE IF EXISTS " + (isSqlServer(database) ? SqlServerSandbox.quote(schema) : quote(schema)));

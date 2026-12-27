@@ -79,7 +79,7 @@ class DiagnosisService {
 			if (digests == null) {
 				String off = database.engine() == Engine.MARIADB
 						? "MariaDB는 performance_schema=ON으로 서버를 띄워야 실행 통계가 쌓입니다. " : "";
-				notes.add(database.engine() == Engine.SQLSERVER ? "SQL Server의 실행 통계는 아직 읽지 않아 감시 쿼리와 스키마만 분석했습니다."
+				notes.add(database.engine().isIndexOnly() ? database.engine().label() + "의 실행 통계는 아직 읽지 않아 감시 쿼리와 스키마만 분석했습니다."
 						: database.engine() == Engine.POSTGRES
 						? "pg_stat_statements를 읽을 수 없어 감시 쿼리와 스키마만 분석했습니다. DB 관리자가 shared_preload_libraries에 pg_stat_statements를 넣고 "
 								+ "CREATE EXTENSION pg_stat_statements와 GRANT pg_read_all_stats를 실행하면 실제로 실행된 쿼리까지 분석합니다."

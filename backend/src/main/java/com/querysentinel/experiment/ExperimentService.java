@@ -109,8 +109,8 @@ class ExperimentService {
 	}
 
 	private void requireSupported(long teamId) {
-		if (databases.engine(teamId) == Engine.SQLSERVER) {
-			throw ApiException.badRequest("SQL Server에서는 아직 스키마 변경 시험과 데이터 증가 시험을 할 수 없습니다.");
+		if (databases.engine(teamId).isIndexOnly()) {
+			throw ApiException.badRequest(databases.engine(teamId).label() + "에서는 아직 스키마 변경 시험과 데이터 증가 시험을 할 수 없습니다.");
 		}
 	}
 

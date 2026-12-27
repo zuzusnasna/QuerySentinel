@@ -32,6 +32,9 @@ public class SchemaReader {
 		if (Engine.of(connection) == Engine.SQLSERVER) {
 			return SqlServerSchema.read(connection, schema, tables);
 		}
+		if (Engine.of(connection) == Engine.ORACLE) {
+			return OracleSchema.read(connection, schema, tables);
+		}
 		// 테이블마다 나눠 물으면 왕복이 테이블 수의 세 배가 되므로 한 번에 읽는다
 		Map<String, Long> rows = new HashMap<>();
 		Map<String, Map<String, String>> columns = new HashMap<>();
@@ -123,6 +126,9 @@ public class SchemaReader {
 		}
 		if (Engine.of(connection) == Engine.SQLSERVER) {
 			return SqlServerSchema.tableNames(connection, schema);
+		}
+		if (Engine.of(connection) == Engine.ORACLE) {
+			return OracleSchema.tableNames(connection, schema);
 		}
 		String sql = "SELECT TABLE_NAME FROM information_schema.TABLES "
 				+ "WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME";

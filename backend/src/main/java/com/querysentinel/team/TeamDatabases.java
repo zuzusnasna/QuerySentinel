@@ -5,6 +5,7 @@ import com.querysentinel.common.DatabaseUnavailableException;
 import com.querysentinel.common.Engine;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.common.SqlDatabase;
+import com.querysentinel.sandbox.OracleSandbox;
 import jakarta.annotation.PreDestroy;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -109,6 +110,10 @@ public class TeamDatabases {
 		try (TeamDatabase database = connect(settings)) {
 			verifyReads(database.target(), settings.schema(), "대상", false);
 			verifyReads(database.sandbox(), settings.schema(), "샌드박스", true);
+			if (database.engine() == Engine.ORACLE) {
+				OracleSandbox.verify(database.sandbox(), settings.schema());
+				return;
+			}
 			try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 				String kind = database.engine() == Engine.POSTGRES ? "SCHEMA" : "DATABASE";
 				statement.execute("DROP " + kind + " IF EXISTS sandbox_0");
@@ -130,6 +135,7 @@ public class TeamDatabases {
 				PreparedStatement tables = connection.prepareStatement(postgres
 						? "SELECT COUNT(*) FROM pg_class t JOIN pg_namespace n ON n.oid = t.relnamespace WHERE n.nspname = ? "
 								+ "AND t.relkind IN ('r', 'p') AND has_schema_privilege(n.oid, 'USAGE') AND has_table_privilege(t.oid, 'SELECT')"
+						: database.engine() == Engine.ORACLE ? "SELECT COUNT(*) FROM all_tables WHERE owner = UPPER(?)"
 						: "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'");
 				Statement statement = connection.createStatement()) {
 			AccountPrivileges.requireReadOnly(connection, account, sandbox);

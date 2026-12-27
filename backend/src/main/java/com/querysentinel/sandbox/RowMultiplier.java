@@ -52,6 +52,9 @@ public class RowMultiplier {
 		if (database.sandbox().engine() == Engine.SQLSERVER) {
 			return SqlServerSandbox.insertMs(database, schema, table);
 		}
+		if (database.sandbox().engine() == Engine.ORACLE) {
+			return OracleSandbox.insertMs(database, table);
+		}
 		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 			CopyPlan plan = plan(connection, schema, table);
 			if (plan == null) {
