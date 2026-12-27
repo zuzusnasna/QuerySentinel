@@ -1,0 +1,5737 @@
+[
+ {
+  "id": "d-apply-day",
+  "kind": "time-boundary",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select state, count(*), sum(amount) from loan_apply where date(applied_at)='2025-03-03' group by state order by state",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "ignoringCase": [
+     "apply_no",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 597016,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "datetime",
+     "decided_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 597016,
+    "filtered": 100.0,
+    "extra": "Using where; Using temporary; Using filesort"
+   }
+  ],
+  "before": {
+   "ms": 69.63,
+   "min_ms": 68.75,
+   "max_ms": 71.81,
+   "reads": 600829,
+   "examined": 600003,
+   "rows": 3,
+   "result": [
+    3,
+    "7d18ad842c628734",
+    "dd5f614fb0e60fcb"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 597016,
+     "filtered": 100.0,
+     "extra": "Using where; Using temporary; Using filesort"
+    }
+   ]
+  },
+  "good": [
+   {
+    "sql": "select state, count(*), sum(amount) from loan_apply where applied_at>='2025-03-03' and applied_at<'2025-03-04' group by state order by state",
+    "after": {
+     "ms": 1.0,
+     "min_ms": 1.0,
+     "max_ms": 1.02,
+     "reads": 1649,
+     "examined": 825,
+     "rows": 3,
+     "result": [
+      3,
+      "7d18ad842c628734",
+      "dd5f614fb0e60fcb"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan_apply",
+       "accessType": "range",
+       "possibleKeys": "idx_loan_apply_at",
+       "key": "idx_loan_apply_at",
+       "rows": 822,
+       "filtered": 100.0,
+       "extra": "Using index condition; Using temporary; Using filesort"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "pg-d-apply-day",
+  "kind": "time-boundary",
+  "group": "rewrite",
+  "domain": "pg_lending",
+  "query": "select state, count(*), sum(amount) from loan_apply where date(applied_at)='2025-03-03' group by state order by state",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "estimatedRows": 600000,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "timestamp",
+     "decided_at": "timestamp"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1250,
+    "filtered": 0.14,
+    "extra": "Using where; Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "before": {
+   "ms": 20.365,
+   "min_ms": 19.265,
+   "max_ms": 22.497,
+   "examined": 600000,
+   "reads": 600000,
+   "rows": 3,
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 1250,
+     "filtered": 0.14,
+     "extra": "Using where; Using filesort",
+     "derived": false,
+     "fullTableScan": true
+    }
+   ],
+   "tree": "Finalize GroupAggregate  (cost=12182.32..12195.65 rows=3 width=48) (actual time=15.291..18.475 rows=3 loops=1)\n  Group Key: state\n  Buffers: shared hit=7482\n  ->  Gather Merge  (cost=12182.32..12195.55 rows=6 width=48) (actual time=15.262..18.461 rows=9 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=7482\n        ->  Partial GroupAggregate  (cost=11182.30..11194.84 rows=3 width=48) (actual time=13.017..13.035 rows=3 loops=3)\n              Group Key: state\n              Buffers: shared hit=7482\n              ->  Sort  (cost=11182.30..11185.42 rows=1250 width=16) (actual time=12.974..12.983 rows=274 loops=3)\n                    Sort Key: state\n                    Sort Method: quicksort  Memory: 37kB\n                    Buffers: shared hit=7482\n                    Worker 0:  Sort Method: quicksort  Memory: 37kB\n                    Worker 1:  Sort Method: quicksort  Memory: 32kB\n                    ->  Parallel Seq Scan on loan_apply  (cost=0.00..11118.00 rows=1250 width=16) (actual time=7.489..12.868 rows=274 loops=3)\n                          Filter: (date(applied_at) = '2025-03-03'::date)\n                          Rows Removed by Filter: 199726\n                          Buffers: shared hit=7368\nPlanning Time: 0.087 ms\nExecution Time: 18.518 ms",
+   "result": [
+    3,
+    "d5f54b354e05a371",
+    "1ee6842908775691"
+   ]
+  },
+  "good": [
+   {
+    "sql": "select state, count(*), sum(amount) from loan_apply where applied_at>='2025-03-03' and applied_at<'2025-03-04' group by state order by state",
+    "after": {
+     "ms": 0.27,
+     "min_ms": 0.249,
+     "max_ms": 0.297,
+     "examined": 822,
+     "reads": 822,
+     "rows": 3,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan_apply",
+       "accessType": "range",
+       "possibleKeys": null,
+       "key": "idx_loan_apply_at",
+       "rows": 718,
+       "filtered": 100.0,
+       "extra": "Using temporary; Using filesort",
+       "derived": false,
+       "fullTableScan": false
+      }
+     ],
+     "tree": "Sort  (cost=40.23..40.24 rows=3 width=48) (actual time=0.222..0.223 rows=3 loops=1)\n  Sort Key: state\n  Sort Method: quicksort  Memory: 25kB\n  Buffers: shared hit=17\n  ->  HashAggregate  (cost=40.17..40.21 rows=3 width=48) (actual time=0.217..0.218 rows=3 loops=1)\n        Group Key: state\n        Batches: 1  Memory Usage: 24kB\n        Buffers: shared hit=17\n        ->  Index Scan using idx_loan_apply_at on loan_apply  (cost=0.42..34.78 rows=718 width=16) (actual time=0.012..0.082 rows=822 loops=1)\n              Index Cond: ((applied_at >= '2025-03-03 00:00:00'::timestamp without time zone) AND (applied_at < '2025-03-04 00:00:00'::timestamp without time zone))\n              Buffers: shared hit=17\nPlanning Time: 0.056 ms\nExecution Time: 0.239 ms",
+     "result": [
+      3,
+      "d5f54b354e05a371",
+      "1ee6842908775691"
+     ],
+     "used": true,
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-apply-month",
+  "kind": "date-part",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select count(*), sum(amount) from loan_apply where date_format(applied_at,'%Y-%m')='2025-10'",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "ignoringCase": [
+     "apply_no",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 597016,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "datetime",
+     "decided_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 597016,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 87.86,
+   "min_ms": 84.91,
+   "max_ms": 101.27,
+   "reads": 600003,
+   "examined": 600000,
+   "rows": 1,
+   "result": [
+    1,
+    "8ecf5bba7f344aa9",
+    "8ecf5bba7f344aa9"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 597016,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "sql": "select count(*), sum(amount) from loan_apply where applied_at>='2025-10-01' and applied_at<'2025-11-01'",
+    "after": {
+     "ms": 23.39,
+     "min_ms": 22.94,
+     "max_ms": 25.01,
+     "reads": 25480,
+     "examined": 25479,
+     "rows": 1,
+     "result": [
+      1,
+      "8ecf5bba7f344aa9",
+      "8ecf5bba7f344aa9"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan_apply",
+       "accessType": "range",
+       "possibleKeys": "idx_loan_apply_at",
+       "key": "idx_loan_apply_at",
+       "rows": 51916,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "pg-d-apply-month",
+  "kind": "date-part",
+  "group": "rewrite",
+  "domain": "pg_lending",
+  "query": "select count(*), sum(amount) from loan_apply where to_char(applied_at,'YYYY-MM')='2025-10'",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "estimatedRows": 600000,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "timestamp",
+     "decided_at": "timestamp"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1250,
+    "filtered": 4.25,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "before": {
+   "ms": 51.11,
+   "min_ms": 48.644,
+   "max_ms": 55.627,
+   "examined": 600000,
+   "reads": 600000,
+   "rows": 1,
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 1250,
+     "filtered": 4.25,
+     "extra": "Using where",
+     "derived": false,
+     "fullTableScan": true
+    }
+   ],
+   "tree": "Finalize Aggregate  (cost=12124.48..12124.49 rows=1 width=40) (actual time=44.321..47.623 rows=1 loops=1)\n  Buffers: shared hit=7368\n  ->  Gather  (cost=12124.25..12124.46 rows=2 width=40) (actual time=44.177..47.611 rows=3 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=7368\n        ->  Partial Aggregate  (cost=11124.25..11124.26 rows=1 width=40) (actual time=41.515..41.516 rows=1 loops=3)\n              Buffers: shared hit=7368\n              ->  Parallel Seq Scan on loan_apply  (cost=0.00..11118.00 rows=1250 width=8) (actual time=35.850..40.706 rows=8493 loops=3)\n                    Filter: (to_char(applied_at, 'YYYY-MM'::text) = '2025-10'::text)\n                    Rows Removed by Filter: 191507\n                    Buffers: shared hit=7368\nPlanning Time: 0.076 ms\nExecution Time: 47.659 ms",
+   "result": [
+    1,
+    "aa17153b3c310dc5",
+    "aa17153b3c310dc5"
+   ]
+  },
+  "good": [
+   {
+    "sql": "select count(*), sum(amount) from loan_apply where applied_at>='2025-10-01' and applied_at<'2025-11-01'",
+    "after": {
+     "ms": 3.555,
+     "min_ms": 3.489,
+     "max_ms": 3.5869999999999997,
+     "examined": 25479,
+     "reads": 25479,
+     "rows": 1,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan_apply",
+       "accessType": "range",
+       "possibleKeys": null,
+       "key": "idx_loan_apply_at",
+       "rows": 25899,
+       "filtered": 100.0,
+       "extra": null,
+       "derived": false,
+       "fullTableScan": false
+      }
+     ],
+     "tree": "Aggregate  (cost=1257.90..1257.91 rows=1 width=40) (actual time=4.657..4.659 rows=1 loops=1)\n  Buffers: shared hit=385\n  ->  Index Scan using idx_loan_apply_at on loan_apply  (cost=0.42..1128.40 rows=25899 width=8) (actual time=0.011..2.169 rows=25479 loops=1)\n        Index Cond: ((applied_at >= '2025-10-01 00:00:00'::timestamp without time zone) AND (applied_at < '2025-11-01 00:00:00'::timestamp without time zone))\n        Buffers: shared hit=385\nPlanning Time: 0.069 ms\nExecution Time: 4.678 ms",
+     "result": [
+      1,
+      "aa17153b3c310dc5",
+      "aa17153b3c310dc5"
+     ],
+     "used": true,
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-apply-no-lower",
+  "kind": "function-on-indexed",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select id, state, amount from loan_apply where lower(apply_no)='ap0000300000'",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "ignoringCase": [
+     "apply_no",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 597016,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "datetime",
+     "decided_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 597016,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 100.16,
+   "min_ms": 95.58,
+   "max_ms": 109.52,
+   "reads": 600003,
+   "examined": 600000,
+   "rows": 1,
+   "result": [
+    1,
+    "cfa0c9d83974c476",
+    "cfa0c9d83974c476"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 597016,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "sql": "select id, state, amount from loan_apply where apply_no='AP0000300000'",
+    "after": {
+     "ms": 0.19,
+     "min_ms": 0.17,
+     "max_ms": 0.21,
+     "reads": 1,
+     "examined": 1,
+     "rows": 1,
+     "result": [
+      1,
+      "cfa0c9d83974c476",
+      "cfa0c9d83974c476"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan_apply",
+       "accessType": "const",
+       "possibleKeys": "uk_loan_apply_no",
+       "key": "uk_loan_apply_no",
+       "rows": 1,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "pg-d-apply-no-lower",
+  "kind": "function-on-indexed",
+  "group": "rewrite",
+  "domain": "pg_lending",
+  "query": "select id, state, amount from loan_apply where lower(apply_no)='ap0000300000'",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "estimatedRows": 600000,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "timestamp",
+     "decided_at": "timestamp"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1250,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "before": {
+   "ms": 44.978,
+   "min_ms": 42.636,
+   "max_ms": 49.845,
+   "examined": 600000,
+   "reads": 600000,
+   "rows": 1,
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 1250,
+     "filtered": 0.0,
+     "extra": "Using where",
+     "derived": false,
+     "fullTableScan": true
+    }
+   ],
+   "tree": "Gather  (cost=1000.00..12418.00 rows=3000 width=24) (actual time=45.374..48.926 rows=1 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=7368\n  ->  Parallel Seq Scan on loan_apply  (cost=0.00..11118.00 rows=1250 width=24) (actual time=30.949..43.342 rows=0 loops=3)\n        Filter: (lower((apply_no)::text) = 'ap0000300000'::text)\n        Rows Removed by Filter: 200000\n        Buffers: shared hit=7368\nPlanning Time: 0.072 ms\nExecution Time: 48.955 ms",
+   "result": [
+    1,
+    "55c9c376a99c6855",
+    "55c9c376a99c6855"
+   ]
+  },
+  "good": [
+   {
+    "sql": "select id, state, amount from loan_apply where apply_no='AP0000300000'",
+    "after": {
+     "ms": 0.04,
+     "min_ms": 0.037,
+     "max_ms": 0.089,
+     "examined": 1,
+     "reads": 1,
+     "rows": 1,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan_apply",
+       "accessType": "const",
+       "possibleKeys": null,
+       "key": "uk_loan_apply_no",
+       "rows": 1,
+       "filtered": 100.0,
+       "extra": null,
+       "derived": false,
+       "fullTableScan": false
+      }
+     ],
+     "tree": "Index Scan using uk_loan_apply_no on loan_apply  (cost=0.42..8.44 rows=1 width=24) (actual time=0.015..0.016 rows=1 loops=1)\n  Index Cond: ((apply_no)::text = 'AP0000300000'::text)\n  Buffers: shared hit=4\nPlanning Time: 0.033 ms\nExecution Time: 0.025 ms",
+     "result": [
+      1,
+      "55c9c376a99c6855",
+      "55c9c376a99c6855"
+     ],
+     "used": true,
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-apply-borrower-cast",
+  "kind": "cast-column",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select id, state from loan_apply where concat(borrower_id,'')='42' order by id",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "ignoringCase": [
+     "apply_no",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 597016,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "datetime",
+     "decided_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "PRIMARY",
+    "rows": 597016,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 109.32,
+   "min_ms": 97.26,
+   "max_ms": 113.02,
+   "reads": 600002,
+   "examined": 600000,
+   "rows": 104,
+   "result": [
+    104,
+    "1a8d096148293d76",
+    "7ec4ac464693c1cb"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "index",
+     "possibleKeys": null,
+     "key": "PRIMARY",
+     "rows": 597016,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "sql": "select id, state from loan_apply where borrower_id=42 order by id",
+    "after": {
+     "ms": 0.51,
+     "min_ms": 0.49,
+     "max_ms": 0.64,
+     "reads": 105,
+     "examined": 104,
+     "rows": 104,
+     "result": [
+      104,
+      "1a8d096148293d76",
+      "7ec4ac464693c1cb"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan_apply",
+       "accessType": "ref",
+       "possibleKeys": "idx_loan_apply_borrower",
+       "key": "idx_loan_apply_borrower",
+       "rows": 104,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "pg-d-apply-borrower-cast",
+  "kind": "cast-column",
+  "group": "rewrite",
+  "domain": "pg_lending",
+  "query": "select id, state from loan_apply where cast(borrower_id as text)='42' order by id",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "estimatedRows": 600000,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "timestamp",
+     "decided_at": "timestamp"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1250,
+    "filtered": 0.02,
+    "extra": "Using where; Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "before": {
+   "ms": 23.86,
+   "min_ms": 23.36,
+   "max_ms": 24.967,
+   "examined": 600000,
+   "reads": 600000,
+   "rows": 104,
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 1250,
+     "filtered": 0.02,
+     "extra": "Using where; Using filesort",
+     "derived": false,
+     "fullTableScan": true
+    }
+   ],
+   "tree": "Gather Merge  (cost=12807.32..13099.01 rows=2500 width=16) (actual time=20.588..23.787 rows=104 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=7482\n  ->  Sort  (cost=11807.30..11810.42 rows=1250 width=16) (actual time=18.360..18.363 rows=35 loops=3)\n        Sort Key: id\n        Sort Method: quicksort  Memory: 26kB\n        Buffers: shared hit=7482\n        Worker 0:  Sort Method: quicksort  Memory: 26kB\n        Worker 1:  Sort Method: quicksort  Memory: 26kB\n        ->  Parallel Seq Scan on loan_apply  (cost=0.00..11743.00 rows=1250 width=16) (actual time=0.315..18.297 rows=35 loops=3)\n              Filter: ((borrower_id)::text = '42'::text)\n              Rows Removed by Filter: 199965\n              Buffers: shared hit=7368\nPlanning Time: 0.084 ms\nExecution Time: 23.821 ms",
+   "result": [
+    104,
+    "a1a9e00089996ab3",
+    "93727c06854a73a0"
+   ]
+  },
+  "good": [
+   {
+    "sql": "select id, state from loan_apply where borrower_id=42 order by id",
+    "after": {
+     "ms": 0.21400000000000002,
+     "min_ms": 0.182,
+     "max_ms": 0.242,
+     "examined": 104,
+     "reads": 104,
+     "rows": 104,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan_apply",
+       "accessType": "ref",
+       "possibleKeys": null,
+       "key": "idx_loan_apply_borrower",
+       "rows": 6,
+       "filtered": 100.0,
+       "extra": "Using filesort",
+       "derived": false,
+       "fullTableScan": false
+      }
+     ],
+     "tree": "Sort  (cost=28.11..28.13 rows=6 width=16) (actual time=0.130..0.134 rows=104 loops=1)\n  Sort Key: id\n  Sort Method: quicksort  Memory: 29kB\n  Buffers: shared hit=106\n  ->  Bitmap Heap Scan on loan_apply  (cost=4.47..28.03 rows=6 width=16) (actual time=0.021..0.117 rows=104 loops=1)\n        Recheck Cond: (borrower_id = 42)\n        Heap Blocks: exact=103\n        Buffers: shared hit=106\n        ->  Bitmap Index Scan on idx_loan_apply_borrower  (cost=0.00..4.47 rows=6 width=0) (actual time=0.010..0.010 rows=104 loops=1)\n              Index Cond: (borrower_id = 42)\n              Buffers: shared hit=3\nPlanning Time: 0.045 ms\nExecution Time: 0.146 ms",
+     "result": [
+      104,
+      "a1a9e00089996ab3",
+      "93727c06854a73a0"
+     ],
+     "used": true,
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-apply-review-queue",
+  "kind": "missing-index",
+  "group": "index",
+  "domain": "lending",
+  "query": "select id, borrower_id, amount, applied_at from loan_apply where state='REVIEW' and decided_at is null order by applied_at, id limit 50",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "ignoringCase": [
+     "apply_no",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 587369,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "datetime",
+     "decided_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_loan_apply_at",
+    "rows": 50,
+    "filtered": 1.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 47.46,
+   "min_ms": 46.12,
+   "max_ms": 51.87,
+   "reads": 54081,
+   "examined": 54080,
+   "rows": 50,
+   "result": [
+    50,
+    "86a35c6dcaee9a69",
+    "55d8e3e419bffe89"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "index",
+     "possibleKeys": null,
+     "key": "idx_loan_apply_at",
+     "rows": 50,
+     "filtered": 1.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX qsfix0 ON loan_apply (state, decided_at, applied_at)",
+    "after": {
+     "ms": 0.37,
+     "min_ms": 0.33,
+     "max_ms": 0.4,
+     "reads": 50,
+     "examined": 50,
+     "rows": 50,
+     "result": [
+      50,
+      "86a35c6dcaee9a69",
+      "55d8e3e419bffe89"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan_apply",
+       "accessType": "ref",
+       "possibleKeys": "qsfix0",
+       "key": "qsfix0",
+       "rows": 581,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-apply-deep",
+  "kind": "deep-offset",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select id, apply_no, state, amount, applied_at from loan_apply order by applied_at desc, id desc limit 20 offset 90000",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "ignoringCase": [
+     "apply_no",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 596858,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "datetime",
+     "decided_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 596858,
+    "filtered": 100.0,
+    "extra": "Using filesort"
+   }
+  ],
+  "before": {
+   "ms": 148.47,
+   "min_ms": 146.45,
+   "max_ms": 151.16,
+   "reads": 600003,
+   "examined": 690020,
+   "rows": 20,
+   "result": [
+    20,
+    "c7270824a4896266",
+    "c4b201a578b4bfcb"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 596858,
+     "filtered": 100.0,
+     "extra": "Using filesort"
+    }
+   ]
+  },
+  "good": [
+   {
+    "sql": "select a.id, a.apply_no, a.state, a.amount, a.applied_at from (select id from loan_apply order by applied_at desc, id desc limit 20 offset 90000) k join loan_apply a on a.id=k.id order by a.applied_at desc, a.id desc",
+    "after": {
+     "ms": 8.27,
+     "min_ms": 8.09,
+     "max_ms": 8.68,
+     "reads": 90062,
+     "examined": 60,
+     "rows": 20,
+     "result": [
+      20,
+      "c7270824a4896266",
+      "c4b201a578b4bfcb"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "<derived2>",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 90020,
+       "filtered": 100.0,
+       "extra": "Using temporary; Using filesort"
+      },
+      {
+       "selectType": "PRIMARY",
+       "table": "a",
+       "accessType": "eq_ref",
+       "possibleKeys": "PRIMARY",
+       "key": "PRIMARY",
+       "rows": 1,
+       "filtered": 100.0,
+       "extra": null
+      },
+      {
+       "selectType": "DERIVED",
+       "table": "loan_apply",
+       "accessType": "index",
+       "possibleKeys": null,
+       "key": "idx_loan_apply_at",
+       "rows": 90020,
+       "filtered": 100.0,
+       "extra": "Backward index scan; Using index"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-loan-no-number",
+  "kind": "function-on-indexed",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select id, state, principal from loan where substring(loan_no,3)='0001100000'",
+  "tables": [
+   {
+    "name": "loan",
+    "ignoringCase": [
+     "loan_no",
+     "product",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 298699,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "loan_no": "varchar",
+     "product": "varchar",
+     "state": "varchar",
+     "principal": "decimal",
+     "rate": "decimal",
+     "started_on": "date"
+    },
+    "indexes": [
+     {
+      "table": "loan",
+      "name": "idx_loan_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "idx_loan_started",
+      "unique": false,
+      "columns": [
+       "started_on"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "uk_loan_no",
+      "unique": true,
+      "columns": [
+       "loan_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 298699,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 40.41,
+   "min_ms": 39.13,
+   "max_ms": 41.98,
+   "reads": 300003,
+   "examined": 300000,
+   "rows": 1,
+   "result": [
+    1,
+    "86544a9aa4cac215",
+    "86544a9aa4cac215"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 298699,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "sql": "select id, state, principal from loan where loan_no='LN0001100000'",
+    "after": {
+     "ms": 0.14,
+     "min_ms": 0.11,
+     "max_ms": 0.32,
+     "reads": 1,
+     "examined": 1,
+     "rows": 1,
+     "result": [
+      1,
+      "86544a9aa4cac215",
+      "86544a9aa4cac215"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan",
+       "accessType": "const",
+       "possibleKeys": "uk_loan_no",
+       "key": "uk_loan_no",
+       "rows": 1,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "pg-d-loan-no-number",
+  "kind": "function-on-indexed",
+  "group": "rewrite",
+  "domain": "pg_lending",
+  "query": "select id, state, principal from loan where substring(loan_no,3)='0001100000'",
+  "tables": [
+   {
+    "name": "loan",
+    "estimatedRows": 300000,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "loan_no": "varchar",
+     "product": "varchar",
+     "state": "varchar",
+     "principal": "decimal",
+     "rate": "decimal",
+     "started_on": "date"
+    },
+    "indexes": [
+     {
+      "table": "loan",
+      "name": "idx_loan_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan",
+      "name": "idx_loan_started",
+      "unique": false,
+      "columns": [
+       "started_on"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan",
+      "name": "uk_loan_no",
+      "unique": true,
+      "columns": [
+       "loan_no"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 625,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "before": {
+   "ms": 21.235000000000003,
+   "min_ms": 16.649,
+   "max_ms": 22.427,
+   "examined": 300000,
+   "reads": 300000,
+   "rows": 1,
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 625,
+     "filtered": 0.0,
+     "extra": "Using where",
+     "derived": false,
+     "fullTableScan": true
+    }
+   ],
+   "tree": "Gather  (cost=1000.00..6513.00 rows=1500 width=23) (actual time=14.354..18.540 rows=1 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=3488\n  ->  Parallel Seq Scan on loan  (cost=0.00..5363.00 rows=625 width=23) (actual time=9.567..12.312 rows=0 loops=3)\n        Filter: (\"substring\"((loan_no)::text, 3) = '0001100000'::text)\n        Rows Removed by Filter: 100000\n        Buffers: shared hit=3488\nPlanning Time: 0.061 ms\nExecution Time: 18.569 ms",
+   "result": [
+    1,
+    "d379f0d413c9f73f",
+    "d379f0d413c9f73f"
+   ]
+  },
+  "good": [
+   {
+    "sql": "select id, state, principal from loan where loan_no='LN0001100000'",
+    "after": {
+     "ms": 0.107,
+     "min_ms": 0.097,
+     "max_ms": 0.218,
+     "examined": 1,
+     "reads": 1,
+     "rows": 1,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan",
+       "accessType": "const",
+       "possibleKeys": null,
+       "key": "uk_loan_no",
+       "rows": 1,
+       "filtered": 100.0,
+       "extra": null,
+       "derived": false,
+       "fullTableScan": false
+      }
+     ],
+     "tree": "Index Scan using uk_loan_no on loan  (cost=0.42..8.44 rows=1 width=23) (actual time=0.038..0.040 rows=1 loops=1)\n  Index Cond: ((loan_no)::text = 'LN0001100000'::text)\n  Buffers: shared hit=4\nPlanning Time: 0.080 ms\nExecution Time: 0.056 ms",
+     "result": [
+      1,
+      "d379f0d413c9f73f",
+      "d379f0d413c9f73f"
+     ],
+     "used": true,
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-loan-started-year",
+  "kind": "date-part",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select product, count(*), sum(principal) from loan where year(started_on)=2023 group by product order by product",
+  "tables": [
+   {
+    "name": "loan",
+    "ignoringCase": [
+     "loan_no",
+     "product",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 298623,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "loan_no": "varchar",
+     "product": "varchar",
+     "state": "varchar",
+     "principal": "decimal",
+     "rate": "decimal",
+     "started_on": "date"
+    },
+    "indexes": [
+     {
+      "table": "loan",
+      "name": "idx_loan_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "idx_loan_started",
+      "unique": false,
+      "columns": [
+       "started_on"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "uk_loan_no",
+      "unique": true,
+      "columns": [
+       "loan_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 298699,
+    "filtered": 100.0,
+    "extra": "Using where; Using temporary; Using filesort"
+   }
+  ],
+  "before": {
+   "ms": 58.19,
+   "min_ms": 54.19,
+   "max_ms": 124.26,
+   "reads": 352151,
+   "examined": 300004,
+   "rows": 4,
+   "result": [
+    4,
+    "099bb9de1af0bc0a",
+    "3c07393186b29052"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 298699,
+     "filtered": 100.0,
+     "extra": "Using where; Using temporary; Using filesort"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX qsfix0 ON loan (started_on, product, principal)",
+    "sql": "select product, count(*), sum(principal) from loan where started_on>='2023-01-01' and started_on<'2024-01-01' group by product order by product",
+    "after": {
+     "ms": 23.97,
+     "min_ms": 23.14,
+     "max_ms": 24.79,
+     "reads": 104292,
+     "examined": 52147,
+     "rows": 4,
+     "result": [
+      4,
+      "099bb9de1af0bc0a",
+      "3c07393186b29052"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan",
+       "accessType": "range",
+       "possibleKeys": "idx_loan_started,qsfix0",
+       "key": "qsfix0",
+       "rows": 104150,
+       "filtered": 100.0,
+       "extra": "Using where; Using index; Using temporary; Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-loan-writeoff",
+  "kind": "missing-index",
+  "group": "index",
+  "domain": "lending",
+  "query": "select id, loan_no, principal from loan where state='WRITTEN_OFF' order by principal desc, id limit 30",
+  "tables": [
+   {
+    "name": "loan",
+    "ignoringCase": [
+     "loan_no",
+     "product",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 298623,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "loan_no": "varchar",
+     "product": "varchar",
+     "state": "varchar",
+     "principal": "decimal",
+     "rate": "decimal",
+     "started_on": "date"
+    },
+    "indexes": [
+     {
+      "table": "loan",
+      "name": "idx_loan_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "idx_loan_started",
+      "unique": false,
+      "columns": [
+       "started_on"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "uk_loan_no",
+      "unique": true,
+      "columns": [
+       "loan_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 298623,
+    "filtered": 10.0,
+    "extra": "Using where; Using filesort"
+   }
+  ],
+  "before": {
+   "ms": 43.27,
+   "min_ms": 36.79,
+   "max_ms": 51.85,
+   "reads": 300003,
+   "examined": 300030,
+   "rows": 30,
+   "result": [
+    30,
+    "f3a27e0a0814a3ae",
+    "bf0dab002d20cbd7"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 298623,
+     "filtered": 10.0,
+     "extra": "Using where; Using filesort"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX qsfix0 ON loan (state, principal)",
+    "after": {
+     "ms": 3.45,
+     "min_ms": 3.27,
+     "max_ms": 3.98,
+     "reads": 1495,
+     "examined": 1524,
+     "rows": 30,
+     "result": [
+      30,
+      "f3a27e0a0814a3ae",
+      "bf0dab002d20cbd7"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan",
+       "accessType": "ref",
+       "possibleKeys": "qsfix0",
+       "key": "qsfix0",
+       "rows": 1494,
+       "filtered": 100.0,
+       "extra": "Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-loan-next-due",
+  "kind": "scalar-subquery",
+  "group": "index",
+  "domain": "lending",
+  "query": "select l.id, l.loan_no, (select min(r.due_date) from repay_sched r where r.loan_id=l.id and r.paid_at is null) next_due, (select sum(r.principal_due) from repay_sched r where r.loan_id=l.id and r.paid_at is null) remain from loan l where l.borrower_id=1 order by l.id",
+  "tables": [
+   {
+    "name": "loan",
+    "ignoringCase": [
+     "loan_no",
+     "product",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 298623,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "loan_no": "varchar",
+     "product": "varchar",
+     "state": "varchar",
+     "principal": "decimal",
+     "rate": "decimal",
+     "started_on": "date"
+    },
+    "indexes": [
+     {
+      "table": "loan",
+      "name": "idx_loan_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "idx_loan_started",
+      "unique": false,
+      "columns": [
+       "started_on"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "uk_loan_no",
+      "unique": true,
+      "columns": [
+       "loan_no"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "repay_sched",
+    "ignoringCase": [],
+    "generated": {},
+    "estimatedRows": 2993069,
+    "columns": {
+     "id": "bigint",
+     "loan_id": "bigint",
+     "seq": "int",
+     "due_date": "date",
+     "principal_due": "decimal",
+     "interest_due": "decimal",
+     "paid_at": "datetime",
+     "paid_amt": "decimal"
+    },
+    "indexes": [
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_due",
+      "unique": false,
+      "columns": [
+       "due_date"
+      ]
+     },
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_loan",
+      "unique": false,
+      "columns": [
+       "loan_id",
+       "seq"
+      ]
+     },
+     {
+      "table": "repay_sched",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "l",
+    "accessType": "ref",
+    "possibleKeys": "idx_loan_borrower",
+    "key": "idx_loan_borrower",
+    "rows": 658,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "r",
+    "accessType": "ref",
+    "possibleKeys": "idx_repay_loan",
+    "key": "idx_repay_loan",
+    "rows": 10,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "r",
+    "accessType": "ref",
+    "possibleKeys": "idx_repay_loan",
+    "key": "idx_repay_loan",
+    "rows": 10,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 29.45,
+   "min_ms": 26.93,
+   "max_ms": 29.68,
+   "reads": 15135,
+   "examined": 13818,
+   "rows": 658,
+   "result": [
+    658,
+    "da200f2ee7021a59",
+    "ffe367b95f405059"
+   ],
+   "plan": [
+    {
+     "selectType": "PRIMARY",
+     "table": "l",
+     "accessType": "ref",
+     "possibleKeys": "idx_loan_borrower",
+     "key": "idx_loan_borrower",
+     "rows": 658,
+     "filtered": 100.0,
+     "extra": null
+    },
+    {
+     "selectType": "DEPENDENT SUBQUERY",
+     "table": "r",
+     "accessType": "ref",
+     "possibleKeys": "idx_repay_loan",
+     "key": "idx_repay_loan",
+     "rows": 10,
+     "filtered": 10.0,
+     "extra": "Using where"
+    },
+    {
+     "selectType": "DEPENDENT SUBQUERY",
+     "table": "r",
+     "accessType": "ref",
+     "possibleKeys": "idx_repay_loan",
+     "key": "idx_repay_loan",
+     "rows": 10,
+     "filtered": 10.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX qsfix0 ON repay_sched (loan_id, paid_at, due_date, principal_due)",
+    "after": {
+     "ms": 5.88,
+     "min_ms": 5.74,
+     "max_ms": 6.12,
+     "reads": 7367,
+     "examined": 6050,
+     "rows": 658,
+     "result": [
+      658,
+      "da200f2ee7021a59",
+      "ffe367b95f405059"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "l",
+       "accessType": "ref",
+       "possibleKeys": "idx_loan_borrower",
+       "key": "idx_loan_borrower",
+       "rows": 658,
+       "filtered": 100.0,
+       "extra": null
+      },
+      {
+       "selectType": "DEPENDENT SUBQUERY",
+       "table": "r",
+       "accessType": "ref",
+       "possibleKeys": "idx_repay_loan,qsfix0",
+       "key": "qsfix0",
+       "rows": 1,
+       "filtered": 100.0,
+       "extra": "Using where; Using index"
+      },
+      {
+       "selectType": "DEPENDENT SUBQUERY",
+       "table": "r",
+       "accessType": "ref",
+       "possibleKeys": "idx_repay_loan,qsfix0",
+       "key": "qsfix0",
+       "rows": 1,
+       "filtered": 100.0,
+       "extra": "Using where; Using index"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "pg-d-due-today",
+  "kind": "time-boundary",
+  "group": "rewrite",
+  "domain": "pg_lending",
+  "query": "select count(*), sum(principal_due+interest_due) from repay_sched where to_char(due_date,'YYYYMMDD')='20251225' and paid_at is null",
+  "tables": [
+   {
+    "name": "repay_sched",
+    "estimatedRows": 3000374,
+    "columns": {
+     "id": "bigint",
+     "loan_id": "bigint",
+     "seq": "int",
+     "due_date": "date",
+     "principal_due": "decimal",
+     "interest_due": "decimal",
+     "paid_at": "timestamp",
+     "paid_amt": "decimal"
+    },
+    "indexes": [
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_due",
+      "unique": false,
+      "columns": [
+       "due_date"
+      ],
+      "partial": null
+     },
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_loan",
+      "unique": false,
+      "columns": [
+       "loan_id",
+       "seq"
+      ],
+      "partial": null
+     },
+     {
+      "table": "repay_sched",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "repay_sched",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 2566,
+    "filtered": 10.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "before": {
+   "ms": 169.367,
+   "min_ms": 165.465,
+   "max_ms": 169.917,
+   "examined": 3000000,
+   "reads": 3000000,
+   "rows": 1,
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "repay_sched",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 2566,
+     "filtered": 10.0,
+     "extra": "Using where",
+     "derived": false,
+     "fullTableScan": true
+    }
+   ],
+   "tree": "Finalize Aggregate  (cost=54481.20..54481.21 rows=1 width=40) (actual time=163.131..168.357 rows=1 loops=1)\n  Buffers: shared hit=31584\n  ->  Gather  (cost=54480.97..54481.18 rows=2 width=40) (actual time=163.008..168.345 rows=3 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=31584\n        ->  Partial Aggregate  (cost=53480.97..53480.98 rows=1 width=40) (actual time=161.044..161.045 rows=1 loops=3)\n              Buffers: shared hit=31584\n              ->  Parallel Seq Scan on repay_sched  (cost=0.00..53461.73 rows=2566 width=16) (actual time=34.158..142.439 rows=100000 loops=3)\n                    Filter: ((paid_at IS NULL) AND (to_char((due_date)::timestamp with time zone, 'YYYYMMDD'::text) = '20251225'::text))\n                    Rows Removed by Filter: 900000\n                    Buffers: shared hit=31584\nPlanning Time: 0.087 ms\nExecution Time: 168.387 ms",
+   "result": [
+    1,
+    "1719e6fa88e4bf42",
+    "1719e6fa88e4bf42"
+   ]
+  },
+  "good": [
+   {
+    "sql": "select count(*), sum(principal_due+interest_due) from repay_sched where due_date='2025-12-25' and paid_at is null",
+    "after": {
+     "ms": 30.211,
+     "min_ms": 27.259,
+     "max_ms": 30.974999999999998,
+     "examined": 300000,
+     "reads": 300000,
+     "rows": 1,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "repay_sched",
+       "accessType": "ref",
+       "possibleKeys": null,
+       "key": "idx_repay_due",
+       "rows": 50540,
+       "filtered": 100.0,
+       "extra": "Using where",
+       "derived": false,
+       "fullTableScan": false
+      }
+     ],
+     "tree": "Finalize Aggregate  (cost=8943.48..8943.49 rows=1 width=40) (actual time=28.722..30.744 rows=1 loops=1)\n  Buffers: shared hit=3420\n  ->  Gather  (cost=8943.25..8943.46 rows=2 width=40) (actual time=28.142..30.729 rows=3 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=3420\n        ->  Partial Aggregate  (cost=7943.25..7943.26 rows=1 width=40) (actual time=26.545..26.545 rows=1 loops=3)\n              Buffers: shared hit=3420\n              ->  Parallel Index Scan using idx_repay_due on repay_sched  (cost=0.43..7564.20 rows=50540 width=16) (actual time=0.022..10.263 rows=100000 loops=3)\n                    Index Cond: (due_date = '2025-12-25'::date)\n                    Filter: (paid_at IS NULL)\n                    Buffers: shared hit=3420\nPlanning Time: 0.079 ms\nExecution Time: 30.766 ms",
+     "result": [
+      1,
+      "1719e6fa88e4bf42",
+      "1719e6fa88e4bf42"
+     ],
+     "used": true,
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-loan-paid-having",
+  "kind": "having-instead-of-where",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select loan_id, sum(principal_due), sum(interest_due) from repay_sched group by loan_id having loan_id in (1,2,3) order by loan_id",
+  "tables": [
+   {
+    "name": "repay_sched",
+    "ignoringCase": [],
+    "generated": {},
+    "estimatedRows": 2993069,
+    "columns": {
+     "id": "bigint",
+     "loan_id": "bigint",
+     "seq": "int",
+     "due_date": "date",
+     "principal_due": "decimal",
+     "interest_due": "decimal",
+     "paid_at": "datetime",
+     "paid_amt": "decimal"
+    },
+    "indexes": [
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_due",
+      "unique": false,
+      "columns": [
+       "due_date"
+      ]
+     },
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_loan",
+      "unique": false,
+      "columns": [
+       "loan_id",
+       "seq"
+      ]
+     },
+     {
+      "table": "repay_sched",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "repay_sched",
+    "accessType": "index",
+    "possibleKeys": "idx_repay_loan",
+    "key": "idx_repay_loan",
+    "rows": 2993069,
+    "filtered": 100.0,
+    "extra": null
+   }
+  ],
+  "before": {
+   "ms": 2771.27,
+   "min_ms": 2771.27,
+   "max_ms": 2771.27,
+   "reads": 3000002,
+   "examined": 3000000,
+   "rows": 3,
+   "result": [
+    3,
+    "c5459dd881b4f0a1",
+    "09bdaa37fd12dbd4"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "repay_sched",
+     "accessType": "index",
+     "possibleKeys": "idx_repay_loan",
+     "key": "idx_repay_loan",
+     "rows": 2993069,
+     "filtered": 100.0,
+     "extra": null
+    }
+   ]
+  },
+  "good": [
+   {
+    "sql": "select loan_id, sum(principal_due), sum(interest_due) from repay_sched where loan_id in (1,2,3) group by loan_id order by loan_id",
+    "after": {
+     "ms": 0.21,
+     "min_ms": 0.19,
+     "max_ms": 0.22,
+     "reads": 33,
+     "examined": 30,
+     "rows": 3,
+     "result": [
+      3,
+      "c5459dd881b4f0a1",
+      "09bdaa37fd12dbd4"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "repay_sched",
+       "accessType": "range",
+       "possibleKeys": "idx_repay_loan",
+       "key": "idx_repay_loan",
+       "rows": 30,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-loan-schedule-cast",
+  "kind": "cast-column",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select seq, due_date, paid_at from repay_sched where concat(loan_id,'')='500' order by seq",
+  "tables": [
+   {
+    "name": "repay_sched",
+    "ignoringCase": [],
+    "generated": {},
+    "estimatedRows": 2993069,
+    "columns": {
+     "id": "bigint",
+     "loan_id": "bigint",
+     "seq": "int",
+     "due_date": "date",
+     "principal_due": "decimal",
+     "interest_due": "decimal",
+     "paid_at": "datetime",
+     "paid_amt": "decimal"
+    },
+    "indexes": [
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_due",
+      "unique": false,
+      "columns": [
+       "due_date"
+      ]
+     },
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_loan",
+      "unique": false,
+      "columns": [
+       "loan_id",
+       "seq"
+      ]
+     },
+     {
+      "table": "repay_sched",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "repay_sched",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 2993069,
+    "filtered": 100.0,
+    "extra": "Using where; Using filesort"
+   }
+  ],
+  "before": {
+   "ms": 485.2,
+   "min_ms": 477.2,
+   "max_ms": 507.94,
+   "reads": 3000003,
+   "examined": 3000010,
+   "rows": 10,
+   "result": [
+    10,
+    "9cd0932334179b36",
+    "ec84ff05d2e5e6c6"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "repay_sched",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 2993069,
+     "filtered": 100.0,
+     "extra": "Using where; Using filesort"
+    }
+   ]
+  },
+  "good": [
+   {
+    "sql": "select seq, due_date, paid_at from repay_sched where loan_id=500 order by seq",
+    "after": {
+     "ms": 0.16,
+     "min_ms": 0.13,
+     "max_ms": 0.21,
+     "reads": 11,
+     "examined": 10,
+     "rows": 10,
+     "result": [
+      10,
+      "9cd0932334179b36",
+      "ec84ff05d2e5e6c6"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "repay_sched",
+       "accessType": "ref",
+       "possibleKeys": "idx_repay_loan",
+       "key": "idx_repay_loan",
+       "rows": 10,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "pg-d-loan-schedule-cast",
+  "kind": "cast-column",
+  "group": "rewrite",
+  "domain": "pg_lending",
+  "query": "select seq, due_date, paid_at from repay_sched where cast(loan_id as text)='500' order by seq",
+  "tables": [
+   {
+    "name": "repay_sched",
+    "estimatedRows": 3000257,
+    "columns": {
+     "id": "bigint",
+     "loan_id": "bigint",
+     "seq": "int",
+     "due_date": "date",
+     "principal_due": "decimal",
+     "interest_due": "decimal",
+     "paid_at": "timestamp",
+     "paid_amt": "decimal"
+    },
+    "indexes": [
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_due",
+      "unique": false,
+      "columns": [
+       "due_date"
+      ],
+      "partial": null
+     },
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_loan",
+      "unique": false,
+      "columns": [
+       "loan_id",
+       "seq"
+      ],
+      "partial": null
+     },
+     {
+      "table": "repay_sched",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "repay_sched",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 6250,
+    "filtered": 0.0,
+    "extra": "Using where; Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "before": {
+   "ms": 88.407,
+   "min_ms": 83.88499999999999,
+   "max_ms": 95.087,
+   "examined": 3000000,
+   "reads": 3000000,
+   "rows": 10,
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "repay_sched",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 6250,
+     "filtered": 0.0,
+     "extra": "Using where; Using filesort",
+     "derived": false,
+     "fullTableScan": true
+    }
+   ],
+   "tree": "Gather Merge  (cost=54820.95..56279.38 rows=12500 width=16) (actual time=84.920..89.870 rows=10 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=31662\n  ->  Sort  (cost=53820.93..53836.55 rows=6250 width=16) (actual time=82.937..82.939 rows=3 loops=3)\n        Sort Key: seq\n        Sort Method: quicksort  Memory: 25kB\n        Buffers: shared hit=31662\n        Worker 0:  Sort Method: quicksort  Memory: 25kB\n        Worker 1:  Sort Method: quicksort  Memory: 25kB\n        ->  Parallel Seq Scan on repay_sched  (cost=0.00..53426.87 rows=6250 width=16) (actual time=35.263..82.879 rows=3 loops=3)\n              Filter: ((loan_id)::text = '500'::text)\n              Rows Removed by Filter: 999997\n              Buffers: shared hit=31550\nPlanning Time: 0.068 ms\nExecution Time: 89.893 ms",
+   "result": [
+    10,
+    "c13bc824aa80c09b",
+    "b72064185bf83fb0"
+   ]
+  },
+  "good": [
+   {
+    "sql": "select seq, due_date, paid_at from repay_sched where loan_id=500 order by seq",
+    "after": {
+     "ms": 0.06,
+     "min_ms": 0.054,
+     "max_ms": 0.077,
+     "examined": 10,
+     "reads": 10,
+     "rows": 10,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "repay_sched",
+       "accessType": "ref",
+       "possibleKeys": null,
+       "key": "idx_repay_loan",
+       "rows": 10,
+       "filtered": 100.0,
+       "extra": null,
+       "derived": false,
+       "fullTableScan": false
+      }
+     ],
+     "tree": "Index Scan using idx_repay_loan on repay_sched  (cost=0.43..44.39 rows=10 width=16) (actual time=0.008..0.015 rows=10 loops=1)\n  Index Cond: (loan_id = 500)\n  Buffers: shared hit=13\nPlanning Time: 0.029 ms\nExecution Time: 0.022 ms",
+     "result": [
+      10,
+      "c13bc824aa80c09b",
+      "b72064185bf83fb0"
+     ],
+     "used": true,
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-borrower-schedule-derived",
+  "kind": "derived-aggregate-all",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select l.id, t.due from loan l join (select loan_id, sum(principal_due+interest_due) due from repay_sched where paid_at is null group by loan_id) t on t.loan_id=l.id where l.borrower_id=2 order by l.id",
+  "tables": [
+   {
+    "name": "loan",
+    "ignoringCase": [
+     "loan_no",
+     "product",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 298623,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "loan_no": "varchar",
+     "product": "varchar",
+     "state": "varchar",
+     "principal": "decimal",
+     "rate": "decimal",
+     "started_on": "date"
+    },
+    "indexes": [
+     {
+      "table": "loan",
+      "name": "idx_loan_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "idx_loan_started",
+      "unique": false,
+      "columns": [
+       "started_on"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "uk_loan_no",
+      "unique": true,
+      "columns": [
+       "loan_no"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "repay_sched",
+    "ignoringCase": [],
+    "generated": {},
+    "estimatedRows": 2993069,
+    "columns": {
+     "id": "bigint",
+     "loan_id": "bigint",
+     "seq": "int",
+     "due_date": "date",
+     "principal_due": "decimal",
+     "interest_due": "decimal",
+     "paid_at": "datetime",
+     "paid_amt": "decimal"
+    },
+    "indexes": [
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_due",
+      "unique": false,
+      "columns": [
+       "due_date"
+      ]
+     },
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_loan",
+      "unique": false,
+      "columns": [
+       "loan_id",
+       "seq"
+      ]
+     },
+     {
+      "table": "repay_sched",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "l",
+    "accessType": "ref",
+    "possibleKeys": "PRIMARY,idx_loan_borrower",
+    "key": "idx_loan_borrower",
+    "rows": 287,
+    "filtered": 100.0,
+    "extra": "Using index"
+   },
+   {
+    "selectType": "PRIMARY",
+    "table": "<derived2>",
+    "accessType": "ref",
+    "possibleKeys": "<auto_key0>",
+    "key": "<auto_key0>",
+    "rows": 10,
+    "filtered": 100.0,
+    "extra": null
+   },
+   {
+    "selectType": "DERIVED",
+    "table": "repay_sched",
+    "accessType": "index",
+    "possibleKeys": "idx_repay_loan",
+    "key": "idx_repay_loan",
+    "rows": 2993069,
+    "filtered": 10.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 3073.53,
+   "min_ms": 3073.53,
+   "max_ms": 3073.53,
+   "reads": 3190873,
+   "examined": 574,
+   "rows": 287,
+   "result": [
+    287,
+    "16f705ee29e548de",
+    "97cd48d4c729c75b"
+   ],
+   "plan": [
+    {
+     "selectType": "PRIMARY",
+     "table": "l",
+     "accessType": "ref",
+     "possibleKeys": "PRIMARY,idx_loan_borrower",
+     "key": "idx_loan_borrower",
+     "rows": 287,
+     "filtered": 100.0,
+     "extra": "Using index"
+    },
+    {
+     "selectType": "PRIMARY",
+     "table": "<derived2>",
+     "accessType": "ref",
+     "possibleKeys": "<auto_key0>",
+     "key": "<auto_key0>",
+     "rows": 10,
+     "filtered": 100.0,
+     "extra": null
+    },
+    {
+     "selectType": "DERIVED",
+     "table": "repay_sched",
+     "accessType": "index",
+     "possibleKeys": "idx_repay_loan",
+     "key": "idx_repay_loan",
+     "rows": 2993069,
+     "filtered": 10.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "sql": "select l.id, sum(r.principal_due+r.interest_due) due from loan l join repay_sched r on r.loan_id=l.id and r.paid_at is null where l.borrower_id=2 group by l.id order by l.id",
+    "after": {
+     "ms": 8.02,
+     "min_ms": 7.59,
+     "max_ms": 10.12,
+     "reads": 3445,
+     "examined": 3157,
+     "rows": 287,
+     "result": [
+      287,
+      "16f705ee29e548de",
+      "97cd48d4c729c75b"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "l",
+       "accessType": "ref",
+       "possibleKeys": "PRIMARY,uk_loan_no,idx_loan_borrower,idx_loan_started",
+       "key": "idx_loan_borrower",
+       "rows": 287,
+       "filtered": 100.0,
+       "extra": "Using index"
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "r",
+       "accessType": "ref",
+       "possibleKeys": "idx_repay_loan",
+       "key": "idx_repay_loan",
+       "rows": 10,
+       "filtered": 10.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "pg-d-borrower-schedule-derived",
+  "kind": "derived-aggregate-all",
+  "group": "rewrite",
+  "domain": "pg_lending",
+  "query": "select l.id, t.due from loan l join (select loan_id, sum(principal_due+interest_due) due from repay_sched where paid_at is null group by loan_id) t on t.loan_id=l.id where l.borrower_id=2 order by l.id",
+  "tables": [
+   {
+    "name": "loan",
+    "estimatedRows": 300000,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "loan_no": "varchar",
+     "product": "varchar",
+     "state": "varchar",
+     "principal": "decimal",
+     "rate": "decimal",
+     "started_on": "date"
+    },
+    "indexes": [
+     {
+      "table": "loan",
+      "name": "idx_loan_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan",
+      "name": "idx_loan_started",
+      "unique": false,
+      "columns": [
+       "started_on"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan",
+      "name": "uk_loan_no",
+      "unique": true,
+      "columns": [
+       "loan_no"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   },
+   {
+    "name": "repay_sched",
+    "estimatedRows": 3000257,
+    "columns": {
+     "id": "bigint",
+     "loan_id": "bigint",
+     "seq": "int",
+     "due_date": "date",
+     "principal_due": "decimal",
+     "interest_due": "decimal",
+     "paid_at": "timestamp",
+     "paid_amt": "decimal"
+    },
+    "indexes": [
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_due",
+      "unique": false,
+      "columns": [
+       "due_date"
+      ],
+      "partial": null
+     },
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_loan",
+      "unique": false,
+      "columns": [
+       "loan_id",
+       "seq"
+      ],
+      "partial": null
+     },
+     {
+      "table": "repay_sched",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "repay_sched",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1223905,
+    "filtered": 40.9,
+    "extra": "Using where; Using temporary; Using filesort",
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "l",
+    "accessType": "ref",
+    "possibleKeys": null,
+    "key": "idx_loan_borrower",
+    "rows": 330,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": false
+   }
+  ],
+  "before": {
+   "ms": 780.4549999999999,
+   "min_ms": 760.091,
+   "max_ms": 821.2439999999999,
+   "examined": 3000287,
+   "reads": 3000287,
+   "rows": 287,
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "repay_sched",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 1223905,
+     "filtered": 40.9,
+     "extra": "Using where; Using temporary; Using filesort",
+     "derived": false,
+     "fullTableScan": true
+    },
+    {
+     "selectType": "SIMPLE",
+     "table": "l",
+     "accessType": "ref",
+     "possibleKeys": null,
+     "key": "idx_loan_borrower",
+     "rows": 330,
+     "filtered": 100.0,
+     "extra": null,
+     "derived": false,
+     "fullTableScan": false
+    }
+   ],
+   "tree": "Sort  (cost=175311.20..175312.01 rows=323 width=40) (actual time=878.744..878.758 rows=287 loops=1)\n  Sort Key: l.id\n  Sort Method: quicksort  Memory: 36kB\n  Buffers: shared hit=31832, temp read=4903 written=8687\n  ->  Hash Join  (cost=153573.70..175297.74 rows=323 width=40) (actual time=561.589..878.633 rows=287 loops=1)\n        Hash Cond: (repay_sched.loan_id = l.id)\n        Buffers: shared hit=31832, temp read=4903 written=8687\n        ->  HashAggregate  (cost=152580.50..170595.48 rows=293787 width=40) (actual time=554.954..859.859 rows=300000 loops=1)\n              Group Key: repay_sched.loan_id\n              Planned Partitions: 4  Batches: 5  Memory Usage: 32817kB  Disk Usage: 40312kB\n              Buffers: shared hit=31550, temp read=4903 written=8687\n              ->  Seq Scan on repay_sched  (cost=0.00..61552.57 rows=1223905 width=24) (actual time=0.017..144.627 rows=1227045 loops=1)\n                    Filter: (paid_at IS NULL)\n                    Rows Removed by Filter: 1772955\n                    Buffers: shared hit=31550\n        ->  Hash  (cost=989.07..989.07 rows=330 width=8) (actual time=5.691..5.692 rows=287 loops=1)\n              Buckets: 1024  Batches: 1  Memory Usage: 20kB\n              Buffers: shared hit=282\n              ->  Bitmap Heap Scan on loan l  (cost=6.98..989.07 rows=330 width=8) (actual time=5.246..5.656 rows=287 loops=1)\n                    Recheck Cond: (borrower_id = 2)\n                    Heap Blocks: exact=279\n                    Buffers: shared hit=282\n                    ->  Bitmap Index Scan on idx_loan_borrower  (cost=0.00..6.90 rows=330 width=0) (actual time=0.031..0.031 rows=287 loops=1)\n                          Index Cond: (borrower_id = 2)\n                          Buffers: shared hit=3\nPlanning Time: 0.130 ms\nJIT:\n  Functions: 22\n  Options: Inlining false, Optimization false, Expressions true, Deforming true\n  Timing: Generation 0.795 ms (Deform 0.344 ms), Inlining 0.000 ms, Optimization 0.612 ms, Emission 8.237 ms, Total 9.644 ms\nExecution Time: 883.115 ms",
+   "result": [
+    287,
+    "18a49b1332e33fd4",
+    "20217cd8cdecdc70"
+   ]
+  },
+  "good": [
+   {
+    "sql": "select l.id, sum(r.principal_due+r.interest_due) due from loan l join repay_sched r on r.loan_id=l.id and r.paid_at is null where l.borrower_id=2 group by l.id order by l.id",
+    "after": {
+     "ms": 19.368000000000002,
+     "min_ms": 17.503,
+     "max_ms": 23.403,
+     "examined": 302870,
+     "reads": 302870,
+     "rows": 287,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "l",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 138,
+       "filtered": 0.1,
+       "extra": "Using where; Using filesort",
+       "derived": false,
+       "fullTableScan": true
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "r",
+       "accessType": "ref",
+       "possibleKeys": null,
+       "key": "idx_repay_loan",
+       "rows": 4,
+       "filtered": 40.0,
+       "extra": "Using where",
+       "derived": false,
+       "fullTableScan": false
+      }
+     ],
+     "tree": "Finalize GroupAggregate  (cost=11911.44..12006.43 rows=330 width=40) (actual time=16.851..20.200 rows=287 loops=1)\n  Group Key: l.id\n  Buffers: shared hit=7224\n  ->  Gather Merge  (cost=11911.44..11997.36 rows=660 width=40) (actual time=16.829..20.064 rows=287 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=7224\n        ->  Partial GroupAggregate  (cost=10911.42..10921.15 rows=330 width=40) (actual time=6.375..6.504 rows=96 loops=3)\n              Group Key: l.id\n              Buffers: shared hit=7224\n              ->  Sort  (cost=10911.42..10912.82 rows=561 width=24) (actual time=6.360..6.375 rows=392 loops=3)\n                    Sort Key: l.id\n                    Sort Method: quicksort  Memory: 97kB\n                    Buffers: shared hit=7224\n                    Worker 0:  Sort Method: quicksort  Memory: 26kB\n                    Worker 1:  Sort Method: quicksort  Memory: 26kB\n                    ->  Nested Loop  (cost=0.43..10885.80 rows=561 width=24) (actual time=0.207..6.276 rows=392 loops=3)\n                          Buffers: shared hit=7208\n                          ->  Parallel Seq Scan on loan l  (cost=0.00..5033.50 rows=138 width=8) (actual time=0.109..4.218 rows=96 loops=3)\n                                Filter: (borrower_id = 2)\n                                Rows Removed by Filter: 99904\n                                Buffers: shared hit=3471\n                          ->  Index Scan using idx_repay_loan on repay_sched r  (cost=0.43..42.37 rows=4 width=24) (actual time=0.015..0.021 rows=4 loops=287)\n                                Index Cond: (loan_id = l.id)\n                                Filter: (paid_at IS NULL)\n                                Rows Removed by Filter: 6\n                                Buffers: shared hit=3737\nPlanning:\n  Buffers: shared hit=16\nPlanning Time: 0.248 ms\nExecution Time: 20.252 ms",
+     "result": [
+      287,
+      "18a49b1332e33fd4",
+      "20217cd8cdecdc70"
+     ],
+     "used": true,
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-collection-day",
+  "kind": "time-boundary",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select action, count(*) from collection_log where date(acted_at)='2025-05-15' group by action order by action",
+  "tables": [
+   {
+    "name": "collection_log",
+    "ignoringCase": [
+     "action",
+     "note"
+    ],
+    "generated": {},
+    "estimatedRows": 498667,
+    "columns": {
+     "id": "bigint",
+     "loan_id": "bigint",
+     "action": "varchar",
+     "note": "varchar",
+     "acted_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "collection_log",
+      "name": "idx_collection_at",
+      "unique": false,
+      "columns": [
+       "acted_at"
+      ]
+     },
+     {
+      "table": "collection_log",
+      "name": "idx_collection_loan",
+      "unique": false,
+      "columns": [
+       "loan_id"
+      ]
+     },
+     {
+      "table": "collection_log",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "collection_log",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 498667,
+    "filtered": 100.0,
+    "extra": "Using where; Using temporary; Using filesort"
+   }
+  ],
+  "before": {
+   "ms": 59.76,
+   "min_ms": 56.1,
+   "max_ms": 67.27,
+   "reads": 500693,
+   "examined": 500004,
+   "rows": 4,
+   "result": [
+    4,
+    "68e4ec78ac541495",
+    "54a1baae8b19ef8f"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "collection_log",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 498667,
+     "filtered": 100.0,
+     "extra": "Using where; Using temporary; Using filesort"
+    }
+   ]
+  },
+  "good": [
+   {
+    "sql": "select action, count(*) from collection_log where acted_at>='2025-05-15' and acted_at<'2025-05-16' group by action order by action",
+    "after": {
+     "ms": 0.91,
+     "min_ms": 0.84,
+     "max_ms": 1.21,
+     "reads": 1376,
+     "examined": 689,
+     "rows": 4,
+     "result": [
+      4,
+      "68e4ec78ac541495",
+      "54a1baae8b19ef8f"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "collection_log",
+       "accessType": "range",
+       "possibleKeys": "idx_collection_at",
+       "key": "idx_collection_at",
+       "rows": 685,
+       "filtered": 100.0,
+       "extra": "Using index condition; Using temporary; Using filesort"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-collection-note",
+  "kind": "like-scan",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select id, loan_id from collection_log where left(note,12)='eco note 123' order by id",
+  "tables": [
+   {
+    "name": "collection_log",
+    "ignoringCase": [
+     "action",
+     "note"
+    ],
+    "generated": {},
+    "estimatedRows": 499270,
+    "columns": {
+     "id": "bigint",
+     "loan_id": "bigint",
+     "action": "varchar",
+     "note": "varchar",
+     "acted_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "collection_log",
+      "name": "idx_collection_at",
+      "unique": false,
+      "columns": [
+       "acted_at"
+      ]
+     },
+     {
+      "table": "collection_log",
+      "name": "idx_collection_loan",
+      "unique": false,
+      "columns": [
+       "loan_id"
+      ]
+     },
+     {
+      "table": "collection_log",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "collection_log",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "PRIMARY",
+    "rows": 498667,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 58.83,
+   "min_ms": 57.69,
+   "max_ms": 72.51,
+   "reads": 500002,
+   "examined": 500000,
+   "rows": 18,
+   "result": [
+    18,
+    "446a798d4c7047d9",
+    "f118ed923e1ada54"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "collection_log",
+     "accessType": "index",
+     "possibleKeys": null,
+     "key": "PRIMARY",
+     "rows": 498667,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX qsfix0 ON collection_log (note)",
+    "sql": "select id, loan_id from collection_log where note like 'eco note 123%' order by id",
+    "after": {
+     "ms": 0.19,
+     "min_ms": 0.19,
+     "max_ms": 0.27,
+     "reads": 19,
+     "examined": 36,
+     "rows": 18,
+     "result": [
+      18,
+      "446a798d4c7047d9",
+      "f118ed923e1ada54"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "collection_log",
+       "accessType": "range",
+       "possibleKeys": "qsfix0",
+       "key": "qsfix0",
+       "rows": 18,
+       "filtered": 100.0,
+       "extra": "Using index condition; Using filesort"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "pg-d-loan-last-contact",
+  "kind": "correlated-latest",
+  "group": "index",
+  "domain": "pg_lending",
+  "query": "select c.loan_id, c.action, c.acted_at from collection_log c join loan l on l.id=c.loan_id where l.state='OVERDUE' and c.acted_at=(select max(x.acted_at) from collection_log x where x.loan_id=c.loan_id) order by c.loan_id, c.id limit 100",
+  "tables": [
+   {
+    "name": "collection_log",
+    "estimatedRows": 500000,
+    "columns": {
+     "id": "bigint",
+     "loan_id": "bigint",
+     "action": "varchar",
+     "note": "varchar",
+     "acted_at": "timestamp"
+    },
+    "indexes": [
+     {
+      "table": "collection_log",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "collection_log",
+      "name": "idx_collection_at",
+      "unique": false,
+      "columns": [
+       "acted_at"
+      ],
+      "partial": null
+     },
+     {
+      "table": "collection_log",
+      "name": "idx_collection_loan",
+      "unique": false,
+      "columns": [
+       "loan_id"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   },
+   {
+    "name": "loan",
+    "estimatedRows": 300000,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "loan_no": "varchar",
+     "product": "varchar",
+     "state": "varchar",
+     "principal": "decimal",
+     "rate": "decimal",
+     "started_on": "date"
+    },
+    "indexes": [
+     {
+      "table": "loan",
+      "name": "idx_loan_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan",
+      "name": "idx_loan_started",
+      "unique": false,
+      "columns": [
+       "started_on"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan",
+      "name": "uk_loan_no",
+      "unique": true,
+      "columns": [
+       "loan_no"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "l",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "PRIMARY",
+    "rows": 7860,
+    "filtered": 2.8,
+    "extra": "Using where; Using filesort",
+    "derived": false,
+    "fullTableScan": false
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "c",
+    "accessType": "ref",
+    "possibleKeys": null,
+    "key": "idx_collection_loan",
+    "rows": 1,
+    "filtered": 4.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": false
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "x",
+    "accessType": "ref",
+    "possibleKeys": null,
+    "key": "idx_collection_loan",
+    "rows": 7,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": false
+   }
+  ],
+  "before": {
+   "ms": 154.945,
+   "min_ms": 154.704,
+   "max_ms": 165.01899999999998,
+   "examined": 138991,
+   "reads": 138991,
+   "rows": 100,
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "l",
+     "accessType": "index",
+     "possibleKeys": null,
+     "key": "PRIMARY",
+     "rows": 7860,
+     "filtered": 2.8,
+     "extra": "Using where; Using filesort",
+     "derived": false,
+     "fullTableScan": false
+    },
+    {
+     "selectType": "SIMPLE",
+     "table": "c",
+     "accessType": "ref",
+     "possibleKeys": null,
+     "key": "idx_collection_loan",
+     "rows": 1,
+     "filtered": 4.0,
+     "extra": "Using where",
+     "derived": false,
+     "fullTableScan": false
+    },
+    {
+     "selectType": "DEPENDENT SUBQUERY",
+     "table": "x",
+     "accessType": "ref",
+     "possibleKeys": null,
+     "key": "idx_collection_loan",
+     "rows": 7,
+     "filtered": 100.0,
+     "extra": null,
+     "derived": false,
+     "fullTableScan": false
+    }
+   ],
+   "tree": "Limit  (cost=27011.99..1782738.49 rows=66 width=28) (actual time=151.510..160.000 rows=100 loops=1)\n  Buffers: shared hit=141686\n  ->  Incremental Sort  (cost=27011.99..1782738.49 rows=66 width=28) (actual time=45.103..53.586 rows=100 loops=1)\n        Sort Key: c.loan_id, c.id\n        Presorted Key: c.loan_id\n        Full-sort Groups: 4  Sort Method: quicksort  Average Memory: 27kB  Peak Memory: 27kB\n        Buffers: shared hit=141686\n        ->  Nested Loop  (cost=0.84..1782735.52 rows=66 width=28) (actual time=8.198..53.536 rows=101 loops=1)\n              Buffers: shared hit=141686\n              ->  Index Scan using loan_pkey on loan l  (cost=0.42..12024.42 rows=7860 width=8) (actual time=0.041..0.357 rows=101 loops=1)\n                    Filter: ((state)::text = 'OVERDUE'::text)\n                    Rows Removed by Filter: 3505\n                    Buffers: shared hit=54\n              ->  Index Scan using idx_collection_loan on collection_log c  (cost=0.42..225.27 rows=1 width=28) (actual time=0.526..0.526 rows=1 loops=101)\n                    Index Cond: (loan_id = l.id)\n                    Filter: (acted_at = (SubPlan 1))\n                    Rows Removed by Filter: 24\n                    Buffers: shared hit=141632\n                    SubPlan 1\n                      ->  Aggregate  (cost=31.72..31.73 rows=1 width=8) (actual time=0.020..0.020 rows=1 loops=2555)\n                            Buffers: shared hit=138790\n                            ->  Bitmap Heap Scan on collection_log x  (cost=4.48..31.70 rows=7 width=8) (actual time=0.003..0.017 rows=52 loops=2555)\n                                  Recheck Cond: (loan_id = c.loan_id)\n                                  Heap Blocks: exact=131125\n                                  Buffers: shared hit=138790\n                                  ->  Bitmap Index Scan on idx_collection_loan  (cost=0.00..4.48 rows=7 width=0) (actual time=0.002..0.002 rows=52 loops=2555)\n                                        Index Cond: (loan_id = c.loan_id)\n                                        Buffers: shared hit=7665\nPlanning:\n  Buffers: shared hit=16\nPlanning Time: 0.311 ms\nJIT:\n  Functions: 18\n  Options: Inlining true, Optimization true, Expressions true, Deforming true\n  Timing: Generation 0.834 ms (Deform 0.330 ms), Inlining 9.458 ms, Optimization 57.483 ms, Emission 39.475 ms, Total 107.249 ms\nExecution Time: 160.977 ms",
+   "result": [
+    100,
+    "7cf43051f6bc79db",
+    "9f75ddb8b9b3baf4"
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX qsfix0 ON collection_log (loan_id, acted_at);\nCREATE INDEX qsfix1 ON loan (state)",
+    "after": {
+     "ms": 39.895,
+     "min_ms": 39.225,
+     "max_ms": 41.016,
+     "examined": 34842,
+     "reads": 34842,
+     "rows": 100,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "l",
+       "accessType": "ref",
+       "possibleKeys": null,
+       "key": "qsfix1",
+       "rows": 7310,
+       "filtered": 100.0,
+       "extra": "Using filesort",
+       "derived": false,
+       "fullTableScan": false
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "c",
+       "accessType": "ref",
+       "possibleKeys": null,
+       "key": "idx_collection_loan",
+       "rows": 1,
+       "filtered": 50.0,
+       "extra": "Using where",
+       "derived": false,
+       "fullTableScan": false
+      },
+      {
+       "selectType": "SUBQUERY",
+       "table": "x",
+       "accessType": "range",
+       "possibleKeys": null,
+       "key": "qsfix0",
+       "rows": 7,
+       "filtered": 100.0,
+       "extra": "Using index",
+       "derived": false,
+       "fullTableScan": false
+      }
+     ],
+     "tree": "Limit  (cost=80552.66..80552.81 rows=61 width=28) (actual time=44.054..44.065 rows=100 loops=1)\n  Buffers: shared hit=74730\n  ->  Sort  (cost=80552.66..80552.81 rows=61 width=28) (actual time=44.054..44.059 rows=100 loops=1)\n        Sort Key: c.loan_id, c.id\n        Sort Method: top-N heapsort  Memory: 32kB\n        Buffers: shared hit=74730\n        ->  Nested Loop  (cost=85.50..80550.85 rows=61 width=28) (actual time=1.315..43.516 rows=4704 loops=1)\n              Buffers: shared hit=74730\n              ->  Bitmap Heap Scan on loan l  (cost=85.07..3647.45 rows=7310 width=8) (actual time=0.531..4.545 rows=7525 loops=1)\n                    Recheck Cond: ((state)::text = 'OVERDUE'::text)\n                    Heap Blocks: exact=3094\n                    Buffers: shared hit=3103\n                    ->  Bitmap Index Scan on qsfix1  (cost=0.00..83.25 rows=7310 width=0) (actual time=0.274..0.275 rows=7525 loops=1)\n                          Index Cond: ((state)::text = 'OVERDUE'::text)\n                          Buffers: shared hit=9\n              ->  Index Scan using idx_collection_loan on collection_log c  (cost=0.42..10.51 rows=1 width=28) (actual time=0.005..0.005 rows=1 loops=7525)\n                    Index Cond: (loan_id = l.id)\n                    Filter: (acted_at = (SubPlan 2))\n                    Rows Removed by Filter: 1\n                    Buffers: shared hit=71627\n                    SubPlan 2\n                      ->  Result  (cost=1.01..1.02 rows=1 width=8) (actual time=0.001..0.001 rows=1 loops=12267)\n                            Buffers: shared hit=36802\n                            InitPlan 1\n                              ->  Limit  (cost=0.42..1.01 rows=1 width=8) (actual time=0.001..0.001 rows=1 loops=12267)\n                                    Buffers: shared hit=36802\n                                    ->  Index Only Scan Backward using qsfix0 on collection_log x  (cost=0.42..4.56 rows=7 width=8) (actual time=0.001..0.001 rows=1 loops=12267)\n                                          Index Cond: ((loan_id = c.loan_id) AND (acted_at IS NOT NULL))\n                                          Heap Fetches: 0\n                                          Buffers: shared hit=36802\nPlanning:\n  Buffers: shared hit=16\nPlanning Time: 0.254 ms\nExecution Time: 44.099 ms",
+     "result": [
+      100,
+      "7cf43051f6bc79db",
+      "9f75ddb8b9b3baf4"
+     ],
+     "used": true,
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-not-contacted",
+  "kind": "not-in",
+  "group": "index",
+  "domain": "lending",
+  "query": "select count(*) from loan l where l.state='OVERDUE' and l.id not in (select c.loan_id from collection_log c where c.acted_at>='2025-07-01')",
+  "tables": [
+   {
+    "name": "collection_log",
+    "ignoringCase": [
+     "action",
+     "note"
+    ],
+    "generated": {},
+    "estimatedRows": 499011,
+    "columns": {
+     "id": "bigint",
+     "loan_id": "bigint",
+     "action": "varchar",
+     "note": "varchar",
+     "acted_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "collection_log",
+      "name": "idx_collection_at",
+      "unique": false,
+      "columns": [
+       "acted_at"
+      ]
+     },
+     {
+      "table": "collection_log",
+      "name": "idx_collection_loan",
+      "unique": false,
+      "columns": [
+       "loan_id"
+      ]
+     },
+     {
+      "table": "collection_log",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "loan",
+    "ignoringCase": [
+     "loan_no",
+     "product",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 294346,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "loan_no": "varchar",
+     "product": "varchar",
+     "state": "varchar",
+     "principal": "decimal",
+     "rate": "decimal",
+     "started_on": "date"
+    },
+    "indexes": [
+     {
+      "table": "loan",
+      "name": "idx_loan_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "idx_loan_started",
+      "unique": false,
+      "columns": [
+       "started_on"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "uk_loan_no",
+      "unique": true,
+      "columns": [
+       "loan_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "PRIMARY",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 298699,
+    "filtered": 10.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SUBQUERY",
+    "table": "c",
+    "accessType": "ALL",
+    "possibleKeys": "idx_collection_loan,idx_collection_at",
+    "key": null,
+    "rows": 499011,
+    "filtered": 50.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 101.33,
+   "min_ms": 96.42,
+   "max_ms": 103.24,
+   "reads": 807532,
+   "examined": 300000,
+   "rows": 1,
+   "result": [
+    1,
+    "a50cd2ffd2109565",
+    "a50cd2ffd2109565"
+   ],
+   "plan": [
+    {
+     "selectType": "PRIMARY",
+     "table": "l",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 298699,
+     "filtered": 10.0,
+     "extra": "Using where"
+    },
+    {
+     "selectType": "SUBQUERY",
+     "table": "c",
+     "accessType": "ALL",
+     "possibleKeys": "idx_collection_loan,idx_collection_at",
+     "key": null,
+     "rows": 499011,
+     "filtered": 50.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX qsfix0 ON loan (state)",
+    "after": {
+     "ms": 36.76,
+     "min_ms": 35.88,
+     "max_ms": 42.15,
+     "reads": 29971,
+     "examined": 7525,
+     "rows": 1,
+     "result": [
+      1,
+      "a50cd2ffd2109565",
+      "a50cd2ffd2109565"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "PRIMARY",
+       "table": "l",
+       "accessType": "ref",
+       "possibleKeys": "qsfix0",
+       "key": "qsfix0",
+       "rows": 13604,
+       "filtered": 100.0,
+       "extra": "Using where; Using index"
+      },
+      {
+       "selectType": "DEPENDENT SUBQUERY",
+       "table": "c",
+       "accessType": "index_subquery",
+       "possibleKeys": "idx_collection_loan,idx_collection_at",
+       "key": "idx_collection_loan",
+       "rows": 5,
+       "filtered": 50.0,
+       "extra": "Using where"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "pg-d-not-contacted",
+  "kind": "not-in",
+  "group": "index",
+  "domain": "pg_lending",
+  "query": "select count(*) from loan l where l.state='OVERDUE' and l.id not in (select c.loan_id from collection_log c where c.acted_at>='2025-07-01')",
+  "tables": [
+   {
+    "name": "collection_log",
+    "estimatedRows": 500000,
+    "columns": {
+     "id": "bigint",
+     "loan_id": "bigint",
+     "action": "varchar",
+     "note": "varchar",
+     "acted_at": "timestamp"
+    },
+    "indexes": [
+     {
+      "table": "collection_log",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "collection_log",
+      "name": "idx_collection_at",
+      "unique": false,
+      "columns": [
+       "acted_at"
+      ],
+      "partial": null
+     },
+     {
+      "table": "collection_log",
+      "name": "idx_collection_loan",
+      "unique": false,
+      "columns": [
+       "loan_id"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   },
+   {
+    "name": "loan",
+    "estimatedRows": 300000,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "loan_no": "varchar",
+     "product": "varchar",
+     "state": "varchar",
+     "principal": "decimal",
+     "rate": "decimal",
+     "started_on": "date"
+    },
+    "indexes": [
+     {
+      "table": "loan",
+      "name": "idx_loan_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan",
+      "name": "idx_loan_started",
+      "unique": false,
+      "columns": [
+       "started_on"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan",
+      "name": "uk_loan_no",
+      "unique": true,
+      "columns": [
+       "loan_no"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "l",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1523,
+    "filtered": 1.86,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   },
+   {
+    "selectType": "DEPENDENT SUBQUERY",
+    "table": "c",
+    "accessType": "range",
+    "possibleKeys": null,
+    "key": "idx_collection_at",
+    "rows": 123908,
+    "filtered": 100.0,
+    "extra": null,
+    "derived": false,
+    "fullTableScan": false
+   }
+  ],
+  "before": {
+   "ms": 74.896,
+   "min_ms": 65.095,
+   "max_ms": 79.006,
+   "examined": 676029,
+   "reads": 676029,
+   "rows": 1,
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "l",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 1523,
+     "filtered": 1.86,
+     "extra": "Using where",
+     "derived": false,
+     "fullTableScan": true
+    },
+    {
+     "selectType": "DEPENDENT SUBQUERY",
+     "table": "c",
+     "accessType": "range",
+     "possibleKeys": null,
+     "key": "idx_collection_at",
+     "rows": 123908,
+     "filtered": 100.0,
+     "extra": null,
+     "derived": false,
+     "fullTableScan": false
+    }
+   ],
+   "tree": "Finalize Aggregate  (cost=11232.23..11232.24 rows=1 width=8) (actual time=82.893..86.139 rows=1 loops=1)\n  Buffers: shared hit=7685\n  ->  Gather  (cost=11232.01..11232.22 rows=2 width=8) (actual time=82.153..86.130 rows=3 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=7685\n        ->  Partial Aggregate  (cost=10232.01..10232.02 rows=1 width=8) (actual time=79.556..79.558 rows=1 loops=3)\n              Buffers: shared hit=7685\n              ->  Parallel Seq Scan on loan l  (cost=4882.21..10228.21 rows=1523 width=0) (actual time=55.175..79.432 rows=1861 loops=3)\n                    Filter: ((NOT (ANY (id = (hashed SubPlan 1).col1))) AND ((state)::text = 'OVERDUE'::text))\n                    Rows Removed by Filter: 98139\n                    Buffers: shared hit=7685\n                    SubPlan 1\n                      ->  Index Scan using idx_collection_at on collection_log c  (cost=0.42..4572.44 rows=123908 width=8) (actual time=0.056..18.181 rows=125343 loops=3)\n                            Index Cond: (acted_at >= '2025-07-01 00:00:00'::timestamp without time zone)\n                            Buffers: shared hit=4214\nPlanning Time: 0.113 ms\nExecution Time: 86.186 ms",
+   "result": [
+    1,
+    "0c0be23b1d6b9d50",
+    "0c0be23b1d6b9d50"
+   ]
+  },
+  "good": [
+   {
+    "sql": "select count(*) from loan l where l.state='OVERDUE' and not exists (select 1 from collection_log c where c.loan_id=l.id and c.acted_at>='2025-07-01')",
+    "after": {
+     "ms": 16.795,
+     "min_ms": 16.621,
+     "max_ms": 18.184,
+     "examined": 425343,
+     "reads": 425343,
+     "rows": 1,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "c",
+       "accessType": "range",
+       "possibleKeys": null,
+       "key": "idx_collection_at",
+       "rows": 51628,
+       "filtered": 100.0,
+       "extra": null,
+       "derived": false,
+       "fullTableScan": false
+      },
+      {
+       "selectType": "SIMPLE",
+       "table": "l",
+       "accessType": "ALL",
+       "possibleKeys": null,
+       "key": null,
+       "rows": 3046,
+       "filtered": 2.51,
+       "extra": "Using where",
+       "derived": false,
+       "fullTableScan": true
+      }
+     ],
+     "tree": "Finalize Aggregate  (cost=10199.22..10199.23 rows=1 width=8) (actual time=16.233..18.255 rows=1 loops=1)\n  Buffers: shared hit=5283\n  ->  Gather  (cost=10199.00..10199.21 rows=2 width=8) (actual time=15.565..18.228 rows=3 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=5283\n        ->  Partial Aggregate  (cost=9199.00..9199.01 rows=1 width=8) (actual time=13.642..13.644 rows=1 loops=3)\n              Buffers: shared hit=5283\n              ->  Parallel Hash Right Anti Join  (cost=5072.00..9193.20 rows=2322 width=0) (actual time=13.472..13.577 rows=1861 loops=3)\n                    Hash Cond: (c.loan_id = l.id)\n                    Buffers: shared hit=5283\n                    ->  Parallel Index Scan using idx_collection_at on collection_log c  (cost=0.42..3849.64 rows=51628 width=8) (actual time=0.083..4.109 rows=41781 loops=3)\n                          Index Cond: (acted_at >= '2025-07-01 00:00:00'::timestamp without time zone)\n                          Buffers: shared hit=1744\n                    ->  Parallel Hash  (cost=5033.50..5033.50 rows=3046 width=8) (actual time=5.755..5.756 rows=2508 loops=3)\n                          Buckets: 8192  Batches: 1  Memory Usage: 416kB\n                          Buffers: shared hit=3471\n                          ->  Parallel Seq Scan on loan l  (cost=0.00..5033.50 rows=3046 width=8) (actual time=0.014..5.366 rows=2508 loops=3)\n                                Filter: ((state)::text = 'OVERDUE'::text)\n                                Rows Removed by Filter: 97492\n                                Buffers: shared hit=3471\nPlanning:\n  Buffers: shared hit=16\nPlanning Time: 0.197 ms\nExecution Time: 18.283 ms",
+     "result": [
+      1,
+      "0c0be23b1d6b9d50",
+      "0c0be23b1d6b9d50"
+     ],
+     "used": true,
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   },
+   {
+    "ddl": "CREATE INDEX qsfix0 ON loan (state)",
+    "after": {
+     "ms": 30.537,
+     "min_ms": 27.791999999999998,
+     "max_ms": 34.660000000000004,
+     "examined": 132868,
+     "reads": 132868,
+     "rows": 1,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "l",
+       "accessType": "ref",
+       "possibleKeys": null,
+       "key": "qsfix0",
+       "rows": 4010,
+       "filtered": 74.21,
+       "extra": "Using where",
+       "derived": false,
+       "fullTableScan": false
+      },
+      {
+       "selectType": "SUBQUERY",
+       "table": "c",
+       "accessType": "range",
+       "possibleKeys": null,
+       "key": "idx_collection_at",
+       "rows": 123908,
+       "filtered": 100.0,
+       "extra": null,
+       "derived": false,
+       "fullTableScan": false
+      }
+     ],
+     "tree": "Aggregate  (cost=8573.11..8573.12 rows=1 width=8) (actual time=35.913..35.916 rows=1 loops=1)\n  Buffers: shared hit=4507\n  ->  Bitmap Heap Scan on loan l  (cost=4971.78..8563.08 rows=4010 width=0) (actual time=31.100..35.706 rows=5584 loops=1)\n        Recheck Cond: ((state)::text = 'OVERDUE'::text)\n        Filter: (NOT (ANY (id = (hashed SubPlan 1).col1)))\n        Rows Removed by Filter: 1941\n        Heap Blocks: exact=3094\n        Buffers: shared hit=4507\n        ->  Bitmap Index Scan on qsfix0  (cost=0.00..88.57 rows=8020 width=0) (actual time=0.286..0.286 rows=7525 loops=1)\n              Index Cond: ((state)::text = 'OVERDUE'::text)\n              Buffers: shared hit=9\n        SubPlan 1\n          ->  Index Scan using idx_collection_at on collection_log c  (cost=0.42..4572.44 rows=123908 width=8) (actual time=0.018..12.266 rows=125343 loops=1)\n                Index Cond: (acted_at >= '2025-07-01 00:00:00'::timestamp without time zone)\n                Buffers: shared hit=1404\nPlanning Time: 0.102 ms\nExecution Time: 35.953 ms",
+     "result": [
+      1,
+      "0c0be23b1d6b9d50",
+      "0c0be23b1d6b9d50"
+     ],
+     "used": true,
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-apply-hour",
+  "kind": "function-on-indexed",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select count(*) from loan_apply where date_format(applied_at,'%Y-%m-%d %H')='2025-04-04 04'",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "ignoringCase": [
+     "apply_no",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 596858,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "datetime",
+     "decided_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_loan_apply_at",
+    "rows": 596858,
+    "filtered": 100.0,
+    "extra": "Using where; Using index"
+   }
+  ],
+  "before": {
+   "ms": 90.88,
+   "min_ms": 83.69,
+   "max_ms": 97.27,
+   "reads": 600002,
+   "examined": 600000,
+   "rows": 1,
+   "result": [
+    1,
+    "4de1ee9efc006a43",
+    "4de1ee9efc006a43"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "index",
+     "possibleKeys": null,
+     "key": "idx_loan_apply_at",
+     "rows": 596858,
+     "filtered": 100.0,
+     "extra": "Using where; Using index"
+    }
+   ]
+  },
+  "good": [
+   {
+    "sql": "select count(*) from loan_apply where applied_at>='2025-04-04 04:00:00' and applied_at<'2025-04-04 05:00:00'",
+    "after": {
+     "ms": 0.16,
+     "min_ms": 0.15,
+     "max_ms": 0.2,
+     "reads": 35,
+     "examined": 34,
+     "rows": 1,
+     "result": [
+      1,
+      "4de1ee9efc006a43",
+      "4de1ee9efc006a43"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan_apply",
+       "accessType": "range",
+       "possibleKeys": "idx_loan_apply_at",
+       "key": "idx_loan_apply_at",
+       "rows": 34,
+       "filtered": 100.0,
+       "extra": "Using where; Using index"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "pg-d-apply-hour",
+  "kind": "function-on-indexed",
+  "group": "rewrite",
+  "domain": "pg_lending",
+  "query": "select count(*) from loan_apply where to_char(applied_at,'YYYY-MM-DD HH24')='2025-04-04 04'",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "estimatedRows": 600000,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "timestamp",
+     "decided_at": "timestamp"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1250,
+    "filtered": 0.01,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "before": {
+   "ms": 65.018,
+   "min_ms": 55.359,
+   "max_ms": 73.051,
+   "examined": 600000,
+   "reads": 600000,
+   "rows": 1,
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 1250,
+     "filtered": 0.01,
+     "extra": "Using where",
+     "derived": false,
+     "fullTableScan": true
+    }
+   ],
+   "tree": "Finalize Aggregate  (cost=12078.34..12078.35 rows=1 width=8) (actual time=59.472..63.944 rows=1 loops=1)\n  Buffers: shared hit=7325\n  ->  Gather  (cost=12078.12..12078.34 rows=2 width=8) (actual time=59.326..63.933 rows=3 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=7325\n        ->  Partial Aggregate  (cost=11078.12..11078.14 rows=1 width=8) (actual time=56.773..56.774 rows=1 loops=3)\n              Buffers: shared hit=7325\n              ->  Parallel Seq Scan on loan_apply  (cost=0.00..11075.00 rows=1250 width=0) (actual time=49.635..56.768 rows=11 loops=3)\n                    Filter: (to_char(applied_at, 'YYYY-MM-DD HH24'::text) = '2025-04-04 04'::text)\n                    Rows Removed by Filter: 199989\n                    Buffers: shared hit=7325\nPlanning Time: 0.078 ms\nExecution Time: 63.982 ms",
+   "result": [
+    1,
+    "877c9408cf5f575b",
+    "877c9408cf5f575b"
+   ]
+  },
+  "good": [
+   {
+    "sql": "select count(*) from loan_apply where applied_at>='2025-04-04 04:00:00' and applied_at<'2025-04-04 05:00:00'",
+    "after": {
+     "ms": 0.075,
+     "min_ms": 0.065,
+     "max_ms": 0.095,
+     "examined": 34,
+     "reads": 34,
+     "rows": 1,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan_apply",
+       "accessType": "range",
+       "possibleKeys": null,
+       "key": "idx_loan_apply_at",
+       "rows": 36,
+       "filtered": 100.0,
+       "extra": "Using index",
+       "derived": false,
+       "fullTableScan": false
+      }
+     ],
+     "tree": "Aggregate  (cost=5.24..5.25 rows=1 width=8) (actual time=0.018..0.019 rows=1 loops=1)\n  Buffers: shared hit=4\n  ->  Index Only Scan using idx_loan_apply_at on loan_apply  (cost=0.42..5.15 rows=36 width=0) (actual time=0.013..0.015 rows=34 loops=1)\n        Index Cond: ((applied_at >= '2025-04-04 04:00:00'::timestamp without time zone) AND (applied_at < '2025-04-04 05:00:00'::timestamp without time zone))\n        Heap Fetches: 0\n        Buffers: shared hit=4\nPlanning Time: 0.043 ms\nExecution Time: 0.029 ms",
+     "result": [
+      1,
+      "877c9408cf5f575b",
+      "877c9408cf5f575b"
+     ],
+     "used": true,
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-apply-no-number",
+  "kind": "function-on-indexed",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select id, state from loan_apply where trim(apply_no)='AP0000900000'",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "ignoringCase": [
+     "apply_no",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 596858,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "datetime",
+     "decided_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 596858,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 101.78,
+   "min_ms": 99.44,
+   "max_ms": 117.62,
+   "reads": 600003,
+   "examined": 600000,
+   "rows": 1,
+   "result": [
+    1,
+    "cf56d922fc57ee1e",
+    "cf56d922fc57ee1e"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 596858,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "sql": "select id, state from loan_apply where apply_no='AP0000900000'",
+    "after": {
+     "ms": 0.12,
+     "min_ms": 0.12,
+     "max_ms": 0.14,
+     "reads": 1,
+     "examined": 1,
+     "rows": 1,
+     "result": [
+      1,
+      "cf56d922fc57ee1e",
+      "cf56d922fc57ee1e"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan_apply",
+       "accessType": "const",
+       "possibleKeys": "uk_loan_apply_no",
+       "key": "uk_loan_apply_no",
+       "rows": 1,
+       "filtered": 100.0,
+       "extra": null
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "pg-d-apply-no-number",
+  "kind": "function-on-indexed",
+  "group": "rewrite",
+  "domain": "pg_lending",
+  "query": "select id, state from loan_apply where trim(apply_no)='AP0000900000'",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "estimatedRows": 600000,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "timestamp",
+     "decided_at": "timestamp"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 1250,
+    "filtered": 0.0,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "before": {
+   "ms": 32.451,
+   "min_ms": 31.862000000000002,
+   "max_ms": 34.969,
+   "examined": 600000,
+   "reads": 600000,
+   "rows": 1,
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 1250,
+     "filtered": 0.0,
+     "extra": "Using where",
+     "derived": false,
+     "fullTableScan": true
+    }
+   ],
+   "tree": "Gather  (cost=1000.00..12375.00 rows=3000 width=16) (actual time=15.086..32.728 rows=1 loops=1)\n  Workers Planned: 2\n  Workers Launched: 2\n  Buffers: shared hit=7325\n  ->  Parallel Seq Scan on loan_apply  (cost=0.00..11075.00 rows=1250 width=16) (actual time=22.563..27.296 rows=0 loops=3)\n        Filter: (TRIM(BOTH FROM apply_no) = 'AP0000900000'::text)\n        Rows Removed by Filter: 200000\n        Buffers: shared hit=7325\nPlanning Time: 0.059 ms\nExecution Time: 32.748 ms",
+   "result": [
+    1,
+    "297ef7a2fa673884",
+    "297ef7a2fa673884"
+   ]
+  },
+  "good": [
+   {
+    "sql": "select id, state from loan_apply where apply_no='AP0000900000'",
+    "after": {
+     "ms": 0.053,
+     "min_ms": 0.051000000000000004,
+     "max_ms": 0.067,
+     "examined": 1,
+     "reads": 1,
+     "rows": 1,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan_apply",
+       "accessType": "const",
+       "possibleKeys": null,
+       "key": "uk_loan_apply_no",
+       "rows": 1,
+       "filtered": 100.0,
+       "extra": null,
+       "derived": false,
+       "fullTableScan": false
+      }
+     ],
+     "tree": "Index Scan using uk_loan_apply_no on loan_apply  (cost=0.42..8.44 rows=1 width=16) (actual time=0.018..0.018 rows=1 loops=1)\n  Index Cond: ((apply_no)::text = 'AP0000900000'::text)\n  Buffers: shared hit=4\nPlanning Time: 0.058 ms\nExecution Time: 0.027 ms",
+     "result": [
+      1,
+      "297ef7a2fa673884",
+      "297ef7a2fa673884"
+     ],
+     "used": true,
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-apply-optional",
+  "kind": "optional-filter",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select id, state, amount from loan_apply where borrower_id=coalesce(5, borrower_id) order by applied_at desc, id desc limit 10",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "ignoringCase": [
+     "apply_no",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 596858,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "datetime",
+     "decided_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "index",
+    "possibleKeys": null,
+    "key": "idx_loan_apply_at",
+    "rows": 10,
+    "filtered": 10.0,
+    "extra": "Using where; Backward index scan"
+   }
+  ],
+  "before": {
+   "ms": 27.81,
+   "min_ms": 26.33,
+   "max_ms": 28.62,
+   "reads": 29907,
+   "examined": 29906,
+   "rows": 10,
+   "result": [
+    10,
+    "e22c5a1d245fe8e0",
+    "acc7aeac5c9d6968"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "index",
+     "possibleKeys": null,
+     "key": "idx_loan_apply_at",
+     "rows": 10,
+     "filtered": 10.0,
+     "extra": "Using where; Backward index scan"
+    }
+   ]
+  },
+  "good": [
+   {
+    "sql": "select id, state, amount from loan_apply where borrower_id=5 order by applied_at desc, id desc limit 10",
+    "after": {
+     "ms": 0.92,
+     "min_ms": 0.88,
+     "max_ms": 0.97,
+     "reads": 300,
+     "examined": 309,
+     "rows": 10,
+     "result": [
+      10,
+      "e22c5a1d245fe8e0",
+      "acc7aeac5c9d6968"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan_apply",
+       "accessType": "ref",
+       "possibleKeys": "idx_loan_apply_borrower",
+       "key": "idx_loan_apply_borrower",
+       "rows": 299,
+       "filtered": 100.0,
+       "extra": "Using filesort"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-apply-interval",
+  "kind": "date-arithmetic",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select count(*), sum(amount) from loan_apply where applied_at + interval 7 day > '2025-12-31'",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "ignoringCase": [
+     "apply_no",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 596858,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "datetime",
+     "decided_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 596858,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 105.08,
+   "min_ms": 102.26,
+   "max_ms": 105.83,
+   "reads": 600003,
+   "examined": 600000,
+   "rows": 1,
+   "result": [
+    1,
+    "6a75b1c5de8de43a",
+    "6a75b1c5de8de43a"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 596858,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "sql": "select count(*), sum(amount) from loan_apply where applied_at > '2025-12-24'",
+    "after": {
+     "ms": 5.12,
+     "min_ms": 5.07,
+     "max_ms": 6.22,
+     "reads": 5755,
+     "examined": 5754,
+     "rows": 1,
+     "result": [
+      1,
+      "6a75b1c5de8de43a",
+      "6a75b1c5de8de43a"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan_apply",
+       "accessType": "range",
+       "possibleKeys": "idx_loan_apply_at",
+       "key": "idx_loan_apply_at",
+       "rows": 5754,
+       "filtered": 100.0,
+       "extra": "Using index condition"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "pg-d-apply-interval",
+  "kind": "date-arithmetic",
+  "group": "rewrite",
+  "domain": "pg_lending",
+  "query": "select count(*), sum(amount) from loan_apply where applied_at + interval '7 day' > '2025-12-31'",
+  "tables": [
+   {
+    "name": "loan_apply",
+    "estimatedRows": 600000,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "apply_no": "varchar",
+     "state": "varchar",
+     "amount": "decimal",
+     "credit_score": "int",
+     "applied_at": "timestamp",
+     "decided_at": "timestamp"
+    },
+    "indexes": [
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_at",
+      "unique": false,
+      "columns": [
+       "applied_at"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "idx_loan_apply_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     },
+     {
+      "table": "loan_apply",
+      "name": "uk_loan_apply_no",
+      "unique": true,
+      "columns": [
+       "apply_no"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "loan_apply",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 83333,
+    "filtered": 0.96,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "before": {
+   "ms": 21.955000000000002,
+   "min_ms": 20.384,
+   "max_ms": 22.686,
+   "examined": 600000,
+   "reads": 600000,
+   "rows": 1,
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "loan_apply",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 83333,
+     "filtered": 0.96,
+     "extra": "Using where",
+     "derived": false,
+     "fullTableScan": true
+    }
+   ],
+   "tree": "Finalize Aggregate  (cost=12491.90..12491.91 rows=1 width=40) (actual time=17.998..20.771 rows=1 loops=1)\n  Buffers: shared hit=7325\n  ->  Gather  (cost=12491.67..12491.88 rows=2 width=40) (actual time=17.873..20.763 rows=3 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=7325\n        ->  Partial Aggregate  (cost=11491.67..11491.68 rows=1 width=40) (actual time=15.724..15.725 rows=1 loops=3)\n              Buffers: shared hit=7325\n              ->  Parallel Seq Scan on loan_apply  (cost=0.00..11075.00 rows=83333 width=8) (actual time=15.294..15.515 rows=1918 loops=3)\n                    Filter: ((applied_at + '7 days'::interval) > '2025-12-31 00:00:00'::timestamp without time zone)\n                    Rows Removed by Filter: 198082\n                    Buffers: shared hit=7325\nPlanning Time: 0.076 ms\nExecution Time: 20.805 ms",
+   "result": [
+    1,
+    "cac0987022f99ea4",
+    "cac0987022f99ea4"
+   ]
+  },
+  "good": [
+   {
+    "sql": "select count(*), sum(amount) from loan_apply where applied_at > '2025-12-24'",
+    "after": {
+     "ms": 0.8210000000000001,
+     "min_ms": 0.757,
+     "max_ms": 0.8510000000000001,
+     "examined": 5754,
+     "reads": 5754,
+     "rows": 1,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "loan_apply",
+       "accessType": "range",
+       "possibleKeys": null,
+       "key": "idx_loan_apply_at",
+       "rows": 5932,
+       "filtered": 100.0,
+       "extra": null,
+       "derived": false,
+       "fullTableScan": false
+      }
+     ],
+     "tree": "Aggregate  (cost=277.90..277.91 rows=1 width=40) (actual time=0.975..0.976 rows=1 loops=1)\n  Buffers: shared hit=91\n  ->  Index Scan using idx_loan_apply_at on loan_apply  (cost=0.42..248.24 rows=5932 width=8) (actual time=0.004..0.427 rows=5754 loops=1)\n        Index Cond: (applied_at > '2025-12-24 00:00:00'::timestamp without time zone)\n        Buffers: shared hit=91\nPlanning:\n  Buffers: shared hit=4\nPlanning Time: 0.041 ms\nExecution Time: 0.986 ms",
+     "result": [
+      1,
+      "cac0987022f99ea4",
+      "cac0987022f99ea4"
+     ],
+     "used": true,
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-sched-due-month",
+  "kind": "date-part",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select count(*), sum(interest_due) from repay_sched where year(due_date)=2025 and month(due_date)=9",
+  "tables": [
+   {
+    "name": "repay_sched",
+    "ignoringCase": [],
+    "generated": {},
+    "estimatedRows": 2989927,
+    "columns": {
+     "id": "bigint",
+     "loan_id": "bigint",
+     "seq": "int",
+     "due_date": "date",
+     "principal_due": "decimal",
+     "interest_due": "decimal",
+     "paid_at": "datetime",
+     "paid_amt": "decimal"
+    },
+    "indexes": [
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_due",
+      "unique": false,
+      "columns": [
+       "due_date"
+      ]
+     },
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_loan",
+      "unique": false,
+      "columns": [
+       "loan_id",
+       "seq"
+      ]
+     },
+     {
+      "table": "repay_sched",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "repay_sched",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 2993069,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 322.29,
+   "min_ms": 312.88,
+   "max_ms": 324.92,
+   "reads": 3000003,
+   "examined": 3000000,
+   "rows": 1,
+   "result": [
+    1,
+    "badddadd42dbbb2b",
+    "badddadd42dbbb2b"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "repay_sched",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 2993069,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX qsfix0 ON repay_sched (due_date, interest_due)",
+    "sql": "select count(*), sum(interest_due) from repay_sched where due_date>='2025-09-01' and due_date<'2025-10-01'",
+    "after": {
+     "ms": 44.33,
+     "min_ms": 38.74,
+     "max_ms": 46.88,
+     "reads": 300001,
+     "examined": 300000,
+     "rows": 1,
+     "result": [
+      1,
+      "badddadd42dbbb2b",
+      "badddadd42dbbb2b"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "repay_sched",
+       "accessType": "range",
+       "possibleKeys": "idx_repay_due,qsfix0",
+       "key": "qsfix0",
+       "rows": 627070,
+       "filtered": 100.0,
+       "extra": "Using where; Using index"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-sched-paid-day",
+  "kind": "null-column",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select count(*), sum(paid_amt) from repay_sched where date(paid_at)='2025-08-01'",
+  "tables": [
+   {
+    "name": "repay_sched",
+    "ignoringCase": [],
+    "generated": {},
+    "estimatedRows": 2989298,
+    "columns": {
+     "id": "bigint",
+     "loan_id": "bigint",
+     "seq": "int",
+     "due_date": "date",
+     "principal_due": "decimal",
+     "interest_due": "decimal",
+     "paid_at": "datetime",
+     "paid_amt": "decimal"
+    },
+    "indexes": [
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_due",
+      "unique": false,
+      "columns": [
+       "due_date"
+      ]
+     },
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_loan",
+      "unique": false,
+      "columns": [
+       "loan_id",
+       "seq"
+      ]
+     },
+     {
+      "table": "repay_sched",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "repay_sched",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 2989927,
+    "filtered": 100.0,
+    "extra": "Using where"
+   }
+  ],
+  "before": {
+   "ms": 357.49,
+   "min_ms": 297.21,
+   "max_ms": 450.02,
+   "reads": 3000003,
+   "examined": 3000000,
+   "rows": 1,
+   "result": [
+    1,
+    "d4b6eeb32b18dbd1",
+    "d4b6eeb32b18dbd1"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "repay_sched",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 2989927,
+     "filtered": 100.0,
+     "extra": "Using where"
+    }
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX qsfix0 ON repay_sched (paid_at, paid_amt)",
+    "sql": "select count(*), sum(paid_amt) from repay_sched where paid_at>='2025-08-01' and paid_at<'2025-08-02'",
+    "after": {
+     "ms": 2.37,
+     "min_ms": 2.32,
+     "max_ms": 2.4,
+     "reads": 16397,
+     "examined": 16396,
+     "rows": 1,
+     "result": [
+      1,
+      "d4b6eeb32b18dbd1",
+      "d4b6eeb32b18dbd1"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "repay_sched",
+       "accessType": "range",
+       "possibleKeys": "qsfix0",
+       "key": "qsfix0",
+       "rows": 31288,
+       "filtered": 100.0,
+       "extra": "Using where; Using index"
+      }
+     ],
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "pg-d-sched-paid-day",
+  "kind": "null-column",
+  "group": "rewrite",
+  "domain": "pg_lending",
+  "query": "select count(*), sum(paid_amt) from repay_sched where date(paid_at)='2025-08-01'",
+  "tables": [
+   {
+    "name": "repay_sched",
+    "estimatedRows": 3000381,
+    "columns": {
+     "id": "bigint",
+     "loan_id": "bigint",
+     "seq": "int",
+     "due_date": "date",
+     "principal_due": "decimal",
+     "interest_due": "decimal",
+     "paid_at": "timestamp",
+     "paid_amt": "decimal"
+    },
+    "indexes": [
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_due",
+      "unique": false,
+      "columns": [
+       "due_date"
+      ],
+      "partial": null
+     },
+     {
+      "table": "repay_sched",
+      "name": "idx_repay_loan",
+      "unique": false,
+      "columns": [
+       "loan_id",
+       "seq"
+      ],
+      "partial": null
+     },
+     {
+      "table": "repay_sched",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ],
+      "partial": null
+     }
+    ],
+    "generated": {},
+    "clustered": false,
+    "ignoringCase": []
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "repay_sched",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 6249,
+    "filtered": 0.55,
+    "extra": "Using where",
+    "derived": false,
+    "fullTableScan": true
+   }
+  ],
+  "before": {
+   "ms": 71.189,
+   "min_ms": 69.113,
+   "max_ms": 71.644,
+   "examined": 3000000,
+   "reads": 3000000,
+   "rows": 1,
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "repay_sched",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 6249,
+     "filtered": 0.55,
+     "extra": "Using where",
+     "derived": false,
+     "fullTableScan": true
+    }
+   ],
+   "tree": "Finalize Aggregate  (cost=51328.78..51328.79 rows=1 width=40) (actual time=72.073..77.647 rows=1 loops=1)\n  Buffers: shared hit=31550\n  ->  Gather  (cost=51328.55..51328.76 rows=2 width=40) (actual time=71.915..77.621 rows=3 loops=1)\n        Workers Planned: 2\n        Workers Launched: 2\n        Buffers: shared hit=31550\n        ->  Partial Aggregate  (cost=50328.55..50328.56 rows=1 width=40) (actual time=69.800..69.801 rows=1 loops=3)\n              Buffers: shared hit=31550\n              ->  Parallel Seq Scan on repay_sched  (cost=0.00..50297.31 rows=6249 width=8) (actual time=19.101..69.301 rows=5465 loops=3)\n                    Filter: (date(paid_at) = '2025-08-01'::date)\n                    Rows Removed by Filter: 994535\n                    Buffers: shared hit=31550\nPlanning Time: 0.075 ms\nExecution Time: 77.679 ms",
+   "result": [
+    1,
+    "4e1c5211ec50d8c6",
+    "4e1c5211ec50d8c6"
+   ]
+  },
+  "good": [
+   {
+    "ddl": "CREATE INDEX qsfix0 ON repay_sched (paid_at, paid_amt)",
+    "sql": "select count(*), sum(paid_amt) from repay_sched where paid_at>='2025-08-01' and paid_at<'2025-08-02'",
+    "after": {
+     "ms": 1.516,
+     "min_ms": 1.474,
+     "max_ms": 1.595,
+     "examined": 16396,
+     "reads": 16396,
+     "rows": 1,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "repay_sched",
+       "accessType": "range",
+       "possibleKeys": null,
+       "key": "qsfix0",
+       "rows": 16537,
+       "filtered": 100.0,
+       "extra": "Using index",
+       "derived": false,
+       "fullTableScan": false
+      }
+     ],
+     "tree": "Aggregate  (cost=693.86..693.87 rows=1 width=40) (actual time=2.177..2.178 rows=1 loops=1)\n  Buffers: shared hit=76\n  ->  Index Only Scan using qsfix0 on repay_sched  (cost=0.43..611.17 rows=16537 width=8) (actual time=0.011..1.107 rows=16396 loops=1)\n        Index Cond: ((paid_at >= '2025-08-01 00:00:00'::timestamp without time zone) AND (paid_at < '2025-08-02 00:00:00'::timestamp without time zone))\n        Heap Fetches: 0\n        Buffers: shared hit=76\nPlanning Time: 0.035 ms\nExecution Time: 2.189 ms",
+     "result": [
+      1,
+      "4e1c5211ec50d8c6",
+      "4e1c5211ec50d8c6"
+     ],
+     "used": true,
+     "rewrite": false,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ },
+ {
+  "id": "d-loan-count-join",
+  "kind": "unneeded-join",
+  "group": "rewrite",
+  "domain": "lending",
+  "query": "select count(*) from collection_log c left join loan l on l.id=c.loan_id where date(c.acted_at)>='2025-06-01'",
+  "tables": [
+   {
+    "name": "collection_log",
+    "ignoringCase": [
+     "action",
+     "note"
+    ],
+    "generated": {},
+    "estimatedRows": 499011,
+    "columns": {
+     "id": "bigint",
+     "loan_id": "bigint",
+     "action": "varchar",
+     "note": "varchar",
+     "acted_at": "datetime"
+    },
+    "indexes": [
+     {
+      "table": "collection_log",
+      "name": "idx_collection_at",
+      "unique": false,
+      "columns": [
+       "acted_at"
+      ]
+     },
+     {
+      "table": "collection_log",
+      "name": "idx_collection_loan",
+      "unique": false,
+      "columns": [
+       "loan_id"
+      ]
+     },
+     {
+      "table": "collection_log",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     }
+    ]
+   },
+   {
+    "name": "loan",
+    "ignoringCase": [
+     "loan_no",
+     "product",
+     "state"
+    ],
+    "generated": {},
+    "estimatedRows": 294346,
+    "columns": {
+     "id": "bigint",
+     "borrower_id": "bigint",
+     "loan_no": "varchar",
+     "product": "varchar",
+     "state": "varchar",
+     "principal": "decimal",
+     "rate": "decimal",
+     "started_on": "date"
+    },
+    "indexes": [
+     {
+      "table": "loan",
+      "name": "idx_loan_borrower",
+      "unique": false,
+      "columns": [
+       "borrower_id"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "idx_loan_started",
+      "unique": false,
+      "columns": [
+       "started_on"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "PRIMARY",
+      "unique": true,
+      "columns": [
+       "id"
+      ]
+     },
+     {
+      "table": "loan",
+      "name": "uk_loan_no",
+      "unique": true,
+      "columns": [
+       "loan_no"
+      ]
+     }
+    ]
+   }
+  ],
+  "plan": [
+   {
+    "selectType": "SIMPLE",
+    "table": "c",
+    "accessType": "ALL",
+    "possibleKeys": null,
+    "key": null,
+    "rows": 499011,
+    "filtered": 100.0,
+    "extra": "Using where"
+   },
+   {
+    "selectType": "SIMPLE",
+    "table": "l",
+    "accessType": "eq_ref",
+    "possibleKeys": "PRIMARY",
+    "key": "PRIMARY",
+    "rows": 1,
+    "filtered": 100.0,
+    "extra": "Using index"
+   }
+  ],
+  "before": {
+   "ms": 258.98,
+   "min_ms": 248.0,
+   "max_ms": 282.26,
+   "reads": 645840,
+   "examined": 645891,
+   "rows": 1,
+   "result": [
+    1,
+    "7c168294a043d787",
+    "7c168294a043d787"
+   ],
+   "plan": [
+    {
+     "selectType": "SIMPLE",
+     "table": "c",
+     "accessType": "ALL",
+     "possibleKeys": null,
+     "key": null,
+     "rows": 499011,
+     "filtered": 100.0,
+     "extra": "Using where"
+    },
+    {
+     "selectType": "SIMPLE",
+     "table": "l",
+     "accessType": "eq_ref",
+     "possibleKeys": "PRIMARY",
+     "key": "PRIMARY",
+     "rows": 1,
+     "filtered": 100.0,
+     "extra": "Using index"
+    }
+   ]
+  },
+  "good": [
+   {
+    "sql": "select count(*) from collection_log where acted_at>='2025-06-01'",
+    "after": {
+     "ms": 11.07,
+     "min_ms": 10.17,
+     "max_ms": 11.5,
+     "reads": 145892,
+     "examined": 145891,
+     "rows": 1,
+     "result": [
+      1,
+      "7c168294a043d787",
+      "7c168294a043d787"
+     ],
+     "used": true,
+     "plan": [
+      {
+       "selectType": "SIMPLE",
+       "table": "collection_log",
+       "accessType": "range",
+       "possibleKeys": "idx_collection_at",
+       "key": "idx_collection_at",
+       "rows": 249505,
+       "filtered": 100.0,
+       "extra": "Using where; Using index"
+      }
+     ],
+     "rewrite": true,
+     "same": true,
+     "same_order": true
+    }
+   }
+  ],
+  "bad": [],
+  "rules": []
+ }
+]
