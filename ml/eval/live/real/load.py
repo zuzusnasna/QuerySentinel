@@ -7,12 +7,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent / "holdout2"))
 import db  # noqa: E402
 import domains  # noqa: E402
 import pg  # noqa: E402
 from domains_real import DEV, HOLDOUT  # noqa: E402
+from domains_hold2 import HOLDOUT2  # noqa: E402
 
-domains.DOMAINS.update(DEV | HOLDOUT)
+domains.DOMAINS.update(DEV | HOLDOUT | HOLDOUT2)
 s = db.Session()
 if not s.run("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA='live_seq' AND TABLE_NAME='seq'"):
     db.load(["seq"])
