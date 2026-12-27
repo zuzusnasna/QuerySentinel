@@ -140,7 +140,8 @@ public class TeamDatabases {
 					throw ApiException.badRequest(account + " 계정으로 볼 수 있는 테이블이 " + schema + " 스키마에 없습니다.");
 				}
 			}
-			if (!postgres) {
+			// MariaDB는 ANALYZE의 값으로 재므로 performance_schema가 필요 없다
+			if (Engine.of(connection) == Engine.MYSQL) {
 				statement.execute("SELECT 1 FROM performance_schema.events_statements_history LIMIT 1");
 			}
 		}

@@ -166,7 +166,7 @@ function ConnectionForm({ team, onSaved, onClose }) {
         <label>
           DB 종류
           <select value={form.engine} onChange={changeEngine} autoFocus>
-            <option value="MYSQL">MySQL</option>
+            <option value="MYSQL">MySQL · MariaDB</option>
             <option value="POSTGRES">PostgreSQL</option>
           </select>
         </label>
@@ -179,6 +179,7 @@ function ConnectionForm({ team, onSaved, onClose }) {
         <TextInput label="샌드박스 DB 아이디" {...field('sandboxUsername')} />
         <TextInput label="샌드박스 DB 비밀번호" {...secret('sandboxPassword')} />
       </div>
+      {!postgres && <p className="prose muted">MariaDB는 서버를 performance_schema=ON으로 띄워야 실행 통계 진단과 미사용 인덱스 점검이 됩니다. 측정과 검증은 꺼져 있어도 됩니다.</p>}
       <Buttons label="접속해 보고 저장" pendingLabel="접속해 보는 중" action={connect} onClose={onClose} />
     </form>
   )

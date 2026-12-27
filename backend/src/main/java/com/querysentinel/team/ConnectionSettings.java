@@ -27,12 +27,12 @@ record ConnectionSettings(Engine engine,
 
 	ConnectionSettings {
 		engine = engine == null ? Engine.MYSQL : engine;
-		database = engine == Engine.MYSQL ? null : database;
+		database = engine == Engine.POSTGRES ? database : null;
 	}
 
 	@AssertTrue(message = "PostgreSQL은 데이터베이스 이름이 필요합니다")
 	boolean isDatabaseGiven() {
-		return engine == Engine.MYSQL || database != null;
+		return engine != Engine.POSTGRES || database != null;
 	}
 
 	String url() {

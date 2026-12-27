@@ -50,8 +50,9 @@ public class SchemaReader {
 						ignoringCase.computeIfAbsent(rs.getString(1), table -> new HashSet<>()).add(column);
 					}
 				});
+		String visible = Engine.of(connection) == Engine.MARIADB ? "IGNORED = 'NO'" : "IS_VISIBLE = 'YES'";
 		each(connection, "SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SUB_PART, COLLATION "
-				+ "FROM information_schema.STATISTICS WHERE INDEX_TYPE = 'BTREE' AND IS_VISIBLE = 'YES' "
+				+ "FROM information_schema.STATISTICS WHERE INDEX_TYPE = 'BTREE' AND " + visible + " "
 				+ "AND TABLE_SCHEMA = ? AND TABLE_NAME IN ", schema, tables, " ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX",
 				rs -> {
 					String table = rs.getString(1);
@@ -137,7 +138,8 @@ public class SchemaReader {
 			return Map.of();
 		}
 		String sql = "SELECT DISTINCT TABLE_NAME, INDEX_NAME FROM information_schema.STATISTICS "
-				+ "WHERE TABLE_SCHEMA = ? AND IS_VISIBLE = 'NO' ORDER BY TABLE_NAME, INDEX_NAME";
+				+ "WHERE TABLE_SCHEMA = ? AND " + (Engine.of(connection) == Engine.MARIADB ? "IGNORED = 'YES'" : "IS_VISIBLE = 'NO'")
+				+ " ORDER BY TABLE_NAME, INDEX_NAME";
 		Map<String, List<String>> hidden = new LinkedHashMap<>();
 		try (PreparedStatement statement = connection.prepareStatement(sql)) {
 			statement.setString(1, schema);

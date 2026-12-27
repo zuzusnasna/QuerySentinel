@@ -85,8 +85,11 @@ public class QueryMeasurer {
 			connection.setReadOnly(true);
 			try (Statement statement = connection.createStatement()) {
 				statement.setQueryTimeout(settings.timeoutSeconds());
-				return database.engine() == Engine.POSTGRES ? measurePostgres(database, connection, statement, schema, parsed)
-						: measure(connection, statement, schema, parsed);
+				return switch (database.engine()) {
+					case POSTGRES -> measurePostgres(database, connection, statement, schema, parsed);
+					case MARIADB -> measureMariaDb(connection, statement, schema, parsed);
+					case MYSQL -> measure(connection, statement, schema, parsed);
+				};
 			}
 			catch (SQLException e) {
 				// 서버가 내려가는 중이면 쿼리가 중단됐다는 오류로 온다. 쿼리 탓으로 돌리지 않는다
@@ -109,12 +112,8 @@ public class QueryMeasurer {
 
 	private MeasuredValues measure(Connection connection, Statement statement, String schema,
 			SelectParser.Parsed parsed) throws SQLException {
-		List<PlanRow> plan = explain(statement, parsed.sql());
-		List<IndexInfo> indexes = schemaReader.read(connection, schema, parsed.tables())
-			.values()
-			.stream()
-			.flatMap(table -> table.indexes().stream())
-			.toList();
+		List<PlanRow> plan = explain(statement, "EXPLAIN FORMAT=TRADITIONAL " + parsed.sql());
+		List<IndexInfo> indexes = indexes(connection, schema, parsed);
 
 		long rowsReturned = run(statement, parsed.sql());
 		double[] times = new double[settings.samples()];
@@ -136,6 +135,38 @@ public class QueryMeasurer {
 		int middle = count / 2;
 		return new MeasuredValues(times[middle], times[0], times[count - 1], rows[middle], rowsReturned, plan,
 				analyze(statement, parsed.sql()), indexes, count);
+	}
+
+	/** MariaDB는 performance_schema가 기본으로 꺼져 있어, ANALYZE가 실행하며 센 값을 쓴다. */
+	private MeasuredValues measureMariaDb(Connection connection, Statement statement, String schema,
+			SelectParser.Parsed parsed) throws SQLException {
+		// EXTENDED를 붙여야 filtered 컬럼이 나온다
+		// DERIVED는 MySQL에서 "읽은 행이 빠졌다"는 뜻으로 쓴다. MariaDB의 ANALYZE는 다 세므로 이름을 바꾼다
+		List<PlanRow> plan = explain(statement, "EXPLAIN EXTENDED " + parsed.sql()).stream()
+			.map(row -> row.selectType().endsWith("DERIVED") ? new PlanRow("MATERIALIZED", row.table(), row.accessType(),
+					row.possibleKeys(), row.key(), row.rows(), row.filtered(), row.extra()) : row)
+			.toList();
+		List<IndexInfo> indexes = indexes(connection, schema, parsed);
+		long rowsReturned = run(statement, parsed.sql());
+		List<MariaDbAnalyze> samples = new ArrayList<>();
+		String tree = null;
+		for (double spent = 0; samples.size() < settings.samples() && spent < SAMPLING_BUDGET_MS;) {
+			tree = text(statement, "ANALYZE FORMAT=JSON " + parsed.sql());
+			samples.add(MariaDbAnalyze.parse(tree));
+			spent += samples.getLast().timeMs();
+		}
+		double[] times = samples.stream().mapToDouble(MariaDbAnalyze::timeMs).sorted().toArray();
+		long[] rows = samples.stream().mapToLong(MariaDbAnalyze::rowsExamined).sorted().toArray();
+		return new MeasuredValues(times[times.length / 2], times[0], times[times.length - 1], rows[rows.length / 2], rowsReturned,
+				plan, tree, indexes, samples.size());
+	}
+
+	private List<IndexInfo> indexes(Connection connection, String schema, SelectParser.Parsed parsed) throws SQLException {
+		return schemaReader.read(connection, schema, parsed.tables())
+			.values()
+			.stream()
+			.flatMap(table -> table.indexes().stream())
+			.toList();
 	}
 
 	private MeasuredValues measurePostgres(SqlDatabase database, Connection connection, Statement statement, String schema,
@@ -184,7 +215,7 @@ public class QueryMeasurer {
 
 	private List<PlanRow> explain(Statement statement, String sql) throws SQLException {
 		List<PlanRow> plan = new ArrayList<>();
-		try (ResultSet rs = statement.executeQuery("EXPLAIN FORMAT=TRADITIONAL " + sql)) {
+		try (ResultSet rs = statement.executeQuery(sql)) {
 			while (rs.next()) {
 				String rows = rs.getString("rows");
 				String filtered = rs.getString("filtered");

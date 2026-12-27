@@ -22,7 +22,7 @@ record SchemaChange(String table, String ddl) {
 
 	private static final String ACTION = String.join("|", ADD_INDEX, "DROP\\s+(?:INDEX|KEY)\\s+" + NAME,
 			"RENAME\\s+(?:INDEX|KEY)\\s+" + NAME + "\\s+TO\\s+" + NAME,
-			"ALTER\\s+INDEX\\s+" + NAME + "\\s+(?:VISIBLE|INVISIBLE)", "DROP\\s+COLUMN\\s+" + NAME,
+			"ALTER\\s+INDEX\\s+" + NAME + "\\s+(?:VISIBLE|INVISIBLE|(?:NOT\\s+)?IGNORED)", "DROP\\s+COLUMN\\s+" + NAME,
 			"(?:ADD|MODIFY)\\s+COLUMN\\s+" + NAME + "\\s+" + COLUMN_TYPE);
 
 	private static final List<Pattern> ALLOWED = List.of(CREATE_INDEX,

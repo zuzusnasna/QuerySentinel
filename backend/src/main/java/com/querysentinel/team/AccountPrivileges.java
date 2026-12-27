@@ -19,9 +19,11 @@ import java.util.regex.Pattern;
 final class AccountPrivileges {
 
 	private static final Set<String> MYSQL_READ_ONLY = Set.of("USAGE", "SELECT", "SHOW VIEW", "SHOW DATABASES", "PROCESS",
-			"REPLICATION CLIENT");
+			"REPLICATION CLIENT",
+			// MariaDB가 REPLICATION CLIENT를 보여 주는 이름
+			"BINLOG MONITOR", "SLAVE MONITOR", "REPLICA MONITOR");
 
-	private static final Pattern MYSQL_GRANT = Pattern.compile("^GRANT (.*?) ON (?:TABLE |FUNCTION |PROCEDURE )?(.*?) TO [`'\"]");
+	private static final Pattern MYSQL_GRANT = Pattern.compile("^GRANT (.*?) ON (?:TABLE |FUNCTION |PROCEDURE )?(.*?) TO (?:[`'\"]|PUBLIC\\b)");
 
 	private static final Pattern MYSQL_ROLES = Pattern.compile("^GRANT ([`\"].*[`\"]) TO ");
 
@@ -60,10 +62,13 @@ final class AccountPrivileges {
 	}
 
 	private static String mysql(Connection connection, boolean sandbox) throws SQLException {
-		List<String> grants = column(connection, "SHOW GRANTS FOR CURRENT_USER()");
+		// MariaDB는 FOR를 붙이면 PUBLIC에 준 권한이 빠진다
+		boolean maria = Engine.of(connection) == Engine.MARIADB;
+		List<String> grants = column(connection, maria ? "SHOW GRANTS" : "SHOW GRANTS FOR CURRENT_USER()");
 		List<String> roles = grants.stream().map(MYSQL_ROLES::matcher).filter(Matcher::find).map(match -> match.group(1)).toList();
 		if (!roles.isEmpty()) {
-			grants = column(connection, "SHOW GRANTS FOR CURRENT_USER() USING " + String.join(", ", roles));
+			grants = maria ? mariaRoleGrants(connection, roles)
+					: column(connection, "SHOW GRANTS FOR CURRENT_USER() USING " + String.join(", ", roles));
 		}
 		for (String grant : grants) {
 			Matcher match = MYSQL_GRANT.matcher(grant);
@@ -81,6 +86,23 @@ final class AccountPrivileges {
 			}
 		}
 		return null;
+	}
+
+	/** MariaDB에는 USING이 없어 역할을 하나씩 켜고 본다. 켠 역할이 물려받은 역할의 권한도 함께 나온다. */
+	private static List<String> mariaRoleGrants(Connection connection, List<String> roles) throws SQLException {
+		List<String> grants = new ArrayList<>();
+		try (Statement statement = connection.createStatement()) {
+			try {
+				for (String role : roles) {
+					statement.execute("SET ROLE " + role);
+					grants.addAll(column(connection, "SHOW GRANTS"));
+				}
+			}
+			finally {
+				statement.execute("SET ROLE NONE");
+			}
+		}
+		return grants;
 	}
 
 	private static List<String> column(Connection connection, String sql) throws SQLException {
