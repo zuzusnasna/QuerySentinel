@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parent / "holdout2"))
 sys.path.insert(0, str(Path(__file__).parent / "holdout3"))
 sys.path.insert(0, str(Path(__file__).parent / "holdout4"))
+sys.path.insert(0, str(Path(__file__).parent / "holdout5"))
 import db  # noqa: E402
 import domains  # noqa: E402
 import pg  # noqa: E402
@@ -17,9 +18,10 @@ from domains_real import DEV, HOLDOUT  # noqa: E402
 from domains_hold2 import HOLDOUT2  # noqa: E402
 from domains_hold3 import HOLDOUT3  # noqa: E402
 from domains_hold4 import HOLDOUT4  # noqa: E402
+from domains_hold5 import HOLDOUT5  # noqa: E402
 from domains_dev2 import DEV2  # noqa: E402
 
-domains.DOMAINS.update(DEV | HOLDOUT | HOLDOUT2 | HOLDOUT3 | HOLDOUT4 | DEV2)
+domains.DOMAINS.update(DEV | HOLDOUT | HOLDOUT2 | HOLDOUT3 | HOLDOUT4 | HOLDOUT5 | DEV2)
 s = db.Session()
 if not s.run("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA='live_seq' AND TABLE_NAME='seq'"):
     db.load(["seq"])

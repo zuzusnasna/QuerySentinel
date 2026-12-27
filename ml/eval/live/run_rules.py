@@ -117,7 +117,7 @@ def main():
     args = ap.parse_args()
     folder = HERE / "results" / args.label
     if args.report:
-        return report(folder, ("h1-", "pg-h1-", "h2-", "pg-h2-", "h3-", "pg-h3-", "h4-", "pg-h4-"))
+        return report(folder, ("h1-", "pg-h1-", "h2-", "pg-h2-", "h3-", "pg-h3-", "h4-", "pg-h4-", "h5-", "pg-h5-"))
     bridge = Bridge()
     reused = 0
     for name in args.cases:

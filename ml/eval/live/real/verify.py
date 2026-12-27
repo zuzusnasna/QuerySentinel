@@ -18,6 +18,7 @@ sys.path.insert(0, str(HERE / "holdout"))
 sys.path.insert(0, str(HERE / "holdout2"))
 sys.path.insert(0, str(HERE / "holdout3"))
 sys.path.insert(0, str(HERE / "holdout4"))
+sys.path.insert(0, str(HERE / "holdout5"))
 from db import SqlError, connect, explain, measure, read_tables, tables_of  # noqa: E402
 from judge import apply_and_measure, helps  # noqa: E402
 
@@ -60,7 +61,7 @@ def check(domain, engine, problem, tables):
         if before["ms"] < SLOW_MS:
             return None, f"안 느림 {before['ms']}ms"
         plan = explain(s, query)
-        case = {"id": {"ride": "h1-", "saas": "h1-", "hotel": "h2-", "lms": "h2-", "bank": "h2-", "wms": "h2-", "hr": "h3-", "telco": "h3-", "delivery": "h3-", "game": "h3-", "library": "h4-", "air": "h4-", "estate": "h4-", "energy": "h4-", "corebank": "h4-", "cardpay": "h4-", "fds": "h4-", "broker": "h4-"}.get(domain, "d-") + name, "query": query, "before": {**before, "plan": plan}}
+        case = {"id": {"ride": "h1-", "saas": "h1-", "hotel": "h2-", "lms": "h2-", "bank": "h2-", "wms": "h2-", "hr": "h3-", "telco": "h3-", "delivery": "h3-", "game": "h3-", "library": "h4-", "air": "h4-", "estate": "h4-", "energy": "h4-", "corebank": "h4-", "cardpay": "h4-", "fds": "h4-", "broker": "h4-", "insurance": "h5-", "remit": "h5-", "pension": "h5-", "voucher": "h5-", "parking": "h5-", "factory": "h5-", "ads": "h5-", "gym": "h5-"}.get(domain, "d-") + name, "query": query, "before": {**before, "plan": plan}}
         good, notes = [], []
         for spec in fixes:
             fix = fix_of(spec, engine)
