@@ -1,5 +1,7 @@
 package com.querysentinel.advisor;
 
+import java.util.Map;
+import com.querysentinel.common.DdlSyntax;
 import com.querysentinel.measure.IndexInfo;
 import com.querysentinel.measure.TableInfo;
 import java.util.List;
@@ -41,6 +43,15 @@ final class IndexDdl {
 		}
 		String type = table.columns().get(last.group(1)).equals("char") ? "bpchar" : "text";
 		return isLiked(last.group(1), sql) ? ddl.substring(0, last.end(1) + 1) + " " + type + "_pattern_ops)" : ddl;
+	}
+
+	/** 문장마다 그 테이블의 컬럼 타입을 본다. 인덱스 추가가 아닌 문장은 그대로 둔다. */
+	static String forPostgresLike(String ddl, String sql, Map<String, TableInfo> schema) {
+		SuggestionGuard guard = new SuggestionGuard();
+		return DdlSyntax.statements(ddl).stream().map(each -> {
+			String table = guard.indexedTable(each);
+			return table == null ? each : forPostgresLike(each, sql, schema.get(table));
+		}).collect(Collectors.joining(";\n"));
 	}
 
 	static boolean isLiked(String column, String sql) {

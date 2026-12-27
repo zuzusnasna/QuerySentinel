@@ -146,9 +146,8 @@ final class LlmBridge {
 			each.put("type", draft.type().name());
 			each.put("ddl", draft.ddl());
 			each.put("sql", draft.rewrittenSql());
-			String table = draft.ddl() == null || engine == Engine.MYSQL ? null : new SuggestionGuard().indexedTable(draft.ddl());
-			if (table != null) {
-				each.put("ddl", IndexDdl.forPostgresLike(draft.ddl(), sql, schema.get(table)));
+			if (draft.ddl() != null && engine != Engine.MYSQL) {
+				each.put("ddl", IndexDdl.forPostgresLike(draft.ddl(), sql, schema));
 			}
 			drafts.add(show(engine, each));
 		}

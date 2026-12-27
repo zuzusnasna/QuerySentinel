@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /** 검증 결과를 사람이 판단할 수 있게 푼 설명. 저장된 측정값에서만 만든다. */
 record VerificationReport(List<String> findings, List<String> cautions, String rollbackDdl) {
@@ -91,6 +92,11 @@ record VerificationReport(List<String> findings, List<String> cautions, String r
 
 	/** 추가한 인덱스를 되돌리는 문장 */
 	private static String rollback(String ddl) {
+		List<String> statements = DdlSyntax.statements(ddl).stream().map(VerificationReport::rollbackOneTable).collect(Collectors.toList());
+		return statements.contains(null) ? null : String.join(";\n", statements);
+	}
+
+	private static String rollbackOneTable(String ddl) {
 		var table = TABLE.matcher(ddl);
 		if (!table.find()) {
 			return null;

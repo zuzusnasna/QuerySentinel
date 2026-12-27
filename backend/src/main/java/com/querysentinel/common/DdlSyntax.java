@@ -1,5 +1,6 @@
 package com.querysentinel.common;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -25,6 +26,11 @@ public final class DdlSyntax {
 	/** {@code ALTER TABLE 테이블 작업, 작업...}. 그룹 1이 테이블 이름이다. */
 	public static Pattern alterTable(String action) {
 		return compile("ALTER\\s+TABLE\\s+(" + NAME + ")\\s+(?:" + action + ")(?:\\s*,\\s*(?:" + action + "))*");
+	}
+
+	/** 테이블 둘에 인덱스를 함께 만드는 수정안은 문장 두 개를 {@code ";\n"}로 잇는다. 빈 문장도 그대로 돌려줘 검사에서 걸리게 한다. */
+	public static List<String> statements(String ddl) {
+		return List.of(ddl.split(";\n", -1));
 	}
 
 	public static Pattern compile(String regex) {

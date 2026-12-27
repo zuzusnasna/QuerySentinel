@@ -25,6 +25,9 @@ class TableUsage {
 
 	final Set<String> range = new LinkedHashSet<>();
 
+	/** 앞 컬럼이 NULL일 때 대신 거르는 컬럼. 없으면 null */
+	String fallback;
+
 	/** equality 중 IS NULL로 거르는 것 */
 	final Set<String> nulls = new LinkedHashSet<>();
 

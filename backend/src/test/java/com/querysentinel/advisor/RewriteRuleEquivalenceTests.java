@@ -240,6 +240,33 @@ class RewriteRuleEquivalenceTests {
 	}
 
 	@ParameterizedTest
+	@ValueSource(strings = {
+			"SELECT a.id, COALESCE(x.c, 0) FROM r a LEFT JOIN (SELECT i, COUNT(*) AS c FROM r GROUP BY i) x ON x.i = a.j WHERE a.i > 5",
+			"SELECT a.id, x.total, x.top AS best FROM r a LEFT JOIN (SELECT i, SUM(j) AS total, MAX(d) AS top FROM r WHERE d > 10 GROUP BY i) x ON a.j = x.i WHERE a.i > 5",
+			"SELECT a.id, COALESCE(x.total, -1) AS t FROM r a LEFT JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i) x ON x.i = a.id WHERE a.i > 5 ORDER BY t, a.id" })
+	void keepsRowsWhenAggregateIsCorrelated(String sql) throws Exception {
+		for (Engine engine : List.of(Engine.MYSQL, Engine.POSTGRES)) {
+			String rewritten = engine.write(SubqueryRule.correlated(SelectParser.parse(engine.read(sql)).select(), Map.of("r", table(engine))).orElseThrow());
+			assertThat(rows(engine, rewritten)).as(rewritten).isNotEmpty().containsExactlyInAnyOrderElementsOf(rows(engine, sql));
+		}
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+			"SELECT a.id, x.c FROM r a LEFT JOIN (SELECT i, COUNT(*) AS c FROM r GROUP BY i) x ON x.i = a.j",
+			"SELECT a.id, COALESCE(x.c, 1) FROM r a LEFT JOIN (SELECT i, COUNT(*) AS c FROM r GROUP BY i) x ON x.i = a.j",
+			"SELECT a.id, x.total FROM r a JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i) x ON x.i = a.j",
+			"SELECT a.id, x.total FROM r a LEFT JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i) x ON x.i = a.j WHERE x.total > 1",
+			"SELECT a.id, x.total FROM r a LEFT JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i) x ON x.i = a.j ORDER BY x.total",
+			"SELECT a.id, x.total FROM r a LEFT JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i HAVING SUM(j) > 1) x ON x.i = a.j",
+			"SELECT a.id, x.total FROM r a LEFT JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i, j) x ON x.i = a.j",
+			"SELECT a.id, x.i FROM r a LEFT JOIN (SELECT i, SUM(j) AS total FROM r GROUP BY i) x ON x.i = a.j",
+			"SELECT a.id, x.total FROM r a LEFT JOIN (SELECT s, SUM(j) AS total FROM r GROUP BY s) x ON x.s = a.s" })
+	void leavesJoinedAggregatesThatCannotBeCorrelated(String sql) {
+		assertThat(SubqueryRule.correlated(SelectParser.parse(sql).select(), Map.of("r", table(Engine.MYSQL)))).isEmpty();
+	}
+
+	@ParameterizedTest
 	@ValueSource(strings = { "SELECT id FROM r ORDER BY DATE(tz), tz, id" })
 	void keepsCoarseSortOnPostgres(String sql) {
 		assertThat(StructureRule.simplify(SelectParser.parse(sql).select(), Map.of("r", table(Engine.POSTGRES)))).isEmpty();

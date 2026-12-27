@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * 감시하는 DB의 종류. 도구 안에서는 쿼리와 DDL을 MySQL 표기(이름은 {@code `}, 문자열은 {@code '})로 다루고,
@@ -68,6 +69,10 @@ public enum Engine {
 
 	/** DDL 하나를 이 DB에서 실행할 문장들로 바꾼다. */
 	public List<String> ddl(String ddl) {
+		return DdlSyntax.statements(ddl).stream().flatMap(each -> statement(each).stream()).toList();
+	}
+
+	private List<String> statement(String ddl) {
 		if (this == POSTGRES) {
 			return PostgresSyntax.ddl(ddl);
 		}
