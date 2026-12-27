@@ -21,7 +21,9 @@ import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.operators.arithmetic.Addition;
 import net.sf.jsqlparser.expression.operators.arithmetic.Subtraction;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
+import net.sf.jsqlparser.expression.operators.relational.Between;
 import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
+import net.sf.jsqlparser.expression.operators.relational.InExpression;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.schema.Column;
 import net.sf.jsqlparser.schema.Table;
@@ -51,6 +53,10 @@ final class StructureRule {
 	static Optional<Draft> simplify(AdvisorInput input) {
 		Select select = SelectParser.parse(input.sql()).select();
 		List<String> changes = simplify(select, input.schema());
+		// 구조를 바꾼 자리(WHERE로 옮긴 조건, 조인을 뺀 쿼리)의 조건도 함께 풀어야 인덱스를 쓴다
+		if (!changes.isEmpty()) {
+			changes.addAll(RewriteRule.unwrap(select, input.schema()));
+		}
 		return changes.isEmpty() ? Optional.empty()
 				: Optional.of(new Draft("SIMPLIFY_QUERY", Type.REWRITE, null, select.toString(), null, String.join(" ", changes), RowPrediction.describe(input, null), null));
 	}
@@ -60,8 +66,11 @@ final class StructureRule {
 		Map<String, TableInfo> schema = ConditionScan.trusted(select, given);
 		boolean postgres = schema.values().stream().anyMatch(table -> !table.clustered());
 		List<String> changes = new ArrayList<>();
+		if (select instanceof PlainSelect outer) {
+			filterInside(outer, schema, changes);
+		}
 		for (PlainSelect each : ConditionScan.of(select).selects) {
-			filterBeforeGrouping(each, changes);
+			filterBeforeGrouping(each, schema, changes);
 			filterBeforeNumbering(each, schema, changes);
 			distinctKey(each, schema, changes);
 			countedKey(each, schema, changes);
@@ -77,7 +86,7 @@ final class StructureRule {
 	}
 
 	/** {@code GROUP BY a HAVING a = 1}: 묶는 컬럼의 조건은 묶기 전에 걸어도 결과가 같다. */
-	private static void filterBeforeGrouping(PlainSelect select, List<String> changes) {
+	private static void filterBeforeGrouping(PlainSelect select, Map<String, TableInfo> schema, List<String> changes) {
 		havingWithoutGroups(select, changes);
 		if (select.getHaving() == null || select.getGroupBy() == null || select.getGroupBy().toString().toUpperCase().matches("(?s).*(ROLLUP|CUBE|GROUPING SETS).*")) {
 			return;
@@ -93,7 +102,7 @@ final class StructureRule {
 			List<Column> columns = columns(each);
 			boolean usable = !columns.isEmpty() && columns.stream().allMatch(column -> keys.contains(column.toString()) && !aliases.contains(QueryShapeAnalyzer.clean(column.getColumnName())))
 					&& !each.toString().toUpperCase().contains("SELECT") && functions(each).stream().noneMatch(AGGREGATES::contains);
-			(usable ? moved : kept).add(each);
+			(usable || comparesKey(select, each, schema, aliases) ? moved : kept).add(each);
 		}
 		if (moved.isEmpty()) {
 			return;
@@ -101,6 +110,141 @@ final class StructureRule {
 		select.setWhere(Stream.concat(select.getWhere() == null ? Stream.empty() : Stream.of(select.getWhere()), moved.stream()).map(StructureRule::grouped).reduce(AndExpression::new).orElseThrow());
 		select.setHaving(kept.stream().map(StructureRule::grouped).reduce(AndExpression::new).orElse(null));
 		changes.add("묶는 컬럼에 건 HAVING 조건 `" + moved.stream().map(Object::toString).collect(Collectors.joining(" AND ")) + "`를 WHERE로 옮겨, 묶기 전에 행을 거릅니다.");
+	}
+
+	/** {@code GROUP BY DATE(t) HAVING DATE(t) >= x}: 묶는 식을 고정된 값과 비교하는 조건 */
+	private static boolean comparesKey(PlainSelect select, Expression condition, Map<String, TableInfo> schema, Set<String> aliases) {
+		TableInfo table = onlyTable(select, schema);
+		if (table == null || select.getGroupBy().getGroupByExpressionList() == null) {
+			return false;
+		}
+		String text = condition.toString();
+		for (Object key : (List<?>) select.getGroupBy().getGroupByExpressionList()) {
+			if (key instanceof Expression expression && !(key instanceof Column) && isExactKey(expression, table)
+					&& !aliases.contains(QueryShapeAnalyzer.clean(Condition.onlyColumn(expression).getColumnName())) && text.startsWith(key + " ")
+					&& Condition.isFixed(ConditionRewriter.parse("0" + text.substring(key.toString().length())))
+					&& functions(text.substring(key.toString().length())).stream().noneMatch(AGGREGATES::contains)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** 행마다 값이 하나로 정해지는 컬럼이나 자르는 식 */
+	private static final String CUT = "(?is)(DATE|YEAR|MONTH|DAY|FLOOR)\\(.+\\)|CAST\\([\\w.`\"]+ AS date\\)|[\\w.`\"]+::date";
+
+	/** 값이 같은 묶음 안에서 조건의 참·거짓도 같은지. 글자 컬럼은 콜레이션 때문에 다를 수 있어 뺀다. */
+	private static boolean isExactKey(Expression key, TableInfo table) {
+		Column column = Condition.onlyColumn(key);
+		return column != null && (key instanceof Column || key.toString().matches(CUT))
+				&& EXACT_TYPES.contains(table.columns().getOrDefault(QueryShapeAnalyzer.clean(column.getColumnName()), ""));
+	}
+
+	/**
+	 * {@code WITH d AS (SELECT DATE(t) d, SUM(x) FROM c GROUP BY DATE(t)) SELECT * FROM d WHERE d = x}: 묶는 값만 거르는 바깥 조건은
+	 * 안쪽 WHERE에 걸어도 남는 묶음이 같다. 묶지 않는 안쪽 쿼리는 행마다 같은 조건이다.
+	 */
+	private static void filterInside(PlainSelect select, Map<String, TableInfo> schema, List<String> changes) {
+		PlainSelect inner = select.getJoins() == null && select.getWhere() != null ? body(select) : null;
+		TableInfo table = inner == null ? null : onlyTable(inner, schema);
+		if (table == null || inner.getDistinct() != null || inner.getLimit() != null || inner.getOffset() != null || inner.getFetch() != null || inner.getWithItemsList() != null
+				|| inner.toString().toUpperCase().matches("(?s).*\\b(OVER|ROLLUP|CUBE|GROUPING SETS)\\b.*")) {
+			return;
+		}
+		boolean grouped = inner.getGroupBy() != null;
+		if (grouped && inner.getGroupBy().getGroupByExpressionList() == null) {
+			return;
+		}
+		// 묶지 않는 집계는 거르면 결과 행의 값이 달라지는 것이 아니라 뜻이 달라진다
+		if (!grouped && (inner.getHaving() != null || inner.getSelectItems().stream().anyMatch(item -> functions(item).stream().anyMatch(AGGREGATES::contains)))) {
+			return;
+		}
+		Set<String> keys = !grouped ? Set.of() : ((List<?>) inner.getGroupBy().getGroupByExpressionList()).stream().map(Object::toString).collect(Collectors.toSet());
+		Map<String, Expression> outputs = new HashMap<>();
+		Set<String> repeated = new HashSet<>();
+		for (SelectItem<?> item : inner.getSelectItems()) {
+			Expression value = item.getExpression();
+			String alias = item.getAlias() == null ? null : item.getAlias().getName();
+			String name = alias != null ? QueryShapeAnalyzer.clean(alias) : value instanceof Column column ? QueryShapeAnalyzer.clean(column.getColumnName()) : null;
+			if (name == null) {
+				continue;
+			}
+			// GROUP BY의 이름은 테이블에 같은 컬럼이 없을 때만 별칭을 가리킨다
+			boolean usable = grouped ? (keys.contains(value.toString()) || alias != null && keys.contains(alias) && !table.columns().containsKey(name)) && isExactKey(value, table)
+					: value instanceof Column || Condition.onlyColumn(value) != null && value.toString().matches(CUT);
+			if (outputs.put(name, value) != null || !usable) {
+				repeated.add(name);
+			}
+		}
+		outputs.keySet().removeAll(repeated);
+		List<Expression> moved = new ArrayList<>();
+		List<Expression> before = new ArrayList<>();
+		List<Expression> kept = new ArrayList<>();
+		for (Expression each : OrRule.split(select.getWhere(), false)) {
+			Expression pushed = pushed(each, outputs);
+			if (pushed == null) {
+				kept.add(each);
+			}
+			else {
+				before.add(ConditionRewriter.parse(each.toString()));
+				moved.add(pushed);
+			}
+		}
+		// 컬럼과 값의 비교뿐이면 DB가 스스로 안쪽에 넣는다. 식으로 감싼 조건이 있을 때만 옮긴다
+		if (moved.stream().noneMatch(StructureRule::wraps)) {
+			return;
+		}
+		inner.setWhere(Stream.concat(Stream.ofNullable(inner.getWhere()), moved.stream()).map(StructureRule::grouped).reduce(AndExpression::new).orElseThrow());
+		select.setWhere(kept.stream().map(StructureRule::grouped).reduce(AndExpression::new).orElse(null));
+		changes.add("바깥에서 거르던 `" + before.stream().map(Object::toString).collect(Collectors.joining(" AND "))
+				+ "`를 안쪽 WHERE로 옮겨, " + (grouped ? "묶기 전에 " : "읽을 때 ") + "행을 거릅니다.");
+	}
+
+	private static boolean wraps(Expression condition) {
+		Expression left = switch (condition) {
+			case BinaryExpression both -> both.getLeftExpression();
+			case Between between -> between.getLeftExpression();
+			case InExpression in -> in.getLeftExpression();
+			default -> condition;
+		};
+		return !(Condition.plain(left) instanceof Column);
+	}
+
+	/** 안쪽에 그대로 걸 수 있는 꼴의 조건. 컬럼이 아닌 식으로 만든 값은 그 이름이 맨 앞에 있는 비교만 옮긴다. 옮길 수 없으면 null */
+	private static Expression pushed(Expression condition, Map<String, Expression> outputs) {
+		List<Column> used = columns(condition);
+		String text = condition.toString();
+		if (used.isEmpty() || text.toUpperCase().contains("SELECT") || text.toUpperCase().matches("(?s).*\\b(RAND|RANDOM|SYSDATE|UUID|CLOCK_TIMESTAMP|NEXTVAL)\\b.*")
+				|| functions(condition).stream().anyMatch(AGGREGATES::contains) || !used.stream().allMatch(column -> outputs.containsKey(QueryShapeAnalyzer.clean(column.getColumnName())))) {
+			return null;
+		}
+		if (used.stream().allMatch(column -> outputs.get(QueryShapeAnalyzer.clean(column.getColumnName())) instanceof Column)) {
+			Expression copy = ConditionRewriter.parse(text);
+			columns(copy).forEach(column -> {
+				Column source = (Column) outputs.get(QueryShapeAnalyzer.clean(column.getColumnName()));
+				column.setTable(source.getTable());
+				column.setColumnName(source.getColumnName());
+			});
+			return copy;
+		}
+		String name = used.getFirst().toString();
+		return used.size() == 1 && text.startsWith(name + " ") ? ConditionRewriter.parse(outputs.get(QueryShapeAnalyzer.clean(used.getFirst().getColumnName())) + text.substring(name.length())) : null;
+	}
+
+	/** FROM에 있는 하나뿐인 서브쿼리나 WITH의 본문. 아니면 null */
+	private static PlainSelect body(PlainSelect select) {
+		if (select.getFromItem() instanceof ParenthesedSelect from && from.getSelect() instanceof PlainSelect plain && select.getWithItemsList() == null && from.getLimit() == null) {
+			return plain;
+		}
+		if (select.getFromItem() instanceof Table used && select.getWithItemsList() != null && select.getWithItemsList().size() == 1) {
+			WithItem<?> with = select.getWithItemsList().getFirst();
+			String rest = select.getSelectItems() + " " + select.getWhere() + " " + select.getOrderByElements() + " " + select.getHaving();
+			if (!with.isRecursive() && with.getWithItemList() == null && QueryShapeAnalyzer.clean(with.getAliasName()).equals(QueryShapeAnalyzer.clean(used.getName()))
+					&& !rest.toUpperCase().contains("SELECT") && with.getSelect() instanceof ParenthesedSelect wrapped && wrapped.getSelect() instanceof PlainSelect plain) {
+				return plain;
+			}
+		}
+		return null;
 	}
 
 	/** 묶지도 집계하지도 않는 HAVING은 WHERE와 같은 행을 고르지만, 읽은 뒤에야 거른다. */

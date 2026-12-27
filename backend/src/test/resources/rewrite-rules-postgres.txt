@@ -107,7 +107,7 @@
 - LOWER(s) = 'ab'
 - s ILIKE 'ab%'
 - s ~* '^ab'
-- LEFT(c, 2) = 'AB'
++ LEFT(c, 2) = 'AB'
 - LEFT(s, 3) = 'AB'
 - TRIM(s) = 'AB'
 - GREATEST(i, j) <= 10
@@ -191,3 +191,16 @@
 - to_char(t, 'IYYYIW') = '202599'
 + to_char(t, 'YYYYMMDD') = '20260315'
 + to_char(t + interval '9 hour', 'YYYYMMDDHH24') = '2026031509'
+
+# 8회차: 글자로 읽는 날짜, 이어 붙인 조각, 소수 곱, 정수의 앞자리
++ d * 10 >= 999
++ ABS(d - 100) < 0.05
++ LEFT(CONCAT(i, ''), 2) = '10'
++ CONCAT(SUBSTR(s, 1, 2), '-', SUBSTR(s, 3)) = 'AB-1'
++ GREATEST(t, TIMESTAMP '2026-03-15 00:00:00') = t
+- CAST(t AS text) LIKE '2026-03-1%'
+- dt::text = '2026-03-15'
+- CAST(t AS varchar) LIKE '2026-03%'
+- CONCAT(dt, '') = '2026-03-15'
++ DATE(t) + 2 = DATE '2026-03-17'
++ t + INTERVAL '1 month' >= TIMESTAMP '2026-04-15'

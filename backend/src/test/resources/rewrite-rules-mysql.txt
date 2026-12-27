@@ -363,3 +363,17 @@
 + e - MOD(e, 86400) = 1773532800
 + (1773532800 - e) / 86400 <= 2
 - e - MOD(e, 86400) = 1773532801
+
+# 8회차: 글자로 읽는 날짜, 이어 붙인 조각, 소수 곱, 정수의 앞자리
++ d * 10 >= 999
++ ABS(d - 100) < 0.05
++ LEFT(CONCAT(i, ''), 2) = '10'
++ CONCAT(SUBSTR(s, 1, 2), '-', SUBSTR(s, 3)) = 'AB-1'
++ GREATEST(t, TIMESTAMP '2026-03-15 00:00:00') = t
++ CONCAT(dt, '') = '2026-03-15'
++ CONCAT(DATE(t), '') >= '2026-03-15'
++ CONCAT(t, '') LIKE '2026-03-1%'
++ SUBSTR(CAST(t AS CHAR(19)), 1, 7) = '2026-03'
++ DATE_ADD(DATE(t), INTERVAL 2 DAY) = '2026-03-17'
++ DATE_ADD(t, INTERVAL 1 MONTH) >= '2026-04-15'
+- DATE_ADD(t, INTERVAL 1 MONTH) >= '2026-03-29'

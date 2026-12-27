@@ -26,6 +26,7 @@ import net.sf.jsqlparser.expression.SignedExpression;
 import net.sf.jsqlparser.expression.operators.arithmetic.Addition;
 import net.sf.jsqlparser.expression.operators.arithmetic.Division;
 import net.sf.jsqlparser.expression.operators.arithmetic.Subtraction;
+import net.sf.jsqlparser.expression.operators.relational.IsNullExpression;
 import net.sf.jsqlparser.schema.Column;
 
 /** 날짜와 시각 컬럼을 연, 월, 일로 자르거나 옮겨 비교하는 조건. 잘라 낸 값이 가리키는 구간을 컬럼과 직접 비교한다. */
@@ -33,7 +34,93 @@ final class TimeConditions {
 
 	static final List<Function<Condition, String>> RULES = List.of(TimeConditions::period, TimeConditions::samePeriodAsNow, TimeConditions::monthsAgo,
 			TimeConditions::daysApart, TimeConditions::daysAround, TimeConditions::zoned, TimeConditions::epoch, TimeConditions::postgresEpoch, TimeConditions::utcEpoch,
-			TimeConditions::dateShifted, TimeConditions::existing);
+			TimeConditions::dateShifted, TimeConditions::asText, TimeConditions::movedDate,
+			TimeConditions::existing);
+
+	private static final Pattern TEXT_TYPE = Pattern.compile("(?i)(char|varchar|character varying|text)\\s*(?:\\(\\s*(\\d+)\\s*\\))?");
+
+	/**
+	 * 날짜나 시각을 글자로 읽는 식({@code CONCAT(d, '')}, {@code CAST(t AS char(19))})의 안쪽 식. 시각이 잘리면 null.
+	 * PostgreSQL의 글자 표기는 세션의 DateStyle을 따라 대상 앱의 설정을 알 수 없으므로 풀지 않는다.
+	 */
+	static Expression shown(Expression expression, Condition.Columns columns) {
+		if (columns.isPostgres()) {
+			return null;
+		}
+		Expression inner = NumberConditions.emptyJoined(expression);
+		Integer length = null;
+		if (inner == null && expression instanceof CastExpression cast && cast.getColDataType() != null) {
+			Matcher type = TEXT_TYPE.matcher(cast.getColDataType().toString());
+			if (!type.matches()) {
+				return null;
+			}
+			length = type.group(2) != null ? Integer.valueOf(type.group(2)) : null;
+			inner = cast.getLeftExpression();
+		}
+		if (inner == null) {
+			inner = Condition.converted(expression, "CHAR");
+		}
+		if (inner == null) {
+			return null;
+		}
+		inner = Condition.plain(inner);
+		boolean date = day(inner) != null && columns.isTime(day(inner)) || "date".equals(columns.type(inner));
+		return (date || columns.isTime(inner)) && (length == null || length >= (date ? 10 : 19)) ? inner : null;
+	}
+
+	private static final Pattern MOVED = Pattern.compile("(?i)(?:DATE_(ADD|SUB)\\((.+), INTERVAL '?(\\d{1,4})'? (DAY|WEEK|MONTH|YEAR)\\)|(.+?) ([+-]) INTERVAL '?(\\d{1,4})'? ?(DAY|WEEK|MONTH|YEAR)S?'?)");
+
+	/**
+	 * {@code DATE_ADD(DATE(t), INTERVAL 2 DAY) = '2026-03-17'}, {@code t + INTERVAL '1 month' >= '2026-04-15'}: 옮긴 만큼을 값에서 되돌린다.
+	 * 달과 해를 더하면 말일이 당겨지므로, 경계가 27일 이하인 날의 0시이고 크기를 비교할 때만 되돌릴 수 있다.
+	 */
+	private static String movedDate(Condition condition) {
+		Matcher moved = MOVED.matcher(condition.left().toString());
+		String text = condition.text() != null ? condition.text() : dateLiteral(condition.right());
+		LocalDateTime target = moment(text);
+		if (target == null || !target.toLocalTime().equals(java.time.LocalTime.MIDNIGHT) || !moved.matches()) {
+			return null;
+		}
+		boolean function = moved.group(1) != null;
+		Expression base = Condition.plain(ConditionRewriter.parse(moved.group(function ? 2 : 5) + " IS NULL") instanceof IsNullExpression test ? test.getLeftExpression() : null);
+		Expression cut = base == null ? null : day(base);
+		Expression column = cut != null ? cut : base;
+		if (!(column instanceof Column) || !condition.columns().isTime(column)) {
+			return null;
+		}
+		long count = Long.parseLong(moved.group(function ? 3 : 7));
+		boolean added = function ? "ADD".equalsIgnoreCase(moved.group(1)) : "+".equals(moved.group(6));
+		ChronoUnit unit = ChronoUnit.valueOf(moved.group(function ? 4 : 8).toUpperCase(Locale.ROOT) + "S");
+		LocalDateTime back = added ? target.minus(count, unit) : target.plus(count, unit);
+		if (unit == ChronoUnit.MONTHS || unit == ChronoUnit.YEARS) {
+			if (condition.isEquality() || target.getDayOfMonth() > 27) {
+				return null;
+			}
+		}
+		// 시각 컬럼에 날이나 주를 더한 것은 다른 규칙이 다룬다
+		else if (cut == null) {
+			return null;
+		}
+		return cut != null ? dayRange(condition, column, back, condition.operator()) : "%s %s %s".formatted(column, condition.operator(), literal(back));
+	}
+
+	/** {@code CONCAT(d, '') = '2026-03-15'}: 날짜를 쓴 글자의 순서는 날짜의 순서다. */
+	private static String asText(Condition condition) {
+		Expression value = shown(condition.left(), condition.columns());
+		String text = condition.text();
+		if (value == null || text == null || !text.matches("[1-9]\\d{3}-\\d{2}-\\d{2}")) {
+			return null;
+		}
+		Period period = of(text.replace("-", ""));
+		if (period == null) {
+			return null;
+		}
+		if ("date".equals(condition.columns().type(value))) {
+			return "%s %s '%s'".formatted(value, condition.operator(), text);
+		}
+		Expression cut = day(value);
+		return cut == null ? null : range(condition, cut, period);
+	}
 
 	/** 정수 초를 UTC 시각으로 읽는 PostgreSQL의 식. 세션 시간대와 무관하다. */
 	private static final Pattern UTC_EPOCH = Pattern.compile("(?i)to_timestamp\\([\\w.\"]+\\) AT TIME ZONE 'UTC'");
@@ -112,7 +199,7 @@ final class TimeConditions {
 			digits = text.replace("-", "").matches("[1-9]\\d{5}(\\d{2})?") ? text.replace("-", "") : null;
 			digits = digits != null && digits.length() == joinedDigits(left) ? digits : null;
 		}
-		else if (!condition.columns().isPostgres() && condition.isEquality() && letters(condition) instanceof Expression column) {
+		else if (condition.isEquality() && letters(condition) instanceof Expression column) {
 			cut = column;
 			period = written(text);
 		}
@@ -153,21 +240,40 @@ final class TimeConditions {
 		return condition.arguments(function, 1).stream().findFirst().orElse(null);
 	}
 
-	/** {@code LEFT(시각, 7) = '2026-03'}처럼 시각을 글자로 읽어 앞부분을 비교하는 식의 컬럼. MySQL만 이렇게 쓸 수 있다. */
+	/** {@code LEFT(시각, 7) = '2026-03'}처럼 시각을 글자로 읽어 앞부분을 비교하는 식의 컬럼. PostgreSQL은 글자로 바꿔 적어야 한다. */
 	private static Expression letters(Condition condition) {
 		List<Expression> left = condition.arguments("LEFT", 2);
 		if (left.isEmpty()) {
 			left = Stream.of("SUBSTRING", "SUBSTR", "MID").map(name -> condition.arguments(name, 3)).filter(each -> !each.isEmpty())
 				.filter(each -> Long.valueOf(1).equals(Condition.number(each.get(1)))).map(each -> List.of(each.get(0), each.get(2))).findFirst().orElse(List.of());
 		}
-		return !left.isEmpty() && condition.text() != null && condition.columns().isTime(left.getFirst())
-				&& Long.valueOf(condition.text().length()).equals(Condition.number(left.get(1)))
-				&& (condition.text().length() <= 10 || !"date".equals(condition.columns().type(left.getFirst()))) ? left.getFirst() : null;
+		if (left.isEmpty() || condition.text() == null) {
+			return null;
+		}
+		Expression shown = shown(left.getFirst(), condition.columns());
+		Expression column = shown != null ? shown : left.getFirst();
+		return condition.columns().isTime(column) && Long.valueOf(condition.text().length()).equals(Condition.number(left.get(1)))
+				&& (condition.text().length() <= 10 || !"date".equals(condition.columns().type(column))) ? column : null;
 	}
 
 	/** {@code 2026}, {@code 2026-03}, {@code 2026-03-15}, {@code 2026-03-15 09}, {@code 2026-03-15 09:30} */
 	static Period written(String text) {
 		return text.matches("[1-9]\\d{3}(-\\d{2}(-\\d{2}( \\d{2}(:\\d{2})?)?)?)?") ? of(text.replaceAll("\\D", "")) : null;
+	}
+
+	/** {@code 2026-03-0}은 1~9일, {@code 2026-03-1}은 10~19일이다. 그 달에 없는 날뿐이면 null */
+	static Period tensOfDays(String text) {
+		if (!text.matches("[1-9]\\d{3}-\\d{2}-[0-3]")) {
+			return null;
+		}
+		Period month = written(text.substring(0, 7));
+		if (month == null) {
+			return null;
+		}
+		int tens = (text.charAt(text.length() - 1) - '0') * 10;
+		int first = Math.max(tens, 1);
+		int end = Math.min(tens + 10, month.start().toLocalDate().lengthOfMonth() + 1);
+		return first >= end ? null : new Period(month.start().withDayOfMonth(first), ChronoUnit.DAYS, end - first);
 	}
 
 	/** @param digits {@code yyyy}부터 {@code yyyyMMddHHmmss}까지 */
@@ -379,9 +485,10 @@ final class TimeConditions {
 		Expression second = Condition.plain(both.getRightExpression());
 		Long days = Condition.number(second);
 		// 날짜 ± 일 수를 날짜와 비교
-		if (days != null && "date".equals(condition.columns().type(first))) {
+		Expression dated = day(first) != null && condition.columns().isTime(day(first)) ? day(first) : "date".equals(condition.columns().type(first)) ? first : null;
+		if (days != null && dated != null) {
 			LocalDateTime target = moment(dateLiteral(condition.right()));
-			return target == null ? null : dayRange(condition, first, target.plusDays(added ? -days : days), condition.operator());
+			return target == null ? null : dayRange(condition, dated, target.plusDays(added ? -days : days), condition.operator());
 		}
 		if (added || condition.number() == null) {
 			return null;

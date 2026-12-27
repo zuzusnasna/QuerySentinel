@@ -2,10 +2,12 @@ package com.querysentinel.advisor;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 import net.sf.jsqlparser.expression.BinaryExpression;
 import net.sf.jsqlparser.expression.CastExpression;
+import net.sf.jsqlparser.expression.DateTimeLiteralExpression;
 import net.sf.jsqlparser.expression.DoubleValue;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.LongValue;
@@ -36,7 +38,37 @@ final class NumberConditions {
 			NumberConditions::rounded, NumberConditions::absolute, NumberConditions::negated, NumberConditions::signed, NumberConditions::greatest, NumberConditions::least,
 			NumberConditions::writtenAsText, NumberConditions::padded, NumberConditions::formatted, NumberConditions::castToNumber, NumberConditions::address,
 			NumberConditions::offsetKey,
-			NumberConditions::textOfBoth, NumberConditions::flooredByRemainder);
+			NumberConditions::textOfBoth, NumberConditions::flooredByRemainder, NumberConditions::leadingDigits);
+
+	/**
+	 * {@code LEFT(CONCAT(n, ''), 4) = '2024'}: 정수를 쓴 글자가 2024로 시작하는 값은 자릿수마다 한 범위다. 데이터의 자릿수를 가정하지 않는다.
+	 */
+	private static String leadingDigits(Condition condition) {
+		List<Expression> cut = condition.arguments("LEFT", 2);
+		if (cut.isEmpty()) {
+			cut = List.of("SUBSTRING", "SUBSTR", "MID").stream().map(name -> condition.arguments(name, 3))
+					.filter(each -> !each.isEmpty() && Long.valueOf(1).equals(Condition.number(each.get(1)))).map(each -> List.of(each.get(0), each.get(2))).findFirst().orElse(List.of());
+		}
+		String text = condition.text();
+		if (cut.isEmpty() || !condition.isEquality() || text == null || !text.matches("[1-9]\\d{0,9}") || !Long.valueOf(text.length()).equals(Condition.number(cut.get(1)))) {
+			return null;
+		}
+		Expression column = emptyJoined(cut.getFirst());
+		if (column == null && cut.getFirst() instanceof CastExpression cast && cast.getColDataType() != null && cast.getColDataType().toString().matches("(?i)char|text")
+				&& !(condition.columns().isPostgres() && cast.getColDataType().toString().equalsIgnoreCase("char"))) {
+			column = cast.getLeftExpression();
+		}
+		// int까지는 열 자리다. bigint는 범위가 너무 많아진다
+		if (!(column instanceof Column) || !condition.columns().isInteger(column) || "bigint".equals(condition.columns().type(column))) {
+			return null;
+		}
+		long start = Long.parseLong(text);
+		List<String> ranges = new ArrayList<>();
+		for (long scale = 1, digits = text.length(); digits <= 10; digits++, scale *= 10) {
+			ranges.add("%s >= %d AND %s < %d".formatted(column, start * scale, column, (start + 1) * scale));
+		}
+		return "(" + String.join(" OR ", ranges) + ")";
+	}
 
 	private NumberConditions() {
 	}
@@ -63,7 +95,7 @@ final class NumberConditions {
 	}
 
 	/** {@code CONCAT(x, '')}의 x. 아니면 null */
-	private static Expression emptyJoined(Expression expression) {
+	static Expression emptyJoined(Expression expression) {
 		if (expression instanceof Concat concat) {
 			return "".equals(Condition.text(concat.getRightExpression())) ? Condition.plain(concat.getLeftExpression()) : null;
 		}
@@ -111,6 +143,9 @@ final class NumberConditions {
 	}
 
 	private static String multiplied(Condition condition) {
+		if (condition.left() instanceof Multiplication scaled && decimalScaled(condition, scaled) instanceof String unscaled) {
+			return unscaled;
+		}
 		if (!(condition.left() instanceof Multiplication product) || large(condition.right()) == null) {
 			return null;
 		}
@@ -126,6 +161,33 @@ final class NumberConditions {
 			case ">", "<=" -> compare(condition, rest, condition.operator(), Math.floorDiv(value, factor));
 			default -> compare(condition, rest, condition.operator(), Math.ceilDiv(value, factor));
 		};
+	}
+
+	/** {@code 금액 * 10 >= 999} → {@code 금액 >= 99.9}. DECIMAL의 곱셈은 오차가 없어, 나눠떨어질 때만 바꾼다. */
+	private static String decimalScaled(Condition condition, Multiplication product) {
+		BigDecimal right = decimal(Condition.plain(product.getRightExpression()));
+		BigDecimal factor = right == null ? decimal(Condition.plain(product.getLeftExpression())) : right;
+		Expression column = Condition.plain(right == null ? product.getRightExpression() : product.getLeftExpression());
+		BigDecimal value = decimal(condition.right());
+		if (factor == null || factor.signum() <= 0 || value == null || !isDecimal(condition, column)) {
+			return null;
+		}
+		BigDecimal bound = value.divide(factor, 12, RoundingMode.DOWN);
+		return bound.multiply(factor).compareTo(value) != 0 ? null : "%s %s %s".formatted(column, condition.operator(), written(bound));
+	}
+
+	/** 지수 없이 적은 숫자. MySQL에서 {@code 5e-2}는 DOUBLE이라 뺀다. 아니면 null */
+	private static BigDecimal decimal(Expression expression) {
+		if (expression instanceof SignedExpression signed && signed.getSign() == '-') {
+			BigDecimal value = decimal(signed.getExpression());
+			return value == null ? null : value.negate();
+		}
+		String text = expression instanceof LongValue whole ? whole.getStringValue() : expression instanceof DoubleValue fraction ? fraction.toString() : null;
+		return text != null && text.matches("\\d{1,12}(\\.\\d{1,6})?") ? new BigDecimal(text) : null;
+	}
+
+	private static String written(BigDecimal value) {
+		return value.signum() == 0 ? "0" : value.stripTrailingZeros().toPlainString();
 	}
 
 	private static String divided(Condition condition) {
@@ -272,21 +334,22 @@ final class NumberConditions {
 	/** {@code ABS(컬럼 - 100) <= 5} → {@code 컬럼 >= 95 AND 컬럼 <= 105} */
 	private static String absolute(Condition condition) {
 		List<Expression> arguments = condition.arguments("ABS", 1);
-		if (arguments.isEmpty() || condition.number() == null || condition.number() < 1) {
+		BigDecimal bound = decimal(condition.right());
+		if (arguments.isEmpty() || bound == null || bound.signum() <= 0) {
 			return null;
 		}
 		Expression inner = arguments.getFirst();
-		Long middle = inner instanceof Subtraction difference ? Condition.number(Condition.plain(difference.getRightExpression())) : Long.valueOf(0);
+		BigDecimal middle = inner instanceof Subtraction difference ? decimal(Condition.plain(difference.getRightExpression())) : BigDecimal.ZERO;
 		Expression column = inner instanceof Subtraction difference ? difference.getLeftExpression() : inner;
 		if (middle == null || !(isInteger(condition, column) || isDecimal(condition, column))) {
 			return null;
 		}
-		long low = middle - condition.number();
-		long high = middle + condition.number();
+		String low = written(middle.subtract(bound));
+		String high = written(middle.add(bound));
 		return switch (condition.operator()) {
-			case "=" -> "%s IN (%d, %d)".formatted(column, low, high);
-			case "<", "<=" -> "%s %s %d AND %s %s %d".formatted(column, Condition.FLIPPED.get(condition.operator()), low, column, condition.operator(), high);
-			default -> "(%s %s %d OR %s %s %d)".formatted(column, Condition.FLIPPED.get(condition.operator()), low, column, condition.operator(), high);
+			case "=" -> "%s IN (%s, %s)".formatted(column, low, high);
+			case "<", "<=" -> "%s %s %s AND %s %s %s".formatted(column, Condition.FLIPPED.get(condition.operator()), low, column, condition.operator(), high);
+			default -> "(%s %s %s OR %s %s %s)".formatted(column, Condition.FLIPPED.get(condition.operator()), low, column, condition.operator(), high);
 		};
 	}
 
@@ -306,6 +369,15 @@ final class NumberConditions {
 
 	/** {@code GREATEST(a, b) <= 10}은 둘 다 10 이하라는 뜻이다. PostgreSQL은 NULL을 건너뛰어 뜻이 다르다. */
 	private static String greatest(Condition condition) {
+		List<Expression> pair = condition.arguments("GREATEST", 2);
+		// GREATEST(a, 값) = a는 a >= 값이다. NULL이면 두 식 모두 참이 아니다
+		if (!pair.isEmpty() && condition.isEquality() && condition.right() instanceof Column column) {
+			boolean first = pair.get(0).toString().equals(column.toString());
+			Expression other = first ? pair.get(1) : pair.get(1).toString().equals(column.toString()) ? pair.get(0) : null;
+			boolean comparable = other != null && (condition.columns().isInteger(column) && Condition.number(other) != null
+					|| condition.columns().isTime(column) && other instanceof DateTimeLiteralExpression);
+			return comparable ? column + " >= " + other : null;
+		}
 		return condition.operator().startsWith("<") ? each(condition, condition.arguments("GREATEST", 2)) : null;
 	}
 
