@@ -1,6 +1,6 @@
 """holdout8 문제. 형식은 problems_dev.py와 같다. 규칙을 고치는 쪽은 열지 않는다.
 
-초안이다. 확인(verify.py)을 통과한 것만 cases_hold8.json에 들어간다.
+확인(verify.py)을 통과한 것만 cases_hold8.json에 들어간다.
 """
 
 
@@ -252,9 +252,9 @@ def leasing():
     C, L, B, H = "lessee", "lease", "billing", "rate_hist"
     agg = "count(*), sum(amt)"
     return build("leasing", [
-        ("biz-strip", "function-on-indexed", f"select id, corp_name from {C} where replace(biz_no,'-','')='3454512345'", f"select id, corp_name from {C} where biz_no='345-45-12345'"),
-        ("biz-leases", "join", f"select l.lease_no, l.monthly from {C} c join {L} l on l.lessee_id=c.id where concat(c.biz_no,'')='001-01-00001' order by l.lease_no",
-         f"select l.lease_no, l.monthly from {C} c join {L} l on l.lessee_id=c.id where c.biz_no='001-01-00001' order by l.lease_no"),
+        ("biz-strip", "function-on-indexed", f"select id, corp_name from {C} where replace(biz_no,'-','')='34545012345'", f"select id, corp_name from {C} where biz_no='345-45-012345'"),
+        ("biz-leases", "join", f"select l.lease_no, l.monthly from {C} c join {L} l on l.lessee_id=c.id where concat(c.biz_no,'')='001-01-000001' order by l.lease_no",
+         f"select l.lease_no, l.monthly from {C} c join {L} l on l.lessee_id=c.id where c.biz_no='001-01-000001' order by l.lease_no"),
         ("plate-space", "function-on-indexed", f"select id, lease_no, state from {L} where concat(plate,' ')='62DA1234 ' order by id", f"select id, lease_no, state from {L} where plate='62DA1234' order by id"),
         ("plate-tail", "suffix-search", f"select id, lease_no, plate from {L} where right(plate,4)='0007' and state='A' order by id", f"+{L}(state, plate)"),
         ("lease-no-int", "identifier-substring", my(f"select lessee_id, monthly from {L} where cast(substr(lease_no,3) as unsigned)=250000", f"select lessee_id, monthly from {L} where cast(substr(lease_no,3) as bigint)=250000"),

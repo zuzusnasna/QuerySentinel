@@ -12,7 +12,7 @@ Hibernate/JPA, MyBatis, QueryDSL이 만드는 모양의 쿼리를 MySQL 8.4와 P
 | 개발용(5회차 봉인) | insurance, remit, pension, voucher, parking, factory, ads, gym | `holdout5/` | 한 번 쓴 봉인 세트. 이제 규칙을 고칠 때 봐도 됨 |
 | 개발용(6회차 봉인) | acquire, installment, treasury, claims, messenger, civil, recruit, rental | `holdout6/` | 한 번 쓴 봉인 세트(255문제·434건). 이제 규칙을 고칠 때 봐도 됨 |
 | 개발용(7회차 봉인) | payroll, custody, invoice, p2p, lab, harbor, farm, cinema | `holdout7/` | 한 번 쓴 봉인 세트(263문제·443건). 이제 규칙을 고칠 때 봐도 됨 |
-| 봉인용(8회차, 초안) | ledger, fund, levy, leasing, pharmacy, helpdesk, vod, evcharge | `holdout8/` | **규칙을 고치는 쪽은 열지 않음.** 아직 적재·실측 확인 전 |
+| 봉인용(8회차) | ledger, fund, levy, leasing, pharmacy, helpdesk, vod, evcharge | `holdout8/` | **규칙을 고치는 쪽은 열지 않음.** 250문제·424건으로 동결 |
 | 개발용(3회차 봉인) | hr, telco, delivery, game | `holdout3/` | 한 번 쓴 봉인 세트. 이제 규칙을 고칠 때 봐도 됨 |
 
 봉인용은 커밋한 상태로 동결합니다. 점수를 재는 데 쓴 세트는 다음 회차에 개발용으로 넘기고 새 봉인 세트를 만듭니다. 내용을 보고 규칙을 고쳤다면 더는 봉인용이 아닙니다.
@@ -39,6 +39,7 @@ python run_rules.py real-h4 real/holdout4/cases_hold4.json
 python run_rules.py real-h5 real/holdout5/cases_hold5.json
 python run_rules.py real-h6 real/holdout6/cases_hold6.json
 python run_rules.py real-h7 real/holdout7/cases_hold7.json
+python run_rules.py real-h8 real/holdout8/cases_hold8.json
 python run_rules.py real-h4-next real/holdout4/cases_hold4.json --reuse real-h4   # 수정안이 같은 문제는 다시 재지 않음
 python run_rules.py real-h4-next real/holdout4/cases_hold4.json --reuse-unchanged-sql real-h4   # 결과 비교 코드가 바뀐 때: 재작성 안이 있던 문제는 다시 잼
 ```

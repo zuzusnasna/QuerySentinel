@@ -93,7 +93,7 @@ LEVY = (
 
 LEASING = (
     table("lessee", 100_000, [
-        ("biz_no", "VARCHAR(12)", "CONCAT(LPAD(n % 1000, 3, '0'), '-', LPAD(n % 100, 2, '0'), '-', LPAD(n, 5, '0'))"),
+        ("biz_no", "VARCHAR(14)", "CONCAT(LPAD(n % 1000, 3, '0'), '-', LPAD(n % 100, 2, '0'), '-', LPAD(n, 6, '0'))"),
         ("corp_name", "VARCHAR(60)", f"CONCAT({word('lsn')}, ' motors ', n)"),
         ("grade", "CHAR(2)", pick("lsg", ("A1", 300), ("B1", 450), ("C1", 240), ("D1", 10))),
     ], ["UNIQUE KEY uk_biz_no (biz_no)", "KEY idx_lessee_name (corp_name)"])
