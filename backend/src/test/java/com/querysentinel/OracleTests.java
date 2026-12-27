@@ -1,5 +1,9 @@
 package com.querysentinel;
 
+import org.testcontainers.images.builder.Transferable;
+import org.junit.jupiter.api.AfterAll;
+import oracle.security.pki.OracleWallet;
+import javax.security.auth.x500.X500Principal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -42,9 +46,12 @@ import tools.jackson.databind.json.JsonMapper;
 @DisabledIfEnvironmentVariable(named = "CI", matches = "true")
 class OracleTests {
 
+	/** 서버 지갑에서 만든 인증서. 리스너를 설정할 때 정해진다. */
+	private static TestCertificate certificate;
+
 	/** Oracle 무료 사용 약관의 개발·시험용 이미지 */
 	private static final GenericContainer<?> ORACLE = new GenericContainer<>("container-registry.oracle.com/database/free:latest-lite")
-		.withExposedPorts(1521)
+		.withExposedPorts(1521, 2484)
 		.withEnv("ORACLE_PWD", "Sys-pw-12345")
 		.waitingFor(Wait.forLogMessage(".*DATABASE IS READY TO USE.*\\n", 1).withStartupTimeout(Duration.ofMinutes(8)));
 
@@ -70,8 +77,15 @@ class OracleTests {
 
 	private long team;
 
+	@AfterAll
+	void forgetCertificate() {
+		TestCertificate.distrust();
+	}
+
 	@BeforeAll
 	void connect() throws Exception {
+		listenWithTls();
+		certificate.trust();
 		sql("""
 				CREATE TABLESPACE users DATAFILE '/opt/oracle/oradata/FREE/FREEPDB1/users01.dbf' SIZE 200M AUTOEXTEND ON;
 				ALTER DATABASE DEFAULT TABLESPACE users;
@@ -107,9 +121,58 @@ class OracleTests {
 	}
 
 	private static Map<String, Object> connection() {
-		return Map.of("engine", "ORACLE", "database", "FREEPDB1", "host", ORACLE.getHost(), "port", ORACLE.getMappedPort(1521),
+		return Map.of("engine", "ORACLE", "database", "FREEPDB1", "host", ORACLE.getHost(), "port", ORACLE.getMappedPort(2484),
 				"schema", "shop", "targetUsername", "qs_read", "targetPassword", "Read-pw-12345", "sandboxUsername", "qs_box",
 				"sandboxPassword", "Box-pw-12345");
+	}
+
+	/** 기본은 TCPS이고 인증서와 호스트 이름을 확인한다. 암호화 없는 연결은 연결 설정에서 골라야 한다. */
+	@Test
+	void transportIsEncryptedUnlessRelaxed() throws Exception {
+		Map<String, Object> wrongName = new HashMap<>(connection());
+		wrongName.put("host", "127.0.0.1");
+		assertThat(send("admin", "PUT", "/api/teams/" + team + "/connection", wrongName, 400).toString()).contains("DB에 연결할 수 없습니다");
+		Map<String, Object> plain = new HashMap<>(connection());
+		plain.put("port", ORACLE.getMappedPort(1521));
+		assertThat(send("admin", "PUT", "/api/teams/" + team + "/connection", plain, 400).toString()).contains("DB에 연결할 수 없습니다");
+		TestCertificate.distrust();
+		try {
+			assertThat(send("admin", "PUT", "/api/teams/" + team + "/connection", connection(), 400).toString())
+				.contains("certification path");
+			plain.put("insecureTransport", true);
+			JsonNode connected = send("admin", "PUT", "/api/teams/" + team + "/connection", plain, 200);
+			assertThat(connected.at("/connection/insecureTransport").asBoolean()).isTrue();
+		}
+		finally {
+			certificate.trust();
+			send("admin", "PUT", "/api/teams/" + team + "/connection", connection(), 200);
+		}
+	}
+
+	/** 컨테이너의 리스너에 TCPS를 더한다. 서버 지갑은 Oracle의 oraclepki로 만든다(테스트 전용 의존성). */
+	private static void listenWithTls() throws Exception {
+		OracleWallet wallet = new OracleWallet();
+		wallet.create("Wallet-pw-12345".toCharArray());
+		wallet.createSelfSigned(new X500Principal("CN=localhost"), 2048, 2);
+		certificate = new TestCertificate(wallet.getSSLCert(false));
+		byte[] sso = wallet.getWalletArray(true).readAllBytes();
+		ORACLE.copyFileToContainer(Transferable.of(sso, 0444), "/opt/oracle/qs-wallet/cwallet.sso");
+		var result = ORACLE.execInContainer("bash", "-c", """
+				set -e
+				cd /opt/oracle/oradata/dbconfig/FREE
+				WALLET='(SOURCE = (METHOD = FILE) (METHOD_DATA = (DIRECTORY = /opt/oracle/qs-wallet)))'
+				sed -i 's/(ADDRESS = (PROTOCOL = TCP)(HOST = 0.0.0.0)(PORT = 1521))/&\\n      (ADDRESS = (PROTOCOL = TCPS)(HOST = 0.0.0.0)(PORT = 2484))/' listener.ora
+				for file in listener.ora sqlnet.ora; do
+				  printf '\\nWALLET_LOCATION = %s\\nSSL_CLIENT_AUTHENTICATION = FALSE\\n' "$WALLET" >> $file
+				done
+				lsnrctl stop
+				lsnrctl start
+				echo 'ALTER SYSTEM REGISTER;' | sqlplus -s / as sysdba
+				for i in $(seq 60); do lsnrctl status | grep -qi 'freepdb1' && exit 0; sleep 2; done
+				exit 1""");
+		if (result.getExitCode() != 0) {
+			throw new IllegalStateException(result.getStdout() + result.getStderr());
+		}
 	}
 
 	@Test

@@ -132,12 +132,12 @@ function RenameForm({ team, onSaved, onClose }) {
   )
 }
 
-const DEFAULT_PORTS = { MYSQL: 3306, POSTGRES: 5432, SQLSERVER: 1433, ORACLE: 1521 }
+const DEFAULT_PORTS = { MYSQL: 3306, POSTGRES: 5432, SQLSERVER: 1433, ORACLE: 2484 }
 
 function ConnectionForm({ team, onSaved, onClose }) {
-  const { engine = 'MYSQL', host = '', port = DEFAULT_PORTS[engine], schema = '', targetUsername = '', sandboxUsername = '' } = team.connection ?? {}
+  const { engine = 'MYSQL', insecureTransport = false, host = '', port = DEFAULT_PORTS[engine], schema = '', targetUsername = '', sandboxUsername = '' } = team.connection ?? {}
   const [database, setDatabase] = useState(team.connection?.database ?? '')
-  const [form, setForm] = useState({ engine, host, port, schema, targetUsername, targetPassword: '', sandboxUsername, sandboxPassword: '' })
+  const [form, setForm] = useState({ engine, host, port, schema, targetUsername, targetPassword: '', sandboxUsername, sandboxPassword: '', insecureTransport })
   const connect = useAction(api.connectTeam, { onSuccess: () => onSaved(`${team.name}의 DB를 연결했습니다.`) })
   const indexOnly = form.engine === 'SQLSERVER' || form.engine === 'ORACLE'
   // MySQL은 스키마가 곧 데이터베이스다
@@ -157,7 +157,8 @@ function ConnectionForm({ team, onSaved, onClose }) {
 
   function submit(event) {
     event.preventDefault()
-    connect.mutate({ ...form, ...(needsDatabase && { database }), id: team.id, port: Number(form.port) })
+    const { insecureTransport, ...rest } = form
+    connect.mutate({ ...rest, ...(indexOnly && { insecureTransport }), ...(needsDatabase && { database }), id: team.id, port: Number(form.port) })
   }
 
   return (
@@ -185,6 +186,15 @@ function ConnectionForm({ team, onSaved, onClose }) {
       </div>
       {form.engine === 'MYSQL' && <p className="prose muted">MariaDB는 서버를 performance_schema=ON으로 띄워야 실행 통계 진단과 미사용 인덱스 점검이 됩니다. 측정과 검증은 꺼져 있어도 됩니다.</p>}
       {indexOnly && <p className="prose muted">SQL Server와 Oracle은 인덱스 수정안과 검증까지만 됩니다. 쿼리 재작성, LLM 수정안, 실행 통계 진단, 인덱스 사용 점검, 스키마 변경·데이터 증가 시험, 슬로우 로그는 아직 없습니다.</p>}
+      {indexOnly && <>
+        <label>
+          <input type="checkbox" checked={form.insecureTransport} onChange={({ target }) => setForm({ ...form, insecureTransport: target.checked })} />
+          {form.engine === 'ORACLE' ? ' 암호화 없이 연결 (시험용)' : ' 서버 인증서를 확인하지 않음 (시험용)'}
+        </label>
+        <p className="prose muted">{form.engine === 'ORACLE'
+          ? '기본은 TCPS(보통 2484)이며 서버 인증서를 확인합니다. 암호화 없는 연결은 보통 1521 포트입니다.'
+          : '기본은 암호화하고 서버 인증서를 확인합니다. 사설 CA는 QuerySentinel을 실행하는 Java의 신뢰 저장소에 넣으세요.'}</p>
+      </>}
       <Buttons label="접속해 보고 저장" pendingLabel="접속해 보는 중" action={connect} onClose={onClose} />
     </form>
   )

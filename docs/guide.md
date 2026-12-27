@@ -504,6 +504,17 @@ MariaDB 10.11, 11.4, 11.8에서 확인했습니다. **팀** 화면에서 DB 종�
 - MariaDB는 `DATE(created_at) = '…'`처럼 일부 조건을 스스로 인덱스 범위로 풀어, 그런 재작성은 "개선 없음"으로 판정될 수 있습니다.
 - 확인하지 않은 것: 10.11 이전 버전, TLS 접속, `sha256`·`ed25519` 같은 다른 인증 방식, 로컬 LLM 수정안, `docker/`의 샘플 DB를 MariaDB로 바꿔 띄우기.
 
+#### SQL Server·Oracle의 인증서
+
+두 DB는 서버 인증서를 Java의 신뢰 저장소로 확인합니다. 공인 CA가 발급한 인증서면 할 일이 없습니다. 사설 CA라면 그 CA를 신뢰 저장소에 넣고 지정합니다.
+
+```bash
+keytool -importcert -alias db-ca -file ca.pem -storetype PKCS12 -keystore qs-trust.p12
+JAVA_TOOL_OPTIONS="-Djavax.net.ssl.trustStore=/path/qs-trust.p12 -Djavax.net.ssl.trustStorePassword=비밀번호"
+```
+
+이 저장소는 Java의 기본 저장소를 대신하므로, 웹훅처럼 다른 HTTPS 연결도 쓴다면 기본 저장소(`$JAVA_HOME/lib/security/cacerts`)를 복사해 거기에 CA를 더하세요. MySQL·MariaDB·PostgreSQL 연결은 아직 서버 인증서를 확인하지 않습니다.
+
 #### SQL Server에 연결하기
 
 SQL Server 2022(Developer 판)에서 확인했습니다. **팀** 화면에서 DB 종류를 SQL Server로 고르고 데이터베이스 이름과 스키마(보통 `dbo`)를 넣습니다. 대상 계정의 기본 스키마가 그 스키마여야 합니다.
@@ -526,7 +537,7 @@ GRANT SHOWPLAN TO qs_sandbox;
 - 읽은 행과 실행 계획은 `SET STATISTICS XML`의 값이고, 시간은 도구에서 잰 값이라 네트워크 시간이 들어갑니다.
 - 샌드박스는 같은 서버에 `sandbox_*` 데이터베이스로 만듭니다. 필터 인덱스는 복제하지만 수정안을 따질 때 보지 않고, 외래 키와 트리거는 복제하지 않습니다.
 - SQL Server에는 읽기 전용 연결이 없고 `;` 없이도 문장을 이어 쓸 수 있습니다. 도구가 쓰기 낱말을 막지만, 마지막 방어선은 대상 계정의 읽기 전용 권한입니다.
-- 전송은 암호화하지만 서버 인증서는 확인하지 않습니다.
+- 전송을 암호화하고 서버 인증서와 호스트 이름을 확인합니다. 시험용으로만 연결 화면의 **서버 인증서를 확인하지 않음**을 켤 수 있고, 켠 연결은 감사 기록에 남습니다.
 - 확인하지 않은 것: 2019 이전 버전, Azure SQL, Windows 인증, 파티션 테이블, `dbo`가 아닌 스키마.
 - 드라이버는 [Microsoft JDBC Driver](https://github.com/microsoft/mssql-jdbc)(MIT)입니다.
 
@@ -555,7 +566,7 @@ GRANT SELECT ON v_$sql_plan_statistics_all TO qs_sandbox;
 - 전체 스캔에서 읽은 행은 테이블 통계의 행 수로 셉니다. 통계가 오래됐으면 달라집니다. 시간은 도구에서 잰 값이라 네트워크 시간이 들어갑니다.
 - 외래 키와 트리거는 복제하지 않고, 비트맵·도메인 인덱스는 보지 않습니다.
 - Oracle의 조회문은 함수로 밖에 영향을 줄 수 있습니다. 도구가 `DBMS_`, `UTL_` 같은 내장 패키지와 DB 링크를 막지만, 마지막 방어선은 대상 계정의 권한입니다.
-- 전송을 암호화하지 않습니다. 신뢰할 수 있는 네트워크에서만 연결하세요.
+- 기본은 TCPS(TLS, 보통 2484 포트)이며 서버 인증서와 호스트 이름을 확인합니다. 서버 리스너에 TCPS를 설정해야 합니다. 시험용으로만 연결 화면의 **암호화 없이 연결**(보통 1521)을 켤 수 있고, 켠 연결은 감사 기록에 남습니다. Oracle 네이티브 네트워크 암호화(NNE)와 클라이언트 인증서(mTLS, 지갑)는 지원하거나 확인하지 않았습니다.
 - 확인하지 않은 것: 19c 등 이전 버전, Enterprise·Autonomous, RAC, 파티션 테이블.
 - 드라이버는 Oracle JDBC(`ojdbc11`)이며 [Oracle 무료 배포 약관(FUTC)](https://www.oracle.com/downloads/licenses/oracle-free-license.html)을 따릅니다. jar를 배포할 때는 그 안의 `META-INF/license.txt`를 함께 두고, 드라이버에 따로 요금을 받지 않아야 합니다.
 

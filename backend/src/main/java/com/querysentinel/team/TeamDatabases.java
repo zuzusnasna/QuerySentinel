@@ -86,7 +86,8 @@ public class TeamDatabases {
 		}
 		TeamDatabase database = connect(new ConnectionSettings(team.getEngine(), team.getDatabaseName(), team.getHost(), team.getPort(), team.getSchemaName(),
 				team.getTargetUsername(), secrets.open(team.getTargetPassword(), purpose(team, "target")),
-				team.getSandboxUsername(), secrets.open(team.getSandboxPassword(), purpose(team, "sandbox"))));
+				team.getSandboxUsername(), secrets.open(team.getSandboxPassword(), purpose(team, "sandbox")),
+				team.isInsecureTransport()));
 		opened.put(team.getId(), new Opened(team.getConnectionVersion(), database));
 		if (known != null) {
 			known.database().close();

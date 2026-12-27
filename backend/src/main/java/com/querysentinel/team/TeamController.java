@@ -78,7 +78,8 @@ class TeamController {
 
 	}
 
-	record Connection(Engine engine, String database, String host, int port, String schema, String targetUsername, String sandboxUsername) {
+	record Connection(Engine engine, String database, String host, int port, String schema, String targetUsername, String sandboxUsername,
+			boolean insecureTransport) {
 	}
 
 	/**
@@ -93,7 +94,7 @@ class TeamController {
 					members.getOrDefault(team.getId(), 0), team.isDefault(), serverDatabase,
 					team.getHost() == null ? null
 							: new Connection(team.getEngine() == null ? Engine.MYSQL : team.getEngine(), team.getDatabaseName(), team.getHost(), team.getPort(), team.getSchemaName(), team.getTargetUsername(),
-									team.getSandboxUsername()),
+									team.getSandboxUsername(), team.isInsecureTransport()),
 					team.getAlertWebhook() != null);
 		}
 

@@ -9,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.testcontainers.images.builder.Transferable;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -41,6 +43,8 @@ import tools.jackson.databind.json.JsonMapper;
 @DisabledIfEnvironmentVariable(named = "CI", matches = "true")
 class MsSqlTests {
 
+	private static final TestCertificate CERTIFICATE = new TestCertificate();
+
 	private static final String SA = "Sa-pw-12345";
 
 	/** ACCEPT_EULA는 개발·시험용 Developer 판의 약관 동의다. */
@@ -49,6 +53,11 @@ class MsSqlTests {
 		.withEnv("ACCEPT_EULA", "Y")
 		.withEnv("MSSQL_PID", "Developer")
 		.withEnv("MSSQL_SA_PASSWORD", SA)
+		.withCopyToContainer(Transferable.of(CERTIFICATE.certificatePem(), 0444), "/var/opt/qs-cert.pem")
+		.withCopyToContainer(Transferable.of(CERTIFICATE.keyPem(), 0444), "/var/opt/qs-key.pem")
+		.withCopyToContainer(Transferable.of(
+				"[network]\ntlscert = /var/opt/qs-cert.pem\ntlskey = /var/opt/qs-key.pem\nforceencryption = 1\n", 0666),
+				"/var/opt/mssql/mssql.conf")
 		.waitingFor(Wait.forLogMessage(".*Recovery is complete.*", 1));
 
 	private static final String ADMIN = "mssql-admin";
@@ -73,8 +82,14 @@ class MsSqlTests {
 
 	private long team;
 
+	@AfterAll
+	void forgetCertificate() {
+		TestCertificate.distrust();
+	}
+
 	@BeforeAll
 	void connect() throws Exception {
+		CERTIFICATE.trust();
 		sql("master", """
 				CREATE DATABASE shop;
 				CREATE LOGIN qs_read WITH PASSWORD = 'Read-pw-12345';
@@ -104,6 +119,27 @@ class MsSqlTests {
 		return Map.of("engine", "SQLSERVER", "database", "shop", "host", MSSQL.getHost(), "port", MSSQL.getMappedPort(1433),
 				"schema", "dbo", "targetUsername", "qs_read", "targetPassword", "Read-pw-12345", "sandboxUsername", "qs_box",
 				"sandboxPassword", "Box-pw-12345");
+	}
+
+	/** 기본은 인증서와 호스트 이름을 확인한다. 확인을 끄는 것은 연결 설정에서 골라야 한다. */
+	@Test
+	void serverCertificateIsVerifiedUnlessRelaxed() throws Exception {
+		Map<String, Object> wrongName = new HashMap<>(connection());
+		wrongName.put("host", "127.0.0.1");
+		assertThat(send("admin", "PUT", "/api/teams/" + team + "/connection", wrongName, 400).toString()).contains("DB에 연결할 수 없습니다");
+		TestCertificate.distrust();
+		try {
+			assertThat(send("admin", "PUT", "/api/teams/" + team + "/connection", connection(), 400).toString())
+				.contains("certification path");
+			Map<String, Object> relaxed = new HashMap<>(connection());
+			relaxed.put("insecureTransport", true);
+			JsonNode connected = send("admin", "PUT", "/api/teams/" + team + "/connection", relaxed, 200);
+			assertThat(connected.at("/connection/insecureTransport").asBoolean()).isTrue();
+		}
+		finally {
+			CERTIFICATE.trust();
+			send("admin", "PUT", "/api/teams/" + team + "/connection", connection(), 200);
+		}
 	}
 
 	@Test
