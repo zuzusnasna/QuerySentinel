@@ -158,6 +158,9 @@
 + UPPER(s) = 'AB'
 + UPPER(s) = CONCAT('A', UPPER('b'))
 - UPPER(s) = CONCAT(c, 'b')
+- UPPER(s) = CONCAT('A', UNHEX('62'))
+- UPPER(s) = CONCAT('A', BINARY 'b')
+- UPPER(s) = CONCAT('A', 'b' COLLATE utf8mb4_bin)
 + LOWER(s) IN ('ab', 'abc')
 + LOWER(b) = '10.0.0.1'
 + CONCAT('ORD-', i) = 'ORD-12'
