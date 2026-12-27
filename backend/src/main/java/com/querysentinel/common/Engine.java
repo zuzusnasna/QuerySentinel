@@ -3,6 +3,7 @@ package com.querysentinel.common;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * 감시하는 DB의 종류. 도구 안에서는 쿼리와 DDL을 MySQL 표기(이름은 {@code `}, 문자열은 {@code '})로 다루고,
@@ -32,7 +33,7 @@ public enum Engine {
 
 	/** DDL 하나를 이 DB에서 실행할 문장들로 바꾼다. */
 	public List<String> ddl(String ddl) {
-		return this == POSTGRES ? PostgresSyntax.ddl(ddl) : List.of(ddl);
+		return DdlSyntax.statements(ddl).stream().flatMap(each -> this == POSTGRES ? PostgresSyntax.ddl(each).stream() : Stream.of(each)).toList();
 	}
 
 	/** 화면에 보일 DDL. null은 그대로 둔다. */

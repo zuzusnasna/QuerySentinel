@@ -61,7 +61,9 @@ public class SandboxSchema {
 			return;
 		}
 		try (Connection connection = database.sandbox().open(schema); Statement statement = connection.createStatement()) {
-			statement.execute(ddl);
+			for (String each : Engine.MYSQL.ddl(ddl)) {
+				statement.execute(each);
+			}
 			analyze(statement, schema, tables);
 		}
 	}

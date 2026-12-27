@@ -92,6 +92,15 @@ final class IndexRule {
 			boolean driving = "eq_ref".equals(row.accessType()) || isDriving(input.current().getPlan(), row, usage)
 					&& !couldBeLookedUp(usage, usages);
 			addIndex(input, select, usage, table, row, driving, drafts);
+			// IN (서브쿼리)로 찾는 컬럼은 범위 컬럼 앞에 두면 값마다 범위를 찾는다
+			if (usage.equality.isEmpty() && !usage.range.isEmpty() && !usage.derivedJoin.isEmpty()) {
+				String found = usage.derivedJoin.iterator().next();
+				if (!usage.range.contains(found)) {
+					usage.equality.add(found);
+					addIndex(input, select, usage, table, row, driving, drafts);
+					usage.equality.remove(found);
+				}
+			}
 			sortFirst(table, usage, driving).ifPresent(columns -> addDraft(input, select, usage, table, row, driving, columns, drafts));
 			// IN 서브쿼리처럼 먼저 읽혀도 조인 컬럼으로 찾게 바꿀 수 있어, 조인 컬럼부터인 것도 낸다
 			if (driving && !usage.join.isEmpty() && !usage.range.isEmpty()) {

@@ -1,5 +1,6 @@
 package com.querysentinel.advisor;
 
+import com.querysentinel.advisor.Suggestion.Type;
 import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.SelectParser;
 import java.util.ArrayList;
@@ -24,6 +25,7 @@ class RuleAdvisor {
 		RewriteRule.deferDeepOffset(input).ifPresent(drafts::add);
 		OrRule.advise(input).ifPresent(drafts::add);
 		SubqueryRule.joinAggregates(input).ifPresent(drafts::add);
+		SubqueryRule.correlateAggregates(input).ifPresent(drafts::add);
 		StructureRule.simplify(input).ifPresent(drafts::add);
 		var usages = QueryShapeAnalyzer.analyze(SelectParser.parse(input.sql()).select(), input.schema());
 		// 테이블이 하나면 재작성안이 인덱스까지 함께 낼 때가 있다
@@ -34,6 +36,8 @@ class RuleAdvisor {
 		if (drafts.isEmpty() || aggregatesWholeTable(input.sql())) {
 			CacheRule.suggest(input).ifPresent(drafts::add);
 		}
+
+		drafts.addAll(bothTables(input, drafts));
 
 		// 복구할 인덱스와 새 인덱스가 같은 컬럼이면 먼저 나온 복구안만 남긴다
 		Map<String, Draft> unique = new LinkedHashMap<>();
@@ -54,14 +58,39 @@ class RuleAdvisor {
 			return Optional.empty();
 		}
 		var usages = QueryShapeAnalyzer.analyze(SelectParser.parse(draft.rewrittenSql()).select(), input.schema());
-		if (usages.size() != 1 || !usages.getFirst().hasFilter()) {
+		// 상관 서브쿼리처럼 테이블이 더 있어도, 조건으로 거르는 테이블이 하나면 그 인덱스를 낸다
+		var filtered = usages.stream().filter(TableUsage::hasFilter).toList();
+		if (filtered.isEmpty() || filtered.size() > 2 || filtered.stream().map(usage -> usage.table).distinct().count() != filtered.size()) {
 			return Optional.empty();
 		}
-		TableInfo table = input.schema().get(usages.getFirst().table);
-		return IndexRule.candidate(table, usages.getFirst(), true).map(columns -> {
-			String ddl = IndexDdl.create(table, columns);
-			return draft.withDdl(table.clustered() ? ddl : IndexDdl.forPostgresLike(ddl, draft.rewrittenSql(), table));
-		});
+		List<String> statements = filtered.stream().flatMap(usage -> {
+			TableInfo table = input.schema().get(usage.table);
+			return table == null ? Stream.<String>empty() : IndexRule.candidate(table, usage, true).stream().map(columns -> {
+				String ddl = IndexDdl.create(table, columns);
+				return table.clustered() ? ddl : IndexDdl.forPostgresLike(ddl, draft.rewrittenSql(), table);
+			});
+		}).toList();
+		// 테이블이 둘이면 둘 다 만들 인덱스가 있을 때만 낸다
+		return statements.size() != filtered.size() ? Optional.empty() : Optional.of(draft.withDdl(String.join(";\n", statements)));
+	}
+
+	/** 조인이나 UNION은 두 테이블에 인덱스가 다 있어야 빨라지기도 하므로, 테이블마다 처음 낸 인덱스를 둘씩 묶은 안도 실측에 올린다. */
+	private static List<Draft> bothTables(AdvisorInput input, List<Draft> drafts) {
+		SuggestionGuard guard = new SuggestionGuard();
+		Map<String, Draft> first = new LinkedHashMap<>();
+		drafts.stream()
+			.filter(draft -> draft.ruleCode().equals("ADD_INDEX"))
+			.forEach(draft -> first.putIfAbsent(guard.indexedTable(draft.ddl()), draft));
+		List<Draft> each = first.values().stream().limit(3).toList();
+		List<Draft> pairs = new ArrayList<>();
+		for (int i = 0; i < each.size(); i++) {
+			for (Draft other : each.subList(i + 1, each.size())) {
+				pairs.add(new Draft("ADD_INDEXES", Type.INDEX, each.get(i).ddl() + ";\n" + other.ddl(), null, null,
+						"두 테이블에 인덱스가 함께 있어야 읽는 행이 줄 수 있습니다. " + each.get(i).rationale() + " " + other.rationale(),
+						RowPrediction.describe(input, null), null));
+			}
+		}
+		return pairs;
 	}
 
 	/** 조건 없이 전체를 집계하는 쿼리는 인덱스가 있어도 모든 행을 읽는다. */

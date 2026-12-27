@@ -29,6 +29,24 @@ class SuggestionGuardTests {
 		assertThat(guard.check(QUERY, ddl, null)).isNotNull();
 	}
 
+	private static final String JOINED = "SELECT o.id FROM orders o JOIN items i ON i.order_id = o.id";
+
+	@ParameterizedTest
+	@ValueSource(strings = { "CREATE INDEX a ON orders (user_id);\nCREATE INDEX b ON items (order_id)",
+			"ALTER TABLE orders ADD INDEX a (id), ADD INDEX c (user_id);\nCREATE INDEX b ON items (order_id)" })
+	void allowsIndexesOnTwoQueriedTables(String ddl) {
+		assertThat(guard.check(JOINED, ddl, null)).isNull();
+		assertThat(guard.indexedTables(ddl)).containsExactly("orders", "items");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "CREATE INDEX a ON orders (id);\nCREATE INDEX b ON orders (user_id)", "CREATE INDEX a ON orders (id);\nDROP TABLE items",
+			"CREATE INDEX a ON orders (id);\nCREATE INDEX b ON users (id)", "CREATE INDEX a ON orders (id);\nCREATE INDEX b ON items (id);\nCREATE INDEX c ON items (order_id)",
+			"CREATE INDEX a ON orders (id);\n", ";\nCREATE INDEX a ON orders (id)", "CREATE INDEX a ON orders (id);CREATE INDEX b ON items (id)" })
+	void rejectsOtherPairs(String ddl) {
+		assertThat(guard.check(JOINED, ddl, null)).isNotNull();
+	}
+
 	@ParameterizedTest
 	@ValueSource(strings = { "DELETE FROM orders", "SELECT id FROM users", "SELECT id FROM orders; DELETE FROM orders",
 			"SELECT id FROM orders WHERE id IN (SELECT id FROM users)", "SELECT id FROM orders FOR UPDATE" })

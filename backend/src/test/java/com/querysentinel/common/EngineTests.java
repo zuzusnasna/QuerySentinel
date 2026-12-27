@@ -33,6 +33,14 @@ class EngineTests {
 	}
 
 	@Test
+	void twoStatementsAreRunOneAtATime() {
+		String two = "CREATE INDEX `a` ON `t` (`x`);\nCREATE INDEX `b` ON `u` (`y`)";
+		assertThat(Engine.MYSQL.ddl(two)).containsExactly("CREATE INDEX `a` ON `t` (`x`)", "CREATE INDEX `b` ON `u` (`y`)");
+		assertThat(Engine.POSTGRES.ddl(two)).containsExactly("CREATE INDEX \"a\" ON \"t\" (\"x\")", "CREATE INDEX \"b\" ON \"u\" (\"y\")");
+		assertThat(Engine.MYSQL.showDdl(two)).isEqualTo(two);
+	}
+
+	@Test
 	void mysqlIsLeftAlone() {
 		String sql = "SELECT `a`, \"b\" FROM t WHERE c = 'x\\'y'";
 		assertThat(Engine.MYSQL.write(Engine.MYSQL.read(sql))).isEqualTo(sql);
