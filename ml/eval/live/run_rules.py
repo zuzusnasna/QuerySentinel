@@ -100,7 +100,7 @@ def main():
     args = ap.parse_args()
     folder = HERE / "results" / args.label
     if args.report:
-        return report(folder, ("h1-", "pg-h1-", "h2-", "pg-h2-", "h3-", "pg-h3-"))
+        return report(folder, ("h1-", "pg-h1-", "h2-", "pg-h2-", "h3-", "pg-h3-", "h4-", "pg-h4-"))
     bridge = Bridge()
     for name in args.cases:
         out = folder / Path(name).stem
