@@ -81,7 +81,7 @@ final class TimeConditions {
 		}
 		boolean function = moved.group(1) != null;
 		Expression base = Condition.plain(ConditionRewriter.parse(moved.group(function ? 2 : 5) + " IS NULL") instanceof IsNullExpression test ? test.getLeftExpression() : null);
-		Expression cut = day(base);
+		Expression cut = base == null ? null : day(base);
 		Expression column = cut != null ? cut : base;
 		if (!(column instanceof Column) || !condition.columns().isTime(column)) {
 			return null;
