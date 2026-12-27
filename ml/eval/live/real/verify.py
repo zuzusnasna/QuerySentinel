@@ -100,11 +100,12 @@ def main():
     from domains_hold3 import HOLDOUT3
     from domains_dev2 import DEV2
     from domains_hold4 import HOLDOUT4
+    from domains_hold5 import HOLDOUT5
     from domains_real import DEV, HOLDOUT
     out = HERE / args.out
     done = {c["id"]: c for c in json.loads(out.read_text(encoding="utf-8"))} if args.only and out.exists() else {}
     for domain, problems in importlib.import_module(args.module).DOMAINS.items():
-        tables = [re.match(r"CREATE TABLE (\w+)", q)[1] for q in (DEV | HOLDOUT | HOLDOUT2 | HOLDOUT3 | HOLDOUT4 | DEV2)[domain] if q.startswith("CREATE TABLE")]
+        tables = [re.match(r"CREATE TABLE (\w+)", q)[1] for q in (DEV | HOLDOUT | HOLDOUT2 | HOLDOUT3 | HOLDOUT4 | HOLDOUT5 | DEV2)[domain] if q.startswith("CREATE TABLE")]
         for problem in problems:
             if args.only and problem[0] not in args.only.split(","):
                 continue
