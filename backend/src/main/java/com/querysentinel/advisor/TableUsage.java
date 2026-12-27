@@ -25,6 +25,9 @@ class TableUsage {
 
 	final Set<String> range = new LinkedHashSet<>();
 
+	/** equality 중 IS NULL로 거르는 것 */
+	final Set<String> nulls = new LinkedHashSet<>();
+
 	final Set<String> group = new LinkedHashSet<>();
 
 	/** range 중 앞부분 LIKE로 찾는 것 */

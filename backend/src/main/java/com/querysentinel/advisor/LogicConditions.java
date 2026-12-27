@@ -118,7 +118,9 @@ final class LogicConditions {
 		List<Expression> arguments = condition.arguments("COALESCE", 2).isEmpty() ? condition.arguments("IFNULL", 2) : condition.arguments("COALESCE", 2);
 		boolean usable = !arguments.isEmpty() && Condition.isConstant(condition.right()) && arguments.stream().allMatch(Column.class::isInstance)
 				&& condition.columns().type(arguments.get(0)).equals(condition.columns().type(arguments.get(1)))
-				&& (condition.number() != null ? condition.columns().isInteger(arguments.get(0)) : TextConditions.isSearchable(condition, arguments.get(0)) && condition.isEquality());
+				&& (condition.number() != null ? condition.columns().isInteger(arguments.get(0))
+						: condition.columns().isTime(arguments.get(0)) ? condition.text() != null && condition.text().matches("\\d{4}-\\d{2}-\\d{2}( \\d{2}:\\d{2}:\\d{2})?")
+								: TextConditions.isSearchable(condition, arguments.get(0)) && condition.isEquality());
 		String compared = " " + condition.operator() + " " + condition.right();
 		return usable ? "(%s%s OR (%s IS NULL AND %s%s))".formatted(arguments.get(0), compared, arguments.get(0), arguments.get(1), compared) : null;
 	}

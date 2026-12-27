@@ -416,6 +416,30 @@ class RuleAdvisorTests {
 		});
 	}
 
+	@Test
+	void offersPostgresIndexWithIsNullColumnAfterSortColumns() {
+		String sql = "SELECT * FROM orders WHERE user_id = 1 AND status IS NULL ORDER BY created_at LIMIT 20";
+		var drafts = advisor.advise(new AdvisorInput(sql, postgres(schema()), null, measurement(List.of(fullScan("orders")), List.of()), 7L));
+		assertThat(drafts).extracting(Draft::ddl).anyMatch(ddl -> ddl.endsWith("(`user_id`, `created_at`, `status`)"));
+	}
+
+	@Test
+	void offersBothColumnOrdersForAJoinTableWithoutFilter() {
+		var drafts = advise("SELECT o.id FROM items i JOIN orders o ON o.id = i.order_id JOIN orders u ON u.id = i.id WHERE u.status = 'PAID'",
+				List.of(fullScan("o"), fullScan("i"), fullScan("u")), null);
+		assertThat(drafts).extracting(Draft::ddl).anyMatch(ddl -> ddl.endsWith("ON `items` (`order_id`, `id`)"))
+			.anyMatch(ddl -> ddl.endsWith("ON `items` (`id`, `order_id`)"));
+	}
+
+	@Test
+	void indexesBothColumnsOfAComparedFallbackPair() {
+		var drafts = advise("SELECT COUNT(*) FROM orders WHERE COALESCE(user_id, id) > 100", List.of(fullScan("orders")), null);
+		assertThat(drafts).filteredOn(draft -> draft.ruleCode().equals("UNWRAP_CONDITION")).singleElement().satisfies(draft -> {
+			assertThat(draft.rewrittenSql()).contains(" OR ");
+			assertThat(draft.ddl()).contains("(`user_id`)");
+		});
+	}
+
 	private static Select select(String sql) {
 		return SelectParser.parse(sql).select();
 	}
@@ -455,6 +479,13 @@ class RuleAdvisorTests {
 		orders.put("created_at", "datetime");
 		return Map.of("orders", table("orders", orders), "items",
 				table("items", new LinkedHashMap<>(Map.of("id", "bigint", "order_id", "bigint"))));
+	}
+
+	private static Map<String, TableInfo> postgres(Map<String, TableInfo> mysql) {
+		Map<String, TableInfo> tables = new LinkedHashMap<>();
+		mysql.forEach((name, table) -> tables.put(name,
+				new TableInfo(name, table.estimatedRows(), table.columns(), table.indexes(), Map.of(), false)));
+		return tables;
 	}
 
 	private static TableInfo table(String name, Map<String, String> columns) {

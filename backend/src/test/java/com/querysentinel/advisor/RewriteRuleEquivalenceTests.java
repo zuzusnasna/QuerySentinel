@@ -201,6 +201,9 @@ class RewriteRuleEquivalenceTests {
 			"SELECT a.s FROM r a JOIN r b ON b.id = a.j WHERE a.i = 5 OR b.i = 6", "SELECT a.id FROM r a JOIN r b ON b.i = a.j WHERE a.i = 5 OR b.i = 6",
 			"SELECT a.id FROM r a JOIN r b ON b.id = a.j WHERE a.i = 5 OR b.j = 6", "SELECT a.id FROM r a JOIN r b ON b.id = a.j WHERE a.i = 5 OR b.i = 6 ORDER BY a.s",
 			"SELECT id FROM r ORDER BY t, DATE(t), id",
+			"SELECT x.id FROM (SELECT id, j, ROW_NUMBER() OVER (PARTITION BY i ORDER BY id) AS rn FROM r) x WHERE x.rn = 2 AND x.j = 3",
+			"SELECT x.id FROM (SELECT id, i, ROW_NUMBER() OVER (ORDER BY id) AS rn FROM r) x WHERE x.rn = 2 AND x.i = 3",
+			"SELECT x.id FROM (SELECT id, s, ROW_NUMBER() OVER (PARTITION BY s ORDER BY j, id) AS rn FROM r) x WHERE x.rn = 1 AND x.s COLLATE utf8mb4_bin = 'ab'",
 			"SELECT x.id FROM (SELECT ROW_NUMBER() OVER (PARTITION BY i ORDER BY id) AS rn FROM r) x WHERE x.rn = 1", "SELECT id FROM r ORDER BY DATE(t), id, t", "SELECT id FROM r ORDER BY DATE(t) DESC, t, id" })
 	void leavesOtherStructuresAlone(String sql) {
 		Select select = SelectParser.parse(sql).select();
@@ -210,6 +213,8 @@ class RewriteRuleEquivalenceTests {
 
 	@ParameterizedTest
 	@CsvSource(delimiter = '|', textBlock = """
+			BOTH  | SELECT x.i, x.id FROM (SELECT i, id, ROW_NUMBER() OVER (PARTITION BY i ORDER BY j DESC, id DESC) AS rn FROM r) x WHERE x.rn = 1 AND x.i IN (5, 6) | FROM r WHERE i IN (5, 6)) x
+			BOTH  | SELECT x.id FROM (SELECT id, i AS grp, ROW_NUMBER() OVER (PARTITION BY i ORDER BY j, id) AS rn FROM r WHERE j > 2) x WHERE x.grp = 5 AND x.rn <= 3     | AND i = 5) x
 			BOTH  | SELECT DISTINCT a.id, a.s FROM r a JOIN r b ON b.i = a.j WHERE a.i > 5 AND b.d > 10                                   | EXISTS (SELECT 1 FROM r
 			BOTH  | SELECT DISTINCT a.* FROM r a INNER JOIN r b ON b.id = a.j AND b.i > 3 WHERE a.i < 40                                  | EXISTS (SELECT 1 FROM r
 			BOTH  | SELECT DISTINCT a.id FROM r a JOIN r b ON b.i = a.j WHERE a.i > 5 ORDER BY a.id LIMIT 9                              | EXISTS (SELECT 1 FROM r
