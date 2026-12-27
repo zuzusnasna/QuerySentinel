@@ -181,6 +181,19 @@ class QuerySentinelFlowTests {
 	}
 
 	@Test
+	void indexesOnTwoTablesAreAppliedAndRolledBackTogether() throws Exception {
+		long query = register("two tables", "SELECT i.id, i.quantity FROM order_items i JOIN products p ON p.id = i.product_id WHERE p.name = 'none' AND i.quantity = 3",
+				List.of());
+		post("/api/queries/" + query + "/baseline", 200);
+		JsonNode suggestion = suggestion(query, "ADD_INDEXES");
+		assertThat(suggestion.get("ddl").asString()).contains("ON `order_items`", ";\n", "ON `products`");
+		JsonNode verification = verify(suggestion);
+		assertThat(verification.get("status").asString()).as(verification.toString()).isNotIn("FAILED", "SKIPPED");
+		assertThat(verification.at("/report/rollbackDdl").asString()).contains("ALTER TABLE `order_items` DROP INDEX", ";\n", "ALTER TABLE `products` DROP INDEX");
+		assertThat(verification.get("indexSizeBytes").asLong()).isPositive();
+	}
+
+	@Test
 	void orAndCorrelatedSubqueryFixesAreVerified() throws Exception {
 		long or = register("or", "SELECT id, total_amount FROM orders WHERE order_no = '20260012345' OR total_amount = 1", List.of());
 		post("/api/queries/" + or + "/baseline", 200);

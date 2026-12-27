@@ -178,7 +178,14 @@ final class ConditionAnalyzer {
 			}
 			if (each.stream().map(TableUsage::leading).distinct().count() == 1) {
 				// 같은 컬럼끼리의 OR는 IN 목록과 같다
-				own.get(i).range.add(each.getFirst().leading());
+				String leading = each.getFirst().leading();
+				own.get(i).range.add(leading);
+				for (TableUsage branch : each) {
+					if (branch.nulls.contains(leading)) {
+						TableUsage usage = own.get(i);
+						branch.range.stream().filter(column -> !column.equals(leading)).findFirst().ifPresent(column -> usage.fallback = column);
+					}
+				}
 			}
 			else {
 				own.get(i).ors.add(each);

@@ -37,8 +37,9 @@ final class RewriteRule {
 			return Optional.empty();
 		}
 		List<TableUsage> usages = QueryShapeAnalyzer.analyze(select, input.schema());
-		String ddl = usages.size() == 1
-				? supportingIndex(input.schema().get(usages.getFirst().table), usages.getFirst()).orElse(null) : null;
+		String ddl = usages.size() != 1 ? null
+				: fallbackIndex(input.schema().get(usages.getFirst().table), usages.getFirst())
+						.or(() -> supportingIndex(input.schema().get(usages.getFirst().table), usages.getFirst())).orElse(null);
 		String rationale = String.join(" ", changes) + (ddl == null ? "" : " 바꾼 조건이 쓸 인덱스가 없어 함께 추가합니다.");
 		Long predicted = RowPrediction.rows(input, select, false);
 		return Optional.of(new Draft("UNWRAP_CONDITION", Type.REWRITE, ddl, select.toString(), null, rationale,
@@ -58,6 +59,16 @@ final class RewriteRule {
 						schema.get(QueryShapeAnalyzer.clean(table.getName()))));
 			return new ConditionRewriter(tables, schema).rewrite(each).stream();
 		}).toList();
+	}
+
+	/** {@code a >= 값 OR (a IS NULL AND b >= 값)}은 (a, b) 인덱스 하나로 두 갈래를 모두 찾는다. */
+	private static Optional<String> fallbackIndex(TableInfo table, TableUsage usage) {
+		if (usage.fallback == null) {
+			return Optional.empty();
+		}
+		List<String> columns = Stream.concat(usage.equality.stream(), Stream.concat(usage.range.stream().limit(1), Stream.of(usage.fallback))).distinct().toList();
+		boolean exists = table.indexes().stream().anyMatch(index -> index.names().size() >= columns.size() && index.names().subList(0, columns.size()).equals(columns));
+		return exists ? Optional.empty() : Optional.of(IndexDdl.create(table, columns));
 	}
 
 	/** 바꾼 쿼리의 조건 컬럼으로 시작하는 인덱스가 하나도 없을 때만 새 인덱스를 낸다. */

@@ -436,8 +436,32 @@ class RuleAdvisorTests {
 		var drafts = advise("SELECT COUNT(*) FROM orders WHERE COALESCE(user_id, id) > 100", List.of(fullScan("orders")), null);
 		assertThat(drafts).filteredOn(draft -> draft.ruleCode().equals("UNWRAP_CONDITION")).singleElement().satisfies(draft -> {
 			assertThat(draft.rewrittenSql()).contains(" OR ");
-			assertThat(draft.ddl()).contains("(`user_id`)");
+			assertThat(draft.ddl()).endsWith("ON `orders` (`user_id`, `id`)");
 		});
+	}
+
+	@Test
+	void indexesInSubqueryColumnBeforeRange() {
+		var drafts = advise("SELECT o.id FROM orders o WHERE o.user_id IN (SELECT i.id FROM items i WHERE i.order_id = 5) AND o.created_at >= '2026-01-01'",
+				List.of(fullScan("o"), fullScan("i")), null);
+		assertThat(drafts).extracting(Draft::ddl).anyMatch(ddl -> ddl != null && ddl.endsWith("ON `orders` (`user_id`, `created_at`)"));
+	}
+
+	@Test
+	void turnsJoinedAggregateOfFewRowsIntoSubqueryAndIndexesTheFilter() {
+		var drafts = advise("SELECT o.id, COALESCE(x.c, 0) FROM orders o LEFT JOIN (SELECT order_id, COUNT(*) AS c FROM items GROUP BY order_id) x ON x.order_id = o.id "
+				+ "WHERE o.user_id = 7 ORDER BY o.id", List.of(fullScan("o"), fullScan("items")), null);
+		assertThat(drafts).filteredOn(draft -> draft.ruleCode().equals("CORRELATE_AGGREGATE") && draft.ddl() != null).singleElement().satisfies(draft -> {
+			assertThat(draft.rewrittenSql()).contains("(SELECT COUNT(*) FROM items WHERE items.order_id = o.id)").doesNotContain("GROUP BY");
+			assertThat(draft.ddl()).endsWith("ON `orders` (`user_id`, `id`)");
+		});
+	}
+
+	@Test
+	void offersIndexesOfBothJoinedTablesAsOneFix() {
+		var drafts = advise("SELECT o.id FROM orders o JOIN items i ON i.order_id = o.id WHERE o.status = 'PAID'", List.of(fullScan("o"), fullScan("i")), null);
+		assertThat(drafts).filteredOn(draft -> draft.ruleCode().equals("ADD_INDEXES")).singleElement().extracting(Draft::ddl)
+			.isEqualTo("CREATE INDEX `idx_orders_status` ON `orders` (`status`);\nCREATE INDEX `idx_items_order_id` ON `items` (`order_id`)");
 	}
 
 	private static Select select(String sql) {

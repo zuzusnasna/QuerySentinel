@@ -2,6 +2,7 @@ package com.querysentinel.advisor;
 
 import com.querysentinel.common.ApiException;
 import com.querysentinel.common.ClusterLock;
+import com.querysentinel.common.DdlSyntax;
 import com.querysentinel.measure.IndexInfo;
 import com.querysentinel.measure.MeasuredValues;
 import com.querysentinel.measure.Measurement;
@@ -132,6 +133,10 @@ public class AppliedFixes {
 
 	/** 이름을 바꿔 만들었어도 같은 테이블에 같은 컬럼 순서로 시작하는 인덱스가 있으면 적용한 것으로 본다. */
 	static boolean hasIndexes(String ddl, List<IndexInfo> existing) {
+		return DdlSyntax.statements(ddl).stream().allMatch(statement -> hasIndexesOfOneTable(statement, existing));
+	}
+
+	private static boolean hasIndexesOfOneTable(String ddl, List<IndexInfo> existing) {
 		Matcher table = TABLE.matcher(ddl);
 		if (!table.find()) {
 			return false;

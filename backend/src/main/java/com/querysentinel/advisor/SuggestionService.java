@@ -121,8 +121,7 @@ public class SuggestionService {
 	}
 
 	private Draft forPostgres(Draft draft, String sql, Map<String, TableInfo> schema) {
-		String table = draft.ddl() == null ? null : guard.indexedTable(draft.ddl());
-		return table == null ? draft : draft.withDdl(IndexDdl.forPostgresLike(draft.ddl(), sql, schema.get(table)));
+		return draft.ddl() == null ? draft : draft.withDdl(IndexDdl.forPostgresLike(draft.ddl(), sql, schema));
 	}
 
 	/**

@@ -192,7 +192,11 @@ final class TextConditions {
 	/** {@code CONCAT(user_id, '-', code) = '7-AB'}. 앞이 숫자 컬럼이면 구분자에서 한 가지로만 나뉜다. */
 	private static String numberAndText(Condition condition) {
 		List<Expression> parts = condition.arguments("CONCAT", 3);
-		if (parts.isEmpty() || condition.columns().isPostgres() || !condition.isEquality() || !isSafe(condition.text()) || !condition.columns().isInteger(parts.get(0))) {
+		// PostgreSQL의 a || ':' || b. MySQL의 ||는 잇기가 아닐 수 있다
+		if (parts.isEmpty() && condition.columns().isPostgres() && condition.left() instanceof Concat outer && Condition.plain(outer.getLeftExpression()) instanceof Concat inner) {
+			parts = List.of(Condition.plain(inner.getLeftExpression()), Condition.plain(inner.getRightExpression()), Condition.plain(outer.getRightExpression()));
+		}
+		if (parts.isEmpty() || !condition.isEquality() || !isSafe(condition.text()) || !condition.columns().isInteger(parts.get(0))) {
 			return null;
 		}
 		String separator = Condition.text(parts.get(1));
@@ -205,7 +209,7 @@ final class TextConditions {
 		}
 		boolean integer = condition.columns().isInteger(parts.get(2));
 		return integer ? !NumberConditions.isWholeNumber(split.group(2)) ? null : "%s = %s AND %s = %s".formatted(parts.get(0), split.group(1), parts.get(2), split.group(2))
-				: condition.columns().isText(parts.get(2)) ? "%s = %s AND %s = '%s'".formatted(parts.get(0), split.group(1), parts.get(2), split.group(2)) : null;
+				: isSearchable(condition, parts.get(2)) ? "%s = %s AND %s = '%s'".formatted(parts.get(0), split.group(1), parts.get(2), split.group(2)) : null;
 	}
 
 	/** char는 뒤의 빈칸을 붙이고 떼는 방식이 DB마다 달라 뺀다. */

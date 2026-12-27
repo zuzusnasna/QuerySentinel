@@ -123,8 +123,9 @@ final class OrRule {
 			}
 			filtered.add(owner);
 		}
-		// 수정안 하나는 테이블 하나에만 인덱스를 만들 수 있다
-		if (filtered.size() < 2 || missing.size() > 1) {
+		// 수정안 하나는 테이블 둘까지 인덱스를 만들 수 있다
+		if (filtered.size() < 2 || missing.size() > 2
+				|| missing.keySet().stream().map(owner -> tables.get(owner).name()).distinct().count() != missing.size()) {
 			return Optional.empty();
 		}
 		String rest = conditions.stream().filter(each -> each != ors.getFirst()).map(each -> " AND " + each).collect(Collectors.joining());
@@ -138,8 +139,9 @@ final class OrRule {
 		}
 		plain.setWhere(where);
 		plain.setOrderByElements(sorted);
-		String ddl = missing.entrySet().stream().findFirst()
-			.map(entry -> IndexDdl.addAll(tables.get(entry.getKey()), entry.getValue().stream().map(List::of).toList())).orElse(null);
+		String ddl = missing.isEmpty() ? null
+				: missing.entrySet().stream().map(entry -> IndexDdl.addAll(tables.get(entry.getKey()), entry.getValue().stream().map(List::of).toList()))
+					.collect(Collectors.joining(";\n"));
 		return Optional.of(new Union(String.join(" UNION ", parts) + order, ddl));
 	}
 

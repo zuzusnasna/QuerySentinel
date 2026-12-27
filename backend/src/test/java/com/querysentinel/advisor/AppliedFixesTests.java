@@ -20,6 +20,14 @@ class AppliedFixesTests {
 	}
 
 	@Test
+	void indexesOnBothTablesMustExist() {
+		String ddl = "CREATE INDEX `a` ON `orders` (`user_id`);\nCREATE INDEX `b` ON `items` (`order_id`)";
+		assertThat(AppliedFixes.hasIndexes(ddl, List.of(index("orders", "user_id"), index("items", "order_id")))).isTrue();
+		assertThat(AppliedFixes.hasIndexes(ddl, List.of(index("orders", "user_id")))).isFalse();
+		assertThat(AppliedFixes.hasIndexes(ddl, List.of(index("orders", "user_id"), index("orders", "order_id")))).isFalse();
+	}
+
+	@Test
 	void indexWithAnotherNameCounts() {
 		String ddl = "CREATE UNIQUE INDEX `idx` ON `orders` (`user_id`)";
 		assertThat(AppliedFixes.hasIndexes(ddl, List.of(index("orders", "user_id")))).isTrue();

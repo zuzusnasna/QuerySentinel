@@ -217,16 +217,29 @@ public class VerificationService {
 			.filter(other -> tables.containsAll(ImpactProbe.tables(other)))
 			.limit(MAX_IMPACT_QUERIES)
 			.toList();
-		String indexed = guard.indexedTable(ddl);
+		List<String> indexed = guard.indexedTables(ddl);
 		List<ImpactProbe.Before> before = impactProbe.measure(database, others, schema);
-		Double writeBefore = rows.insertMs(database, schema, indexed);
+		Double writeBefore = insertMs(database, schema, indexed);
 		long sizeBefore = sandbox.indexBytes(database, schema);
 
 		sandbox.applyDdl(database, schema, ddl, tables);
 
 		verification.recordIndexCost(
 				impactProbe.compare(database, before, schema, (was, now) -> ImpactProbe.ignoringNoise(judge.judge(was, now))),
-				sandbox.indexBytes(database, schema) - sizeBefore, writeBefore, rows.insertMs(database, schema, indexed));
+				sandbox.indexBytes(database, schema) - sizeBefore, writeBefore, insertMs(database, schema, indexed));
+	}
+
+	/** 인덱스를 만드는 테이블마다 1,000행을 넣는 시간의 합. 하나라도 못 재면 null */
+	private Double insertMs(TeamDatabase database, String schema, List<String> tables) throws SQLException {
+		double total = 0;
+		for (String table : tables) {
+			Double each = rows.insertMs(database, schema, table);
+			if (each == null) {
+				return null;
+			}
+			total += each;
+		}
+		return total;
 	}
 
 	private Measurement measure(TeamDatabase database, Suggestion suggestion, Kind kind, String schema, String sql) {
