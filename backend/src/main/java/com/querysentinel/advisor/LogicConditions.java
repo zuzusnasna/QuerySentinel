@@ -342,15 +342,19 @@ final class LogicConditions {
 
 	/** {@code created_at LIKE '2026-03%'}. 날짜를 글자로 바꿔 검색하므로 인덱스를 쓰지 못한다. */
 	private static String timePattern(Expression expression, Condition.Columns columns) {
-		if (!(expression instanceof LikeExpression like) || like.isNot() || !like.getLikeKeyWord().name().equals("LIKE") || columns.isPostgres()) {
+		if (!(expression instanceof LikeExpression like) || like.isNot() || !like.getLikeKeyWord().name().equals("LIKE")) {
 			return null;
 		}
-		Expression column = like.getLeftExpression() instanceof CastExpression cast && cast.getColDataType() != null && "char".equalsIgnoreCase(cast.getColDataType().toString())
-				? cast.getLeftExpression() : like.getLeftExpression();
+		Expression shown = TimeConditions.shown(like.getLeftExpression(), columns);
+		Expression column = shown != null ? shown : like.getLeftExpression();
 		if (!columns.isTime(column) || !(Condition.text(like.getRightExpression()) instanceof String text) || !text.matches("[^%_]+[-: ]?%")) {
 			return null;
 		}
-		TimeConditions.Period period = TimeConditions.written(text.replaceFirst("[-: ]?%$", ""));
+		String prefix = text.replaceFirst("[-: ]?%$", "");
+		TimeConditions.Period period = TimeConditions.written(prefix);
+		if (period == null) {
+			period = TimeConditions.tensOfDays(prefix);
+		}
 		boolean date = "date".equals(columns.type(column));
 		return period == null || date && text.length() > 11 ? null
 				: TimeConditions.range(new Condition(column, "=", new StringValue(text), columns), column, period);

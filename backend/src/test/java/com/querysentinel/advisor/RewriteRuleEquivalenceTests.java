@@ -164,6 +164,8 @@ class RewriteRuleEquivalenceTests {
 			BOTH     | SELECT a.id, a.s FROM r a JOIN r b ON b.id = a.j WHERE a.i = 5 OR b.i = 6 ORDER BY a.id        | UNION
 			POSTGRES | SELECT x.id FROM (SELECT id, i FROM r OFFSET 0) x WHERE x.i = 5 ORDER BY x.id             | FROM r) x
 			POSTGRES | WITH x AS MATERIALIZED (SELECT id, i FROM r) SELECT x.id FROM x WHERE x.i = 5 ORDER BY x.id | WITH x AS (SELECT
+			BOTH     | SELECT x.g, x.n FROM (SELECT DATE(t) AS g, COUNT(*) AS n FROM r GROUP BY DATE(t)) x WHERE x.g = '2026-03-15' | WHERE DATE(t) = '2026-03-15' GROUP BY
+			BOTH     | SELECT DATE(t) AS g, COUNT(*) AS n FROM r GROUP BY DATE(t) HAVING DATE(t) >= '2026-03-15' ORDER BY g | WHERE DATE(t) >= '2026-03-15' GROUP BY
 			""")
 	void keepsResultWhenSimplified(String engines, String sql, String expected) throws Exception {
 		for (Engine engine : engines.equals("BOTH") ? List.of(Engine.MYSQL, Engine.POSTGRES) : List.of(Engine.valueOf(engines))) {
