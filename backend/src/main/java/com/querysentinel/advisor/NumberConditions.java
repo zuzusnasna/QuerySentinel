@@ -21,6 +21,9 @@ final class NumberConditions {
 	/** MySQL의 나눗셈은 소수 넷째 자리에서 반올림한다. 이보다 작은 수로 나누면 그 때문에 경계가 바뀌지 않는다. */
 	private static final long MAX_DIVISOR = 1000;
 
+	/** 정수를 나눠 정수와 비교하면 차이가 1/나누는 수 이상이라, 만까지는 반올림해도 경계가 그대로다. */
+	private static final long MAX_INTEGER_DIVISOR = 10_000;
+
 	static final List<Function<Condition, String>> RULES = List.of(NumberConditions::added, NumberConditions::subtracted, NumberConditions::multiplied,
 			NumberConditions::divided, NumberConditions::integerDivided, NumberConditions::floored, NumberConditions::ceiled, NumberConditions::truncated,
 			NumberConditions::rounded, NumberConditions::absolute, NumberConditions::negated, NumberConditions::signed, NumberConditions::greatest, NumberConditions::least,
@@ -87,7 +90,7 @@ final class NumberConditions {
 			return null;
 		}
 		Long divisor = Condition.number(Condition.plain(division.getRightExpression()));
-		if (divisor == null || divisor <= 0 || divisor > MAX_DIVISOR) {
+		if (divisor == null || divisor <= 0 || divisor > (isInteger(condition, division.getLeftExpression()) ? MAX_INTEGER_DIVISOR : MAX_DIVISOR)) {
 			return null;
 		}
 		return condition.columns().isPostgres() ? bucket(condition, division.getLeftExpression(), divisor)

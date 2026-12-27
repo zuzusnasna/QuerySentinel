@@ -264,7 +264,11 @@ final class IndexRule {
 		String range = usage.range.stream().filter(column -> !columns.contains(column)).findFirst().orElse(null);
 		// 다른 조건이 없으면, 계산한 값이나 서브쿼리의 결과로 찾는 컬럼이 유일한 길이다
 		if (columns.isEmpty() && range == null) {
-			Stream.concat(usage.derivedJoin.stream(), usage.weak.stream()).findFirst().ifPresent(columns::add);
+			// 정렬에 이미 있는 컬럼을 또 넣으면 컬럼이 겹쳐 인덱스를 만들 수 없다
+			Stream.concat(usage.derivedJoin.stream(), usage.weak.stream())
+				.filter(column -> sort.stream().noneMatch(sorted -> sorted.column().equals(column)))
+				.findFirst()
+				.ifPresent(columns::add);
 		}
 
 		if (range != null) {

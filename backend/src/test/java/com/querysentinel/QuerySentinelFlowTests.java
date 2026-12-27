@@ -132,8 +132,6 @@ class QuerySentinelFlowTests {
 	void rewritesReturnSameResultAndImprove() throws Exception {
 		assertRewriteVerified("date function", "SELECT COUNT(*), SUM(total_amount) FROM orders WHERE DATE(created_at) = ?",
 				List.of("2026-03-15"), "UNWRAP_CONDITION");
-		assertRewriteVerified("implicit cast", "SELECT id, status FROM orders WHERE order_no = ?",
-				List.of(20260012345L), "UNWRAP_CONDITION");
 		assertRewriteVerified("ignoring case", "SELECT id, name FROM users WHERE LOWER(email) = ?", List.of("user77@example.com"), "UNWRAP_CONDITION");
 		assertRewriteVerified("year and month", "SELECT COUNT(*), SUM(total_amount) FROM orders WHERE YEAR(created_at) = ? AND MONTH(created_at) = ?",
 				List.of(2026, 3), "UNWRAP_CONDITION");
@@ -143,19 +141,11 @@ class QuerySentinelFlowTests {
 	}
 
 	@Test
-	void rewriteThatChangesResultIsFailed() throws Exception {
-		// 숫자 비교는 앞의 0을 무시하므로 문자열로 바꾸면 0행이 된다
-		MySqlContainers.rootSql("UPDATE sample.orders SET order_no = '020260000001' WHERE id = 1");
-		try {
-			long id = register("leading zero", "SELECT id FROM orders WHERE order_no = 20260000001", List.of());
-			post("/api/queries/" + id + "/baseline", 200);
-			JsonNode verification = verify(suggestion(id, "UNWRAP_CONDITION"));
-			assertThat(verification.get("status").asString()).isEqualTo("FAILED");
-			assertThat(verification.get("resultEquivalent").asBoolean()).isFalse();
-		}
-		finally {
-			MySqlContainers.rootSql("UPDATE sample.orders SET order_no = '20260000001' WHERE id = 1");
-		}
+	void stringColumnComparedWithNumberIsNotRewritten() throws Exception {
+		// 숫자 비교는 앞의 0을 무시하므로 문자열 비교로 바꾸면 '020260000001'인 행이 빠진다
+		long id = register("leading zero", "SELECT id FROM orders WHERE order_no = 20260000001", List.of());
+		post("/api/queries/" + id + "/baseline", 200);
+		assertThat(post("/api/queries/" + id + "/suggestions", 200).toString()).doesNotContain("UNWRAP_CONDITION");
 	}
 
 	@Test
