@@ -1,6 +1,6 @@
 """holdout6 문제. 형식은 problems_dev.py와 같다. 규칙을 고치는 쪽은 열지 않는다.
 
-초안: 아직 DB로 실측 확인하지 않았다. 확인(verify.py)을 통과한 것만 cases_hold6.json에 들어간다.
+확인(verify.py)을 통과한 것만 cases_hold6.json에 들어간다. 뒤쪽 more_*는 1차 확인에서 남은 수가 모자라 더한 것이다.
 """
 
 # 2025-12-01 00:00:00 UTC
@@ -54,8 +54,8 @@ def acquire():
          f"select sum(case when sale_ymd='20251230' then sale_amt else 0 end), sum(case when sale_ymd='20251231' then sale_amt else 0 end) from {S} where sale_ymd in ('20251230','20251231')"),
         ("count-distinct", "count-distinct", f"select count(distinct merchant_id) from {S} where substr(sale_ymd,1,6)='202512'",
          f"select count(distinct merchant_id) from {S} where {dec}"),
-        ("no-sale", "anti-join", f"select m.id, m.trade_name from merchant m left join {S} s on s.merchant_id=m.id and substr(s.sale_ymd,1,4)='2025' where m.id<=3000 and s.id is null order by m.id",
-         "select m.id, m.trade_name from merchant m where m.id<=3000 and not exists (select 1 from sale_slip s where s.merchant_id=m.id and s.sale_ymd>='20250101' and s.sale_ymd<'20260101') order by m.id"),
+        ("no-sale", "anti-join", f"select m.id, m.trade_name from merchant m left join {S} s on s.merchant_id=m.id and substr(s.sale_ymd,1,4)='2025' where m.id>97000 and s.id is null order by m.id",
+         "select m.id, m.trade_name from merchant m where m.id>97000 and not exists (select 1 from sale_slip s where s.merchant_id=m.id and s.sale_ymd>='20250101' and s.sale_ymd<'20260101') order by m.id"),
         ("rare-kind", "rare-status", f"select id, merchant_id, sale_amt, sale_ymd from {S} where kind_cd='90' order by sale_ymd desc, id desc limit 30",
          f"+{S}(kind_cd, sale_ymd)"),
         ("big-bin", "composite", f"select id, sale_amt from {S} where card_bin='625000' and sale_amt>=5000000 order by id",
@@ -110,8 +110,8 @@ def installment():
          f"select count(*), sum(due_amt) from {S} where paid_amt is null and due_on='2025-11-10'"),
         ("paid-day", "time-boundary", f"select count(*), sum(paid_amt) from {S} where date(paid_at)='2025-10-15'",
          (f"+{S}(paid_at, paid_amt)", f"select count(*), sum(paid_amt) from {S} where paid_at>='2025-10-15' and paid_at<'2025-10-16'")),
-        ("short-paid", "column-compare", f"select contract_id, seq_no, due_amt, paid_amt from {S} where due_on='2025-09-07' and paid_amt<due_amt order by id",
-         f"+{S}(due_on, paid_amt, due_amt)"),
+        ("short-paid", "column-compare", f"select contract_id, seq_no, due_amt, paid_amt from {S} where due_on='2025-09-07' and late_fee*20>paid_amt order by id",
+         f"+{S}(due_on, late_fee, paid_amt)"),
         ("late-top", "missing-index", f"select contract_id, late_fee from {S} where late_fee is not null order by late_fee desc, id limit 20", f"+{S}(late_fee)"),
         ("member-num", "implicit-cast", my(f"select id, contract_no from {C} where member_no=10004321 order by id", None),
          my(f"select id, contract_no from {C} where member_no='10004321' order by id", None)),
@@ -124,8 +124,8 @@ def installment():
          (f"+{C}(state_cd, contracted_on)", f"select goods, count(*), sum(principal) from {C} where contracted_on>='2025-01-01' and contracted_on<'2026-01-01' and state_cd='03' group by goods order by goods")),
         ("balance-one", "derived-aggregate-all", f"select c.contract_no, t.unpaid from {C} c join (select contract_id, sum(due_amt-coalesce(paid_amt,0)) unpaid from {S} group by contract_id) t on t.contract_id=c.id where c.contract_no='LN0000000777'",
          f"select c.contract_no, sum(s.due_amt-coalesce(s.paid_amt,0)) unpaid from {C} c join {S} s on s.contract_id=c.id where c.contract_no='LN0000000777' group by c.contract_no"),
-        ("member-balance", "derived-aggregate-all", f"select c.id, t.n from {C} c join (select contract_id, count(*) n from {S} where paid_amt is null group by contract_id) t on t.contract_id=c.id where c.member_no='10000999' order by c.id",
-         f"select c.id, count(*) n from {C} c join {S} s on s.contract_id=c.id where s.paid_amt is null and c.member_no='10000999' group by c.id order by c.id"),
+        ("member-balance", "derived-aggregate-all", f"select c.id, t.n from {C} c join (select contract_id, count(*) n from {S} where paid_amt is null group by contract_id) t on t.contract_id=c.id where c.member_no<'10000040' order by c.id",
+         f"select c.id, count(*) n from {C} c join {S} s on s.contract_id=c.id where s.paid_amt is null and c.member_no<'10000040' group by c.id order by c.id"),
         ("next-due", "correlated-latest", f"select c.id, (select min(s.due_on) from {S} s where s.contract_id+0=c.id and s.paid_amt is null) next_due from {C} c where c.id<=10 order by c.id",
          f"select c.id, (select min(s.due_on) from {S} s where s.contract_id=c.id and s.paid_amt is null) next_due from {C} c where c.id<=10 order by c.id"),
         ("last-seq", "correlated-latest", f"select s.contract_id, s.due_on from {S} s where s.contract_id in (11,12,13) and s.seq_no=(select max(x.seq_no) from {S} x where x.contract_id+0=s.contract_id) order by s.contract_id",
@@ -206,8 +206,8 @@ def treasury():
          f"select mid from {R} where ccy='USD' and quoted_at<'2025-07-01' order by quoted_at desc limit 1"),
         ("rate-each", "correlated-latest", f"select r.ccy, r.mid from {R} r where r.quoted_at=(select max(x.quoted_at) from {R} x where x.ccy=r.ccy) order by r.ccy",
          f"select r.ccy, r.mid from (select ccy, max(quoted_at) m from {R} group by ccy) t join {R} r on r.ccy=t.ccy and r.quoted_at=t.m order by r.ccy"),
-        ("rate-deal-join", "as-of-lookup", f"select d.id, d.notional, (select r.mid from {R} r where concat(r.ccy,'')=d.ccy and r.quoted_at<=d.traded_at order by r.quoted_at desc limit 1) mid from {D} d where d.book_id=1999 and d.traded_at>='2025-12-31' order by d.id",
-         f"select d.id, d.notional, (select r.mid from {R} r where r.ccy=d.ccy and r.quoted_at<=d.traded_at order by r.quoted_at desc limit 1) mid from {D} d where d.book_id=1999 and d.traded_at>='2025-12-31' order by d.id"),
+        ("rate-deal-join", "as-of-lookup", f"select d.id, d.notional, (select r.mid from {R} r where concat(r.ccy,'')=d.ccy and r.quoted_at<=d.traded_at order by r.quoted_at desc limit 1) mid from {D} d where d.book_id=1999 and d.traded_at>='2025-12-01' order by d.id",
+         f"select d.id, d.notional, (select r.mid from {R} r where r.ccy=d.ccy and r.quoted_at<=d.traded_at order by r.quoted_at desc limit 1) mid from {D} d where d.book_id=1999 and d.traded_at>='2025-12-01' order by d.id"),
         ("rate-manual", "rare-status", f"select ccy, mid, quoted_at from {R} where source_cd='MANUAL' order by quoted_at desc, id desc limit 20", f"+{R}(source_cd, quoted_at)"),
         ("rate-hour", "time-boundary", my(f"select ccy, avg(mid) from {R} where date_format(quoted_at,'%Y-%m-%d %H')='2025-09-09 09' group by ccy order by ccy",
                                           f"select ccy, avg(mid) from {R} where date_trunc('hour',quoted_at)=timestamp '2025-09-09 09:00:00' group by ccy order by ccy"),
@@ -253,13 +253,13 @@ def claims():
     return build("claims", [
         ("epoch-day", "epoch-time", f"select count(*), sum(claim_amt) from {C} where floor(received_ts/{DAY})={day(10) // DAY}",
          f"select count(*), sum(claim_amt) from {C} where received_ts>={day(10)} and received_ts<{day(11)}"),
-        ("epoch-convert", "epoch-time", my(f"select count(*) from {C} where from_unixtime(received_ts)>='2025-12-20'",
+        ("epoch-convert", "epoch-time", my(None,
                                            f"select count(*) from {C} where to_timestamp(received_ts) at time zone 'UTC'>=timestamp '2025-12-20'"),
          f"select count(*) from {C} where received_ts>={day(20)}"),
         ("epoch-offset", "arithmetic", f"select step, count(*) from {C} where received_ts+32400>={day(28) + 32400} group by step order by step",
          f"select step, count(*) from {C} where received_ts>={day(28)} group by step order by step"),
-        ("epoch-age", "arithmetic", f"select id, policy_id, step from {C} where {day(31) + DAY}-received_ts<=86400 and step='REVIEW' order by id",
-         f"select id, policy_id, step from {C} where received_ts>={day(31)} and step='REVIEW' order by id"),
+        ("epoch-age", "arithmetic", f"select id, policy_id, step from {C} where {day(30) + DAY}-received_ts<=86400 and step='REVIEW' order by id",
+         f"select id, policy_id, step from {C} where received_ts>={day(30)} and step='REVIEW' order by id"),
         ("accident-month", "date-part", f"select step, count(*) from {C} where extract(month from accident_on)=7 and extract(year from accident_on)=2025 group by step order by step",
          f"select step, count(*) from {C} where accident_on>='2025-07-01' and accident_on<'2025-08-01' group by step order by step"),
         ("accident-recent", "date-arithmetic", my(f"select count(*), sum(claim_amt) from {C} where date_add(accident_on, interval 30 day)>='2025-12-25'",
@@ -339,7 +339,7 @@ def messenger():
         ("day-kind", "time-boundary", f"select content_kind, count(*) from {M} where date(sent_at)='2025-12-24' group by content_kind order by content_kind",
          f"select content_kind, count(*) from {M} where sent_at>='2025-12-24' and sent_at<'2025-12-25' group by content_kind order by content_kind"),
         ("poll-list", "rare-status", f"select id, room_id, body from {M} where content_kind='POLL' order by sent_at desc, id desc limit 30", f"+{M}(content_kind, sent_at)"),
-        ("replies", "missing-index", f"select id, body, sent_at from {M} where reply_to=1000000 or reply_to=1000001 or reply_to=1000002 order by id", f"+{M}(reply_to)"),
+        ("replies", "missing-index", f"select id, body, sent_at from {M} where reply_to=1000000 or reply_to between 1000001 and 1000300 order by id", f"+{M}(reply_to)"),
         ("hidden-recent", "rare-status", f"select id, room_id from {M} where hidden=1 and sent_at>='2025-12-01' order by id", f"+{M}(hidden, sent_at, room_id)"),
         ("files-sender", "composite", f"select count(*) from {M} where content_kind='FILE' and sender_id between 1000 and 1100", f"+{M}(sender_id, content_kind)"),
         ("room-kind-count", "missing-index", f"select r.id, count(*) from room r join {M} m on m.room_id=r.id where r.room_kind='NOTICE' and r.id<=2000 and m.sent_at>='2025-01-01' group by r.id order by r.id",
@@ -348,8 +348,8 @@ def messenger():
          f"select r.id, r.title from room r where r.id<=100 and exists (select 1 from {M} m where m.room_id=r.id and m.content_kind='IMAGE') order by r.id"),
         ("member-count", "scalar-subquery", f"select r.id, (select count(*) from {J} j where concat(j.room_id,'')=concat(r.id,'') and j.left_at is null) n from room r where r.id<=5 order by r.id",
          f"select r.id, (select count(*) from {J} j where j.room_id=r.id and j.left_at is null) n from room r where r.id<=5 order by r.id"),
-        ("left-day", "null-column", f"select id, room_id, account_id from {J} where left_at is not null and date(left_at)='2025-12-31' order by id",
-         (f"+{J}(left_at)", f"select id, room_id, account_id from {J} where left_at>='2025-12-31' and left_at<'2026-01-01' order by id")),
+        ("left-day", "null-column", f"select id, room_id, account_id from {J} where left_at is not null and date(left_at)='2025-12-20' order by id",
+         (f"+{J}(left_at)", f"select id, room_id, account_id from {J} where left_at>='2025-12-20' and left_at<'2025-12-21' order by id")),
         ("readers-behind", "column-compare", f"select account_id from {J} where room_id=10 and left_at is null and last_read_id<1000000 order by account_id",
          f"+{J}(room_id, left_at, last_read_id, account_id)"),
         ("shared-rooms", "self-join", f"select a.room_id from {J} a join {J} b on b.room_id=a.room_id where concat(a.account_id,'')='5' and b.account_id=7 order by a.room_id",
@@ -375,7 +375,7 @@ def messenger():
          f"select room_id, count(*) from {M} where room_id in (100,101,102) group by room_id order by room_id"),
         ("minute-range", "date-arithmetic", my(f"select count(*) from {M} where timestampdiff(minute, sent_at, '2025-12-31 00:00:00')<=60 and sent_at<='2025-12-31'",
                                                f"select count(*) from {M} where extract(epoch from timestamp '2025-12-31 00:00:00'-sent_at)<=3600 and sent_at<=timestamp '2025-12-31'"),
-         f"select count(*) from {M} where sent_at>='2025-12-30 23:00:00' and sent_at<='2025-12-31'"),
+         f"select count(*) from {M} where sent_at>'2025-12-30 22:59:00' and sent_at<='2025-12-31'"),
         ("account-str", "cast-column", my(f"select room_id from {J} where cast(account_id as char)='777' order by room_id",
                                           f"select room_id from {J} where cast(account_id as text)='777' order by room_id"),
          f"select room_id from {J} where account_id=777 order by room_id"),
@@ -411,8 +411,8 @@ def civil():
          (f"+{P}(field_cd, answered_at)", f"select count(*) from {P} where answered_at is null and field_cd='SAF'")),
         ("answered-day", "time-boundary", f"select count(*) from {P} where date(answered_at)='2025-12-01'",
          (f"+{P}(answered_at)", f"select count(*) from {P} where answered_at>='2025-12-01' and answered_at<'2025-12-02'")),
-        ("slow-answer", "date-arithmetic", my(f"select id, petition_no from {P} where office_id=2 and datediff(answered_at, filed_ymd)>10 order by id limit 50",
-                                              f"select id, petition_no from {P} where office_id=2 and date(answered_at)-cast(filed_ymd as date)>10 order by id limit 50"),
+        ("slow-answer", "date-arithmetic", my(f"select id, petition_no from {P} where office_id=2 and datediff(answered_at, filed_ymd)>5 order by id limit 50",
+                                              f"select id, petition_no from {P} where office_id=2 and date(answered_at)-cast(filed_ymd as date)>5 order by id limit 50"),
          f"+{P}(office_id, id)"),
         ("subject-exact", "missing-index", f"select id, petition_no from {P} where subject='eco max request 1234' order by id", f"+{P}(subject)"),
         ("subject-lower", "function-on-unindexed", my(f"select count(*) from {P} where lower(subject)='pro mini request 42'", f"select count(*) from {P} where upper(subject)='PRO MINI REQUEST 42'"),
@@ -491,8 +491,8 @@ def recruit():
          f"select p.id, count(*) n from {P} p join {A} a on a.posting_id=p.id where p.company_id=4500 group by p.id order by p.id"),
         ("my-history", "cast-column", f"select id, posting_id, stage from {A} where concat(applicant_id,'')='1234' order by id",
          f"select id, posting_id, stage from {A} where applicant_id=1234 order by id"),
-        ("dup-apply", "self-join", f"select a.id, b.id from {A} a join {A} b on b.applicant_id=a.applicant_id and b.posting_id=a.posting_id and b.id>a.id where a.applicant_id+0=42 order by a.id, b.id",
-         f"select a.id, b.id from {A} a join {A} b on b.applicant_id=a.applicant_id and b.posting_id=a.posting_id and b.id>a.id where a.applicant_id=42 order by a.id, b.id"),
+        ("dup-apply", "self-join", f"select a.id, b.id from {A} a join {A} b on b.applicant_id=a.applicant_id and b.posting_id=a.posting_id and b.id>a.id where a.posting_id+0=1 order by a.id, b.id",
+         f"select a.id, b.id from {A} a join {A} b on b.applicant_id=a.applicant_id and b.posting_id=a.posting_id and b.id>a.id where a.posting_id=1 order by a.id, b.id"),
         ("open-postings", "function-on-unindexed", f"select id, title from {P} where date(closes_at)='2025-12-31' order by id",
          f"select id, title from {P} where closes_at>='2025-12-31' and closes_at<'2026-01-01' order by id"),
         ("postings-empty", "not-in", f"select id, title from {P} where company_id=10 and id not in (select posting_id from {A} where stage='INTERVIEW') order by id",
@@ -540,13 +540,13 @@ def rental():
          f"select count(*), sum(fare) from {R} where start_ts>={day(5)} and start_ts<{day(6)}"),
         ("day-mod", "epoch-time", f"select pay_cd, count(*) from {R} where start_ts-mod(start_ts,{DAY})={day(24)} group by pay_cd order by pay_cd",
          f"select pay_cd, count(*) from {R} where start_ts>={day(24)} and start_ts<{day(25)} group by pay_cd order by pay_cd"),
-        ("date-convert", "epoch-time", my(f"select count(*) from {R} where date(from_unixtime(start_ts))='2025-12-15'",
+        ("date-convert", "epoch-time", my(None,
                                           f"select count(*) from {R} where date(to_timestamp(start_ts) at time zone 'UTC')=date '2025-12-15'"),
          f"select count(*) from {R} where start_ts>={day(15)} and start_ts<{day(16)}"),
         ("millis", "arithmetic", f"select count(*), sum(fare) from {R} where start_ts*1000>={day(30) * 1000}",
          f"select count(*), sum(fare) from {R} where start_ts>={day(30)}"),
-        ("end-time", "arithmetic", f"select id, bike_id, fare from {R} where start_ts+ride_sec>={day(31) + DAY - 600} and start_ts>={day(1)} order by id",
-         f"select id, bike_id, fare from {R} where start_ts+ride_sec>={day(31) + DAY - 600} and start_ts>={day(31) + DAY - 600 - 7300} order by id"),
+        ("end-time", "arithmetic", f"select id, bike_id, fare from {R} where start_ts+ride_sec>={day(30) + DAY - 600} and start_ts>={day(1)} order by id",
+         f"select id, bike_id, fare from {R} where start_ts+ride_sec>={day(30) + DAY - 600} and start_ts>={day(30) + DAY - 600 - 7300} order by id"),
         ("minutes-long", "arithmetic", f"select count(*) from {R} where ride_sec/60>=120",
          (f"+{R}(ride_sec)", f"select count(*) from {R} where ride_sec>=7200")),
         ("rider-history", "cast-column", f"select id, start_ts, fare from {R} where concat(rider_id,'')='300000' order by start_ts desc, id desc limit 20",
@@ -600,5 +600,195 @@ def rental():
     ])
 
 
-DOMAINS = {"acquire": acquire(), "installment": installment(), "treasury": treasury(), "claims": claims(),
-           "messenger": messenger(), "civil": civil(), "recruit": recruit(), "rental": rental()}
+def more_acquire():
+    S = "sale_slip"
+    cnt = "count(*), sum(sale_amt)"
+    return build("acquire", [
+        ("half-year", "string-date", f"select {cnt} from {S} where substr(sale_ymd,1,6) in ('202510','202511') and kind_cd='30'",
+         f"select {cnt} from {S} where sale_ymd>='20251001' and sale_ymd<'20251201' and kind_cd='30'"),
+        ("day-pad", "concat-match", f"select merchant_id, count(*) from {S} where concat(substr(sale_ymd,1,4),'-',substr(sale_ymd,5,2),'-',substr(sale_ymd,7,2))='2025-11-11' group by merchant_id order by merchant_id",
+         f"select merchant_id, count(*) from {S} where sale_ymd='20251111' group by merchant_id order by merchant_id"),
+        ("slip-key", "concat-match", f"select id, sale_amt from {S} where concat(merchant_id,':',sale_ymd)='7:20251103' order by id",
+         f"select id, sale_amt from {S} where merchant_id=7 and sale_ymd='20251103' order by id"),
+        ("fee-sum-month", "string-date", f"select sum(coalesce(fee_amt,0)) from {S} where left(sale_ymd,6)='202508'",
+         f"select sum(fee_amt) from {S} where sale_ymd>='20250801' and sale_ymd<'20250901'"),
+        ("unsettled-old", "coalesce-filter", f"select id, merchant_id, sale_amt from {S} where coalesce(settle_ymd,'00000000')='00000000' and sale_amt>=9000000 order by id",
+         f"+{S}(settle_ymd, sale_amt)", (f"+{S}(settle_ymd, sale_amt)", f"select id, merchant_id, sale_amt from {S} where settle_ymd is null and sale_amt>=9000000 order by id")),
+        ("amt-top-bin", "missing-index", f"select id, merchant_id, sale_amt from {S} where card_bin='356417' order by sale_amt desc, id limit 25", f"+{S}(card_bin, sale_amt)"),
+        ("kind-merchant", "missing-index", f"select merchant_id, count(*) n from {S} where kind_cd='30' group by merchant_id order by n desc, merchant_id limit 10", f"+{S}(kind_cd, merchant_id)"),
+        ("appr-suffix", "like-suffix", f"select id, sale_ymd from {S} where right(approval_no,8)='00026026' order by id",
+         f"select id, sale_ymd from {S} where approval_no='00026026' order by id"),
+    ])
+
+
+def more_installment():
+    S, C = "schedule", "contract"
+    return build("installment", [
+        ("seq-math", "arithmetic", f"select count(*), sum(due_amt) from {S} where contract_id*100+seq_no=12345603",
+         f"select count(*), sum(due_amt) from {S} where contract_id=123456 and seq_no=3"),
+        ("due-week", "date-part", my(f"select count(*) from {S} where yearweek(due_on,3)=202533",
+                                     f"select count(*) from {S} where to_char(due_on,'IYYYIW')='202533'"),
+         f"select count(*) from {S} where due_on>='2025-08-11' and due_on<'2025-08-18'"),
+        ("due-shift", "date-arithmetic", my(f"select contract_id, due_amt from {S} where date_add(due_on, interval 5 day)='2025-07-15' and paid_amt is null order by contract_id",
+                                            f"select contract_id, due_amt from {S} where due_on+5=date '2025-07-15' and paid_amt is null order by contract_id"),
+         f"select contract_id, due_amt from {S} where due_on='2025-07-10' and paid_amt is null order by contract_id"),
+        ("late-big", "rare-status", f"select contract_id, seq_no, late_fee from {S} where late_fee>=495000 order by contract_id, seq_no", f"+{S}(late_fee)"),
+        ("paid-month", "date-part", my(f"select count(*), sum(paid_amt) from {S} where date_format(paid_at,'%Y-%m')='2025-03'",
+                                       f"select count(*), sum(paid_amt) from {S} where to_char(paid_at,'YYYY-MM')='2025-03'"),
+         (f"+{S}(paid_at, paid_amt)", f"select count(*), sum(paid_amt) from {S} where paid_at>='2025-03-01' and paid_at<'2025-04-01'")),
+        ("seq-first", "missing-index", f"select contract_id, due_amt from {S} where seq_no=12 and paid_amt is null order by due_amt desc, contract_id limit 20", f"+{S}(seq_no, paid_amt, due_amt)"),
+        ("unpaid-sum-one", "function-on-indexed", f"select sum(due_amt), sum(paid_amt) from {S} where abs(contract_id)=8888",
+         f"select sum(due_amt), sum(paid_amt) from {S} where contract_id=8888"),
+        ("due-two-days", "or-same-column", my(f"select count(*) from {S} where date_format(due_on,'%m%d')='0310' or date_format(due_on,'%m%d')='0410'",
+                                              f"select count(*) from {S} where to_char(due_on,'MMDD')='0310' or to_char(due_on,'MMDD')='0410'"),
+         f"select count(*) from {S} where due_on in ('2025-03-10','2025-04-10')"),
+        ("having-due", "having-instead-of-where", f"select contract_id, count(*), sum(due_amt) from {S} group by contract_id having contract_id in (21,22) order by contract_id",
+         f"select contract_id, count(*), sum(due_amt) from {S} where contract_id in (21,22) group by contract_id order by contract_id"),
+        ("paid-amt-exact", "missing-index", f"select contract_id, seq_no from {S} where paid_amt=1234567 order by contract_id, seq_no limit 50",
+         f"+{S}(paid_amt)"),
+    ])
+
+
+def more_treasury():
+    D, R = "deal", "fx_rate"
+    return build("treasury", [
+        ("ccy-upper", "function-on-indexed", my(f"select max(mid) from {R} where lower(ccy)='usd' and quoted_at>='2025-11-01'",
+                                                f"select max(mid) from {R} where lower(ccy)='usd' and quoted_at>='2025-11-01'"),
+         f"select max(mid) from {R} where ccy='USD' and quoted_at>='2025-11-01'"),
+        ("rate-day-count", "date-part", f"select ccy, count(*) from {R} where extract(year from quoted_at)=2025 and extract(month from quoted_at)=3 group by ccy order by ccy",
+         f"select ccy, count(*) from {R} where quoted_at>='2025-03-01' and quoted_at<'2025-04-01' group by ccy order by ccy"),
+        ("value-ym", "string-date", my(f"select ccy, sum(notional) from {D} where date_format(value_on,'%Y%m')='202510' group by ccy order by ccy",
+                                       f"select ccy, sum(notional) from {D} where to_char(value_on,'YYYYMM')='202510' group by ccy order by ccy"),
+         f"select ccy, sum(notional) from {D} where value_on>='2025-10-01' and value_on<'2025-11-01' group by ccy order by ccy"),
+        ("ref-number", "function-on-indexed", my(f"select id, notional from {D} where cast(substr(deal_ref,4) as unsigned)=77777",
+                                                 f"select id, notional from {D} where cast(substr(deal_ref,4) as bigint)=77777"),
+         f"select id, notional from {D} where deal_ref='FX-0000077777'"),
+        ("trader-book", "missing-index", f"select book_id, count(*), sum(notional) from {D} where trader='T0377' group by book_id order by book_id", f"+{D}(trader, book_id, notional)"),
+        ("rate-extreme", "missing-index", f"select ccy, mid, quoted_at from {R} where mid>=2999.9 order by mid desc, id limit 20", f"+{R}(mid)"),
+        ("deal-hour", "time-boundary", my(f"select count(*), sum(notional) from {D} where date_format(traded_at,'%Y%m%d%H')='2025070715'",
+                                          f"select count(*), sum(notional) from {D} where to_char(traded_at,'YYYYMMDDHH24')='2025070715'"),
+         f"select count(*), sum(notional) from {D} where traded_at>='2025-07-07 15:00:00' and traded_at<'2025-07-07 16:00:00'"),
+        ("rate-first", "min-max", f"select min(quoted_at), max(quoted_at) from {R} where concat(ccy,'')='JPY'",
+         f"select min(quoted_at), max(quoted_at) from {R} where ccy='JPY'"),
+        ("cancel-month", "date-part", my(f"select count(*) from {D} where month(cancel_at)=6 and year(cancel_at)=2025",
+                                         f"select count(*) from {D} where extract(month from cancel_at)=6 and extract(year from cancel_at)=2025"),
+         (f"+{D}(cancel_at)", f"select count(*) from {D} where cancel_at>='2025-06-01' and cancel_at<'2025-07-01'")),
+    ])
+
+
+def more_claims():
+    C, P = "claim", "policy"
+    day = lambda d: DEC1 + (d - 1) * DAY
+    return build("claims", [
+        ("epoch-week", "arithmetic", f"select count(*), sum(claim_amt) from {C} where (received_ts-{day(1)})/{DAY}>=23",
+         f"select count(*), sum(claim_amt) from {C} where received_ts>={day(24)}"),
+        ("epoch-millis", "arithmetic", f"select step, count(*) from {C} where received_ts*1000>={day(27) * 1000} group by step order by step",
+         f"select step, count(*) from {C} where received_ts>={day(27)} group by step order by step"),
+        ("accident-ym", "string-date", my(f"select count(*) from {C} where date_format(accident_on,'%Y%m')='202504'",
+                                          f"select count(*) from {C} where to_char(accident_on,'YYYYMM')='202504'"),
+         f"select count(*) from {C} where accident_on>='2025-04-01' and accident_on<'2025-05-01'"),
+        ("big-unpaid", "missing-index", f"select id, policy_id, claim_amt from {C} where paid_amt is null order by claim_amt desc, id limit 20", f"+{C}(paid_amt, claim_amt)"),
+        ("diag-step", "missing-index", f"select step, count(*) from {C} where diag_code='K42' group by step order by step", f"+{C}(diag_code, step)"),
+        ("policy-sum-str", "function-on-indexed", f"select count(*), sum(claim_amt) from {C} where abs(policy_id)=31",
+         f"select count(*), sum(claim_amt) from {C} where policy_id=31"),
+        ("accident-days", "date-arithmetic", my(f"select count(*) from {C} where datediff(accident_on,'2025-09-01') between 0 and 6",
+                                                f"select count(*) from {C} where accident_on-date '2025-09-01' between 0 and 6"),
+         f"select count(*) from {C} where accident_on between '2025-09-01' and '2025-09-07'"),
+        ("mobile-tail", "like-suffix", f"select id, holder_name from {P} where concat(substr(mobile,5,4),substr(mobile,10,4))='45510123' order by id",
+         f"select id, holder_name from {P} where mobile='010-4551-0123' order by id"),
+        ("received-or", "or-same-column", f"select count(*) from {C} where floor(received_ts/{DAY})={day(3) // DAY} or floor(received_ts/{DAY})={day(17) // DAY}",
+         f"select count(*) from {C} where (received_ts>={day(3)} and received_ts<{day(4)}) or (received_ts>={day(17)} and received_ts<{day(18)})"),
+    ])
+
+
+def more_messenger():
+    M, J = "message", "joined"
+    return build("messenger", [
+        ("sent-ym", "string-date", my(f"select content_kind, count(*) from {M} where date_format(sent_at,'%Y%m')='202505' group by content_kind order by content_kind",
+                                      f"select content_kind, count(*) from {M} where to_char(sent_at,'YYYYMM')='202505' group by content_kind order by content_kind"),
+         f"select content_kind, count(*) from {M} where sent_at>='2025-05-01' and sent_at<'2025-06-01' group by content_kind order by content_kind"),
+        ("sender-rooms", "missing-index", f"select room_id, count(*) from {M} where sender_id=77 group by room_id order by room_id", f"+{M}(sender_id, room_id)"),
+        ("sent-week", "date-arithmetic", my(f"select count(*) from {M} where datediff('2025-12-30',sent_at)<7 and hidden=1",
+                                            f"select count(*) from {M} where date '2025-12-30'-cast(sent_at as date)<7 and hidden=1"),
+         f"select count(*) from {M} where sent_at>='2025-12-24' and hidden=1"),
+        ("room-math", "arithmetic-on-key", f"select count(*), max(sent_at) from {M} where room_id*10=50", f"select count(*), max(sent_at) from {M} where room_id=5"),
+        ("account-math", "arithmetic-on-key", f"select room_id, last_read_id from {J} where account_id-1=4320 order by room_id",
+         f"select room_id, last_read_id from {J} where account_id=4321 order by room_id"),
+        ("poll-count", "rare-status", f"select count(*), min(sent_at) from {M} where content_kind='POLL' and hidden=1", f"+{M}(content_kind, hidden, sent_at)"),
+        ("reply-target", "missing-index", f"select id, room_id, sender_id from {M} where reply_to between 500 and 2500 order by id", f"+{M}(reply_to)"),
+        ("day-senders", "count-distinct", f"select count(distinct sender_id) from {M} where date(sent_at)='2025-10-10'",
+         f"select count(distinct sender_id) from {M} where sent_at>='2025-10-10' and sent_at<'2025-10-11'"),
+        ("sent-like", "string-date", my(f"select count(*) from {M} where sent_at like '2025-08-08%'", f"select count(*) from {M} where cast(sent_at as text) like '2025-08-08%'"),
+         f"select count(*) from {M} where sent_at>='2025-08-08' and sent_at<'2025-08-09'"),
+        ("behind-all", "missing-index", f"select room_id, account_id from {J} where last_read_id<500 and left_at is null order by room_id, account_id", f"+{J}(last_read_id, left_at)"),
+    ])
+
+
+def more_civil():
+    P = "petition"
+    return build("civil", [
+        ("filed-compact", "string-date", f"select field_cd, count(*) from {P} where replace(filed_ymd,'-','') like '202508%' group by field_cd order by field_cd",
+         f"select field_cd, count(*) from {P} where filed_ymd>='2025-08-01' and filed_ymd<'2025-09-01' group by field_cd order by field_cd"),
+        ("filed-day-concat", "concat-match", f"select count(*) from {P} where concat(filed_ymd,' 00:00:00')='2025-05-05 00:00:00'",
+         f"select count(*) from {P} where filed_ymd='2025-05-05'"),
+        ("no-parts", "function-on-indexed", f"select id, subject from {P} where concat(substr(petition_no,1,4),substr(petition_no,6))='2025000777777'",
+         f"select id, subject from {P} where petition_no='2025-000777777'"),
+        ("office-math", "arithmetic-on-key", f"select field_cd, count(*) from {P} where office_id+10=50 group by field_cd order by field_cd",
+         f"select field_cd, count(*) from {P} where office_id=40 group by field_cd order by field_cd"),
+        ("subject-suffix", "missing-index", f"select id, filed_ymd from {P} where subject in ('pro max request 7','eco mini request 7') order by id", f"+{P}(subject)"),
+        ("answered-month", "date-part", my(f"select count(*) from {P} where date_format(answered_at,'%Y%m')='202507'",
+                                           f"select count(*) from {P} where to_char(answered_at,'YYYYMM')='202507'"),
+         (f"+{P}(answered_at)", f"select count(*) from {P} where answered_at>='2025-07-01' and answered_at<'2025-08-01'")),
+        ("saf-open", "rare-status", f"select id, office_id, filed_ymd from {P} where field_cd='SAF' and answered_at is null order by filed_ymd, id limit 30", f"+{P}(field_cd, answered_at, filed_ymd)"),
+        ("day-count-distinct", "count-distinct", f"select count(distinct office_id) from {P} where substr(filed_ymd,1,7)='2025-04'",
+         f"select count(distinct office_id) from {P} where filed_ymd>='2025-04-01' and filed_ymd<'2025-05-01'"),
+    ])
+
+
+def more_recruit():
+    A, P, U = "application", "posting", "applicant"
+    return build("recruit", [
+        ("applied-day", "time-boundary", f"select stage, count(*) from {A} where date(applied_at)='2025-09-30' group by stage order by stage",
+         f"select stage, count(*) from {A} where applied_at>='2025-09-30' and applied_at<'2025-10-01' group by stage order by stage"),
+        ("applied-compact", "string-date", my(f"select count(*), avg(score) from {A} where date_format(applied_at,'%Y%m')='202504'",
+                                         f"select count(*), avg(score) from {A} where to_char(applied_at,'YYYYMM')='202504'"),
+         f"select count(*), avg(score) from {A} where applied_at>='2025-04-01' and applied_at<'2025-05-01'"),
+        ("applicant-math", "arithmetic-on-key", f"select id, posting_id, stage from {A} where applicant_id+1=2001 order by id",
+         f"select id, posting_id, stage from {A} where applicant_id=2000 order by id"),
+        ("posting-str", "cast-column", f"select count(*), max(score) from {A} where concat(posting_id,'')='3'",
+         f"select count(*), max(score) from {A} where posting_id=3"),
+        ("interview-top", "missing-index", f"select id, posting_id, score from {A} where stage='INTERVIEW' order by score desc, id limit 20", f"+{A}(stage, score)"),
+        ("phone-tail", "like-suffix", f"select id, email from {U} where substr(phone,4)='00091000' order by id", f"select id, email from {U} where phone='01000091000' order by id"),
+        ("days-since", "date-arithmetic", my(f"select count(*) from {A} where datediff('2025-12-30',applied_at)<=3",
+                                             f"select count(*) from {A} where date '2025-12-30'-cast(applied_at as date)<=3"),
+         f"select count(*) from {A} where applied_at>='2025-12-27'"),
+        ("offer-score", "rare-status", f"select count(*), avg(score) from {A} where stage='OFFER' and updated_at>='2025-01-01'", f"+{A}(stage, updated_at, score)"),
+    ])
+
+
+def more_rental():
+    R, B = "ride_log", "bike"
+    day = lambda d: DEC1 + (d - 1) * DAY
+    return build("rental", [
+        ("days-ago", "arithmetic", f"select count(*), sum(fare) from {R} where ({day(30)}-start_ts)/{DAY}<=2 and start_ts<{day(30)}",
+         f"select count(*), sum(fare) from {R} where start_ts>={day(28)} and start_ts<{day(30)}"),
+        ("start-str", "cast-column", f"select id, bike_id from {R} where concat(start_ts,'')='{day(10) + 3600}' order by id",
+         f"select id, bike_id from {R} where start_ts={day(10) + 3600} order by id"),
+        ("epoch-ym", "epoch-time", my(None,
+                                      f"select count(*) from {R} where to_char(to_timestamp(start_ts) at time zone 'UTC','YYYYMM')='202510'"),
+         f"select count(*) from {R} where start_ts>={DEC1 - 61 * DAY} and start_ts<{DEC1 - 30 * DAY}"),
+        ("day-pay", "epoch-time", f"select pay_cd, sum(fare) from {R} where floor((start_ts+32400)/{DAY})={day(12) // DAY} group by pay_cd order by pay_cd",
+         f"select pay_cd, sum(fare) from {R} where start_ts>={day(12) - 32400} and start_ts<{day(13) - 32400} group by pay_cd order by pay_cd"),
+        ("bike-math", "arithmetic-on-key", f"select count(*), sum(ride_sec) from {R} where bike_id+5=105", f"select count(*), sum(ride_sec) from {R} where bike_id=100"),
+        ("long-rides", "missing-index", f"select id, bike_id, ride_sec from {R} where ride_sec>=7250 order by ride_sec desc, id limit 30", f"+{R}(ride_sec)"),
+        ("station-pair", "composite", f"select id, start_ts from {R} where from_station=10 and to_station=20 order by id", f"+{R}(from_station, to_station)"),
+        ("pass-station", "missing-index", f"select from_station, count(*) from {R} where pay_cd='POINT' and fare>=20000 group by from_station order by from_station", f"+{R}(pay_cd, fare, from_station)"),
+        ("day-bikes", "count-distinct", f"select count(distinct bike_id) from {R} where floor(start_ts/{DAY})={day(8) // DAY}",
+         f"select count(distinct bike_id) from {R} where start_ts>={day(8)} and start_ts<{day(9)}"),
+    ])
+
+
+DOMAINS = {"acquire": acquire() + more_acquire(), "installment": installment() + more_installment(),
+           "treasury": treasury() + more_treasury(), "claims": claims() + more_claims(),
+           "messenger": messenger() + more_messenger(), "civil": civil() + more_civil(),
+           "recruit": recruit() + more_recruit(), "rental": rental() + more_rental()}
