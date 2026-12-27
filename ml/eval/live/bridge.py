@@ -26,7 +26,10 @@ class Bridge:
     def __init__(self):
         if not CLASSPATH.exists():
             build()
-        self.p = subprocess.Popen(["java", "-Dfile.encoding=UTF-8", "-cp", CLASSPATH.read_text(encoding="utf-8"), "com.querysentinel.advisor.LlmBridge"],
+        # 클래스 경로가 Windows의 명령줄 길이 제한을 넘어 인자 파일로 넘긴다
+        args = CLASSPATH.with_suffix(".args")
+        args.write_text('-cp "%s"' % CLASSPATH.read_text(encoding="utf-8").replace("\\", "/"), encoding="utf-8")
+        self.p = subprocess.Popen(["java", "-Dfile.encoding=UTF-8", f"@{args}", "com.querysentinel.advisor.LlmBridge"],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8")
 
     def call(self, op, case, **more):
