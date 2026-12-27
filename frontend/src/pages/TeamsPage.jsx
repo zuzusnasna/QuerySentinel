@@ -158,7 +158,7 @@ function ConnectionForm({ team, onSaved, onClose }) {
   function submit(event) {
     event.preventDefault()
     const { insecureTransport, ...rest } = form
-    connect.mutate({ ...rest, ...(indexOnly && { insecureTransport }), ...(needsDatabase && { database }), id: team.id, port: Number(form.port) })
+    connect.mutate({ ...rest, ...((indexOnly || (form.engine === 'MYSQL' && insecureTransport)) && { insecureTransport }), ...(needsDatabase && { database }), id: team.id, port: Number(form.port) })
   }
 
   return (
@@ -186,7 +186,7 @@ function ConnectionForm({ team, onSaved, onClose }) {
       </div>
       {form.engine === 'MYSQL' && <p className="prose muted">MariaDB는 서버를 performance_schema=ON으로 띄워야 실행 통계 진단과 미사용 인덱스 점검이 됩니다. 측정과 검증은 꺼져 있어도 됩니다.</p>}
       {indexOnly && <p className="prose muted">SQL Server와 Oracle은 인덱스 수정안과 검증까지만 됩니다. 쿼리 재작성, LLM 수정안, 실행 통계 진단, 인덱스 사용 점검, 스키마 변경·데이터 증가 시험, 슬로우 로그는 아직 없습니다.</p>}
-      {indexOnly && <>
+      {form.engine !== 'POSTGRES' && <>
         <label>
           <input type="checkbox" checked={form.insecureTransport} onChange={({ target }) => setForm({ ...form, insecureTransport: target.checked })} />
           {form.engine === 'ORACLE' ? ' 암호화 없이 연결 (시험용)' : ' 서버 인증서를 확인하지 않음 (시험용)'}

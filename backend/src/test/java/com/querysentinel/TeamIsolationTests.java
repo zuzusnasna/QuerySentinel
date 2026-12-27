@@ -204,6 +204,10 @@ class TeamIsolationTests {
 		JsonNode wrong = send("admin", "PUT", "/api/teams/" + shopTeam + "/connection", connection("wrong"), 400);
 		assertThat(wrong.get("detail").asString()).contains("Access denied").doesNotContain("shop-box-pw");
 		send("admin", "PUT", "/api/teams/1/connection", connection("shop-read-pw"), 409);
+		// 컨테이너가 스스로 만든 인증서는 믿을 수 없어, 완화를 고르지 않으면 거절한다
+		Map<String, Object> verified = new HashMap<>(connection("shop-read-pw"));
+		verified.remove("insecureTransport");
+		assertThat(send("admin", "PUT", "/api/teams/" + shopTeam + "/connection", verified, 400).toString()).contains("DB에 연결할 수 없습니다");
 		Map<String, Object> injected = new HashMap<>(connection("shop-read-pw"));
 		injected.put("host", "db/?allowLoadLocalInfile=true&x=");
 		send("admin", "PUT", "/api/teams/" + shopTeam + "/connection", injected, 400);
@@ -260,7 +264,7 @@ class TeamIsolationTests {
 	private static Map<String, Object> connection(String targetPassword) {
 		return Map.of("host", MySqlContainers.sandboxHost(), "port", MySqlContainers.sandboxPort(), "schema", "shop",
 				"targetUsername", "shop_read", "targetPassword", targetPassword, "sandboxUsername", "shop_box",
-				"sandboxPassword", "shop-box-pw");
+				"sandboxPassword", "shop-box-pw", "insecureTransport", true);
 	}
 
 	private static Map<String, Object> query(String name, String sql) {

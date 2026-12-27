@@ -14,7 +14,7 @@ import jakarta.validation.constraints.Size;
  * 옵션을 넣을 수 있어 호스트와 포트만 받는다.
  * @param engine 적지 않으면 MySQL
  * @param database PostgreSQL의 데이터베이스 이름. MySQL은 스키마가 데이터베이스라 쓰지 않는다
- * @param insecureTransport SQL Server는 서버 인증서를 확인하지 않고, Oracle은 암호화하지 않는다. 시험용이며 적지 않으면 false
+ * @param insecureTransport MySQL·SQL Server는 서버 인증서를 확인하지 않고, Oracle은 암호화하지 않는다. 시험용이며 적지 않으면 false
  */
 record ConnectionSettings(Engine engine,
 		@Pattern(regexp = "[A-Za-z0-9_$-]{1,63}", message = "데이터베이스 이름에 쓸 수 없는 글자가 있습니다") String database,
@@ -30,7 +30,7 @@ record ConnectionSettings(Engine engine,
 	ConnectionSettings {
 		engine = engine == null ? Engine.MYSQL : engine;
 		database = engine.isMysql() ? null : database;
-		insecureTransport = engine.isIndexOnly() && Boolean.TRUE.equals(insecureTransport);
+		insecureTransport = engine != Engine.POSTGRES && Boolean.TRUE.equals(insecureTransport);
 	}
 
 	@AssertTrue(message = "PostgreSQL, SQL Server, Oracle은 데이터베이스(Oracle은 서비스) 이름이 필요합니다")
@@ -52,8 +52,10 @@ record ConnectionSettings(Engine engine,
 			return insecureTransport ? "jdbc:oracle:thin:@//" + address
 					: "jdbc:oracle:thin:@tcps://" + address + "&ssl_server_dn_match=true";
 		}
+		// 인증서와 호스트 이름은 JVM의 신뢰 저장소로 확인한다. PREFERRED는 드라이버 기본값으로, 확인 없이 되면 암호화한다
 		return "jdbc:mysql://" + host + ":" + port
-				+ "/?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&connectTimeout=5000&allowLoadLocalInfile=false";
+				+ "/?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&connectTimeout=5000&allowLoadLocalInfile=false&sslMode="
+				+ (insecureTransport ? "PREFERRED" : "VERIFY_IDENTITY");
 	}
 
 	/** 비밀번호가 로그에 남지 않게 한다. */

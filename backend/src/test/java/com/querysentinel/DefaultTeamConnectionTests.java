@@ -62,7 +62,7 @@ class DefaultTeamConnectionTests {
 
 		send("PUT", "/api/teams/1/connection", Map.of("host", MySqlContainers.sandboxHost(), "port", MySqlContainers.sandboxPort(),
 				"schema", "sample", "targetUsername", "qs_target", "targetPassword", "target'pw", "sandboxUsername", "qs_sandbox",
-				"sandboxPassword", "sandbox"), 200);
+				"sandboxPassword", "sandbox", "insecureTransport", true), 200);
 
 		assertThat(send("GET", "/api/health/dependencies", null, 200).toString())
 			.isEqualTo("{\"tool\":\"UP\",\"target\":\"UP\",\"sandbox\":\"UP\"}");
@@ -99,7 +99,7 @@ class DefaultTeamConnectionTests {
 	private String connect(String target, String targetPassword, String sandbox, String sandboxPassword, int status) throws Exception {
 		return send("PUT", "/api/teams/1/connection", Map.of("host", MySqlContainers.sandboxHost(), "port", MySqlContainers.sandboxPort(),
 				"schema", "sample", "targetUsername", target, "targetPassword", targetPassword, "sandboxUsername", sandbox,
-				"sandboxPassword", sandboxPassword), status).toString();
+				"sandboxPassword", sandboxPassword, "insecureTransport", true), status).toString();
 	}
 
 	private JsonNode send(String method, String path, Object body, int status) throws Exception {

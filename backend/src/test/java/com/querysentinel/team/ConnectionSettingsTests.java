@@ -20,11 +20,18 @@ class ConnectionSettingsTests {
 	}
 
 	@Test
+	void mysqlVerifiesCertificateAndHostNameUnlessRelaxed() {
+		assertThat(settings(Engine.MYSQL, null).url()).contains("sslMode=VERIFY_IDENTITY");
+		assertThat(settings(Engine.MYSQL, true).url()).contains("sslMode=PREFERRED");
+		assertThat(settings(Engine.MYSQL, true).toString()).contains("전송 보안 완화");
+	}
+
+	@Test
 	void relaxingIsAnExplicitChoiceAndIsRecorded() {
 		assertThat(settings(Engine.SQLSERVER, true).url()).contains("encrypt=true;trustServerCertificate=true");
 		assertThat(settings(Engine.ORACLE, true).url()).startsWith("jdbc:oracle:thin:@//");
 		assertThat(settings(Engine.ORACLE, true).toString()).contains("전송 보안 완화");
-		assertThat(settings(Engine.MYSQL, true).insecureTransport()).isFalse();
+		assertThat(settings(Engine.POSTGRES, true).insecureTransport()).isFalse();
 	}
 
 }
