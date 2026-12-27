@@ -285,3 +285,9 @@ ENERGY += [
 from problems_hold4_fin import FIN  # noqa: E402
 
 DOMAINS.update(FIN)
+
+
+from problems_hold4_more import MORE  # noqa: E402
+
+for _d, _l in MORE.items():
+    DOMAINS[_d] = DOMAINS[_d] + _l

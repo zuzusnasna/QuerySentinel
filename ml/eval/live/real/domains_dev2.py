@@ -24,7 +24,7 @@ LENDING = (
         ("borrower_id", "BIGINT", skew("lb", 200000, 2)),
         ("loan_no", "VARCHAR(16)", "CONCAT('LN', LPAD(n * 11, 10, '0'))"),
         ("product", "VARCHAR(10)", pick("lp", ("CREDIT", 600), ("MORTGAGE", 200), ("JEONSE", 150), ("AUTO", 50))),
-        ("state", "VARCHAR(10)", pick("ls", ("NORMAL", 900), ("OVERDUE", 25), ("PAID_OFF", 70), ("WRITTEN_OFF", 5))),
+        ("state", "VARCHAR(12)", pick("ls", ("NORMAL", 900), ("OVERDUE", 25), ("PAID_OFF", 70), ("WRITTEN_OFF", 5))),
         ("principal", "DECIMAL(15,2)", money("lpr", 100000)),
         ("rate", "DECIMAL(5,3)", f"3 + {rnd('lr', 12000)} / 1000"),
         ("started_on", "DATE", day(300_000, "2020-01-01", 2100)),
