@@ -79,7 +79,8 @@ class DiagnosisService {
 			if (digests == null) {
 				String off = database.engine() == Engine.MARIADB
 						? "MariaDB는 performance_schema=ON으로 서버를 띄워야 실행 통계가 쌓입니다. " : "";
-				notes.add(database.engine() == Engine.POSTGRES
+				notes.add(database.engine().isIndexOnly() ? database.engine().label() + "의 실행 통계는 아직 읽지 않아 감시 쿼리와 스키마만 분석했습니다."
+						: database.engine() == Engine.POSTGRES
 						? "pg_stat_statements를 읽을 수 없어 감시 쿼리와 스키마만 분석했습니다. DB 관리자가 shared_preload_libraries에 pg_stat_statements를 넣고 "
 								+ "CREATE EXTENSION pg_stat_statements와 GRANT pg_read_all_stats를 실행하면 실제로 실행된 쿼리까지 분석합니다."
 						: off + "실행 통계를 읽을 수 없어 감시 쿼리와 스키마만 분석했습니다. DB 관리자가 대상 계정에 "
@@ -150,7 +151,7 @@ class DiagnosisService {
 			.forEach(statement -> script.apply(statement.sql()));
 		Map<String, TableInfo> declared = new LinkedHashMap<>();
 		// PostgreSQL은 외래 키에 인덱스를 만들지 않으므로 엔티티의 관계에서 짐작한 인덱스를 뺀다
-		model.tables().forEach((name, table) -> declared.put(name, engine != Engine.POSTGRES ? table
+		model.tables().forEach((name, table) -> declared.put(name, engine.isMysql() ? table
 				: new TableInfo(name, table.estimatedRows(), table.columns(),
 						table.indexes().stream().filter(index -> index.unique() || !index.name().startsWith("fk_")).toList(), Map.of(), false)));
 		// 실제로 적용되는 것은 DDL이므로 엔티티보다 우선한다

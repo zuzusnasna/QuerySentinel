@@ -56,8 +56,9 @@ final class SchemaFindings {
 		return unused.stream()
 			.map(index -> finding(Severity.LOW, "UNUSED_INDEX", "쓰인 기록이 없는 인덱스입니다", index.table().toLowerCase(Locale.ROOT),
 					"`" + index.name() + "`는 DB 사용 통계에 읽은 기록이 없습니다. 쓸 때마다 갱신 비용만 들 수 있습니다.",
-					"통계를 모은 기간과 복제본의 사용 여부를 확인한 뒤 " + (engine == Engine.POSTGRES ? "지웁니다." : "먼저 숨겨 보고 지웁니다."),
+					"통계를 모은 기간과 복제본의 사용 여부를 확인한 뒤 " + (engine.isMysql() ? "먼저 숨겨 보고 지웁니다." : "지웁니다."),
 					engine == Engine.POSTGRES ? "DROP INDEX \"" + index.name() + "\""
+							: engine.isIndexOnly() ? engine.ddl("ALTER TABLE `" + index.table() + "` DROP INDEX `" + index.name() + "`").getFirst()
 							: engine.showDdl("ALTER TABLE `" + index.table() + "` ALTER INDEX `" + index.name() + "` INVISIBLE")))
 			.toList();
 	}

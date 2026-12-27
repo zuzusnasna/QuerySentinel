@@ -61,6 +61,9 @@ class SlowLogService {
 		if (databases.engine(teamId) == Engine.POSTGRES) {
 			throw ApiException.badRequest("PostgreSQL 로그는 아직 읽지 못합니다. 진단 화면에서 연결된 DB를 진단하면 pg_stat_statements의 통계로 느린 쿼리를 찾습니다.");
 		}
+		if (databases.engine(teamId).isIndexOnly()) {
+			throw ApiException.badRequest(databases.engine(teamId).label() + "의 로그는 읽지 못합니다. 느린 쿼리를 직접 등록하세요.");
+		}
 		String teamSchema = databases.of(teamId).schema();
 		if (!reading.tryAcquire()) {
 			throw ApiException.conflict("다른 로그 파일을 읽는 중입니다. 잠시 뒤 다시 올리세요.");

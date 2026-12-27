@@ -2,6 +2,7 @@ package com.querysentinel.query;
 
 import com.querysentinel.common.InvalidSqlException;
 import com.querysentinel.common.ApiException;
+import com.querysentinel.common.Engine;
 import com.querysentinel.team.TeamDatabase;
 import com.querysentinel.team.TeamDatabases;
 import java.sql.Connection;
@@ -95,7 +96,18 @@ public class QueryService {
 		try (Connection connection = database.target().open(database.schema());
 				Statement statement = connection.createStatement()) {
 			statement.setQueryTimeout(10);
-			statement.execute("EXPLAIN " + database.engine().write(sql));
+			if (database.engine() == Engine.SQLSERVER) {
+				statement.execute("SET SHOWPLAN_XML ON");
+				try {
+					statement.execute(database.engine().write(sql));
+				}
+				finally {
+					statement.execute("SET SHOWPLAN_XML OFF");
+				}
+			}
+			else {
+				statement.execute((database.engine() == Engine.ORACLE ? "EXPLAIN PLAN FOR " : "EXPLAIN ") + database.engine().write(sql));
+			}
 		}
 		catch (SQLException e) {
 			throw ApiException.badRequest("대상 DB에서 실행할 수 없는 쿼리입니다: " + e.getMessage());

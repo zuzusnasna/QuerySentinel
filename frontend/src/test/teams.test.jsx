@@ -88,6 +88,22 @@ describe('팀', () => {
     }])
   })
 
+  it('Oracle은 암호화 연결이 기본이고, 끄려면 직접 골라야 한다', async () => {
+    const calls = renderApp('/teams', { 'GET /session': operator, 'GET /teams': [team(3, '배송')], 'PUT /teams/3/connection': [204] })
+    await userEvent.click(await screen.findByRole('button', { name: '배송 DB 연결' }))
+    await userEvent.selectOptions(screen.getByLabelText('DB 종류'), 'Oracle')
+    expect(screen.getByLabelText('포트').value).toBe('2484')
+    const relax = screen.getByRole('checkbox', { name: '암호화 없이 연결 (시험용)' })
+    expect(relax.checked).toBe(false)
+    await userEvent.click(relax)
+    for (const [label, value] of [['호스트', 'db.ship'], ['서비스 이름', 'ship'], ['스키마', 'shop'], ['대상 DB 아이디', 'r'], ['대상 DB 비밀번호', 'p'], ['샌드박스 DB 아이디', 's'], ['샌드박스 DB 비밀번호', 'q']]) {
+      await userEvent.type(screen.getByLabelText(label), value)
+    }
+    await userEvent.click(screen.getByRole('button', { name: '접속해 보고 저장' }))
+    expect(await screen.findByText('배송의 DB를 연결했습니다.')).toBeTruthy()
+    expect(calls).toContainEqual(['PUT /teams/3/connection', expect.objectContaining({ engine: 'ORACLE', port: 2484, insecureTransport: true })])
+  })
+
   it('켜 둔 알림은 빈 주소를 보내 끈다', async () => {
     const calls = renderApp('/teams', { 'GET /session': operator, 'GET /teams': [team(2, '결제', { alertSet: true })], 'PUT /teams/2/alert': [204] })
     await userEvent.click(await screen.findByRole('button', { name: '결제 알림 설정' }))

@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.querysentinel.common.ApiException;
+import com.querysentinel.common.Engine;
 import com.querysentinel.query.MonitoredQuery;
 import com.querysentinel.query.QueryService;
 import com.querysentinel.team.TeamDatabase;
@@ -31,6 +32,7 @@ class SlowLogServiceTests {
 	@BeforeEach
 	void team() {
 		when(databases.of(1)).thenReturn(new TeamDatabase(null, "shop", null));
+		when(databases.engine(1)).thenReturn(Engine.MYSQL);
 	}
 
 	@Test

@@ -49,6 +49,12 @@ public class RowMultiplier {
 
 	/** 1,000행을 넣는 시간의 중앙값(커밋 제외). 넣은 행은 되돌린다. 잴 수 없는 테이블이면 null */
 	public Double insertMs(TeamDatabase database, String schema, String table) throws SQLException {
+		if (database.sandbox().engine() == Engine.SQLSERVER) {
+			return SqlServerSandbox.insertMs(database, schema, table);
+		}
+		if (database.sandbox().engine() == Engine.ORACLE) {
+			return OracleSandbox.insertMs(database, table);
+		}
 		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 			CopyPlan plan = plan(connection, schema, table);
 			if (plan == null) {

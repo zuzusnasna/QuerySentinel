@@ -108,7 +108,14 @@ class ExperimentService {
 		return experiments.findTop10ByTeamIdAndKindOrderByIdDesc(teamId, kind);
 	}
 
+	private void requireSupported(long teamId) {
+		if (databases.engine(teamId).isIndexOnly()) {
+			throw ApiException.badRequest(databases.engine(teamId).label() + "에서는 아직 스키마 변경 시험과 데이터 증가 시험을 할 수 없습니다.");
+		}
+	}
+
 	Experiment tryDdl(long teamId, String input) {
+		requireSupported(teamId);
 		Engine engine = databases.of(teamId).engine();
 		List<SchemaChange> changes = changes(teamId, engine, input);
 		String table = changes.getFirst().table();
@@ -179,6 +186,7 @@ class ExperimentService {
 	}
 
 	Experiment tryGrowth(long teamId, int factor) {
+		requireSupported(teamId);
 		List<MonitoredQuery> all = queries.findAll(teamId);
 		if (all.isEmpty()) {
 			throw ApiException.conflict("감시 중인 쿼리가 없습니다. 먼저 쿼리를 등록하세요.");

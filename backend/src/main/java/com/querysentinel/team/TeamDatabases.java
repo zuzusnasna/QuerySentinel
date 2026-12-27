@@ -5,6 +5,7 @@ import com.querysentinel.common.DatabaseUnavailableException;
 import com.querysentinel.common.Engine;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.common.SqlDatabase;
+import com.querysentinel.sandbox.OracleSandbox;
 import jakarta.annotation.PreDestroy;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -85,7 +86,8 @@ public class TeamDatabases {
 		}
 		TeamDatabase database = connect(new ConnectionSettings(team.getEngine(), team.getDatabaseName(), team.getHost(), team.getPort(), team.getSchemaName(),
 				team.getTargetUsername(), secrets.open(team.getTargetPassword(), purpose(team, "target")),
-				team.getSandboxUsername(), secrets.open(team.getSandboxPassword(), purpose(team, "sandbox"))));
+				team.getSandboxUsername(), secrets.open(team.getSandboxPassword(), purpose(team, "sandbox")),
+				team.isInsecureTransport()));
 		opened.put(team.getId(), new Opened(team.getConnectionVersion(), database));
 		if (known != null) {
 			known.database().close();
@@ -109,10 +111,14 @@ public class TeamDatabases {
 		try (TeamDatabase database = connect(settings)) {
 			verifyReads(database.target(), settings.schema(), "대상", false);
 			verifyReads(database.sandbox(), settings.schema(), "샌드박스", true);
+			if (database.engine() == Engine.ORACLE) {
+				OracleSandbox.verify(database.sandbox(), settings.schema());
+				return;
+			}
 			try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 				String kind = database.engine() == Engine.POSTGRES ? "SCHEMA" : "DATABASE";
 				statement.execute("DROP " + kind + " IF EXISTS sandbox_0");
-				statement.execute("CREATE " + kind + " IF NOT EXISTS sandbox_0");
+				statement.execute("CREATE " + kind + (database.engine() == Engine.SQLSERVER ? "" : " IF NOT EXISTS") + " sandbox_0");
 				statement.execute("DROP " + kind + " IF EXISTS sandbox_0");
 			}
 			catch (SQLException e) {
@@ -130,9 +136,19 @@ public class TeamDatabases {
 				PreparedStatement tables = connection.prepareStatement(postgres
 						? "SELECT COUNT(*) FROM pg_class t JOIN pg_namespace n ON n.oid = t.relnamespace WHERE n.nspname = ? "
 								+ "AND t.relkind IN ('r', 'p') AND has_schema_privilege(n.oid, 'USAGE') AND has_table_privilege(t.oid, 'SELECT')"
+						: database.engine() == Engine.ORACLE ? "SELECT COUNT(*) FROM all_tables WHERE owner = UPPER(?)"
 						: "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'");
 				Statement statement = connection.createStatement()) {
 			AccountPrivileges.requireReadOnly(connection, account, sandbox);
+			// 쿼리의 스키마 없는 이름은 계정의 기본 스키마에서 찾는다
+			if (!sandbox && database.engine() == Engine.SQLSERVER) {
+				try (ResultSet rs = statement.executeQuery("SELECT SCHEMA_NAME()")) {
+					rs.next();
+					if (!schema.equalsIgnoreCase(rs.getString(1))) {
+						throw ApiException.badRequest("대상 계정의 기본 스키마(DEFAULT_SCHEMA)가 " + schema + "여야 합니다. 지금은 " + rs.getString(1) + "입니다.");
+					}
+				}
+			}
 			tables.setString(1, schema);
 			try (ResultSet rs = tables.executeQuery()) {
 				rs.next();
