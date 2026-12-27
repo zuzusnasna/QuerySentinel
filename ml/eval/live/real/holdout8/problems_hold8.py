@@ -1,4 +1,4 @@
-"""holdout8 문제. 형식은 problems_dev.py와 같다. 규칙을 고치는 쪽은 열지 않는다.
+"""holdout8 문제. 형식은 problems_dev.py와 같다. 8회차 측정에 쓴 뒤 개발용으로 넘겼다.
 
 확인(verify.py)을 통과한 것만 cases_hold8.json에 들어간다.
 """
