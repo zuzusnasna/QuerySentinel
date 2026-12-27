@@ -1,10 +1,13 @@
 package com.querysentinel.advisor;
 
 import java.time.DateTimeException;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.time.temporal.IsoFields;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -13,19 +16,27 @@ import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import net.sf.jsqlparser.expression.BinaryExpression;
 import net.sf.jsqlparser.expression.CastExpression;
+import net.sf.jsqlparser.expression.DateTimeLiteralExpression;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.ExtractExpression;
 import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.SignedExpression;
+import net.sf.jsqlparser.expression.operators.arithmetic.Addition;
 import net.sf.jsqlparser.expression.operators.arithmetic.Division;
+import net.sf.jsqlparser.expression.operators.arithmetic.Subtraction;
 import net.sf.jsqlparser.schema.Column;
 
 /** 날짜와 시각 컬럼을 연, 월, 일로 자르거나 옮겨 비교하는 조건. 잘라 낸 값이 가리키는 구간을 컬럼과 직접 비교한다. */
 final class TimeConditions {
 
 	static final List<Function<Condition, String>> RULES = List.of(TimeConditions::period, TimeConditions::samePeriodAsNow, TimeConditions::monthsAgo,
-			TimeConditions::daysApart, TimeConditions::daysAround, TimeConditions::zoned, TimeConditions::epoch, TimeConditions::postgresEpoch, TimeConditions::existing);
+			TimeConditions::daysApart, TimeConditions::daysAround, TimeConditions::zoned, TimeConditions::epoch, TimeConditions::postgresEpoch, TimeConditions::utcEpoch,
+			TimeConditions::dateShifted, TimeConditions::existing);
+
+	/** 정수 초를 UTC 시각으로 읽는 PostgreSQL의 식. 세션 시간대와 무관하다. */
+	private static final Pattern UTC_EPOCH = Pattern.compile("(?i)to_timestamp\\([\\w.\"]+\\) AT TIME ZONE 'UTC'");
 
 	/** 구간 하나. 끝은 들어가지 않는다. */
 	record Period(LocalDateTime start, ChronoUnit unit, int count) {
@@ -64,7 +75,7 @@ final class TimeConditions {
 		Expression left = condition.left();
 		Expression cut = null;
 		String digits = null;
-		String text = condition.text() != null ? condition.text() : condition.number() == null ? null : condition.number().toString();
+		String text = condition.text() != null ? condition.text() : condition.number() == null ? dateLiteral(condition.right()) : condition.number().toString();
 		if (text == null) {
 			return null;
 		}
@@ -79,7 +90,7 @@ final class TimeConditions {
 		}
 		else if (day(left) instanceof Expression day) {
 			cut = day;
-			digits = text.matches("\\d{4}-\\d{2}-\\d{2}") && condition.text() != null ? text.replace("-", "") : null;
+			digits = text.matches("\\d{4}-\\d{2}-\\d{2}") ? text.replace("-", "") : null;
 		}
 		else if (first(condition, "LAST_DAY") instanceof Expression end) {
 			cut = end;
@@ -93,7 +104,8 @@ final class TimeConditions {
 		else if (!condition.arguments("TO_CHAR", 2).isEmpty()) {
 			cut = condition.arguments("TO_CHAR", 2).get(0);
 			String format = Condition.text(condition.arguments("TO_CHAR", 2).get(1));
-			period = condition.isEquality() && dateLast(format, text) instanceof String day ? of(day) : formatted(format, text, POSTGRES_FORMAT, "YYYY|HH24|[A-Z]+");
+			period = condition.isEquality() && dateLast(format, text) instanceof String day ? of(day)
+					: "IYYYIW".equals(format) || "IYYY-IW".equals(format) ? week(text) : formatted(format, text, POSTGRES_FORMAT, "YYYY|HH24|MM|DD|MI|SS|[A-Z]+");
 		}
 		else if (joined(left) instanceof Column column) {
 			cut = column;
@@ -106,6 +118,24 @@ final class TimeConditions {
 		}
 		period = period == null && digits != null ? of(digits) : period;
 		return cut == null || period == null ? null : range(condition, cut, period);
+	}
+
+	/** {@code date '2026-03-15'}, {@code timestamp '2026-03-15 09:00:00'}의 글자. 시간대가 있는 값은 읽지 않는다. */
+	private static String dateLiteral(Expression expression) {
+		return expression instanceof DateTimeLiteralExpression literal && literal.getType() != null && literal.getType().name().matches("DATE|TIMESTAMP")
+				? literal.getValue().replace("'", "") : null;
+	}
+
+	/** ISO 주. {@code 202533}은 그 주 월요일부터 7일이다. */
+	private static Period week(String text) {
+		Matcher parts = Pattern.compile("([1-9]\\d{3})-?(\\d{2})").matcher(text);
+		if (!parts.matches()) {
+			return null;
+		}
+		int week = Integer.parseInt(parts.group(2));
+		LocalDate first = LocalDate.of(Integer.parseInt(parts.group(1)), 1, 4);
+		LocalDate monday = first.with(DayOfWeek.MONDAY).plusWeeks(week - 1L);
+		return week < 1 || monday.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR) != week ? null : new Period(monday.atStartOfDay(), ChronoUnit.DAYS, 7);
 	}
 
 	/** {@code DATE(x)}, {@code CAST(x AS DATE)}, {@code x::date}, {@code CONVERT(x, DATE)} */
@@ -282,6 +312,10 @@ final class TimeConditions {
 
 	/** {@code DATE(FROM_UNIXTIME(c)) = '2026-03-15'}. c / 1000처럼 밀리초로 적은 컬럼도 된다. */
 	private static String unixRange(Condition condition, Expression cut, Period period) {
+		if (utcColumn(condition, cut) instanceof Column epoch) {
+			return range(epoch.toString(), condition.operator(), String.valueOf(period.start().toEpochSecond(ZoneOffset.UTC)),
+					String.valueOf(period.end().toEpochSecond(ZoneOffset.UTC)));
+		}
 		Expression seconds = Condition.arguments(cut, "FROM_UNIXTIME", 1).stream().findFirst().orElse(null);
 		boolean millis = seconds instanceof Division division && Long.valueOf(1000).equals(Condition.number(Condition.plain(division.getRightExpression())));
 		Expression column = millis ? Condition.plain(((Division) seconds).getLeftExpression()) : seconds;
@@ -319,6 +353,55 @@ final class TimeConditions {
 		LocalDateTime moment = moment(condition.text());
 		return arguments.isEmpty() || moment == null || !condition.columns().isInteger(arguments.getFirst()) ? null
 				: "%s %s CAST(EXTRACT(EPOCH FROM CAST(%s AS timestamptz)) AS bigint)".formatted(arguments.getFirst(), condition.operator(), literal(moment));
+	}
+
+	private static Column utcColumn(Condition condition, Expression expression) {
+		Column column = expression != null && UTC_EPOCH.matcher(expression.toString()).matches() ? Condition.onlyColumn(expression) : null;
+		return column != null && condition.columns().isPostgres() && condition.columns().isInteger(column) ? column : null;
+	}
+
+	/** {@code to_timestamp(c) AT TIME ZONE 'UTC' >= timestamp '2026-03-15'} → {@code c >= 1773532800} */
+	private static String utcEpoch(Condition condition) {
+		Column column = utcColumn(condition, condition.left());
+		LocalDateTime moment = moment(condition.text() != null ? condition.text() : dateLiteral(condition.right()));
+		return column == null || moment == null || condition.isEquality() ? null
+				: "%s %s %d".formatted(column, condition.operator(), moment.toEpochSecond(ZoneOffset.UTC));
+	}
+
+	/** PostgreSQL의 날짜 계산. {@code d + 5 = date 'X'}, {@code d - date 'X' = 0}, {@code date 'X' - CAST(t AS date) <= 3} */
+	private static String dateShifted(Condition condition) {
+		if (!condition.columns().isPostgres() || !(condition.left() instanceof Addition || condition.left() instanceof Subtraction)) {
+			return null;
+		}
+		BinaryExpression both = (BinaryExpression) condition.left();
+		boolean added = both instanceof Addition;
+		Expression first = Condition.plain(both.getLeftExpression());
+		Expression second = Condition.plain(both.getRightExpression());
+		Long days = Condition.number(second);
+		// 날짜 ± 일 수를 날짜와 비교
+		if (days != null && "date".equals(condition.columns().type(first))) {
+			LocalDateTime target = moment(dateLiteral(condition.right()));
+			return target == null ? null : dayRange(condition, first, target.plusDays(added ? -days : days), condition.operator());
+		}
+		if (added || condition.number() == null) {
+			return null;
+		}
+		// 날짜 - 날짜를 일 수와 비교
+		boolean columnFirst = dateLiteral(second) != null;
+		LocalDateTime base = moment(dateLiteral(columnFirst ? second : first));
+		Expression side = columnFirst ? first : second;
+		Expression column = day(side) instanceof Expression cut ? cut : side;
+		if (base == null || !condition.columns().isTime(column) || column == side && !"date".equals(condition.columns().type(column))) {
+			return null;
+		}
+		return dayRange(condition, column, base.plusDays(columnFirst ? condition.number() : -condition.number()),
+				columnFirst ? condition.operator() : Condition.FLIPPED.get(condition.operator()));
+	}
+
+	private static String dayRange(Condition condition, Expression column, LocalDateTime day, String operator) {
+		Period period = new Period(day, ChronoUnit.DAYS, 1);
+		return "date".equals(condition.columns().type(column)) && operator.equals("=") ? column + " = '" + day.toLocalDate() + "'"
+				: range(column.toString(), operator, literal(period.start()), literal(period.end()));
 	}
 
 	static LocalDateTime moment(String text) {

@@ -324,6 +324,21 @@ class RewriteRuleEquivalenceTests {
 				engine == Engine.MYSQL ? Set.of("s", "c") : Set.of());
 	}
 
+	/** 상관 서브쿼리 안의 조건은 바깥 컬럼의 타입까지 알아야 풀 수 있다. */
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			MYSQL    | SELECT o.id FROM r o WHERE o.id < 60 AND EXISTS (SELECT 1 FROM r x WHERE x.i + 0 = o.j)
+			POSTGRES | SELECT o.id FROM r o WHERE o.id < 60 AND EXISTS (SELECT 1 FROM r x WHERE x.i + 0 = o.j)
+			MYSQL    | SELECT o.id FROM r o WHERE o.id < 60 AND EXISTS (SELECT 1 FROM r x WHERE CONCAT(x.i, '') = CONCAT(o.j, ''))
+			""")
+	void keepsRowsWhenCorrelatedConditionIsUnwrapped(Engine engine, String sql) throws Exception {
+		Select select = SelectParser.parse(engine.read(sql)).select();
+
+		assertThat(RewriteRule.unwrap(select, Map.of("r", table(engine)))).isNotEmpty();
+
+		assertThat(ids(engine, engine.write(select.toString()))).isEqualTo(ids(engine, sql)).isNotEmpty();
+	}
+
 	private static void check(Engine engine, String line) throws Exception {
 		TableInfo table = table(engine);
 		String sql = "SELECT id FROM r WHERE " + line.substring(1).strip();

@@ -163,4 +163,31 @@
 - to_char(t, 'MM/DD/YYYY') > '03/15/2026'
 # 정수 나눗셈
 + n / 10000 >= 1
-- n / 20000 >= 1
++ n / 20000 >= 1
+# epoch 정수를 나누거나 곱한 조건은 컬럼의 범위로 옮긴다
++ FLOOR(e / 86400) = 20527
++ FLOOR(e / 86400) > 20527
++ FLOOR(e / 86400) <= 20527
++ FLOOR((e + 32400) / 86400) = 20527
++ FLOOR(e / 3600) = 492648
++ FLOOR(e / 86400) = 20527 OR FLOOR(e / 86400) = 20528
++ (e - 1764547200) / 86400 >= 23
++ e * 1000 >= 1773532800000
++ e * 1000 < 1773532800000
+# 정수 초를 UTC로 읽는 식은 초의 범위로 옮긴다
++ to_timestamp(e) AT TIME ZONE 'UTC' >= timestamp '2026-03-15'
++ to_timestamp(e) AT TIME ZONE 'UTC' < timestamp '2026-03-15 09:00:00'
++ date(to_timestamp(e) AT TIME ZONE 'UTC') = date '2026-03-15'
++ to_char(to_timestamp(e) AT TIME ZONE 'UTC', 'YYYYMM') = '202603'
+- to_timestamp(e) AT TIME ZONE 'Asia/Seoul' >= timestamp '2026-03-15'
+# 날짜 계산, ISO 주, 월 뒤에 일과 시를 이어 적은 형식
++ dt + 5 = date '2026-03-20'
++ dt - 5 >= date '2026-03-10'
++ dt - date '2026-03-15' = 0
++ date '2026-03-31' - dt <= 16
++ date '2026-03-31' - CAST(t AS date) <= 16
++ to_char(dt, 'IYYYIW') = '202611'
++ to_char(t, 'IYYY-IW') = '2026-11'
+- to_char(t, 'IYYYIW') = '202599'
++ to_char(t, 'YYYYMMDD') = '20260315'
++ to_char(t + interval '9 hour', 'YYYYMMDDHH24') = '2026031509'

@@ -21,8 +21,12 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import net.sf.jsqlparser.expression.Expression;
+import net.sf.jsqlparser.expression.Function;
+import net.sf.jsqlparser.expression.StringValue;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
+import net.sf.jsqlparser.expression.operators.relational.LikeExpression;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
+import net.sf.jsqlparser.schema.Column;
 import net.sf.jsqlparser.statement.select.ParenthesedSelect;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.Select;
@@ -65,6 +69,10 @@ public final class RewriteCheck {
 
 	private static final Pattern INDEX_HINT = Pattern.compile("\\b(?:FORCE|USE|IGNORE)\\s+(?:INDEX|KEY)\\b", Pattern.CASE_INSENSITIVE);
 
+	private static final Pattern SEPARATOR = Pattern.compile("[-_:/|.#].*");
+
+	private static final Pattern PREFIX = Pattern.compile("[A-Za-z0-9]+");
+
 	private RewriteCheck() {
 	}
 
@@ -91,6 +99,8 @@ public final class RewriteCheck {
 		// 그래서 묶는 쿼리는 비교 테이블의 보조 인덱스를 지워 같은 순서로 읽게 한다. 힌트가 인덱스를 부르면 지우지 않는다
 		boolean sameReadOrder = !postgres && !picksRows && GROUPS.matcher(SqlText.maskLiterals(original)).find()
 				&& !INDEX_HINT.matcher(SqlText.maskLiterals(original + " " + rewritten)).find();
+		// MariaDB에는 이 설정이 없다
+		boolean mysql = !postgres && !connection.getMetaData().getDatabaseProductVersion().contains("MariaDB");
 		try (Statement statement = connection.createStatement()) {
 			for (String table : tables) {
 				String source = "qs_source_" + sources.size();
@@ -101,6 +111,11 @@ public final class RewriteCheck {
 					statement.execute("RENAME TABLE " + SandboxSchema.quote(table) + " TO " + source);
 				}
 				sources.add(source);
+			}
+			if (mysql) {
+				// MySQL 8.4는 행마다 범위를 다시 정하는 계획(Range checked for each record)에서 행을 빠뜨릴 때가 있어,
+				// 원래 쿼리의 틀린 답과 비교하게 된다. 뜻은 실행 계획과 무관하므로 두 쿼리 모두 범위 탐색 없이 읽는다
+				statement.execute("SET SESSION range_optimizer_max_mem_size = 1");
 			}
 			for (int round = 0; round < ROUNDS + FEW_ROWS.length; round++) {
 				int at = 0;
@@ -136,6 +151,14 @@ public final class RewriteCheck {
 				}
 				undecided |= !expected.hasSameRows(actual);
 				seen |= expected.rows() > 0;
+			}
+		}
+		finally {
+			if (mysql) {
+				// 이 연결은 다음 제안의 측정에도 쓰여 설정을 되돌린다
+				try (Statement reset = connection.createStatement()) {
+					reset.execute("SET SESSION range_optimizer_max_mem_size = DEFAULT");
+				}
 			}
 		}
 		return seen && !undecided ? Result.SAME : Result.UNKNOWN;
@@ -182,17 +205,20 @@ public final class RewriteCheck {
 		if (!(original instanceof PlainSelect before) || !(rewritten instanceof PlainSelect after)) {
 			return false;
 		}
-		Set<String> kept = conditions(before);
-		Set<String> now = conditions(after);
+		List<Expression> originals = conditions(before);
+		Set<String> kept = originals.stream().map(each -> plain(each.toString())).collect(Collectors.toSet());
+		Set<String> now = conditions(after).stream().map(each -> plain(each.toString())).collect(Collectors.toSet());
+		Set<String> implied = originals.stream().map(RewriteCheck::impliedPrefix).filter(Objects::nonNull).map(RewriteCheck::plain)
+			.collect(Collectors.toSet());
 		String text = plain(original.toString());
-		return now.containsAll(kept) && now.stream().filter(condition -> !kept.contains(condition))
+		return now.containsAll(kept) && now.stream().filter(condition -> !kept.contains(condition) && !implied.contains(condition))
 			.anyMatch(condition -> !literals(STRING, text).containsAll(literals(STRING, condition))
 					|| !literals(NUMBER, SqlText.maskLiterals(text)).containsAll(literals(NUMBER, SqlText.maskLiterals(condition))));
 	}
 
-	/** WHERE와 ON에 AND로 묶인 조건들. 테이블 별칭과 대소문자는 가리지 않는다. */
-	private static Set<String> conditions(PlainSelect select) {
-		Set<String> found = new LinkedHashSet<>();
+	/** WHERE와 ON에 AND로 묶인 조건들. */
+	private static List<Expression> conditions(PlainSelect select) {
+		List<Expression> found = new ArrayList<>();
 		collect(select.getWhere(), found);
 		if (select.getJoins() != null) {
 			select.getJoins().forEach(join -> join.getOnExpressions().forEach(on -> collect(on, found)));
@@ -200,7 +226,7 @@ public final class RewriteCheck {
 		return found;
 	}
 
-	private static void collect(Expression expression, Set<String> found) {
+	private static void collect(Expression expression, List<Expression> found) {
 		if (expression instanceof AndExpression and) {
 			collect(and.getLeftExpression(), found);
 			collect(and.getRightExpression(), found);
@@ -209,8 +235,27 @@ public final class RewriteCheck {
 			collect(group.get(0), found);
 		}
 		else if (expression != null) {
-			found.add(plain(expression.toString()));
+			found.add(expression);
 		}
+	}
+
+	/**
+	 * {@code CONCAT(code, '-', …) LIKE 'K01-%'}이면 반드시 참인 {@code code LIKE 'K01%'}. code가 K01보다 짧으면 그 자리에 구분자가 오는데
+	 * 구분자는 글자나 숫자가 아니라 일치할 수 없다. 이렇게 증명되는 조건은 지어낸 것이 아니다.
+	 */
+	private static String impliedPrefix(Expression condition) {
+		if (!(condition instanceof LikeExpression like) || like.isNot() || like.getEscape() != null
+				|| like.getLikeKeyWord() != LikeExpression.KeyWord.LIKE || !(like.getLeftExpression() instanceof Function joined)
+				|| !joined.getName().equalsIgnoreCase("CONCAT") || joined.getParameters() == null || joined.getParameters().size() < 2
+				|| !(joined.getParameters().get(0) instanceof Column column)
+				|| !(joined.getParameters().get(1) instanceof StringValue separator) || !SEPARATOR.matcher(separator.getValue()).matches()
+				|| !(like.getRightExpression() instanceof StringValue pattern)
+				|| !joined.getParameters().stream().allMatch(each -> each instanceof Column
+						|| each instanceof StringValue literal && literal.getPrefix() == null)) {
+			return null;
+		}
+		var start = PREFIX.matcher(pattern.getValue());
+		return start.lookingAt() ? column + " LIKE '" + start.group() + "%'" : null;
 	}
 
 	/** 문자열 안의 글자도 바뀌므로 같은 방법으로 바꾼 것끼리만 비교한다. */
