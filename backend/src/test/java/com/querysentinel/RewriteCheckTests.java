@@ -63,6 +63,21 @@ class RewriteCheckTests {
 		}
 	}
 
+	@Test
+	void selfJoinWithArithmeticRemovedIsSame() throws Exception {
+		MySqlContainers.rootSql("""
+				USE rewrite_check;
+				CREATE TABLE application (id BIGINT AUTO_INCREMENT PRIMARY KEY, posting_id BIGINT NOT NULL, applicant_id BIGINT NOT NULL,
+				  KEY idx_application_posting (posting_id), KEY idx_application_applicant (applicant_id));
+				INSERT INTO application (posting_id, applicant_id) SELECT 1, id FROM users;""");
+		String from = "SELECT a.id, b.id FROM application a JOIN application b ON b.applicant_id = a.applicant_id AND b.posting_id = a.posting_id AND b.id > a.id ";
+
+		try (Connection connection = open()) {
+			assertThat(RewriteCheck.compare(connection, "rewrite_check", List.of("application"), from + "WHERE a.posting_id+0=1 ORDER BY a.id, b.id",
+					from + "WHERE a.posting_id = 1 ORDER BY a.id, b.id", 30)).isNotEqualTo(Result.DIFFERENT);
+		}
+	}
+
 	private static Connection open() throws Exception {
 		return DriverManager.getConnection(
 				"jdbc:mysql://" + MySqlContainers.sandboxHost() + ":" + MySqlContainers.sandboxPort() + "/rewrite_check?allowPublicKeyRetrieval=true&useSSL=false",
@@ -96,6 +111,9 @@ class RewriteCheckTests {
 			DIFFERENT | SELECT id FROM orders | (SELECT id FROM orders WHERE id < 100000)
 			SAME      | SELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.id = 5 | SELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.id = 5 AND o.user_id = 5
 			SAME      | SELECT MAX(paid_at) FROM orders | SELECT (SELECT paid_at FROM orders ORDER BY paid_at DESC LIMIT 1)
+			SAME      | SELECT id FROM orders WHERE CONCAT(code, '-', amount) LIKE 'A-%'           | SELECT id FROM orders WHERE code LIKE 'A%' AND CONCAT(code, '-', amount) LIKE 'A-%'
+			DIFFERENT | SELECT id FROM orders WHERE CONCAT(code, '-', amount) LIKE 'A-%'           | SELECT id FROM orders WHERE user_id LIKE 'A%' AND CONCAT(code, '-', amount) LIKE 'A-%'
+			DIFFERENT | SELECT id FROM orders WHERE CONCAT(code, amount) LIKE 'A1%'                | SELECT id FROM orders WHERE code LIKE 'A1%' AND CONCAT(code, amount) LIKE 'A1%'
 			UNKNOWN   | SELECT id FROM orders ORDER BY RAND() LIMIT 3 | SELECT id FROM orders ORDER BY RAND() LIMIT 3
 			DIFFERENT | SELECT paid_at FROM orders ORDER BY paid_at DESC LIMIT 3 | SELECT paid_at FROM orders WHERE paid_at >= (SELECT MAX(paid_at) - INTERVAL 10 DAY FROM orders) ORDER BY paid_at DESC LIMIT 3
 			""")
