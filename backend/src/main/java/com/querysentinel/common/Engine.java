@@ -3,6 +3,7 @@ package com.querysentinel.common;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * 감시하는 DB의 종류. 도구 안에서는 쿼리와 DDL을 MySQL 표기(이름은 {@code `}, 문자열은 {@code '})로 다루고,
@@ -10,14 +11,20 @@ import java.util.List;
  */
 public enum Engine {
 
-	MYSQL, POSTGRES;
+	MYSQL, POSTGRES, MARIADB;
+
+	/** MariaDB는 인덱스를 INVISIBLE이 아니라 IGNORED로 숨긴다. */
+	private static final Pattern IGNORED = Pattern.compile("(\\bALTER\\s+INDEX\\s+(?:`[^`]*`|\\w+)\\s+)(INVISIBLE|VISIBLE)\\b",
+			Pattern.CASE_INSENSITIVE);
 
 	public static Engine ofUrl(String jdbcUrl) {
 		return jdbcUrl.startsWith("jdbc:postgresql:") ? POSTGRES : MYSQL;
 	}
 
+	/** MariaDB는 MySQL 드라이버와 jdbc:mysql 주소로 접속해, 서버 버전 문자열로만 가릴 수 있다. */
 	public static Engine of(Connection connection) throws SQLException {
-		return ofUrl(connection.getMetaData().getURL());
+		Engine byUrl = ofUrl(connection.getMetaData().getURL());
+		return byUrl == MYSQL && connection.getMetaData().getDatabaseProductVersion().contains("MariaDB") ? MARIADB : byUrl;
 	}
 
 	/** 사람이 이 DB의 문법으로 쓴 SQL을 도구 안의 표기로 바꾼다. 안전하게 읽을 수 없으면 InvalidSqlException */
@@ -32,7 +39,11 @@ public enum Engine {
 
 	/** DDL 하나를 이 DB에서 실행할 문장들로 바꾼다. */
 	public List<String> ddl(String ddl) {
-		return this == POSTGRES ? PostgresSyntax.ddl(ddl) : List.of(ddl);
+		if (this == POSTGRES) {
+			return PostgresSyntax.ddl(ddl);
+		}
+		return List.of(this == MARIADB ? IGNORED.matcher(ddl).replaceAll(found -> found.group(1)
+				+ (found.group(2).equalsIgnoreCase("VISIBLE") ? "NOT IGNORED" : "IGNORED")) : ddl);
 	}
 
 	/** 화면에 보일 DDL. null은 그대로 둔다. */

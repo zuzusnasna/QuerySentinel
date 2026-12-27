@@ -61,7 +61,9 @@ public class SandboxSchema {
 			return;
 		}
 		try (Connection connection = database.sandbox().open(schema); Statement statement = connection.createStatement()) {
-			statement.execute(ddl);
+			for (String each : database.sandbox().engine().ddl(ddl)) {
+				statement.execute(each);
+			}
 			analyze(statement, schema, tables);
 		}
 	}
@@ -72,7 +74,10 @@ public class SandboxSchema {
 			return PostgresSandbox.indexBytes(database.sandbox(), schema);
 		}
 		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
-			statement.execute("SET SESSION information_schema_stats_expiry = 0");
+			// MariaDB는 통계를 캐시하지 않고 이 변수도 없다
+			if (database.sandbox().engine() == Engine.MYSQL) {
+				statement.execute("SET SESSION information_schema_stats_expiry = 0");
+			}
 			try (ResultSet rs = statement.executeQuery(
 					"SELECT SUM(INDEX_LENGTH) FROM information_schema.TABLES WHERE TABLE_SCHEMA = '" + schema + "'")) {
 				rs.next();

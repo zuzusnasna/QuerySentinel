@@ -86,7 +86,7 @@
 
 ## 느린 쿼리 가져오기
 
-감시할 쿼리를 하나씩 입력하는 대신 MySQL의 슬로우 쿼리 로그 파일(최대 50MB)을 올립니다. 운영 DB에는 연결하지 않습니다. PostgreSQL 로그는 아직 읽지 못하므로 진단 화면을 씁니다.
+감시할 쿼리를 하나씩 입력하는 대신 MySQL이나 MariaDB의 슬로우 쿼리 로그 파일(최대 50MB)을 올립니다. 운영 DB에는 연결하지 않습니다. PostgreSQL 로그는 아직 읽지 못하므로 진단 화면을 씁니다.
 
 - 값만 다른 쿼리를 하나로 묶어, 시간을 모두 합쳐 많이 쓴 순서로 50개까지 보여줍니다. 골라서 등록합니다.
 - 로그 파일은 저장하지 않습니다. 날짜와 날짜 형식을 뺀 문자열, 8자리 이상의 숫자는 개인정보일 수 있어 서버가 가리고 보냅니다. 가린 값은 등록할 때 직접 채우며, 고객의 실제 값 대신 스테이징 DB에 있는 시험용 값을 씁니다.
@@ -431,7 +431,7 @@ docker compose -f docker/docker-compose.yml --profile app up -d --build
 | `QS_SSO_*` | 없음 | 아래 "SSO 연결" 참고 |
 | `QS_CLIENT_IP_HEADER` | 없음 | 리버스 프록시가 사용자 주소를 담아 보내는 헤더. 위 설명 참고 |
 | `QS_BIND`, `QS_PORT` | `127.0.0.1`, `8080` | 접속을 받을 주소와 포트 |
-| `QS_TARGET_URL`, `QS_TARGET_SCHEMA`, `QS_SANDBOX_URL` | 없음, `sample`, 샘플 DB | 기본 팀의 DB를 화면 대신 환경변수로 정할 때 셋을 함께 씀. MySQL 8.4나 PostgreSQL의 JDBC 주소와 스키마이고, 샌드박스 주소는 **같은 인스턴스**여야 함. `QS_TARGET_URL`이 비어 있으면 **팀** 화면에서 연결. 컨테이너에서 샘플 DB를 쓰려면 주소를 `jdbc:mysql://sandbox-mysql:3306/sample`로 함 |
+| `QS_TARGET_URL`, `QS_TARGET_SCHEMA`, `QS_SANDBOX_URL` | 없음, `sample`, 샘플 DB | 기본 팀의 DB를 화면 대신 환경변수로 정할 때 셋을 함께 씀. MySQL 8.4·MariaDB(`jdbc:mysql:` 주소)나 PostgreSQL의 JDBC 주소와 스키마이고, 샌드박스 주소는 **같은 인스턴스**여야 함. `QS_TARGET_URL`이 비어 있으면 **팀** 화면에서 연결. 컨테이너에서 샘플 DB를 쓰려면 주소를 `jdbc:mysql://sandbox-mysql:3306/sample`로 함 |
 
 ### 팀 나누기
 
@@ -493,6 +493,16 @@ GRANT SELECT ON performance_schema.events_statements_summary_by_digest TO 'qs_ta
 GRANT SELECT ON performance_schema.table_io_waits_summary_by_index_usage TO 'qs_target'@'%'; -- 미사용 인덱스
 GRANT SELECT ON performance_schema.events_statements_history TO 'qs_sandbox'@'%';
 ```
+
+#### MariaDB에 연결하기
+
+MariaDB 10.11, 11.4, 11.8에서 확인했습니다. **팀** 화면에서 DB 종류를 **MySQL · MariaDB**로 고르면 서버 버전으로 MariaDB를 알아봅니다. 계정은 위 MySQL과 같이 만들되, `events_statements_history` 권한 두 줄은 필요 없습니다.
+
+- 읽은 행과 시간은 `ANALYZE FORMAT=JSON`의 값이라 `performance_schema` 없이 측정, 수정안, 샌드박스 검증, 시험, 슬로우 로그 가져오기가 됩니다.
+- 실행 통계 진단과 미사용·통합 인덱스 점검은 서버를 `performance_schema=ON`으로 띄워야 합니다. MariaDB의 기본값은 OFF입니다.
+- 인덱스 숨기기는 `INVISIBLE` 대신 `IGNORED`로 안내합니다.
+- MariaDB는 `DATE(created_at) = '…'`처럼 일부 조건을 스스로 인덱스 범위로 풀어, 그런 재작성은 "개선 없음"으로 판정될 수 있습니다.
+- 확인하지 않은 것: 10.11 이전 버전, TLS 접속, `sha256`·`ed25519` 같은 다른 인증 방식, 로컬 LLM 수정안, `docker/`의 샘플 DB를 MariaDB로 바꿔 띄우기.
 
 #### PostgreSQL에 연결하기
 

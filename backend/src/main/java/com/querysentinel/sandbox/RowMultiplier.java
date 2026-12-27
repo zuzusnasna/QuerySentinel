@@ -123,7 +123,7 @@ public class RowMultiplier {
 	/** 생성 컬럼에는 값을 넣을 수 없어 뺀다. */
 	static List<String> storedColumns(Connection connection, String schema, String table) throws SQLException {
 		String sql = "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
-				+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND GENERATION_EXPRESSION = '' ORDER BY ORDINAL_POSITION";
+				+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COALESCE(GENERATION_EXPRESSION, '') = '' ORDER BY ORDINAL_POSITION";
 		List<String> columns = new ArrayList<>();
 		try (PreparedStatement statement = prepare(connection, sql, schema, table);
 				ResultSet rs = statement.executeQuery()) {

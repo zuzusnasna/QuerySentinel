@@ -17,7 +17,7 @@
 
 ## 스택
 
-Java 21 · Spring Boot 4.0 · React 19 · MySQL 8.4 · Docker. 점검 대상은 MySQL과 PostgreSQL입니다.
+Java 21 · Spring Boot 4.0 · React 19 · MySQL 8.4 · Docker. 점검 대상은 MySQL, MariaDB, PostgreSQL입니다.
 
 ## 성능
 

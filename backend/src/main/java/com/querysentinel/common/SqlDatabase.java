@@ -15,11 +15,12 @@ public class SqlDatabase implements AutoCloseable {
 
 	private final HikariDataSource dataSource;
 
-	private final Engine engine;
+	/** MySQL과 MariaDB는 주소가 같아, 처음 접속할 때까지 null이다 */
+	private volatile Engine engine;
 
 	/** @param readOnly PostgreSQL이면 이 접속의 모든 문장을 읽기 전용으로 실행한다 */
 	public SqlDatabase(String poolName, String url, String username, String password, boolean readOnly) {
-		this.engine = Engine.ofUrl(url);
+		this.engine = Engine.ofUrl(url) == Engine.POSTGRES ? Engine.POSTGRES : null;
 		HikariConfig config = new HikariConfig();
 		config.setPoolName(poolName);
 		config.setJdbcUrl(url);
@@ -30,14 +31,23 @@ public class SqlDatabase implements AutoCloseable {
 		config.setConnectionTimeout(5000);
 		// DB가 꺼져 있어도 앱은 뜨고, 상태 화면에서 DOWN으로 보이게 한다
 		config.setInitializationFailTimeout(-1);
-		if (engine == Engine.POSTGRES) {
+		if (Engine.ofUrl(url) == Engine.POSTGRES) {
 			config.setReadOnly(readOnly);
 			config.addDataSourceProperty("readOnlyMode", "always");
 		}
 		this.dataSource = new HikariDataSource(config);
 	}
 
+	/** 접속하지 못하면 MySQL로 보고, 다음에 다시 확인한다. */
 	public Engine engine() {
+		if (engine == null) {
+			try (Connection connection = dataSource.getConnection()) {
+				engine = Engine.of(connection);
+			}
+			catch (SQLException e) {
+				return Engine.MYSQL;
+			}
+		}
 		return engine;
 	}
 
@@ -83,8 +93,11 @@ public class SqlDatabase implements AutoCloseable {
 	public String serverId() {
 		try (Connection connection = open();
 				Statement statement = connection.createStatement();
-				ResultSet rs = statement.executeQuery(engine == Engine.POSTGRES
-						? "SELECT system_identifier FROM pg_control_system()" : "SELECT @@server_uuid")) {
+				ResultSet rs = statement.executeQuery(switch (Engine.of(connection)) {
+					case POSTGRES -> "SELECT system_identifier FROM pg_control_system()";
+					case MARIADB -> "SELECT @@server_uid";
+					case MYSQL -> "SELECT @@server_uuid";
+				})) {
 			rs.next();
 			return rs.getString(1);
 		}
