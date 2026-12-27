@@ -32,6 +32,7 @@ python run_rules.py real-h2 real/holdout2/cases_hold2.json
 python real/load.py hr telco delivery game
 python run_rules.py real-h3 real/holdout3/cases_hold3.json
 python run_rules.py real-h4 real/holdout4/cases_hold4.json
+python run_rules.py real-h4-next real/holdout4/cases_hold4.json --reuse real-h4   # 수정안이 같은 문제는 다시 재지 않음
 ```
 
 문제를 고쳤을 때만 `python real/verify.py problems_dev cases_dev.json`, `python real/verify.py problems_hold holdout/cases_hold.json`, `python real/verify.py problems_hold2 holdout2/cases_hold2.json`, `python real/verify.py problems_hold3 holdout3/cases_hold3.json`, `python real/verify.py problems_hold4 holdout4/cases_hold4.json`, `python real/verify.py problems_dev2 cases_dev2.json`으로 다시 만듭니다.
