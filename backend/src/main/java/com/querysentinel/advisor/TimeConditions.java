@@ -87,11 +87,13 @@ final class TimeConditions {
 		}
 		else if (!condition.arguments("DATE_FORMAT", 2).isEmpty()) {
 			cut = condition.arguments("DATE_FORMAT", 2).get(0);
-			period = formatted(Condition.text(condition.arguments("DATE_FORMAT", 2).get(1)), text, MYSQL_FORMAT, "%\\w");
+			String format = Condition.text(condition.arguments("DATE_FORMAT", 2).get(1));
+			period = condition.isEquality() && dateLast(format, text) instanceof String day ? of(day) : formatted(format, text, MYSQL_FORMAT, "%\\w");
 		}
 		else if (!condition.arguments("TO_CHAR", 2).isEmpty()) {
 			cut = condition.arguments("TO_CHAR", 2).get(0);
-			period = formatted(Condition.text(condition.arguments("TO_CHAR", 2).get(1)), text, POSTGRES_FORMAT, "YYYY|HH24|[A-Z]+");
+			String format = Condition.text(condition.arguments("TO_CHAR", 2).get(1));
+			period = condition.isEquality() && dateLast(format, text) instanceof String day ? of(day) : formatted(format, text, POSTGRES_FORMAT, "YYYY|HH24|[A-Z]+");
 		}
 		else if (joined(left) instanceof Column column) {
 			cut = column;
@@ -160,6 +162,21 @@ final class TimeConditions {
 	}
 
 	/** 큰 단위부터 빠짐없이 적은 형식이면 글자 순서와 시간 순서가 같다. */
+	/** {@code 07/15/2026}처럼 연도가 뒤에 오는 날짜 형식. 순서 비교는 못 하지만 등식은 그 하루다. {@code yyyyMMdd}로 돌려준다. */
+	private static String dateLast(String format, String text) {
+		Matcher shape = format == null || text == null ? null : Pattern.compile("(%m|MM|%d|DD)([-/.])(%m|MM|%d|DD)\\2(%Y|YYYY)").matcher(format);
+		if (shape == null || !shape.matches()) {
+			return null;
+		}
+		boolean monthFirst = shape.group(1).matches("%m|MM");
+		if (monthFirst == shape.group(3).matches("%m|MM")) {
+			return null;
+		}
+		String separator = Pattern.quote(shape.group(2));
+		Matcher date = Pattern.compile("(\\d{2})" + separator + "(\\d{2})" + separator + "([1-9]\\d{3})").matcher(text);
+		return date.matches() ? date.group(3) + date.group(monthFirst ? 1 : 2) + date.group(monthFirst ? 2 : 1) : null;
+	}
+
 	private static Period formatted(String format, String text, Map<String, String> tokens, String token) {
 		if (format == null || text == null) {
 			return null;

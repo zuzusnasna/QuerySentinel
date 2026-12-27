@@ -85,8 +85,13 @@ public class QueryMeasurer {
 			connection.setReadOnly(true);
 			try (Statement statement = connection.createStatement()) {
 				statement.setQueryTimeout(settings.timeoutSeconds());
-				return database.engine() == Engine.POSTGRES ? measurePostgres(database, connection, statement, schema, parsed)
-						: measure(connection, statement, schema, parsed);
+				return switch (database.engine()) {
+					case POSTGRES -> measurePostgres(database, connection, statement, schema, parsed);
+					case MARIADB -> measureMariaDb(connection, statement, schema, parsed);
+					case MYSQL -> measure(connection, statement, schema, parsed);
+					case SQLSERVER -> measureSqlServer(connection, statement, schema, parsed);
+					case ORACLE -> measureOracle(connection, statement, schema, parsed);
+				};
 			}
 			catch (SQLException e) {
 				// 서버가 내려가는 중이면 쿼리가 중단됐다는 오류로 온다. 쿼리 탓으로 돌리지 않는다
@@ -109,12 +114,8 @@ public class QueryMeasurer {
 
 	private MeasuredValues measure(Connection connection, Statement statement, String schema,
 			SelectParser.Parsed parsed) throws SQLException {
-		List<PlanRow> plan = explain(statement, parsed.sql());
-		List<IndexInfo> indexes = schemaReader.read(connection, schema, parsed.tables())
-			.values()
-			.stream()
-			.flatMap(table -> table.indexes().stream())
-			.toList();
+		List<PlanRow> plan = explain(statement, "EXPLAIN FORMAT=TRADITIONAL " + parsed.sql());
+		List<IndexInfo> indexes = indexes(connection, schema, parsed);
 
 		long rowsReturned = run(statement, parsed.sql());
 		double[] times = new double[settings.samples()];
@@ -136,6 +137,126 @@ public class QueryMeasurer {
 		int middle = count / 2;
 		return new MeasuredValues(times[middle], times[0], times[count - 1], rows[middle], rowsReturned, plan,
 				analyze(statement, parsed.sql()), indexes, count);
+	}
+
+	/** MariaDB는 performance_schema가 기본으로 꺼져 있어, ANALYZE가 실행하며 센 값을 쓴다. */
+	private MeasuredValues measureMariaDb(Connection connection, Statement statement, String schema,
+			SelectParser.Parsed parsed) throws SQLException {
+		// EXTENDED를 붙여야 filtered 컬럼이 나온다
+		// DERIVED는 MySQL에서 "읽은 행이 빠졌다"는 뜻으로 쓴다. MariaDB의 ANALYZE는 다 세므로 이름을 바꾼다
+		List<PlanRow> plan = explain(statement, "EXPLAIN EXTENDED " + parsed.sql()).stream()
+			.map(row -> row.selectType().endsWith("DERIVED") ? new PlanRow("MATERIALIZED", row.table(), row.accessType(),
+					row.possibleKeys(), row.key(), row.rows(), row.filtered(), row.extra()) : row)
+			.toList();
+		List<IndexInfo> indexes = indexes(connection, schema, parsed);
+		long rowsReturned = run(statement, parsed.sql());
+		List<MariaDbAnalyze> samples = new ArrayList<>();
+		String tree = null;
+		for (double spent = 0; samples.size() < settings.samples() && spent < SAMPLING_BUDGET_MS;) {
+			tree = text(statement, "ANALYZE FORMAT=JSON " + parsed.sql());
+			samples.add(MariaDbAnalyze.parse(tree));
+			spent += samples.getLast().timeMs();
+		}
+		double[] times = samples.stream().mapToDouble(MariaDbAnalyze::timeMs).sorted().toArray();
+		long[] rows = samples.stream().mapToLong(MariaDbAnalyze::rowsExamined).sorted().toArray();
+		return new MeasuredValues(times[times.length / 2], times[0], times[times.length - 1], rows[rows.length / 2], rowsReturned,
+				plan, tree, indexes, samples.size());
+	}
+
+	/** 시간은 SQL Server가 ms 정수로만 알려 주어 도구에서 재고, 계획과 읽은 행은 STATISTICS XML로 한 번 읽는다. */
+	private MeasuredValues measureSqlServer(Connection connection, Statement statement, String schema,
+			SelectParser.Parsed parsed) throws SQLException {
+		String sql = Engine.SQLSERVER.write(parsed.sql());
+		List<IndexInfo> indexes = indexes(connection, schema, parsed);
+		Map<String, IndexInfo> byName = new HashMap<>();
+		indexes.forEach(index -> byName.merge(index.name(), index,
+				(one, other) -> one.columns().size() >= other.columns().size() ? one : other));
+		Set<String> primaryNames = SqlServerSchema.primaryNames(connection);
+
+		SqlDatabase.stream(statement);
+		long rowsReturned = 0;
+		String xml = null;
+		statement.execute("SET STATISTICS XML ON");
+		try {
+			boolean isRows = statement.execute(sql);
+			while (isRows) {
+				try (ResultSet rs = statement.getResultSet()) {
+					boolean isPlan = rs.getMetaData().getColumnLabel(1).contains("Showplan");
+					while (rs.next()) {
+						if (isPlan) {
+							xml = rs.getString(1);
+						}
+						else {
+							rowsReturned++;
+						}
+					}
+				}
+				isRows = statement.getMoreResults();
+			}
+		}
+		finally {
+			// 풀에 돌려주는 연결에 설정이 남지 않게 한다
+			statement.execute("SET STATISTICS XML OFF");
+		}
+		if (xml == null) {
+			throw new SQLException("실행 계획을 받지 못했습니다. 계정에 SHOWPLAN 권한이 있는지 확인하세요.");
+		}
+		double[] times = sample(statement, sql);
+		SqlServerPlan plan = SqlServerPlan.parse(xml, byName, primaryNames);
+		return new MeasuredValues(times[times.length / 2], times[0], times[times.length - 1], plan.rowsExamined(), rowsReturned,
+				plan.rows(), plan.tree(), indexes, times.length);
+	}
+
+	/** DB가 문장별 시간을 ms 아래로 알려 주지 않을 때 도구에서 잰 시간. 오름차순이다. */
+	private double[] sample(Statement statement, String sql) throws SQLException {
+		double[] times = new double[settings.samples()];
+		int count = 0;
+		for (double spent = 0; count < settings.samples() && spent < SAMPLING_BUDGET_MS; count++) {
+			long started = System.nanoTime();
+			try (ResultSet rs = statement.executeQuery(sql)) {
+				while (rs.next()) {
+					// 모두 읽어야 실행이 끝난다
+				}
+			}
+			times[count] = (System.nanoTime() - started) / 1e6;
+			spent += times[count];
+		}
+		Arrays.sort(times, 0, count);
+		return Arrays.copyOf(times, count);
+	}
+
+	/** 연산마다의 실제 행 수는 statistics_level=ALL로 한 번 실행하고 v$sql_plan_statistics_all에서 읽는다. */
+	private MeasuredValues measureOracle(Connection connection, Statement statement, String schema,
+			SelectParser.Parsed parsed) throws SQLException {
+		String sql = Engine.ORACLE.write(parsed.sql());
+		List<IndexInfo> indexes = indexes(connection, schema, parsed);
+		SqlDatabase.stream(statement);
+		long rowsReturned = 0;
+		OraclePlan plan;
+		statement.execute("ALTER SESSION SET statistics_level = ALL");
+		try {
+			try (ResultSet rs = statement.executeQuery(sql)) {
+				while (rs.next()) {
+					rowsReturned++;
+				}
+			}
+			// 바로 앞에 실행한 문장을 가리키므로, 다른 문장을 실행하기 전에 읽는다
+			plan = OraclePlan.read(connection, schema, indexes);
+		}
+		finally {
+			statement.execute("ALTER SESSION SET statistics_level = TYPICAL");
+		}
+		double[] times = sample(statement, sql);
+		return new MeasuredValues(times[times.length / 2], times[0], times[times.length - 1], plan.rowsExamined(), rowsReturned,
+				plan.rows(), plan.tree(), indexes, times.length);
+	}
+
+	private List<IndexInfo> indexes(Connection connection, String schema, SelectParser.Parsed parsed) throws SQLException {
+		return schemaReader.read(connection, schema, parsed.tables())
+			.values()
+			.stream()
+			.flatMap(table -> table.indexes().stream())
+			.toList();
 	}
 
 	private MeasuredValues measurePostgres(SqlDatabase database, Connection connection, Statement statement, String schema,
@@ -184,7 +305,7 @@ public class QueryMeasurer {
 
 	private List<PlanRow> explain(Statement statement, String sql) throws SQLException {
 		List<PlanRow> plan = new ArrayList<>();
-		try (ResultSet rs = statement.executeQuery("EXPLAIN FORMAT=TRADITIONAL " + sql)) {
+		try (ResultSet rs = statement.executeQuery(sql)) {
 			while (rs.next()) {
 				String rows = rs.getString("rows");
 				String filtered = rs.getString("filtered");

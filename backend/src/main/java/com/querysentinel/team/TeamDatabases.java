@@ -5,6 +5,7 @@ import com.querysentinel.common.DatabaseUnavailableException;
 import com.querysentinel.common.Engine;
 import com.querysentinel.common.QsProperties;
 import com.querysentinel.common.SqlDatabase;
+import com.querysentinel.sandbox.OracleSandbox;
 import jakarta.annotation.PreDestroy;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -32,6 +33,9 @@ public class TeamDatabases {
 	private final TeamDatabase defaultDatabase;
 
 	private final Map<Long, Opened> opened = new HashMap<>();
+
+	/** 환경변수로 정한 계정의 권한이 과하지 않다고 확인했는지 */
+	private volatile boolean defaultChecked;
 
 	TeamDatabases(TeamRepository teams, SecretBox secrets, QsProperties properties) {
 		this.teams = teams;
@@ -69,12 +73,34 @@ public class TeamDatabases {
 	/** 연결하지 않은 팀이면 409. 기본 팀의 DB로 대신하지 않는다. */
 	public TeamDatabase of(long teamId) {
 		if (usesServerDatabase(teamId)) {
+			requireReadOnlyDefault();
 			return defaultDatabase;
 		}
 		Team team = teams.findById(teamId)
 			.filter(found -> found.getHost() != null)
 			.orElseThrow(() -> ApiException.conflict("이 팀에 연결된 DB가 없습니다. 운영 권한 계정이 팀 화면에서 연결할 수 있습니다."));
 		return current(team);
+	}
+
+	/**
+	 * 화면에서 연결할 때와 같은 권한 검사를 환경변수의 계정에도 한다. 과하면 쓰지 않는다. DB가 꺼져 있으면 앱은 그대로 두고 다음에
+	 * 다시 본다.
+	 */
+	private void requireReadOnlyDefault() {
+		if (defaultChecked) {
+			return;
+		}
+		try (Connection target = defaultDatabase.target().open(); Connection sandbox = defaultDatabase.sandbox().open()) {
+			AccountPrivileges.requireReadOnly(target, "대상", false);
+			AccountPrivileges.requireReadOnly(sandbox, "샌드박스", true);
+			defaultChecked = true;
+		}
+		catch (DatabaseUnavailableException e) {
+			// 접속하지 못했으면 쓰려는 곳에서 그대로 실패한다
+		}
+		catch (SQLException e) {
+			throw new DatabaseUnavailableException("target", e);
+		}
 	}
 
 	/** 다른 서버에서 연결을 바꿨을 수 있어, 저장된 버전이 더 새것이면 다시 연결한다. */
@@ -85,7 +111,8 @@ public class TeamDatabases {
 		}
 		TeamDatabase database = connect(new ConnectionSettings(team.getEngine(), team.getDatabaseName(), team.getHost(), team.getPort(), team.getSchemaName(),
 				team.getTargetUsername(), secrets.open(team.getTargetPassword(), purpose(team, "target")),
-				team.getSandboxUsername(), secrets.open(team.getSandboxPassword(), purpose(team, "sandbox"))));
+				team.getSandboxUsername(), secrets.open(team.getSandboxPassword(), purpose(team, "sandbox")),
+				team.isInsecureTransport()));
 		opened.put(team.getId(), new Opened(team.getConnectionVersion(), database));
 		if (known != null) {
 			known.database().close();
@@ -109,10 +136,14 @@ public class TeamDatabases {
 		try (TeamDatabase database = connect(settings)) {
 			verifyReads(database.target(), settings.schema(), "대상", false);
 			verifyReads(database.sandbox(), settings.schema(), "샌드박스", true);
+			if (database.engine() == Engine.ORACLE) {
+				OracleSandbox.verify(database.sandbox(), settings.schema());
+				return;
+			}
 			try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 				String kind = database.engine() == Engine.POSTGRES ? "SCHEMA" : "DATABASE";
 				statement.execute("DROP " + kind + " IF EXISTS sandbox_0");
-				statement.execute("CREATE " + kind + " IF NOT EXISTS sandbox_0");
+				statement.execute("CREATE " + kind + (database.engine() == Engine.SQLSERVER ? "" : " IF NOT EXISTS") + " sandbox_0");
 				statement.execute("DROP " + kind + " IF EXISTS sandbox_0");
 			}
 			catch (SQLException e) {
@@ -130,9 +161,19 @@ public class TeamDatabases {
 				PreparedStatement tables = connection.prepareStatement(postgres
 						? "SELECT COUNT(*) FROM pg_class t JOIN pg_namespace n ON n.oid = t.relnamespace WHERE n.nspname = ? "
 								+ "AND t.relkind IN ('r', 'p') AND has_schema_privilege(n.oid, 'USAGE') AND has_table_privilege(t.oid, 'SELECT')"
+						: database.engine() == Engine.ORACLE ? "SELECT COUNT(*) FROM all_tables WHERE owner = UPPER(?)"
 						: "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'");
 				Statement statement = connection.createStatement()) {
 			AccountPrivileges.requireReadOnly(connection, account, sandbox);
+			// 쿼리의 스키마 없는 이름은 계정의 기본 스키마에서 찾는다
+			if (!sandbox && database.engine() == Engine.SQLSERVER) {
+				try (ResultSet rs = statement.executeQuery("SELECT SCHEMA_NAME()")) {
+					rs.next();
+					if (!schema.equalsIgnoreCase(rs.getString(1))) {
+						throw ApiException.badRequest("대상 계정의 기본 스키마(DEFAULT_SCHEMA)가 " + schema + "여야 합니다. 지금은 " + rs.getString(1) + "입니다.");
+					}
+				}
+			}
 			tables.setString(1, schema);
 			try (ResultSet rs = tables.executeQuery()) {
 				rs.next();
@@ -140,7 +181,8 @@ public class TeamDatabases {
 					throw ApiException.badRequest(account + " 계정으로 볼 수 있는 테이블이 " + schema + " 스키마에 없습니다.");
 				}
 			}
-			if (!postgres) {
+			// MariaDB는 ANALYZE의 값으로 재므로 performance_schema가 필요 없다
+			if (Engine.of(connection) == Engine.MYSQL) {
 				statement.execute("SELECT 1 FROM performance_schema.events_statements_history LIMIT 1");
 			}
 		}

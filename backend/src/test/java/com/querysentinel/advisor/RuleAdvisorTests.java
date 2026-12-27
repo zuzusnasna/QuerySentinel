@@ -91,8 +91,6 @@ class RuleAdvisorTests {
 			DATE(created_at) <= '2026-01-01'                         | created_at < '2026-01-02 00:00:00'
 			DATE(created_at) BETWEEN '2026-01-01' AND '2026-01-31'   | created_at >= '2026-01-01 00:00:00' AND created_at < '2026-02-01 00:00:00'
 			YEAR(created_at) = 2026                                  | created_at >= '2026-01-01 00:00:00' AND created_at < '2027-01-01 00:00:00'
-			order_no = 123                                           | order_no = '123'
-			order_no IN (123, 456)                                   | order_no IN ('123', '456')
 			user_id = 1 AND '2026-12-31' = DATE(created_at)          | user_id = 1 AND created_at >= '2026-12-31 00:00:00' AND created_at < '2027-01-01 00:00:00'
 			user_id + 1 = 100                                        | user_id = 99
 			""")
@@ -108,6 +106,8 @@ class RuleAdvisorTests {
 	@CsvSource(delimiter = '|', textBlock = """
 			DATE(created_at) = 'not a date'
 			DATE(order_no) = '2026-01-01'
+			order_no = 123
+			order_no IN (123, 456)
 			user_id = 1
 			order_no = '123'
 			""")
@@ -315,6 +315,7 @@ class RuleAdvisorTests {
 	@CsvSource(delimiter = '|', textBlock = """
 			SELECT id FROM orders WHERE status <=> 'PAID'                                                                                              | orders | (`status`)
 			SELECT id FROM orders WHERE status IS NOT NULL                                                                                             | orders | (`status`)
+			SELECT id FROM orders WHERE status IS NOT NULL ORDER BY status DESC LIMIT 30                                                               | orders | (`status`)
 			SELECT id FROM orders WHERE status NOT IN ('A', 'B')                                                                                       | orders | (`status`)
 			SELECT o.id FROM orders o JOIN orders j ON j.user_id = o.id AND j.created_at BETWEEN o.created_at AND o.created_at WHERE o.status = 'PAID' | j      | (`user_id`, `created_at`)
 			""")

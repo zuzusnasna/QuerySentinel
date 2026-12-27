@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /** 중지하거나 역할을 바꾼 계정이 남은 세션으로 계속 일하지 못하게, 요청마다 지금 계정과 비교한다. */
@@ -25,6 +26,11 @@ public class AccountFilter extends OncePerRequestFilter {
 
 	private static final Duration MAX_SSO_SESSION = Duration.ofHours(12);
 
+	/** 인가 규칙처럼 디코딩한 경로로 본다. 주소의 글자 그대로 비교하면 /%61pi/로 검사를 건너뛴다 */
+	private static final PathPatternRequestMatcher API = PathPatternRequestMatcher.pathPattern("/api/**");
+
+	private static final PathPatternRequestMatcher METRICS = PathPatternRequestMatcher.pathPattern("/actuator/metrics/**");
+
 	private final AccountService accounts;
 
 	public AccountFilter(AccountService accounts) {
@@ -34,7 +40,7 @@ public class AccountFilter extends OncePerRequestFilter {
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {
 		// 지표도 로그인으로 보호하므로, 중지하거나 권한을 낮춘 계정의 남은 세션을 여기서도 막는다
-		return !request.getRequestURI().startsWith("/api/") && !request.getRequestURI().startsWith("/actuator/metrics");
+		return !API.matches(request) && !METRICS.matches(request);
 	}
 
 	/** 회사에서 막은 사람이 계속 쓰지 못하게, SSO로 들어온 로그인은 쓰고 있어도 12시간마다 다시 확인한다. */

@@ -32,8 +32,8 @@ final class SchemaFindings {
 				findings.add(finding(Severity.LOW, "REDUNDANT_INDEX", "다른 인덱스와 겹치는 인덱스입니다", table.name(),
 						name + "의 컬럼은 " + redundant.coveredBy().name() + "의 앞부분과 같아, 조회에는 도움이 되지 않고 쓸 때마다 갱신 비용만 듭니다.",
 						postgres ? "pg_stat_user_indexes의 idx_scan이 늘지 않는지 본 뒤 지웁니다. 운영 중이면 DROP INDEX CONCURRENTLY를 씁니다."
-								: "먼저 숨겨서 느려지는 쿼리가 없는지 본 뒤 지웁니다. 되돌리려면 INVISIBLE을 VISIBLE로 바꿔 실행합니다.",
-						postgres ? "DROP INDEX \"" + name + "\"" : "ALTER TABLE " + quoted + " ALTER INDEX `" + name + "` INVISIBLE"));
+								: "먼저 숨겨서 느려지는 쿼리가 없는지 본 뒤 지웁니다. 되돌리려면 " + (engine == Engine.MARIADB ? "IGNORED를 NOT IGNORED" : "INVISIBLE을 VISIBLE") + "로 바꿔 실행합니다.",
+						postgres ? "DROP INDEX \"" + name + "\"" : engine.showDdl("ALTER TABLE " + quoted + " ALTER INDEX `" + name + "` INVISIBLE")));
 			}
 			if (!table.columns().isEmpty() && table.indexes().stream().noneMatch(index -> index.name().equals("PRIMARY"))) {
 				findings.add(finding(Severity.MEDIUM, "NO_PRIMARY_KEY", "기본 키가 없습니다", table.name(),
@@ -56,9 +56,10 @@ final class SchemaFindings {
 		return unused.stream()
 			.map(index -> finding(Severity.LOW, "UNUSED_INDEX", "쓰인 기록이 없는 인덱스입니다", index.table().toLowerCase(Locale.ROOT),
 					"`" + index.name() + "`는 DB 사용 통계에 읽은 기록이 없습니다. 쓸 때마다 갱신 비용만 들 수 있습니다.",
-					"통계를 모은 기간과 복제본의 사용 여부를 확인한 뒤 " + (engine == Engine.POSTGRES ? "지웁니다." : "먼저 숨겨 보고 지웁니다."),
+					"통계를 모은 기간과 복제본의 사용 여부를 확인한 뒤 " + (engine.isMysql() ? "먼저 숨겨 보고 지웁니다." : "지웁니다."),
 					engine == Engine.POSTGRES ? "DROP INDEX \"" + index.name() + "\""
-							: "ALTER TABLE `" + index.table() + "` ALTER INDEX `" + index.name() + "` INVISIBLE"))
+							: engine.isIndexOnly() ? engine.ddl("ALTER TABLE `" + index.table() + "` DROP INDEX `" + index.name() + "`").getFirst()
+							: engine.showDdl("ALTER TABLE `" + index.table() + "` ALTER INDEX `" + index.name() + "` INVISIBLE")))
 			.toList();
 	}
 

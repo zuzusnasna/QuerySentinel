@@ -50,6 +50,8 @@ class Team {
 
 	private String sandboxPassword;
 
+	private boolean insecureTransport;
+
 	private int connectionVersion;
 
 	private String alertWebhook;
@@ -78,6 +80,7 @@ class Team {
 		this.targetPassword = targetPassword;
 		this.sandboxUsername = settings.sandboxUsername();
 		this.sandboxPassword = sandboxPassword;
+		this.insecureTransport = settings.insecureTransport();
 		this.connectionVersion++;
 	}
 

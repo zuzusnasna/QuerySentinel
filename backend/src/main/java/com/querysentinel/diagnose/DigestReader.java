@@ -28,8 +28,23 @@ final class DigestReader {
 
 	/** 많은 시간을 쓴 순서. 권한이 없으면 null. 테이블을 읽지 않는 문장(SELECT 1, SELECT @@...)은 진단 대상이 아니다. */
 	static List<FoundQuery> read(Connection connection, String schema) throws SQLException {
-		if (Engine.of(connection) == Engine.POSTGRES) {
+		Engine engine = Engine.of(connection);
+		if (engine == Engine.POSTGRES) {
 			return readPostgres(connection, schema);
+		}
+		// shortcut: SQL Server와 Oracle의 실행 통계는 문장에 값이 그대로 남아, 가리는 처리를 만들기 전에는 읽지 않는다
+		if (engine.isIndexOnly()) {
+			return null;
+		}
+		// MariaDB는 기본값이 OFF이고, 꺼져 있으면 오류 없이 빈 표를 돌려준다
+		if (engine == Engine.MARIADB) {
+			try (Statement statement = connection.createStatement();
+					ResultSet rs = statement.executeQuery("SELECT @@performance_schema")) {
+				rs.next();
+				if (!rs.getBoolean(1)) {
+					return null;
+				}
+			}
 		}
 		String sql = """
 				SELECT DIGEST_TEXT, COUNT_STAR, AVG_TIMER_WAIT / 1e9, SUM_TIMER_WAIT / 1e9,

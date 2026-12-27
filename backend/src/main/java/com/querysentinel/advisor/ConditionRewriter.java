@@ -16,10 +16,10 @@ import net.sf.jsqlparser.JSQLParserException;
 import net.sf.jsqlparser.expression.BinaryExpression;
 import net.sf.jsqlparser.expression.CastExpression;
 import net.sf.jsqlparser.expression.Expression;
-import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.NotExpression;
 import net.sf.jsqlparser.expression.NullValue;
 import net.sf.jsqlparser.expression.StringValue;
+import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
 import net.sf.jsqlparser.expression.operators.arithmetic.Addition;
 import net.sf.jsqlparser.expression.operators.arithmetic.Division;
 import net.sf.jsqlparser.expression.operators.arithmetic.Multiplication;
@@ -42,8 +42,6 @@ import net.sf.jsqlparser.statement.select.PlainSelect;
  * WHERE와 ON에서 AND와 OR로 이어진 자리만 바꾼다. 그 자리에서는 NULL과 거짓이 같은 뜻이다.
  */
 class ConditionRewriter {
-
-	private static final Set<String> STRING_TYPES = Set.of("char", "varchar");
 
 	private static final List<Function<Condition, String>> COMPARISONS = Stream
 		.of(TimeConditions.RULES, NumberConditions.RULES, TextConditions.RULES, LogicConditions.RULES)
@@ -68,7 +66,8 @@ class ConditionRewriter {
 				changes.add("값만으로 참·거짓이 정해지는 선택 조건 `" + select.getWhere() + "`를 `" + folded + "`로 줄입니다.");
 				select.setWhere(folded);
 			}
-			select.setWhere(rewrite(select.getWhere()));
+			Expression bounded = bounded(select.getWhere());
+			select.setWhere(rewrite(bounded));
 		}
 		for (Join join : select.getJoins() == null ? List.<Join>of() : select.getJoins()) {
 			if (!join.getOnExpressions().isEmpty()) {
@@ -76,6 +75,27 @@ class ConditionRewriter {
 			}
 		}
 		return changes;
+	}
+
+	/**
+	 * {@code a < v OR (a = v AND b < w)} → {@code a <= v AND (...)}. 앞의 식이 참이면 {@code a <= v}도 참이라 덧붙여도 고르는 행이
+	 * 같고, 인덱스 범위가 생긴다. 조건 전체가 이 모양일 때만 바꿔 두 번 덧붙이지 않는다.
+	 */
+	private Expression bounded(Expression where) {
+		if (!(Condition.plain(where) instanceof OrExpression or)) {
+			return where;
+		}
+		for (List<Expression> branches : List.of(List.of(or.getLeftExpression(), or.getRightExpression()), List.of(or.getRightExpression(), or.getLeftExpression()))) {
+			if (Condition.plain(branches.get(0)) instanceof BinaryExpression range && range.getStringExpression().matches("[<>]")
+					&& range.getLeftExpression() instanceof Column column && Condition.isFixed(range.getRightExpression())
+					&& Condition.plain(branches.get(1)) instanceof AndExpression and && OrRule.split(and, false).stream().map(Condition::plain).anyMatch(part -> part instanceof EqualsTo equal
+							&& equal.getLeftExpression().toString().equals(column.toString()) && equal.getRightExpression().toString().equals(range.getRightExpression().toString()))) {
+				Expression bound = parse(column + " " + range.getStringExpression() + "= " + range.getRightExpression());
+				changes.add("OR로 이어 인덱스 범위를 정하지 못하는 `" + where + "` 앞에, 그 식이 참이면 항상 참인 `" + bound + "`를 덧붙입니다.");
+				return new AndExpression(bound, new ParenthesedExpressionList<>(or));
+			}
+		}
+		return where;
 	}
 
 	/** 값만 보고 정해지는 참·거짓을 AND와 OR에서 뺀다. 전체가 참이면 null, 바꿀 것이 없으면 받은 식 그대로 */
@@ -224,9 +244,6 @@ class ConditionRewriter {
 
 	/** 목록의 값마다 따로 바꾼 뒤 다시 묶는다. 하나라도 못 바꾸면 그대로 둔다. */
 	private String listed(Expression left, ParenthesedExpressionList<?> values) {
-		if (left instanceof Column && values.stream().allMatch(LongValue.class::isInstance) && STRING_TYPES.contains(columns.type(left))) {
-			return left + " IN (" + values.stream().map(value -> "'" + ((LongValue) value).getStringValue() + "'").collect(Collectors.joining(", ")) + ")";
-		}
 		List<String> each = new ArrayList<>();
 		for (Expression value : values) {
 			String replaced = compared(left, "=", value);
@@ -255,9 +272,9 @@ class ConditionRewriter {
 
 	private String unwrapped(Expression left, String operator, Expression right) {
 		Condition condition = new Condition(Condition.plain(left), operator, Condition.plain(right), columns);
+		// 문자 컬럼과 숫자의 비교는 컬럼을 숫자로 읽어 '0123'도 123과 같다. 문자열 비교로 바꾸면 결과가 달라질 수 있다
 		if (condition.left() instanceof Column) {
-			return condition.isEquality() && condition.right() instanceof LongValue number && STRING_TYPES.contains(columns.type(condition.left()))
-					? condition.left() + " = '" + number.getStringValue() + "'" : null;
+			return null;
 		}
 		return hasExpressionIndex(condition.left()) ? null
 				: COMPARISONS.stream().map(rule -> rule.apply(condition)).filter(Objects::nonNull).findFirst().orElse(null);
@@ -297,7 +314,6 @@ class ConditionRewriter {
 			default -> before;
 		};
 		return switch (Condition.plain(left)) {
-			case Column column when STRING_TYPES.contains(columns.type(column)) && !before.toString().contains("'") -> "문자열 컬럼과 숫자의 비교(암묵적 형변환)";
 			case Column column -> "컬럼을 바꿔 읽는 비교";
 			case net.sf.jsqlparser.expression.Function function -> function.getName().toUpperCase(Locale.ROOT) + "() 함수";
 			case CastExpression cast when cast.getColDataType() != null && "date".equalsIgnoreCase(cast.getColDataType().getDataType()) -> "DATE() 함수";

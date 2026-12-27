@@ -98,7 +98,7 @@ final class MysqlEdgeRows {
 		List<ColumnInfo> columns = new ArrayList<>();
 		try (PreparedStatement statement = connection.prepareStatement(
 				"SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE, COLUMN_KEY FROM information_schema.COLUMNS "
-						+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND GENERATION_EXPRESSION = '' ORDER BY ORDINAL_POSITION")) {
+						+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COALESCE(GENERATION_EXPRESSION, '') = '' ORDER BY ORDINAL_POSITION")) {
 			statement.setString(1, schema);
 			statement.setString(2, table);
 			try (ResultSet rs = statement.executeQuery()) {

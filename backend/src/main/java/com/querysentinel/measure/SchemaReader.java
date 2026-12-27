@@ -29,6 +29,12 @@ public class SchemaReader {
 		if (Engine.of(connection) == Engine.POSTGRES) {
 			return PostgresSchema.read(connection, schema, tables);
 		}
+		if (Engine.of(connection) == Engine.SQLSERVER) {
+			return SqlServerSchema.read(connection, schema, tables);
+		}
+		if (Engine.of(connection) == Engine.ORACLE) {
+			return OracleSchema.read(connection, schema, tables);
+		}
 		// 테이블마다 나눠 물으면 왕복이 테이블 수의 세 배가 되므로 한 번에 읽는다
 		Map<String, Long> rows = new HashMap<>();
 		Map<String, Map<String, String>> columns = new HashMap<>();
@@ -50,8 +56,9 @@ public class SchemaReader {
 						ignoringCase.computeIfAbsent(rs.getString(1), table -> new HashSet<>()).add(column);
 					}
 				});
+		String visible = Engine.of(connection) == Engine.MARIADB ? "IGNORED = 'NO'" : "IS_VISIBLE = 'YES'";
 		each(connection, "SELECT TABLE_NAME, INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SUB_PART, COLLATION "
-				+ "FROM information_schema.STATISTICS WHERE INDEX_TYPE = 'BTREE' AND IS_VISIBLE = 'YES' "
+				+ "FROM information_schema.STATISTICS WHERE INDEX_TYPE = 'BTREE' AND " + visible + " "
 				+ "AND TABLE_SCHEMA = ? AND TABLE_NAME IN ", schema, tables, " ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX",
 				rs -> {
 					String table = rs.getString(1);
@@ -117,6 +124,12 @@ public class SchemaReader {
 		if (Engine.of(connection) == Engine.POSTGRES) {
 			return PostgresSchema.tableNames(connection, schema);
 		}
+		if (Engine.of(connection) == Engine.SQLSERVER) {
+			return SqlServerSchema.tableNames(connection, schema);
+		}
+		if (Engine.of(connection) == Engine.ORACLE) {
+			return OracleSchema.tableNames(connection, schema);
+		}
 		String sql = "SELECT TABLE_NAME FROM information_schema.TABLES "
 				+ "WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME";
 		List<String> names = new ArrayList<>();
@@ -133,11 +146,12 @@ public class SchemaReader {
 
 	/** 숨겨 둔(INVISIBLE) 인덱스. 옵티마이저가 쓰지 않으므로 read의 결과에는 없다. 테이블 이름 → 인덱스 이름들 */
 	public Map<String, List<String>> hiddenIndexes(Connection connection, String schema) throws SQLException {
-		if (Engine.of(connection) == Engine.POSTGRES) {
+		if (!Engine.of(connection).isMysql()) {
 			return Map.of();
 		}
 		String sql = "SELECT DISTINCT TABLE_NAME, INDEX_NAME FROM information_schema.STATISTICS "
-				+ "WHERE TABLE_SCHEMA = ? AND IS_VISIBLE = 'NO' ORDER BY TABLE_NAME, INDEX_NAME";
+				+ "WHERE TABLE_SCHEMA = ? AND " + (Engine.of(connection) == Engine.MARIADB ? "IGNORED = 'YES'" : "IS_VISIBLE = 'NO'")
+				+ " ORDER BY TABLE_NAME, INDEX_NAME";
 		Map<String, List<String>> hidden = new LinkedHashMap<>();
 		try (PreparedStatement statement = connection.prepareStatement(sql)) {
 			statement.setString(1, schema);

@@ -86,7 +86,7 @@
 
 ## 느린 쿼리 가져오기
 
-감시할 쿼리를 하나씩 입력하는 대신 MySQL의 슬로우 쿼리 로그 파일(최대 50MB)을 올립니다. 운영 DB에는 연결하지 않습니다. PostgreSQL 로그는 아직 읽지 못하므로 진단 화면을 씁니다.
+감시할 쿼리를 하나씩 입력하는 대신 MySQL이나 MariaDB의 슬로우 쿼리 로그 파일(최대 50MB)을 올립니다. 운영 DB에는 연결하지 않습니다. PostgreSQL 로그는 아직 읽지 못하므로 진단 화면을 씁니다.
 
 - 값만 다른 쿼리를 하나로 묶어, 시간을 모두 합쳐 많이 쓴 순서로 50개까지 보여줍니다. 골라서 등록합니다.
 - 로그 파일은 저장하지 않습니다. 날짜와 날짜 형식을 뺀 문자열, 8자리 이상의 숫자는 개인정보일 수 있어 서버가 가리고 보냅니다. 가린 값은 등록할 때 직접 채우며, 고객의 실제 값 대신 스테이징 DB에 있는 시험용 값을 씁니다.
@@ -149,7 +149,7 @@ ollama pull qwen2.5-coder:7b
 
 ## Tech Stack
 
-- Backend: Spring Boot 4.0.9, Java 21, Gradle
+- Backend: Spring Boot 4.0.10, Java 21, Gradle
 - Frontend: React 19, Vite
 - Database: MySQL 8.4 (도구 DB와 샌드박스 DB를 분리)
 - ORM: Spring Data JPA / Hibernate, 스키마 관리: Flyway
@@ -184,7 +184,7 @@ QuerySentinel/
 ```
 
 - 처음에는 연결된 DB가 없습니다. **팀** 화면에서 연결하며, 데모용 샘플 DB는 따로 띄웁니다.
-- `qs_target`은 감시할 스키마를 읽기만 합니다. `qs_sandbox`는 그 스키마를 읽고 `sandbox_*`에만 쓸 수 있습니다. **팀** 화면은 저장할 때 이보다 많은 권한(MySQL의 `sandbox_*` 밖 쓰기·관리 권한, PostgreSQL의 superuser 같은 관리 역할이나 테이블 쓰기 권한)이 있는 계정을 거부합니다. 환경변수로 정한 기본 팀의 계정과 저장한 뒤에 늘린 권한은 검사하지 않으므로, 계정은 아래 "우리 DB에 연결하기"대로 만드세요.
+- `qs_target`은 감시할 스키마를 읽기만 합니다. `qs_sandbox`는 그 스키마를 읽고 `sandbox_*`에만 쓸 수 있습니다. **팀** 화면은 저장할 때 이보다 많은 권한(MySQL의 `sandbox_*` 밖 쓰기·관리 권한, PostgreSQL의 superuser 같은 관리 역할이나 테이블 쓰기 권한)이 있는 계정을 거부합니다. 환경변수로 정한 기본 팀의 계정도 처음 쓸 때 같은 검사를 해 과하면 거부합니다. 검사를 통과한 뒤에 늘린 권한은 다시 보지 않으므로, 계정은 아래 "우리 DB에 연결하기"대로 만드세요. 보안 점검 결과와 남은 위험은 [security.md](security.md)에 있습니다.
 - 수정안은 실행 직전에 허용 목록 검사(`SuggestionGuard`)를 거칩니다. 원래 쿼리에 있는 테이블에 인덱스를 추가하는 문장 하나와 단일 `SELECT`만 통과합니다.
 - `/api`는 로그인해야 쓸 수 있고, 상태를 바꾸는 요청에는 CSRF 토큰이 필요합니다. 비밀번호를 1분에 한 주소에서 한 계정에 10번, 한 주소에서 50번, 한 계정에 100번 틀리면 잠시 로그인을 막습니다. 기본은 `127.0.0.1`에서만 접속을 받습니다.
 - 데이터는 팀별로 나뉘고, 서버가 요청에 적힌 값이 아니라 로그인 정보의 팀으로 찾습니다. 다른 팀의 번호를 넣으면 없는 것으로 답합니다. 번호를 받는 모든 주소가 이렇게 답하는지 `TeamIsolationTests`가 확인하므로, 주소를 추가하면 이 테스트도 통과해야 합니다.
@@ -316,7 +316,7 @@ cd backend
 
 Backend 주소: `http://localhost:8081`
 
-테스트는 Docker가 켜져 있어야 합니다. 실제 MySQL 8.4 컨테이너를 따로 띄워 돌리므로 위에서 띄운 DB는 건드리지 않습니다.
+테스트는 Docker가 켜져 있어야 합니다. 실제 MySQL 8.4 컨테이너를 따로 띄워 돌리므로 위에서 띄운 DB는 건드리지 않습니다. SQL Server·Oracle 테스트(`MsSqlTests`, `OracleTests`)는 각 이미지를 받고 그 약관에 동의해 실행하므로, 환경 변수 `CI=true`인 CI에서는 건너뜁니다.
 
 ```powershell
 .\gradlew.bat test
@@ -431,7 +431,7 @@ docker compose -f docker/docker-compose.yml --profile app up -d --build
 | `QS_SSO_*` | 없음 | 아래 "SSO 연결" 참고 |
 | `QS_CLIENT_IP_HEADER` | 없음 | 리버스 프록시가 사용자 주소를 담아 보내는 헤더. 위 설명 참고 |
 | `QS_BIND`, `QS_PORT` | `127.0.0.1`, `8080` | 접속을 받을 주소와 포트 |
-| `QS_TARGET_URL`, `QS_TARGET_SCHEMA`, `QS_SANDBOX_URL` | 없음, `sample`, 샘플 DB | 기본 팀의 DB를 화면 대신 환경변수로 정할 때 셋을 함께 씀. MySQL 8.4나 PostgreSQL의 JDBC 주소와 스키마이고, 샌드박스 주소는 **같은 인스턴스**여야 함. `QS_TARGET_URL`이 비어 있으면 **팀** 화면에서 연결. 컨테이너에서 샘플 DB를 쓰려면 주소를 `jdbc:mysql://sandbox-mysql:3306/sample`로 함 |
+| `QS_TARGET_URL`, `QS_TARGET_SCHEMA`, `QS_SANDBOX_URL` | 없음, `sample`, 샘플 DB | 기본 팀의 DB를 화면 대신 환경변수로 정할 때 셋을 함께 씀. MySQL 8.4·MariaDB(`jdbc:mysql:` 주소)나 PostgreSQL의 JDBC 주소와 스키마이고, 샌드박스 주소는 **같은 인스턴스**여야 함. `QS_TARGET_URL`이 비어 있으면 **팀** 화면에서 연결. 컨테이너에서 샘플 DB를 쓰려면 주소를 `jdbc:mysql://sandbox-mysql:3306/sample`로 함 |
 
 ### 팀 나누기
 
@@ -493,6 +493,82 @@ GRANT SELECT ON performance_schema.events_statements_summary_by_digest TO 'qs_ta
 GRANT SELECT ON performance_schema.table_io_waits_summary_by_index_usage TO 'qs_target'@'%'; -- 미사용 인덱스
 GRANT SELECT ON performance_schema.events_statements_history TO 'qs_sandbox'@'%';
 ```
+
+#### MariaDB에 연결하기
+
+MariaDB 10.11, 11.4, 11.8에서 확인했습니다. **팀** 화면에서 DB 종류를 **MySQL · MariaDB**로 고르면 서버 버전으로 MariaDB를 알아봅니다. 계정은 위 MySQL과 같이 만들되, `events_statements_history` 권한 두 줄은 필요 없습니다.
+
+- 읽은 행과 시간은 `ANALYZE FORMAT=JSON`의 값이라 `performance_schema` 없이 측정, 수정안, 샌드박스 검증, 시험, 슬로우 로그 가져오기가 됩니다.
+- 실행 통계 진단과 미사용·통합 인덱스 점검은 서버를 `performance_schema=ON`으로 띄워야 합니다. MariaDB의 기본값은 OFF입니다.
+- 인덱스 숨기기는 `INVISIBLE` 대신 `IGNORED`로 안내합니다.
+- MariaDB는 `DATE(created_at) = '…'`처럼 일부 조건을 스스로 인덱스 범위로 풀어, 그런 재작성은 "개선 없음"으로 판정될 수 있습니다.
+- 확인하지 않은 것: 10.11 이전 버전, TLS 접속, `sha256`·`ed25519` 같은 다른 인증 방식, 로컬 LLM 수정안, `docker/`의 샘플 DB를 MariaDB로 바꿔 띄우기.
+
+#### SQL Server·Oracle의 인증서
+
+두 DB는 서버 인증서를 Java의 신뢰 저장소로 확인합니다. 공인 CA가 발급한 인증서면 할 일이 없습니다. 사설 CA라면 그 CA를 신뢰 저장소에 넣고 지정합니다.
+
+```bash
+keytool -importcert -alias db-ca -file ca.pem -storetype PKCS12 -keystore qs-trust.p12
+JAVA_TOOL_OPTIONS="-Djavax.net.ssl.trustStore=/path/qs-trust.p12 -Djavax.net.ssl.trustStorePassword=비밀번호"
+```
+
+이 저장소는 Java의 기본 저장소를 대신하므로, 웹훅처럼 다른 HTTPS 연결도 쓴다면 기본 저장소(`$JAVA_HOME/lib/security/cacerts`)를 복사해 거기에 CA를 더하세요. MySQL·MariaDB·PostgreSQL 연결은 아직 서버 인증서를 확인하지 않습니다.
+
+#### SQL Server에 연결하기
+
+SQL Server 2022(Developer 판)에서 확인했습니다. **팀** 화면에서 DB 종류를 SQL Server로 고르고 데이터베이스 이름과 스키마(보통 `dbo`)를 넣습니다. 대상 계정의 기본 스키마가 그 스키마여야 합니다.
+
+```sql
+CREATE LOGIN qs_target WITH PASSWORD = '대상-비밀번호';
+CREATE LOGIN qs_sandbox WITH PASSWORD = '샌드박스-비밀번호';
+GRANT CREATE ANY DATABASE TO qs_sandbox;  -- master에서. sandbox_* 데이터베이스를 만들고 지웁니다
+USE 내데이터베이스;
+CREATE USER qs_target FOR LOGIN qs_target;
+CREATE USER qs_sandbox FOR LOGIN qs_sandbox;
+GRANT SELECT ON SCHEMA::dbo TO qs_target;
+GRANT SELECT ON SCHEMA::dbo TO qs_sandbox;
+GRANT SHOWPLAN TO qs_target;
+GRANT SHOWPLAN TO qs_sandbox;
+```
+
+- 되는 것: 쿼리 등록과 측정, 인덱스 수정안, 샌드박스 검증, 연결한 DB 진단(스키마와 감시 쿼리).
+- **안 되는 것**: 쿼리 재작성 수정안, LLM 수정안, 실행 통계 진단, 미사용·통합 인덱스 점검, 스키마 변경 시험과 데이터 증가 시험, 슬로우 로그 가져오기, SQL Server 프로젝트 파일 진단.
+- 읽은 행과 실행 계획은 `SET STATISTICS XML`의 값이고, 시간은 도구에서 잰 값이라 네트워크 시간이 들어갑니다.
+- 샌드박스는 같은 서버에 `sandbox_*` 데이터베이스로 만듭니다. 필터 인덱스는 복제하지만 수정안을 따질 때 보지 않고, 외래 키와 트리거는 복제하지 않습니다.
+- SQL Server에는 읽기 전용 연결이 없고 `;` 없이도 문장을 이어 쓸 수 있습니다. 도구가 쓰기 낱말을 막지만, 마지막 방어선은 대상 계정의 읽기 전용 권한입니다.
+- 전송을 암호화하고 서버 인증서와 호스트 이름을 확인합니다. 시험용으로만 연결 화면의 **서버 인증서를 확인하지 않음**을 켤 수 있고, 켠 연결은 감사 기록에 남습니다.
+- 확인하지 않은 것: 2019 이전 버전, Azure SQL, Windows 인증, 파티션 테이블, `dbo`가 아닌 스키마.
+- 드라이버는 [Microsoft JDBC Driver](https://github.com/microsoft/mssql-jdbc)(MIT)입니다.
+
+#### Oracle에 연결하기
+
+Oracle AI Database 26ai Free(23.26, `database/free:latest-lite` 이미지)에서만 확인했습니다. **팀** 화면에서 DB 종류를 Oracle로 고르고, 서비스 이름(예: `FREEPDB1`)과 검사할 스키마를 넣습니다.
+
+```sql
+CREATE USER qs_target IDENTIFIED BY "대상-비밀번호";
+CREATE USER qs_sandbox IDENTIFIED BY "샌드박스-비밀번호" QUOTA UNLIMITED ON 테이블스페이스;
+GRANT CREATE SESSION TO qs_target, qs_sandbox;
+GRANT CREATE TABLE TO qs_sandbox;
+-- 검사할 테이블마다
+GRANT SELECT ON 스키마.테이블 TO qs_target;
+GRANT SELECT ON 스키마.테이블 TO qs_sandbox;
+-- 실행 계획을 읽는 데 필요합니다
+GRANT SELECT ON v_$session TO qs_target;
+GRANT SELECT ON v_$session TO qs_sandbox;
+GRANT SELECT ON v_$sql_plan_statistics_all TO qs_target;
+GRANT SELECT ON v_$sql_plan_statistics_all TO qs_sandbox;
+```
+
+- 되는 것: 쿼리 등록과 측정, 인덱스 수정안, 샌드박스 검증, 연결한 DB 진단(스키마와 감시 쿼리).
+- **안 되는 것**: 쿼리 재작성 수정안, LLM 수정안, 실행 통계 진단, 미사용·통합 인덱스 점검, 스키마 변경 시험과 데이터 증가 시험, 슬로우 로그 가져오기, Oracle 프로젝트 파일 진단, 대소문자를 섞어 따옴표로 만든 이름.
+- 샌드박스는 새 스키마가 아니라 **샌드박스 계정 자신의 스키마**에 테이블을 복제합니다. 그 계정은 QuerySentinel만 쓰는 빈 계정이어야 하며, 다른 테이블이 있으면 연결을 거부합니다. 지우는 것은 표시해 둔 복제본뿐입니다.
+- 전체 스캔에서 읽은 행은 테이블 통계의 행 수로 셉니다. 통계가 오래됐으면 달라집니다. 시간은 도구에서 잰 값이라 네트워크 시간이 들어갑니다.
+- 외래 키와 트리거는 복제하지 않고, 비트맵·도메인 인덱스는 보지 않습니다.
+- Oracle의 조회문은 함수로 밖에 영향을 줄 수 있습니다. 도구가 `DBMS_`, `UTL_` 같은 내장 패키지와 DB 링크를 막지만, 마지막 방어선은 대상 계정의 권한입니다.
+- 기본은 TCPS(TLS, 보통 2484 포트)이며 서버 인증서와 호스트 이름을 확인합니다. 서버 리스너에 TCPS를 설정해야 합니다. 시험용으로만 연결 화면의 **암호화 없이 연결**(보통 1521)을 켤 수 있고, 켠 연결은 감사 기록에 남습니다. Oracle 네이티브 네트워크 암호화(NNE)와 클라이언트 인증서(mTLS, 지갑)는 지원하거나 확인하지 않았습니다.
+- 확인하지 않은 것: 19c 등 이전 버전, Enterprise·Autonomous, RAC, 파티션 테이블.
+- 드라이버는 Oracle JDBC(`ojdbc11`)이며 [Oracle 무료 배포 약관(FUTC)](https://www.oracle.com/downloads/licenses/oracle-free-license.html)을 따릅니다. jar를 배포할 때는 그 안의 `META-INF/license.txt`를 함께 두고, 드라이버에 따로 요금을 받지 않아야 합니다.
 
 #### PostgreSQL에 연결하기
 

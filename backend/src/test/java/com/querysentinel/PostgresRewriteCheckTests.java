@@ -90,6 +90,8 @@ class PostgresRewriteCheckTests {
 			SAME      | SELECT id FROM users WHERE id IN (SELECT user_id FROM orders)                | SELECT u.id FROM users u WHERE EXISTS (SELECT 1 FROM orders o WHERE o.user_id = u.id)
 			DIFFERENT | SELECT MAX(amount) FROM orders                                               | SELECT MAX(amount) FROM (SELECT amount FROM orders FETCH FIRST 10000 ROWS ONLY) t
 			UNKNOWN   | SELECT DISTINCT ON (user_id) id FROM orders ORDER BY user_id, paid_at        | SELECT DISTINCT ON (user_id) id FROM orders ORDER BY user_id, amount
+			SAME      | SELECT id FROM orders WHERE CAST(paid_at AS text) LIKE '2026-06-01%'               | SELECT id FROM orders WHERE paid_at >= '2026-06-01' AND paid_at < '2026-06-02'
+			SAME      | SELECT id FROM orders WHERE code <> '2026-06-01-001'                             | SELECT id FROM orders WHERE code != '2026-06-01-001'
 			UNKNOWN   | SELECT id FROM orders WHERE code::int = 3                                    | SELECT id FROM orders WHERE code = '3'
 			""")
 	void edgesAreCompared(Result expected, String original, String rewritten) throws Exception {

@@ -49,6 +49,12 @@ public class RowMultiplier {
 
 	/** 1,000행을 넣는 시간의 중앙값(커밋 제외). 넣은 행은 되돌린다. 잴 수 없는 테이블이면 null */
 	public Double insertMs(TeamDatabase database, String schema, String table) throws SQLException {
+		if (database.sandbox().engine() == Engine.SQLSERVER) {
+			return SqlServerSandbox.insertMs(database, schema, table);
+		}
+		if (database.sandbox().engine() == Engine.ORACLE) {
+			return OracleSandbox.insertMs(database, table);
+		}
 		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 			CopyPlan plan = plan(connection, schema, table);
 			if (plan == null) {
@@ -123,7 +129,7 @@ public class RowMultiplier {
 	/** 생성 컬럼에는 값을 넣을 수 없어 뺀다. */
 	static List<String> storedColumns(Connection connection, String schema, String table) throws SQLException {
 		String sql = "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
-				+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND GENERATION_EXPRESSION = '' ORDER BY ORDINAL_POSITION";
+				+ "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COALESCE(GENERATION_EXPRESSION, '') = '' ORDER BY ORDINAL_POSITION";
 		List<String> columns = new ArrayList<>();
 		try (PreparedStatement statement = prepare(connection, sql, schema, table);
 				ResultSet rs = statement.executeQuery()) {

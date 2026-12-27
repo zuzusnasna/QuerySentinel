@@ -14,7 +14,9 @@ final class MySqlContainers {
 
 	static final String PASSWORD = "test-password-1";
 
-	private static final MySQLContainer TOOL = new MySQLContainer("mysql:8.4").withDatabaseName("querysentinel");
+	// 캐시된 스프링 컨텍스트마다 연결 풀을 쥐고 있어 기본 151개로는 전체 테스트에서 모자란다
+	private static final MySQLContainer TOOL = new MySQLContainer("mysql:8.4").withDatabaseName("querysentinel")
+		.withCommand("--max-connections=500");
 
 	private static final GenericContainer<?> SANDBOX = new GenericContainer<>("mysql:8.4").withExposedPorts(3306)
 		.withEnv("MYSQL_ROOT_PASSWORD", "root")
