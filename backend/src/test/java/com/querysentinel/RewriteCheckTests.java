@@ -114,6 +114,8 @@ class RewriteCheckTests {
 			SAME      | SELECT id FROM orders WHERE CONCAT(code, '-', amount) LIKE 'A-%'           | SELECT id FROM orders WHERE code LIKE 'A%' AND CONCAT(code, '-', amount) LIKE 'A-%'
 			DIFFERENT | SELECT id FROM orders WHERE CONCAT(code, '-', amount) LIKE 'A-%'           | SELECT id FROM orders WHERE user_id LIKE 'A%' AND CONCAT(code, '-', amount) LIKE 'A-%'
 			DIFFERENT | SELECT id FROM orders WHERE CONCAT(code, amount) LIKE 'A1%'                | SELECT id FROM orders WHERE code LIKE 'A1%' AND CONCAT(code, amount) LIKE 'A1%'
+			SAME      | SELECT DATE(paid_at) AS g, COUNT(*) FROM orders GROUP BY DATE(paid_at) HAVING g = '2026-06-01' | SELECT DATE(paid_at) AS g, COUNT(*) FROM orders WHERE paid_at >= '2026-06-01 00:00:00' AND paid_at < '2026-06-02 00:00:00' GROUP BY DATE(paid_at)
+			DIFFERENT | SELECT user_id, COUNT(*) FROM orders GROUP BY user_id HAVING user_id = 1   | SELECT user_id, COUNT(*) FROM orders WHERE id BETWEEN 1 AND 900000 GROUP BY user_id HAVING user_id = 1
 			UNKNOWN   | SELECT id FROM orders ORDER BY RAND() LIMIT 3 | SELECT id FROM orders ORDER BY RAND() LIMIT 3
 			DIFFERENT | SELECT paid_at FROM orders ORDER BY paid_at DESC LIMIT 3 | SELECT paid_at FROM orders WHERE paid_at >= (SELECT MAX(paid_at) - INTERVAL 10 DAY FROM orders) ORDER BY paid_at DESC LIMIT 3
 			""")

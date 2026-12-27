@@ -22,7 +22,7 @@ final class TextConditions {
 
 	static final List<Function<Condition, String>> RULES = List.of(TextConditions::firstLetters, TextConditions::startsAt, TextConditions::comparedByFunction,
 			TextConditions::sameIgnoringCase, TextConditions::withoutLetters, TextConditions::joinedWithConstant, TextConditions::inList, TextConditions::fieldOf,
-			TextConditions::firstPart, TextConditions::emptyLength, TextConditions::binaryAsText, TextConditions::uuidAsText, TextConditions::numberAndText);
+			TextConditions::firstPart, TextConditions::emptyLength, TextConditions::binaryAsText, TextConditions::uuidAsText, TextConditions::numberAndText, TextConditions::splitAndJoined);
 
 	private TextConditions() {
 	}
@@ -39,7 +39,9 @@ final class TextConditions {
 			left = List.of(left.get(0), left.get(2));
 		}
 		String text = condition.text();
-		return condition.isEquality() && isSearchable(condition, left.getFirst()) && isSafe(text) && Long.valueOf(text.length()).equals(Condition.number(left.get(1)))
+		// PostgreSQL의 char도 빈칸 없는 앞부분은 LIKE가 같은 행을 고른다
+		boolean searchable = isSearchable(condition, left.getFirst()) || "char".equals(condition.columns().type(left.getFirst())) && text != null && !text.contains(" ");
+		return condition.isEquality() && searchable && isSafe(text) && Long.valueOf(text.length()).equals(Condition.number(left.get(1)))
 				? left.getFirst() + " LIKE '" + escaped(text) + "%'" : null;
 	}
 
@@ -245,6 +247,61 @@ final class TextConditions {
 		boolean integer = condition.columns().isInteger(parts.get(2));
 		return integer ? !NumberConditions.isWholeNumber(split.group(2)) ? null : "%s = %s AND %s = %s".formatted(parts.get(0), split.group(1), parts.get(2), split.group(2))
 				: isSearchable(condition, parts.get(2)) ? "%s = %s AND %s = '%s'".formatted(parts.get(0), split.group(1), parts.get(2), split.group(2)) : null;
+	}
+
+	/**
+	 * {@code CONCAT(SUBSTR(c, 1, 3), '-', SUBSTR(c, 4)) = 'KR7-000000042'} → {@code c = 'KR7000000042'}. 자른 자리가 이어져 있고 값의
+	 * 조각 길이가 자른 길이와 같으면 두 조건은 같다. c가 더 짧으면 이은 글자도 값보다 짧아 어느 쪽도 참이 아니다.
+	 */
+	private static String splitAndJoined(Condition condition) {
+		String text = condition.text();
+		if (!(condition.left() instanceof net.sf.jsqlparser.expression.Function joined) || !joined.getName().equalsIgnoreCase("CONCAT") || joined.getParameters() == null
+				|| joined.getParameters().size() < 3 || joined.getParameters().size() % 2 == 0 || !condition.isEquality() || !isSafe(text)) {
+			return null;
+		}
+		List<Expression> parts = condition.arguments("CONCAT", joined.getParameters().size());
+		Column column = null;
+		StringBuilder value = new StringBuilder();
+		long next = 1;
+		int at = 0;
+		for (int i = 0; i < parts.size(); i += 2) {
+			boolean last = i == parts.size() - 1;
+			List<Expression> cut = i == 0 && !Condition.arguments(parts.get(i), "LEFT", 2).isEmpty() ? Condition.arguments(parts.get(i), "LEFT", 2) : null;
+			Long length;
+			Expression source;
+			if (cut != null) {
+				source = cut.get(0);
+				length = Condition.number(cut.get(1));
+			}
+			else {
+				List<Expression> substring = substring(parts.get(i), last ? 2 : 3);
+				if (substring.isEmpty() || !Long.valueOf(next).equals(Condition.number(substring.get(1)))) {
+					return null;
+				}
+				source = substring.get(0);
+				length = last ? null : Condition.number(substring.get(2));
+			}
+			if (!(source instanceof Column found) || column != null && !found.toString().equals(column.toString()) || !last && (length == null || length < 1)) {
+				return null;
+			}
+			column = found;
+			if (last) {
+				String rest = text.substring(at);
+				return rest.isEmpty() || !condition.columns().isText(column) || !isSafe(value + rest) ? null : column + " = '" + value + rest + "'";
+			}
+			String separator = Condition.text(parts.get(i + 1));
+			if (separator == null || separator.isEmpty() || at + length + separator.length() > text.length() || !text.startsWith(separator, at + length.intValue())) {
+				return null;
+			}
+			value.append(text, at, at + length.intValue());
+			at += length.intValue() + separator.length();
+			next += length;
+		}
+		return null;
+	}
+
+	private static List<Expression> substring(Expression expression, int count) {
+		return Stream.of("SUBSTRING", "SUBSTR", "MID").map(name -> Condition.arguments(expression, name, count)).filter(each -> !each.isEmpty()).findFirst().orElse(List.of());
 	}
 
 	/** char는 뒤의 빈칸을 붙이고 떼는 방식이 DB마다 달라 뺀다. */

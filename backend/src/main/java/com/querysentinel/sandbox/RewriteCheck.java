@@ -216,10 +216,11 @@ public final class RewriteCheck {
 					|| !literals(NUMBER, SqlText.maskLiterals(text)).containsAll(literals(NUMBER, SqlText.maskLiterals(condition))));
 	}
 
-	/** WHERE와 ON에 AND로 묶인 조건들. */
+	/** WHERE, ON, HAVING에 AND로 묶인 조건들. HAVING을 WHERE로 옮긴 것은 바꾼 조건이지 더한 조건이 아니다. */
 	private static List<Expression> conditions(PlainSelect select) {
 		List<Expression> found = new ArrayList<>();
 		collect(select.getWhere(), found);
+		collect(select.getHaving(), found);
 		if (select.getJoins() != null) {
 			select.getJoins().forEach(join -> join.getOnExpressions().forEach(on -> collect(on, found)));
 		}
