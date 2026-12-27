@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestInstance.Lifecycle;
+import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -37,6 +38,8 @@ import tools.jackson.databind.json.JsonMapper;
 @TestInstance(Lifecycle.PER_CLASS)
 // 컨텍스트를 남겨 두면 테스트의 도구 DB 연결이 MySQL의 한도를 넘는다
 @DirtiesContext
+// CI는 이 DB의 이미지를 받거나 약관에 동의하지 않는다(GitHub Actions는 CI=true)
+@DisabledIfEnvironmentVariable(named = "CI", matches = "true")
 class OracleTests {
 
 	/** Oracle 무료 사용 약관의 개발·시험용 이미지 */

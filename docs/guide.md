@@ -316,7 +316,7 @@ cd backend
 
 Backend 주소: `http://localhost:8081`
 
-테스트는 Docker가 켜져 있어야 합니다. 실제 MySQL 8.4 컨테이너를 따로 띄워 돌리므로 위에서 띄운 DB는 건드리지 않습니다.
+테스트는 Docker가 켜져 있어야 합니다. 실제 MySQL 8.4 컨테이너를 따로 띄워 돌리므로 위에서 띄운 DB는 건드리지 않습니다. SQL Server·Oracle 테스트(`MsSqlTests`, `OracleTests`)는 각 이미지를 받고 그 약관에 동의해 실행하므로, 환경 변수 `CI=true`인 CI에서는 건너뜁니다.
 
 ```powershell
 .\gradlew.bat test
