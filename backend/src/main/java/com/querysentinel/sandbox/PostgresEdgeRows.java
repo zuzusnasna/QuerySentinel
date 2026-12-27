@@ -25,6 +25,10 @@ final class PostgresEdgeRows {
 
 	private static final Pattern UUID = Pattern.compile("(?i)[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}");
 
+	/** 날짜로 시작해도 주문 번호('2026-06-01-001')처럼 시각이 아닌 문자열은 형변환이 오류다. */
+	private static final Pattern TIMESTAMP = Pattern.compile(
+			"\\d{4}-\\d\\d-\\d\\d([ T]([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d(\\.\\d+)?)?(Z|[+-](0\\d|1[0-4])(:?[0-5]\\d)?)?)?");
+
 	/** 0부터 {@code KEYS - 1}까지 고른다. 테이블끼리 짝이 맞는 행이 생기게 한다. */
 	private static final int KEYS = 20;
 
@@ -86,7 +90,7 @@ final class PostgresEdgeRows {
 		else if (Set.of("date", "timestamp").contains(column.kind())) {
 			// 0.5초는 23:59:59까지로 끊은 재작성을 찾는다
 			for (String text : strings.stream().filter(RewriteCheck::isDate).toList()) {
-				String time = "CAST('" + text + "' AS timestamp)";
+				String time = "CAST('" + (TIMESTAMP.matcher(text).matches() ? text : text.substring(0, 10)) + "' AS timestamp)";
 				choices.add(time);
 				List.of("- INTERVAL '1 second'", "+ INTERVAL '1 second'", "- INTERVAL '1 day'", "+ INTERVAL '1 day'", "+ INTERVAL '10 hours'",
 						"+ INTERVAL '0.5 seconds'", "+ INTERVAL '1 month'").forEach(shift -> choices.add(time + " " + shift));

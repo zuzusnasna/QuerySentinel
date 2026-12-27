@@ -17,6 +17,7 @@ import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
 import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
 import net.sf.jsqlparser.expression.operators.relational.Between;
 import net.sf.jsqlparser.expression.operators.relational.ComparisonOperator;
+import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
 import net.sf.jsqlparser.expression.operators.relational.ExistsExpression;
 import net.sf.jsqlparser.expression.operators.relational.InExpression;
 import net.sf.jsqlparser.expression.operators.relational.LikeExpression;
@@ -42,6 +43,9 @@ final class ConditionScan {
 	final Set<String> wrapped = new LinkedHashSet<>();
 
 	final Set<String> wildcards = new LinkedHashSet<>();
+
+	/** =이나 IN으로 따옴표 없는 정수와 비교한 컬럼 이름. 문자 컬럼이면 형변환이 일어난다 */
+	final Set<String> comparedWithNumbers = new LinkedHashSet<>();
 
 	/** CTE가 가린 이름. 스키마 정보의 테이블과 다를 수 있다 */
 	private final Set<String> shadowed = new LinkedHashSet<>();
@@ -165,6 +169,10 @@ final class ConditionScan {
 				}
 			}
 			case ComparisonOperator comparison -> {
+				if (comparison instanceof EqualsTo) {
+					numberCompared(comparison.getLeftExpression(), comparison.getRightExpression());
+					numberCompared(comparison.getRightExpression(), comparison.getLeftExpression());
+				}
 				wrapped(comparison, comparison.getLeftExpression());
 				if (!containsColumn(comparison.getLeftExpression())) {
 					wrapped(comparison, comparison.getRightExpression());
@@ -173,6 +181,9 @@ final class ConditionScan {
 			}
 			case Between between -> wrapped(between, between.getLeftExpression());
 			case InExpression in -> {
+				if (in.getRightExpression() instanceof ParenthesedExpressionList<?> values && values.stream().allMatch(LongValue.class::isInstance)) {
+					numberCompared(in.getLeftExpression(), values.get(0));
+				}
 				wrapped(in, in.getLeftExpression());
 				subquery(in.getRightExpression());
 			}
@@ -180,6 +191,12 @@ final class ConditionScan {
 			case NotExpression not -> condition(not.getExpression());
 			default -> {
 			}
+		}
+	}
+
+	private void numberCompared(Expression column, Expression value) {
+		if (column instanceof Column found && value instanceof LongValue) {
+			comparedWithNumbers.add(QueryShapeAnalyzer.clean(found.getColumnName()));
 		}
 	}
 

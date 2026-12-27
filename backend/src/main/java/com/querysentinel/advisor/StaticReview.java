@@ -88,13 +88,13 @@ public final class StaticReview {
 					List.of(), rewritten));
 		}
 		else {
-			String rewritten = rewrite(parsed.sql());
 			// PostgreSQL은 문자열과 숫자를 비교하면 느려지는 것이 아니라 오류가 난다
-			if (rewritten != null && engine.isMysql()) {
+			if (engine.isMysql() && scan.comparedWithNumbers.stream().anyMatch(column -> isText(parsed, column))) {
 				// 형변환된 비교는 그 컬럼의 인덱스로 좁힐 수 없으므로 낮추지 않는다
 				issues.add(new StaticIssue(bySize(Severity.HIGH, parsed.tables().stream().map(schema::get).toList()), "IMPLICIT_CONVERSION", "문자열 컬럼을 숫자와 비교합니다", table,
-						"MySQL이 컬럼 값을 행마다 숫자로 바꿔 비교하므로 인덱스를 쓰지 못합니다.", "비교하는 값을 문자열로 넘깁니다.", List.of(),
-						rewritten));
+						"MySQL이 컬럼 값을 행마다 숫자로 바꿔 비교하므로 인덱스를 쓰지 못합니다.",
+						"비교하는 값을 저장된 모양 그대로(앞의 0 포함) 문자열로 넘깁니다. 숫자 비교는 '0123'도 123과 같게 보므로 자동으로 바꾸지 않습니다.", List.of(),
+						null));
 			}
 		}
 		if (!scan.wildcards.isEmpty()) {
@@ -128,6 +128,13 @@ public final class StaticReview {
 					"서브쿼리를 `GROUP BY`로 한 번에 집계한 뒤 LEFT JOIN합니다. 몇 행만 보여 주는 화면이면 그대로 둬도 됩니다.", List.of(), null));
 		}
 		largeColumns(parsed);
+	}
+
+	/** 그 이름의 컬럼이 있는 테이블에서 모두 문자 타입인지 */
+	private boolean isText(SelectParser.Parsed parsed, String column) {
+		List<String> types = parsed.tables().stream().map(schema::get).filter(Objects::nonNull).map(table -> table.columns().get(column))
+			.filter(Objects::nonNull).toList();
+		return !types.isEmpty() && types.stream().allMatch(type -> type.equals("char") || type.equals("varchar"));
 	}
 
 	private static boolean hasExpressionIndex(TableInfo table, String condition) {

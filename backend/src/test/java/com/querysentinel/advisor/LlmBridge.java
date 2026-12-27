@@ -41,7 +41,8 @@ final class LlmBridge {
 			try {
 				result = answer(JSON.readTree(line));
 			}
-			catch (RuntimeException e) {
+			// 한 문제의 SQLException으로 평가 전체가 끝나지 않게 한다
+			catch (Exception e) {
 				result = Map.of("error", e.getClass().getSimpleName() + ": " + e.getMessage());
 			}
 			out.println(JSON.writeValueAsString(result));
