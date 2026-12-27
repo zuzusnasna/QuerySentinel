@@ -111,7 +111,11 @@ def main():
                 continue
             try:
                 result = run(bridge, case)
-            except (RuntimeError, SqlError) as e:
+            except (RuntimeError, SqlError, OSError) as e:
+                # 자바 쪽이 잡지 못한 예외로 죽었으면 다시 띄운다. 안 그러면 남은 문제를 모두 못 잰다
+                if isinstance(e, OSError) or "브리지가 끝났습니다" in str(e):
+                    bridge.p.kill()
+                    bridge = Bridge()
                 # 재지 못한 문제는 풀지 못한 것으로 센다
                 result = {"id": case["id"], "kind": case["kind"], "group": case["group"], "domain": case["domain"], "query": case["query"],
                           "solved": False, "different": False, "drafts": [], "error": str(e)}
