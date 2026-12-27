@@ -180,9 +180,10 @@ class QueryShapeAnalyzer {
 		if (select.getDistinct() != null && items.stream().allMatch(Column.class::isInstance)) {
 			items.stream().map(item -> resolve(item, scope)).filter(Objects::nonNull).forEach(column -> column.usage().group.add(column.name()));
 		}
-		else if (items.size() == 1 && items.getFirst() instanceof Function function
-				&& Set.of("MIN", "MAX").contains(function.getName().toUpperCase(Locale.ROOT)) && function.getParameters() != null) {
-			Resolved column = resolve(function.getParameters().get(0), scope);
+		else if (items.stream().allMatch(item -> item instanceof Function function && function.getParameters() != null && function.getParameters().size() == 1
+				&& Set.of("MIN", "MAX").contains(function.getName().toUpperCase(Locale.ROOT)))
+				&& items.stream().map(item -> ((Function) item).getParameters().get(0).toString()).distinct().count() == 1) {
+			Resolved column = resolve(((Function) items.getFirst()).getParameters().get(0), scope);
 			if (column != null && column.usage() == usage) {
 				usage.sort.add(new SortColumn(column.name(), false, ""));
 				usage.extreme = true;
@@ -259,6 +260,15 @@ class QueryShapeAnalyzer {
 		}
 		if (select.getWhere() != null) {
 			select.getWhere().accept(collector, null);
+		}
+		// 조인 컬럼도 인덱스에 없으면 본문을 읽는다
+		if (select.getJoins() != null) {
+			select.getJoins().forEach(join -> {
+				join.getOnExpressions().forEach(on -> on.accept(collector, null));
+				join.getUsingColumns().forEach(column -> own.stream()
+					.filter(usage -> usage.referenced != null && schema.get(usage.table).columns().containsKey(clean(column.getColumnName())))
+					.forEach(usage -> usage.referenced.add(clean(column.getColumnName()))));
+			});
 		}
 		if (select.getOrderByElements() != null) {
 			select.getOrderByElements().forEach(element -> element.getExpression().accept(collector, null));
