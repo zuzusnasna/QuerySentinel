@@ -161,6 +161,13 @@
 - UPPER(s) = CONCAT('A', UNHEX('62'))
 - UPPER(s) = CONCAT('A', CAST('b' AS BINARY))
 - UPPER(s) = CONCAT('A', 'b' COLLATE utf8mb4_bin)
++ CONCAT(s, '-', c) LIKE 'AB_-%'
++ CONCAT(s, ':', i) LIKE 'A%'
+- CONCAT(s, c) LIKE 'AB%'
+- CONCAT(s, 'B', c) LIKE 'AB%'
+- CONCAT(s, '-', c) LIKE '%AB'
+- CONCAT(s, '-', c) NOT LIKE 'AB%'
+- CONCAT(s, '-', 'b' COLLATE utf8mb4_general_ci) LIKE 'AB%'
 + LOWER(s) IN ('ab', 'abc')
 + LOWER(b) = '10.0.0.1'
 + CONCAT('ORD-', i) = 'ORD-12'

@@ -233,6 +233,9 @@ class ConditionRewriter {
 				&& Condition.text(like.getRightExpression()) != null && columns.ignoresCase((Expression) cased.getParameters().get(0))) {
 			return cased.getParameters().get(0) + like.toString().substring(cased.toString().length());
 		}
+		if (expression instanceof LikeExpression like) {
+			return TextConditions.joinedPrefix(like, columns);
+		}
 		if (!(expression instanceof BinaryExpression comparison) || !Condition.FLIPPED.containsKey(comparison.getStringExpression())) {
 			return null;
 		}

@@ -12,6 +12,7 @@ import java.util.stream.Stream;
 import net.sf.jsqlparser.expression.CastExpression;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.operators.arithmetic.Concat;
+import net.sf.jsqlparser.expression.operators.relational.LikeExpression;
 import net.sf.jsqlparser.schema.Column;
 
 /** 글자를 자르거나 잇거나 바꿔 비교하는 조건. */
@@ -40,6 +41,27 @@ final class TextConditions {
 		String text = condition.text();
 		return condition.isEquality() && isSearchable(condition, left.getFirst()) && isSafe(text) && Long.valueOf(text.length()).equals(Condition.number(left.get(1)))
 				? left.getFirst() + " LIKE '" + escaped(text) + "%'" : null;
+	}
+
+	/**
+	 * {@code CONCAT(code, '-', tier) LIKE 'K01_-%'} → {@code code LIKE 'K01%' AND 원래 조건}. code가 앞부분보다 짧으면 그 자리에는
+	 * 구분자가 오는데, 앞부분에는 구분자 글자가 없어 일치할 수 없다. 원래 조건을 남기므로 고르는 행이 늘지 않는다.
+	 */
+	static String joinedPrefix(LikeExpression like, Condition.Columns columns) {
+		if (like.isNot() || like.getEscape() != null || like.getLikeKeyWord() != LikeExpression.KeyWord.LIKE
+				|| !(like.getLeftExpression() instanceof net.sf.jsqlparser.expression.Function joined) || !joined.getName().equalsIgnoreCase("CONCAT")
+				|| joined.getParameters() == null || joined.getParameters().size() < 2
+				|| !(joined.getParameters().get(0) instanceof Column column) || !isSearchable(columns, column)
+				|| !(like.getRightExpression() instanceof net.sf.jsqlparser.expression.StringValue pattern)
+				// COLLATE를 적은 식이 섞이면 이은 값이 code보다 느슨하게 비교할 수 있다
+				|| !joined.getParameters().stream().allMatch(each -> each instanceof Column
+						|| each instanceof net.sf.jsqlparser.expression.StringValue literal && literal.getPrefix() == null)) {
+			return null;
+		}
+		String separator = Condition.text((Expression) joined.getParameters().get(1));
+		Matcher start = Pattern.compile("([A-Za-z0-9]+).*").matcher(pattern.getValue());
+		return separator != null && separator.matches("[-_:/|.#].*") && start.matches()
+				? column + " LIKE '" + start.group(1) + "%' AND " + like : null;
 	}
 
 	/** {@code LOCATE('AB', code) = 1} */

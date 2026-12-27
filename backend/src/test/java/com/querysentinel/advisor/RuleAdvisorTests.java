@@ -371,6 +371,59 @@ class RuleAdvisorTests {
 	}
 
 	@Test
+	void treatsPrimaryKeyAsTrailingColumnOfSecondaryIndex() {
+		assertThat(advise("SELECT id, memo FROM orders ORDER BY id2 DESC, id DESC LIMIT 10 OFFSET 100000", List.of(fullScan("orders")), null))
+			.filteredOn(draft -> draft.rewrittenSql() != null)
+			.isNotEmpty()
+			.allSatisfy(draft -> assertThat(draft.ddl()).isNull());
+	}
+
+	@Test
+	void coversDrivingRangeWithRangeColumnFirst() {
+		PlanRow driving = new PlanRow("SIMPLE", "r", "range", "idx_created", "idx_created", 900L, 100.0, "Using where; Using filesort");
+		PlanRow looked = new PlanRow("SIMPLE", "o", "eq_ref", "PRIMARY", "PRIMARY", 1L, 100.0, null);
+		assertThat(advise("SELECT o.id, r.id FROM orders r JOIN orders o ON o.id = r.user_id WHERE r.created_at >= '2026-12-01' ORDER BY r.id",
+				List.of(driving, looked), null))
+			.extracting(Draft::ddl)
+			.anySatisfy(ddl -> assertThat(ddl).contains("ON `orders` (`created_at`, `user_id`"));
+	}
+
+	@Test
+	void indexesColumnOfMinAndMaxPair() {
+		assertThat(advise("SELECT MAX(created_at), MIN(created_at) FROM orders WHERE status = 'PAID'", List.of(fullScan("orders")), null))
+			.extracting(Draft::ddl)
+			.anySatisfy(ddl -> assertThat(ddl).endsWith("ON `orders` (`status`, `created_at`)"));
+	}
+
+	@Test
+	void indexesColumnSearchedByNotIn() {
+		PlanRow outer = new PlanRow("PRIMARY", "orders", "ref", "idx_id2", "idx_id2", 900L, 100.0, "Using where");
+		PlanRow inner = new PlanRow("SUBQUERY", "orders", "ALL", null, null, 1000L, 90.0, "Using where");
+		assertThat(advise("SELECT COUNT(*) FROM orders WHERE id2 = 1 AND id NOT IN (SELECT user_id FROM orders WHERE user_id IS NOT NULL)",
+				List.of(outer, inner), null))
+			.extracting(Draft::ddl)
+			.anySatisfy(ddl -> assertThat(ddl).endsWith("ON `orders` (`user_id`)"));
+	}
+
+	@Test
+	void coversColumnPickedByLatestRowSubquery() {
+		PlanRow looked = new PlanRow("DEPENDENT SUBQUERY", "f", "ref", "idx_id2", "idx_id2", 900L, 100.0, "Using filesort");
+		assertThat(advise("SELECT o.id, (SELECT f.status FROM orders f WHERE f.user_id = o.id ORDER BY f.created_at DESC, f.id DESC LIMIT 1) FROM orders o WHERE o.id < 300",
+				List.of(looked), null))
+			.extracting(Draft::ddl)
+			.anySatisfy(ddl -> assertThat(ddl).contains("(`user_id`, `created_at`, `id`, `status`)"));
+	}
+
+	@Test
+	void coversSeveralSubqueriesWithOneIndex() {
+		PlanRow looked = new PlanRow("DEPENDENT SUBQUERY", "f", "ref", "idx_id2", "idx_id2", 900L, 100.0, null);
+		assertThat(advise("SELECT o.id, (SELECT COUNT(*) FROM orders f WHERE f.user_id = o.id), (SELECT SUM(f.id2) FROM orders f WHERE f.user_id = o.id AND f.status = 'PAID') FROM orders o WHERE o.id IN (1, 2)",
+				List.of(looked), null))
+			.extracting(Draft::ddl)
+			.anySatisfy(ddl -> assertThat(ddl).contains("(`user_id`, `status`, `id2`)"));
+	}
+
+	@Test
 	void indexesWhenCurrentIndexReadsFarMoreThanMatches() {
 		PlanRow partial = new PlanRow("SIMPLE", "orders", "range", "idx_id2", "idx_id2", 900L, 100.0, "Using index condition");
 		var drafts = advisor.advise(new AdvisorInput("SELECT * FROM orders WHERE user_id = 1 AND id2 > 5", schema(), null, measurement(List.of(partial), List.of()), 7L));

@@ -65,7 +65,7 @@ final class IndexRule {
 		Map<String, TableInfo> schema = PartialIndexes.resolve(SelectParser.parse(input.sql()).select(), input.schema());
 		List<Draft> drafts = new ArrayList<>();
 		for (TableUsage usage : usages) {
-			PlanRow row = planRow(input.current().getPlan(), usage.alias).orElse(null);
+			PlanRow row = rowOf(input.current().getPlan(), usage, usages).orElse(null);
 			if (row == null || alreadyReadsFew(input, row)) {
 				continue;
 			}
@@ -106,6 +106,17 @@ final class IndexRule {
 			if (driving && !usage.join.isEmpty() && !usage.range.isEmpty()) {
 				addIndex(input, select, usage, table, row, false, drafts);
 			}
+			// 범위로 먼저 읽는 테이블은 조인 컬럼까지 담으면 본문을 읽지 않는다. 순서는 범위 컬럼이 앞이어야 한다
+			if (driving && !usage.join.isEmpty() && !usage.range.isEmpty() && usage.equality.isEmpty() && table.clustered()) {
+				coveringDraft(input, select, usage, table, row, driving, List.of(usage.range.iterator().next()), drafts);
+			}
+			// 바깥 행마다 정렬해 읽는 서브쿼리는 고른 컬럼까지 담아야 DB가 그 인덱스를 고른다
+			if (usage.correlated && !usage.sort.isEmpty() && usage.range.isEmpty() && table.clustered()) {
+				// 같은 순서의 인덱스가 이미 있어도(candidate가 비어도) 커버링은 새 인덱스다
+				List<String> ordered = new ArrayList<>(usage.equality);
+				Stream.concat(usage.join.stream(), usage.sort.stream().map(SortColumn::column)).filter(column -> !ordered.contains(column)).forEach(ordered::add);
+				coveringDraft(input, select, usage, table, row, driving, ordered, drafts);
+			}
 			// 조건 없는 연결 테이블은 어느 쪽에서 들어올지 몰라 두 순서를 모두 낸다
 			if (!driving && !usage.hasFilter() && usage.join.size() == 2) {
 				String first = usage.join.iterator().next();
@@ -121,7 +132,41 @@ final class IndexRule {
 				addIndex(input, select, usage, table, row, driving, drafts);
 			}
 		}
+		correlatedCovering(input, schema, usages).ifPresent(drafts::add);
 		return drafts;
+	}
+
+	private static void coveringDraft(AdvisorInput input, Select select, TableUsage usage, TableInfo table, PlanRow row, boolean driving,
+			List<String> columns, List<Draft> drafts) {
+		// 기본 키는 보조 인덱스 끝에 이미 붙어 있어 덧붙일 필요가 없다
+		covering(table, usage, columns).map(wide -> wide.stream().filter(column -> columns.contains(column) || !primaryKey(table, column)).toList())
+			.filter(wide -> wide.size() > columns.size())
+			.ifPresent(wide -> addDraft(input, select, usage, table, row, driving, wide, drafts));
+	}
+
+	/** 같은 테이블을 같은 컬럼으로 찾는 서브쿼리가 여럿이면, 모두를 인덱스만 읽고 답하는 인덱스 하나를 낸다. */
+	private static Optional<Draft> correlatedCovering(AdvisorInput input, Map<String, TableInfo> schema, List<TableUsage> usages) {
+		List<TableUsage> subqueries = usages.stream().filter(usage -> usage.correlated && usage.referenced != null && usage.join.size() == 1
+				&& usage.range.isEmpty() && usage.sort.isEmpty()).toList();
+		if (subqueries.size() < 2 || subqueries.stream().map(usage -> usage.table + usage.join).distinct().count() != 1) {
+			return Optional.empty();
+		}
+		TableInfo table = schema.get(subqueries.getFirst().table);
+		List<String> columns = new ArrayList<>(subqueries.getFirst().join);
+		subqueries.forEach(usage -> usage.equality.stream().filter(column -> !columns.contains(column)).forEach(columns::add));
+		subqueries.forEach(usage -> usage.referenced.stream().filter(column -> !columns.contains(column) && !primaryKey(table, column)).forEach(columns::add));
+		if (!table.clustered() || columns.size() < 2 || columns.size() > MAX_WIDE_COVERING_COLUMNS
+				|| columns.stream().anyMatch(column -> NOT_INDEXABLE.contains(table.columns().get(column)))
+				|| table.indexes().stream().anyMatch(index -> stored(table, index).containsAll(columns) && index.names().getFirst().equals(columns.getFirst()))) {
+			return Optional.empty();
+		}
+		return Optional.of(new Draft("ADD_INDEX", Type.INDEX, IndexDdl.create(table, columns), null, null,
+				subqueries.getFirst().table + " 테이블을 서브쿼리 " + subqueries.size() + "개가 같은 컬럼으로 찾습니다. 쓰는 컬럼을 모두 담은 인덱스 하나면 모두 인덱스만 읽고 답합니다. 인덱스가 늘면 쓰기 비용과 디스크 사용량도 늘어납니다.",
+				RowPrediction.describe(input, null), null));
+	}
+
+	private static boolean primaryKey(TableInfo table, String column) {
+		return table.indexes().stream().anyMatch(index -> index.name().equals("PRIMARY") && index.names().contains(column));
 	}
 
 	private static void addIndex(AdvisorInput input, Select select, TableUsage usage, TableInfo table, PlanRow row, boolean driving,
@@ -292,7 +337,7 @@ final class IndexRule {
 			.map(column -> table.columns().get(name(column)))
 			.noneMatch(type -> type == null || NOT_INDEXABLE.contains(type));
 		// PostgreSQL의 보통 인덱스는 LIKE에 못 쓸 수 있다. 계획이 안 쓰고 있으면 연산자 클래스를 붙인 것을 따로 낸다
-		boolean exists = table.indexes().stream().anyMatch(index -> serves(index, columns, matched))
+		boolean exists = table.indexes().stream().anyMatch(index -> serves(stored(table, index), columns, matched))
 				&& (table.clustered() || range == null || !usage.liked.contains(range));
 		return columns.isEmpty() || !indexable || exists ? Optional.empty() : Optional.of(columns);
 	}
@@ -301,10 +346,19 @@ final class IndexRule {
 	 * 등치 조건끼리는 순서가 달라도 같은 범위를 찾으므로, 앞의 matched개는 순서를 보지 않는다.
 	 * 나머지는 B-tree를 거꾸로 읽을 수 있어, 방향이 모두 뒤집힌 인덱스도 같은 순서를 준다.
 	 */
-	private static boolean serves(IndexInfo index, List<String> columns, int matched) {
-		return index.columns().size() >= columns.size()
-				&& Set.copyOf(index.names().subList(0, matched)).equals(Set.copyOf(columns.subList(0, matched)))
-				&& sameOrder(index.columns().subList(matched, columns.size()), columns.subList(matched, columns.size()));
+	private static boolean serves(List<String> index, List<String> columns, int matched) {
+		return index.size() >= columns.size()
+				&& Set.copyOf(index.subList(0, matched).stream().map(IndexRule::name).toList()).equals(Set.copyOf(columns.subList(0, matched)))
+				&& sameOrder(index.subList(matched, columns.size()), columns.subList(matched, columns.size()));
+	}
+
+	/** InnoDB의 보조 인덱스는 끝에 기본 키가 붙어 있어, (a) 인덱스가 (a, id) 순서도 준다. */
+	private static List<String> stored(TableInfo table, IndexInfo index) {
+		if (!table.clustered() || index.name().equals("PRIMARY")) {
+			return index.columns();
+		}
+		return Stream.concat(index.columns().stream(), table.indexes().stream().filter(each -> each.name().equals("PRIMARY"))
+				.flatMap(each -> each.columns().stream()).filter(column -> !index.names().contains(column))).toList();
 	}
 
 	private static boolean sameOrder(List<String> indexed, List<String> wanted) {
@@ -325,6 +379,18 @@ final class IndexRule {
 		return row.isFullTableScan() || "index".equals(row.accessType()) || row.extraContains("Using filesort")
 				|| row.extraContains("Using temporary")
 				|| (row.extraContains("Using where") && row.filtered() != null && row.filtered() < 50);
+	}
+
+	/** 서브쿼리가 바깥과 같은 이름을 쓰면 그 순서의 계획 행이 서브쿼리의 것이다. */
+	private static Optional<PlanRow> rowOf(List<PlanRow> plan, TableUsage usage, List<TableUsage> usages) {
+		if (!usage.derivedJoin.isEmpty()) {
+			int before = (int) usages.stream().takeWhile(each -> each != usage).filter(each -> each.alias.equals(usage.alias)).count();
+			Optional<PlanRow> own = plan.stream().filter(row -> usage.alias.equalsIgnoreCase(row.table())).skip(before).findFirst();
+			if (own.isPresent()) {
+				return own;
+			}
+		}
+		return planRow(plan, usage.alias);
 	}
 
 	static Optional<PlanRow> planRow(List<PlanRow> plan, String alias) {
