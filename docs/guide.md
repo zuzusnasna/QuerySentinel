@@ -149,7 +149,7 @@ ollama pull qwen2.5-coder:7b
 
 ## Tech Stack
 
-- Backend: Spring Boot 4.0.9, Java 21, Gradle
+- Backend: Spring Boot 4.0.10, Java 21, Gradle
 - Frontend: React 19, Vite
 - Database: MySQL 8.4 (도구 DB와 샌드박스 DB를 분리)
 - ORM: Spring Data JPA / Hibernate, 스키마 관리: Flyway
@@ -184,7 +184,7 @@ QuerySentinel/
 ```
 
 - 처음에는 연결된 DB가 없습니다. **팀** 화면에서 연결하며, 데모용 샘플 DB는 따로 띄웁니다.
-- `qs_target`은 감시할 스키마를 읽기만 합니다. `qs_sandbox`는 그 스키마를 읽고 `sandbox_*`에만 쓸 수 있습니다. **팀** 화면은 저장할 때 이보다 많은 권한(MySQL의 `sandbox_*` 밖 쓰기·관리 권한, PostgreSQL의 superuser 같은 관리 역할이나 테이블 쓰기 권한)이 있는 계정을 거부합니다. 환경변수로 정한 기본 팀의 계정과 저장한 뒤에 늘린 권한은 검사하지 않으므로, 계정은 아래 "우리 DB에 연결하기"대로 만드세요.
+- `qs_target`은 감시할 스키마를 읽기만 합니다. `qs_sandbox`는 그 스키마를 읽고 `sandbox_*`에만 쓸 수 있습니다. **팀** 화면은 저장할 때 이보다 많은 권한(MySQL의 `sandbox_*` 밖 쓰기·관리 권한, PostgreSQL의 superuser 같은 관리 역할이나 테이블 쓰기 권한)이 있는 계정을 거부합니다. 환경변수로 정한 기본 팀의 계정도 처음 쓸 때 같은 검사를 해 과하면 거부합니다. 검사를 통과한 뒤에 늘린 권한은 다시 보지 않으므로, 계정은 아래 "우리 DB에 연결하기"대로 만드세요. 보안 점검 결과와 남은 위험은 [security.md](security.md)에 있습니다.
 - 수정안은 실행 직전에 허용 목록 검사(`SuggestionGuard`)를 거칩니다. 원래 쿼리에 있는 테이블에 인덱스를 추가하는 문장 하나와 단일 `SELECT`만 통과합니다.
 - `/api`는 로그인해야 쓸 수 있고, 상태를 바꾸는 요청에는 CSRF 토큰이 필요합니다. 비밀번호를 1분에 한 주소에서 한 계정에 10번, 한 주소에서 50번, 한 계정에 100번 틀리면 잠시 로그인을 막습니다. 기본은 `127.0.0.1`에서만 접속을 받습니다.
 - 데이터는 팀별로 나뉘고, 서버가 요청에 적힌 값이 아니라 로그인 정보의 팀으로 찾습니다. 다른 팀의 번호를 넣으면 없는 것으로 답합니다. 번호를 받는 모든 주소가 이렇게 답하는지 `TeamIsolationTests`가 확인하므로, 주소를 추가하면 이 테스트도 통과해야 합니다.

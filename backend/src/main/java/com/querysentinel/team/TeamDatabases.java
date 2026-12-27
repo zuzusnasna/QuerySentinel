@@ -34,6 +34,9 @@ public class TeamDatabases {
 
 	private final Map<Long, Opened> opened = new HashMap<>();
 
+	/** 환경변수로 정한 계정의 권한이 과하지 않다고 확인했는지 */
+	private volatile boolean defaultChecked;
+
 	TeamDatabases(TeamRepository teams, SecretBox secrets, QsProperties properties) {
 		this.teams = teams;
 		this.secrets = secrets;
@@ -70,12 +73,34 @@ public class TeamDatabases {
 	/** 연결하지 않은 팀이면 409. 기본 팀의 DB로 대신하지 않는다. */
 	public TeamDatabase of(long teamId) {
 		if (usesServerDatabase(teamId)) {
+			requireReadOnlyDefault();
 			return defaultDatabase;
 		}
 		Team team = teams.findById(teamId)
 			.filter(found -> found.getHost() != null)
 			.orElseThrow(() -> ApiException.conflict("이 팀에 연결된 DB가 없습니다. 운영 권한 계정이 팀 화면에서 연결할 수 있습니다."));
 		return current(team);
+	}
+
+	/**
+	 * 화면에서 연결할 때와 같은 권한 검사를 환경변수의 계정에도 한다. 과하면 쓰지 않는다. DB가 꺼져 있으면 앱은 그대로 두고 다음에
+	 * 다시 본다.
+	 */
+	private void requireReadOnlyDefault() {
+		if (defaultChecked) {
+			return;
+		}
+		try (Connection target = defaultDatabase.target().open(); Connection sandbox = defaultDatabase.sandbox().open()) {
+			AccountPrivileges.requireReadOnly(target, "대상", false);
+			AccountPrivileges.requireReadOnly(sandbox, "샌드박스", true);
+			defaultChecked = true;
+		}
+		catch (DatabaseUnavailableException e) {
+			// 접속하지 못했으면 쓰려는 곳에서 그대로 실패한다
+		}
+		catch (SQLException e) {
+			throw new DatabaseUnavailableException("target", e);
+		}
 	}
 
 	/** 다른 서버에서 연결을 바꿨을 수 있어, 저장된 버전이 더 새것이면 다시 연결한다. */
