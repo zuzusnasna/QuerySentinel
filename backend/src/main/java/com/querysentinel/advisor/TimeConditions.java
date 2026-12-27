@@ -40,10 +40,13 @@ final class TimeConditions {
 	private static final Pattern TEXT_TYPE = Pattern.compile("(?i)(char|varchar|character varying|text)\\s*(?:\\(\\s*(\\d+)\\s*\\))?");
 
 	/**
-	 * 날짜나 시각을 글자로 읽는 식({@code CONCAT(d, '')}, {@code CAST(t AS char(19))}, {@code t::text})의 안쪽 식. 시각이 잘리면 null.
-	 * PostgreSQL의 글자 표기는 기본 DateStyle(ISO)로 본다.
+	 * 날짜나 시각을 글자로 읽는 식({@code CONCAT(d, '')}, {@code CAST(t AS char(19))})의 안쪽 식. 시각이 잘리면 null.
+	 * PostgreSQL의 글자 표기는 세션의 DateStyle을 따라 대상 앱의 설정을 알 수 없으므로 풀지 않는다.
 	 */
 	static Expression shown(Expression expression, Condition.Columns columns) {
+		if (columns.isPostgres()) {
+			return null;
+		}
 		Expression inner = NumberConditions.emptyJoined(expression);
 		Integer length = null;
 		if (inner == null && expression instanceof CastExpression cast && cast.getColDataType() != null) {
@@ -51,8 +54,7 @@ final class TimeConditions {
 			if (!type.matches()) {
 				return null;
 			}
-			// PostgreSQL의 길이 없는 char는 한 글자다
-			length = type.group(2) != null ? Integer.valueOf(type.group(2)) : columns.isPostgres() && type.group(1).equalsIgnoreCase("char") ? 1 : null;
+			length = type.group(2) != null ? Integer.valueOf(type.group(2)) : null;
 			inner = cast.getLeftExpression();
 		}
 		if (inner == null) {

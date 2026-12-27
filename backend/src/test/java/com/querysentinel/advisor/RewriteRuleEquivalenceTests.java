@@ -1,9 +1,11 @@
 package com.querysentinel.advisor;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 import com.querysentinel.common.Engine;
 import com.querysentinel.measure.IndexInfo;
+import com.querysentinel.measure.Measurement;
 import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.SelectParser;
 import java.nio.charset.StandardCharsets;
@@ -165,7 +167,7 @@ class RewriteRuleEquivalenceTests {
 			POSTGRES | SELECT x.id FROM (SELECT id, i FROM r OFFSET 0) x WHERE x.i = 5 ORDER BY x.id             | FROM r) x
 			POSTGRES | WITH x AS MATERIALIZED (SELECT id, i FROM r) SELECT x.id FROM x WHERE x.i = 5 ORDER BY x.id | WITH x AS (SELECT
 			BOTH     | SELECT x.g, x.n FROM (SELECT DATE(t) AS g, COUNT(*) AS n FROM r GROUP BY DATE(t)) x WHERE x.g = '2026-03-15' | WHERE DATE(t) = '2026-03-15' GROUP BY
-			BOTH     | SELECT DATE(t) AS g, COUNT(*) AS n FROM r GROUP BY DATE(t) HAVING DATE(t) >= '2026-03-15' ORDER BY g | WHERE DATE(t) >= '2026-03-15' GROUP BY
+			POSTGRES | SELECT DATE(t) AS g, COUNT(*) AS n FROM r GROUP BY DATE(t) HAVING DATE(t) >= '2026-03-15' ORDER BY g | WHERE DATE(t) >= '2026-03-15' GROUP BY
 			""")
 	void keepsResultWhenSimplified(String engines, String sql, String expected) throws Exception {
 		for (Engine engine : engines.equals("BOTH") ? List.of(Engine.MYSQL, Engine.POSTGRES) : List.of(Engine.valueOf(engines))) {
@@ -297,6 +299,35 @@ class RewriteRuleEquivalenceTests {
 			"SELECT f.id FROM r f WHERE f.i = 1 AND f.t = (SELECT MAX(g.t) FROM r g WHERE g.i = f.i) LIMIT 1" })
 	void keepsMaxSubqueryThatCannotBeRanked(String sql) {
 		assertThat(SubqueryRule.rankedInsteadOfMax(SelectParser.parse(sql).select(), Map.of("r", table(Engine.MYSQL)))).isEmpty();
+	}
+
+	/** 날짜를 쓴 글자는 DateStyle을 따른다. ISO가 아니면 날짜로 바꾼 조건은 다른 행을 고르므로 PostgreSQL에서는 풀지 않는다. */
+	@ParameterizedTest
+	@ValueSource(strings = { "dt::text = '2026-03-15'", "CAST(t AS text) LIKE '2026-03-15%'", "CONCAT(dt, '') = '2026-03-15'" })
+	void leavesDateTextThatDependsOnDateStyle(String condition) throws Exception {
+		String sql = "SELECT id FROM r WHERE " + condition;
+		Connection postgres = CONNECTIONS.get(Engine.POSTGRES);
+		List<Integer> iso = ids(Engine.POSTGRES, sql);
+		// JDBC 드라이버는 연결의 DateStyle을 ISO가 아니게 두면 끊으므로, 함수 안에서만 바꾼다
+		execute(postgres, "CREATE OR REPLACE FUNCTION dmy_ids(q text) RETURNS SETOF int LANGUAGE plpgsql SET datestyle = 'SQL, DMY' AS 'BEGIN RETURN QUERY EXECUTE q; END'");
+		assertThat(ids(Engine.POSTGRES, "SELECT id FROM dmy_ids('" + sql.replace("'", "''") + "') AS f(id)")).isNotEqualTo(iso);
+		assertThat(RewriteRule.unwrap(SelectParser.parse(Engine.POSTGRES.read(sql)).select(), Map.of("r", table(Engine.POSTGRES)))).isEmpty();
+	}
+
+	/** SIMPLIFY_QUERY는 구조를 바꾼 뒤 조건까지 푼 쿼리를 낸다. */
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			BOTH     | SELECT x.id FROM (SELECT id, t FROM r) x WHERE DATE(x.t) = '2026-03-15' ORDER BY x.id                             | t >= '2026-03-15
+			POSTGRES | SELECT DATE(t) AS g, COUNT(*) AS n FROM r GROUP BY DATE(t) HAVING DATE(t) >= '2026-03-15' ORDER BY g              | t >= '2026-03-15
+			MYSQL    | SELECT COUNT(*) FROM r a LEFT JOIN r b ON b.id = a.j WHERE a.i + 0 = 5                                            | i = 5
+			""")
+	void keepsResultWhenSimplifiedAndUnwrapped(String engines, String sql, String expected) throws Exception {
+		for (Engine engine : engines.equals("BOTH") ? List.of(Engine.MYSQL, Engine.POSTGRES) : List.of(Engine.valueOf(engines))) {
+			Draft draft = StructureRule.simplify(new AdvisorInput(engine.read(sql), Map.of("r", table(engine)), null, mock(Measurement.class), null)).orElseThrow();
+			String rewritten = engine.write(draft.rewrittenSql());
+			assertThat(rewritten.replace("`", "")).contains(expected);
+			assertThat(rows(engine, rewritten)).as(rewritten).isEqualTo(rows(engine, sql)).isNotEmpty();
+		}
 	}
 
 	private static String simplified(Engine engine, String sql) {

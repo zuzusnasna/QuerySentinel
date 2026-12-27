@@ -198,6 +198,9 @@
 + LEFT(CONCAT(i, ''), 2) = '10'
 + CONCAT(SUBSTR(s, 1, 2), '-', SUBSTR(s, 3)) = 'AB-1'
 + GREATEST(t, TIMESTAMP '2026-03-15 00:00:00') = t
-+ CAST(t AS text) LIKE '2026-03-1%'
+- CAST(t AS text) LIKE '2026-03-1%'
+- dt::text = '2026-03-15'
+- CAST(t AS varchar) LIKE '2026-03%'
+- CONCAT(dt, '') = '2026-03-15'
 + DATE(t) + 2 = DATE '2026-03-17'
 + t + INTERVAL '1 month' >= TIMESTAMP '2026-04-15'
