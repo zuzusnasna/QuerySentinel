@@ -123,7 +123,7 @@ def main():
     args = ap.parse_args()
     folder = HERE / "results" / args.label
     if args.report:
-        return report(folder, ("h1-", "pg-h1-", "h2-", "pg-h2-", "h3-", "pg-h3-", "h4-", "pg-h4-", "h5-", "pg-h5-"))
+        return report(folder, ("h1-", "pg-h1-", "h2-", "pg-h2-", "h3-", "pg-h3-", "h4-", "pg-h4-", "h5-", "pg-h5-", "h6-", "pg-h6-"))
     bridge = Bridge()
     baseline = args.reuse or args.reuse_unchanged_sql
     reused = measured = 0
