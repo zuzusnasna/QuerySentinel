@@ -10,7 +10,7 @@ Hibernate/JPA, MyBatis, QueryDSL이 만드는 모양의 쿼리를 MySQL 8.4와 P
 | 개발용 | lending(여신) | `problems_dev2.py` | 규칙을 고칠 때 봐도 됨. 실측 확인 25문제 |
 | 개발용(4회차 봉인) | library, air, estate, energy, corebank, cardpay, fds, broker | `holdout4/` | 한 번 쓴 봉인 세트. 이제 규칙을 고칠 때 봐도 됨 |
 | 개발용(5회차 봉인) | insurance, remit, pension, voucher, parking, factory, ads, gym | `holdout5/` | 한 번 쓴 봉인 세트. 이제 규칙을 고칠 때 봐도 됨 |
-| 봉인용(6회차) | acquire, installment, treasury, claims, messenger, civil, recruit, rental | `holdout6/` | **규칙을 고치는 쪽은 열지 않음.** 255문제·434건으로 동결 |
+| 개발용(6회차 봉인) | acquire, installment, treasury, claims, messenger, civil, recruit, rental | `holdout6/` | 한 번 쓴 봉인 세트(255문제·434건). 이제 규칙을 고칠 때 봐도 됨 |
 | 개발용(3회차 봉인) | hr, telco, delivery, game | `holdout3/` | 한 번 쓴 봉인 세트. 이제 규칙을 고칠 때 봐도 됨 |
 
 봉인용은 커밋한 상태로 동결합니다. 점수를 재는 데 쓴 세트는 다음 회차에 개발용으로 넘기고 새 봉인 세트를 만듭니다. 내용을 보고 규칙을 고쳤다면 더는 봉인용이 아닙니다.
