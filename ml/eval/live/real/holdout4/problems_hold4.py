@@ -281,3 +281,7 @@ ENERGY += [
     ("read-interval", "date-arithmetic", my("select count(*), sum(kwh) from readings where read_at + interval 1 day > '2025-12-28'", "select count(*), sum(kwh) from readings where read_at + interval '1 day' > '2025-12-28'"),
      ["select count(*), sum(kwh) from readings where read_at > '2025-12-27'"]),
 ]
+
+from problems_hold4_fin import FIN  # noqa: E402
+
+DOMAINS.update(FIN)

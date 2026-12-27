@@ -128,3 +128,7 @@ ENERGY = (
 )
 
 HOLDOUT4 = {"library": LIBRARY, "air": AIR, "estate": ESTATE, "energy": ENERGY}
+
+from domains_hold4_fin import FIN  # noqa: E402
+
+HOLDOUT4.update(FIN)

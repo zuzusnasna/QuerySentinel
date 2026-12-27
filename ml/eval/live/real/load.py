@@ -17,8 +17,9 @@ from domains_real import DEV, HOLDOUT  # noqa: E402
 from domains_hold2 import HOLDOUT2  # noqa: E402
 from domains_hold3 import HOLDOUT3  # noqa: E402
 from domains_hold4 import HOLDOUT4  # noqa: E402
+from domains_dev2 import DEV2  # noqa: E402
 
-domains.DOMAINS.update(DEV | HOLDOUT | HOLDOUT2 | HOLDOUT3 | HOLDOUT4)
+domains.DOMAINS.update(DEV | HOLDOUT | HOLDOUT2 | HOLDOUT3 | HOLDOUT4 | DEV2)
 s = db.Session()
 if not s.run("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA='live_seq' AND TABLE_NAME='seq'"):
     db.load(["seq"])
