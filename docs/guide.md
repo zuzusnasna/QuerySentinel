@@ -494,6 +494,10 @@ GRANT SELECT ON performance_schema.table_io_waits_summary_by_index_usage TO 'qs_
 GRANT SELECT ON performance_schema.events_statements_history TO 'qs_sandbox'@'%';
 ```
 
+#### 함수 인덱스 수정안
+
+`LOWER`, `UPPER`, `TRIM`이나 날짜의 연·월·일·분기처럼 컬럼을 감싼 조건을 뜻을 바꾸지 않고 풀 수 없으면, 그 식 그대로 만드는 인덱스를 제안합니다(`CREATE INDEX … ON … ((lower(email)))`). MySQL 8.0.13 이상([함수 키 부분](https://dev.mysql.com/doc/refman/8.4/en/create-index.html))과 PostgreSQL([식 인덱스](https://www.postgresql.org/docs/current/indexes-expressional.html))에서만 냅니다. 샌드박스 실측을 통과해야 하며, 쓰기 비용이 늘어납니다. MariaDB, SQL Server, Oracle에는 내지 않습니다.
+
 #### MariaDB에 연결하기
 
 MariaDB 10.11, 11.4, 11.8에서 확인했습니다. **팀** 화면에서 DB 종류를 **MySQL · MariaDB**로 고르면 서버 버전으로 MariaDB를 알아봅니다. 계정은 위 MySQL과 같이 만들되, `events_statements_history` 권한 두 줄은 필요 없습니다.

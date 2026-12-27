@@ -25,6 +25,11 @@ final class IndexDdl {
 		return create(false, uniqueName(table, columns), table.name(), columns);
 	}
 
+	/** 식 하나로 만드는 인덱스. 식은 {@code lower(`email`)}처럼 {@code DdlSyntax}가 받는 모양이어야 한다. */
+	static String createOnExpression(TableInfo table, String function, String column, String expression) {
+		return "CREATE INDEX `" + uniqueName(table, List.of(function, column)) + "` ON `" + table.name() + "` ((" + expression + "))";
+	}
+
 	/** 같은 테이블에 인덱스 여러 개를 한 문장으로 더한다. */
 	static String addAll(TableInfo table, List<List<String>> indexes) {
 		return "ALTER TABLE `" + table.name() + "` " + indexes.stream()

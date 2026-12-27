@@ -38,6 +38,8 @@ class RuleAdvisor {
 		}
 
 		drafts.addAll(bothTables(input, drafts));
+		// 캐싱 뒤에 더해, 함수 인덱스를 지원하지 않는 DB에서 걸러도 캐싱 안내가 남게 한다
+		FunctionIndexRule.advise(input, rewrite, usages).ifPresent(drafts::add);
 
 		// 복구할 인덱스와 새 인덱스가 같은 컬럼이면 먼저 나온 복구안만 남긴다
 		Map<String, Draft> unique = new LinkedHashMap<>();

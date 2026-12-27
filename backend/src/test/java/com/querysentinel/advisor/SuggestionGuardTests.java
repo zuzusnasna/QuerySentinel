@@ -29,6 +29,29 @@ class SuggestionGuardTests {
 		assertThat(guard.check(QUERY, ddl, null)).isNotNull();
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = { "CREATE INDEX `idx_a` ON `orders` ((lower(`memo`)))", "CREATE INDEX idx_a ON orders ((UPPER(memo)))",
+			"CREATE INDEX a ON orders ((TRIM(memo)))", "CREATE INDEX a ON orders ((MONTH(`created_at`)))",
+			"CREATE INDEX a ON orders ((EXTRACT(MONTH FROM `created_at`)))", "CREATE INDEX a ON orders ((DATE(created_at)))" })
+	void allowsIndexOnListedFunction(String ddl) {
+		assertThat(guard.check(QUERY, ddl, null)).isNull();
+		assertThat(SuggestionGuard.isFunctionIndex(ddl)).isTrue();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "CREATE INDEX a ON orders ((SLEEP(10)))", "CREATE INDEX a ON orders ((md5(memo)))",
+			"CREATE INDEX a ON orders (lower(memo))", "CREATE INDEX a ON orders ((lower(memo)), id)", "CREATE INDEX a ON orders (id, (lower(memo)))",
+			"CREATE UNIQUE INDEX a ON orders ((lower(memo)))", "CREATE INDEX a ON orders ((lower(upper(memo))))",
+			"CREATE INDEX a ON orders ((lower(sleep(10))))", "CREATE INDEX a ON orders ((lower(memo) || 'x'))", "CREATE INDEX a ON orders ((lower('x')))",
+			"CREATE INDEX a ON orders ((trim(BOTH 'x' FROM memo)))", "CREATE INDEX a ON orders ((lower((SELECT 1))))",
+			"CREATE INDEX a ON orders ((lower(memo))); DROP TABLE orders", "CREATE INDEX a ON orders ((lower(memo)));\nDROP TABLE orders",
+			"CREATE INDEX a ON orders ((lower(memo)))) ; DELETE FROM orders; --", "CREATE INDEX a ON orders ((lower(memo/**/)))",
+			"CREATE INDEX a ON orders ((lower(memo))) WHERE pg_sleep(10) IS NULL", "CREATE INDEX a ON users ((lower(memo)))",
+			"ALTER TABLE orders ADD INDEX a ((lower(memo)))" })
+	void rejectsOtherExpressions(String ddl) {
+		assertThat(guard.check(QUERY, ddl, null)).isNotNull();
+	}
+
 	private static final String JOINED = "SELECT o.id FROM orders o JOIN items i ON i.order_id = o.id";
 
 	@ParameterizedTest

@@ -54,9 +54,13 @@ public class SuggestionGuard {
 		return tables.size() > 2 || tables.stream().anyMatch(Objects::isNull) || tables.stream().distinct().count() != tables.size() ? List.of() : tables;
 	}
 
+	static boolean isFunctionIndex(String ddl) {
+		return DdlSyntax.CREATE_FUNCTION_INDEX.matcher(ddl.strip()).matches();
+	}
+
 	/** 인덱스를 추가하는 문장 하나면 그 테이블 이름, 아니면 null */
 	public String indexedTable(String ddl) {
-		for (Pattern pattern : List.of(DdlSyntax.CREATE_INDEX, ALTER_ADD_INDEX)) {
+		for (Pattern pattern : List.of(DdlSyntax.CREATE_INDEX, DdlSyntax.CREATE_FUNCTION_INDEX, ALTER_ADD_INDEX)) {
 			Matcher matcher = pattern.matcher(ddl.strip());
 			if (matcher.matches()) {
 				return DdlSyntax.tableName(matcher.group(1));
