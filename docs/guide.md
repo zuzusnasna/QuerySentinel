@@ -532,7 +532,7 @@ GRANT SHOWPLAN TO qs_sandbox;
 
 #### Oracle에 연결하기
 
-Oracle Database Free(23ai, `database/free:latest-lite` 이미지)에서만 확인했습니다. **팀** 화면에서 DB 종류를 Oracle로 고르고, 서비스 이름(예: `FREEPDB1`)과 검사할 스키마를 넣습니다.
+Oracle AI Database 26ai Free(23.26, `database/free:latest-lite` 이미지)에서만 확인했습니다. **팀** 화면에서 DB 종류를 Oracle로 고르고, 서비스 이름(예: `FREEPDB1`)과 검사할 스키마를 넣습니다.
 
 ```sql
 CREATE USER qs_target IDENTIFIED BY "대상-비밀번호";
