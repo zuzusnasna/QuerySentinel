@@ -99,6 +99,8 @@ public final class RewriteCheck {
 		// 그래서 묶는 쿼리는 비교 테이블의 보조 인덱스를 지워 같은 순서로 읽게 한다. 힌트가 인덱스를 부르면 지우지 않는다
 		boolean sameReadOrder = !postgres && !picksRows && GROUPS.matcher(SqlText.maskLiterals(original)).find()
 				&& !INDEX_HINT.matcher(SqlText.maskLiterals(original + " " + rewritten)).find();
+		// MariaDB에는 이 설정이 없다
+		boolean mysql = !postgres && !connection.getMetaData().getDatabaseProductVersion().contains("MariaDB");
 		try (Statement statement = connection.createStatement()) {
 			for (String table : tables) {
 				String source = "qs_source_" + sources.size();
@@ -110,7 +112,7 @@ public final class RewriteCheck {
 				}
 				sources.add(source);
 			}
-			if (!postgres) {
+			if (mysql) {
 				// MySQL 8.4는 행마다 범위를 다시 정하는 계획(Range checked for each record)에서 행을 빠뜨릴 때가 있어,
 				// 원래 쿼리의 틀린 답과 비교하게 된다. 뜻은 실행 계획과 무관하므로 두 쿼리 모두 범위 탐색 없이 읽는다
 				statement.execute("SET SESSION range_optimizer_max_mem_size = 1");
@@ -152,7 +154,7 @@ public final class RewriteCheck {
 			}
 		}
 		finally {
-			if (!postgres) {
+			if (mysql) {
 				// 이 연결은 다음 제안의 측정에도 쓰여 설정을 되돌린다
 				try (Statement reset = connection.createStatement()) {
 					reset.execute("SET SESSION range_optimizer_max_mem_size = DEFAULT");
