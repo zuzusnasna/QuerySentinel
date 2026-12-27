@@ -22,6 +22,7 @@ sys.path.insert(0, str(HERE / "holdout5"))
 sys.path.insert(0, str(HERE / "holdout6"))
 sys.path.insert(0, str(HERE / "holdout7"))
 sys.path.insert(0, str(HERE / "holdout8"))
+sys.path.insert(0, str(HERE / "holdout9"))
 from db import SqlError, connect, explain, measure, read_tables, tables_of  # noqa: E402
 from judge import apply_and_measure, helps  # noqa: E402
 
@@ -64,7 +65,7 @@ def check(domain, engine, problem, tables):
         if before["ms"] < SLOW_MS:
             return None, f"안 느림 {before['ms']}ms"
         plan = explain(s, query)
-        case = {"id": {"ride": "h1-", "saas": "h1-", "hotel": "h2-", "lms": "h2-", "bank": "h2-", "wms": "h2-", "hr": "h3-", "telco": "h3-", "delivery": "h3-", "game": "h3-", "library": "h4-", "air": "h4-", "estate": "h4-", "energy": "h4-", "corebank": "h4-", "cardpay": "h4-", "fds": "h4-", "broker": "h4-", "insurance": "h5-", "remit": "h5-", "pension": "h5-", "voucher": "h5-", "parking": "h5-", "factory": "h5-", "ads": "h5-", "gym": "h5-", "acquire": "h6-", "installment": "h6-", "treasury": "h6-", "claims": "h6-", "messenger": "h6-", "civil": "h6-", "recruit": "h6-", "rental": "h6-", "payroll": "h7-", "custody": "h7-", "invoice": "h7-", "p2p": "h7-", "lab": "h7-", "harbor": "h7-", "farm": "h7-", "cinema": "h7-", "ledger": "h8-", "fund": "h8-", "levy": "h8-", "leasing": "h8-", "pharmacy": "h8-", "helpdesk": "h8-", "vod": "h8-", "evcharge": "h8-"}.get(domain, "d-") + name, "query": query, "before": {**before, "plan": plan}}
+        case = {"id": {"ride": "h1-", "saas": "h1-", "hotel": "h2-", "lms": "h2-", "bank": "h2-", "wms": "h2-", "hr": "h3-", "telco": "h3-", "delivery": "h3-", "game": "h3-", "library": "h4-", "air": "h4-", "estate": "h4-", "energy": "h4-", "corebank": "h4-", "cardpay": "h4-", "fds": "h4-", "broker": "h4-", "insurance": "h5-", "remit": "h5-", "pension": "h5-", "voucher": "h5-", "parking": "h5-", "factory": "h5-", "ads": "h5-", "gym": "h5-", "acquire": "h6-", "installment": "h6-", "treasury": "h6-", "claims": "h6-", "messenger": "h6-", "civil": "h6-", "recruit": "h6-", "rental": "h6-", "payroll": "h7-", "custody": "h7-", "invoice": "h7-", "p2p": "h7-", "lab": "h7-", "harbor": "h7-", "farm": "h7-", "cinema": "h7-", "ledger": "h8-", "fund": "h8-", "levy": "h8-", "leasing": "h8-", "pharmacy": "h8-", "helpdesk": "h8-", "vod": "h8-", "evcharge": "h8-", "budget": "h9-", "surety": "h9-", "wallet": "h9-", "ipo": "h9-", "repair": "h9-", "blood": "h9-", "waste": "h9-", "league": "h9-"}.get(domain, "d-") + name, "query": query, "before": {**before, "plan": plan}}
         good, notes = [], []
         for spec in fixes:
             fix = fix_of(spec, engine)
@@ -107,11 +108,12 @@ def main():
     from domains_hold6 import HOLDOUT6
     from domains_hold7 import HOLDOUT7
     from domains_hold8 import HOLDOUT8
+    from domains_hold9 import HOLDOUT9
     from domains_real import DEV, HOLDOUT
     out = HERE / args.out
     done = {c["id"]: c for c in json.loads(out.read_text(encoding="utf-8"))} if args.only and out.exists() else {}
     for domain, problems in importlib.import_module(args.module).DOMAINS.items():
-        tables = [re.match(r"CREATE TABLE (\w+)", q)[1] for q in (DEV | HOLDOUT | HOLDOUT2 | HOLDOUT3 | HOLDOUT4 | HOLDOUT5 | HOLDOUT6 | HOLDOUT7 | HOLDOUT8 | DEV2)[domain] if q.startswith("CREATE TABLE")]
+        tables = [re.match(r"CREATE TABLE (\w+)", q)[1] for q in (DEV | HOLDOUT | HOLDOUT2 | HOLDOUT3 | HOLDOUT4 | HOLDOUT5 | HOLDOUT6 | HOLDOUT7 | HOLDOUT8 | HOLDOUT9 | DEV2)[domain] if q.startswith("CREATE TABLE")]
         for problem in problems:
             if args.only and problem[0] not in args.only.split(","):
                 continue
