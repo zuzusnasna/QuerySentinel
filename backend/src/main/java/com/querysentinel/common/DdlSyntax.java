@@ -20,9 +20,20 @@ public final class DdlSyntax {
 	public static final Pattern CREATE_INDEX = compile(
 			"CREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+" + NAME + "\\s+ON\\s+(" + NAME + ")\\s*" + COLUMNS);
 
-	/** 함수 인덱스로 받는 식. 정해 둔 함수에 컬럼 이름 하나만 넣은 것이라 다른 함수, 값, 서브쿼리는 들어갈 수 없다. */
-	private static final String EXPRESSION = "(?:(?:TRIM|LOWER|UPPER|YEAR|MONTH|DAYOFMONTH|DAY|QUARTER|DATE)\\s*\\(\\s*" + NAME
-			+ "\\s*\\)|EXTRACT\\s*\\(\\s*(?:YEAR|MONTH|DAY|QUARTER)\\s+FROM\\s+" + NAME + "\\s*\\))";
+	/** 따옴표, 역슬래시, 세미콜론이 없는 글자 상수 */
+	private static final String LITERAL = "'[^'\\\\;]*'";
+
+	/**
+	 * 함수 인덱스로 받는 식. 정해 둔 함수에 컬럼 이름 하나와 상수만 넣은 것이라 다른 함수, 서브쿼리는 들어갈 수 없다.
+	 * 어떤 값에도 오류가 나지 않는 함수만 둔다. 형변환 인덱스는 숫자가 아닌 값의 INSERT를 실패시킨다.
+	 * REPLACE는 글자를 지우는 것만 받아, 식의 길이가 늘어 INSERT가 실패하는 일이 없다.
+	 */
+	private static final String EXPRESSION = "(?:(?:TRIM|LTRIM|RTRIM|LOWER|UPPER|YEAR|MONTH|DAYOFMONTH|DAY|QUARTER|DATE)\\s*\\(\\s*" + NAME
+			+ "\\s*\\)|EXTRACT\\s*\\(\\s*(?:YEAR|MONTH|DAY|QUARTER)\\s+FROM\\s+" + NAME + "\\s*\\)"
+			+ "|TRIM\\s*\\(\\s*(?:LEADING|TRAILING)\\s+" + LITERAL + "\\s+FROM\\s+" + NAME + "\\s*\\)"
+			+ "|(?:LTRIM|RTRIM|CONCAT)\\s*\\(\\s*" + NAME + "\\s*,\\s*" + LITERAL + "\\s*\\)"
+			+ "|REPLACE\\s*\\(\\s*" + NAME + "\\s*,\\s*" + LITERAL + "\\s*,\\s*''\\s*\\)"
+			+ "|(?:LEFT|RIGHT|SUBSTR|SUBSTRING)\\s*\\(\\s*" + NAME + "\\s*,\\s*\\d+(?:\\s*,\\s*\\d+)?\\s*\\))";
 
 	/** MySQL 8.0.13 이상과 PostgreSQL이 함께 받는 모양. 그룹 1이 테이블 이름이다. */
 	public static final Pattern CREATE_FUNCTION_INDEX = compile(

@@ -204,3 +204,10 @@
 - CONCAT(dt, '') = '2026-03-15'
 + DATE(t) + 2 = DATE '2026-03-17'
 + t + INTERVAL '1 month' >= TIMESTAMP '2026-04-15'
+
+# 9회차: concat 비교에서 따라 나오는 조건, 9999년
++ CONCAT(s, '') = (SELECT MIN(s) FROM r WHERE id > 100)
++ CONCAT(s, '|') = CONCAT((SELECT s FROM r WHERE id = 3), '|')
+- CONCAT(c, '') = (SELECT c FROM r WHERE id = 3)
++ EXTRACT(YEAR FROM dt) = 9999
++ 1773532800000 - ms <= 86400000
