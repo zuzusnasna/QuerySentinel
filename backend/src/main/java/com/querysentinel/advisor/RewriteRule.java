@@ -4,11 +4,13 @@ import com.querysentinel.advisor.Suggestion.Type;
 import com.querysentinel.measure.IndexInfo;
 import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.SelectParser;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.sf.jsqlparser.expression.Expression;
@@ -48,17 +50,29 @@ final class RewriteRule {
 
 	/** select와 그 안의 서브쿼리에서 인덱스를 막는 조건을 직접 풀고, 바꾼 내용을 돌려준다. */
 	static List<String> unwrap(Select select, Map<String, TableInfo> schema) {
-		return ConditionScan.of(select).selects.stream().flatMap(each -> {
-			Map<String, TableInfo> tables = new LinkedHashMap<>();
-			Stream.concat(Stream.of(each.getFromItem()),
-						each.getJoins() == null ? Stream.empty() : each.getJoins().stream().map(Join::getFromItem))
-				.filter(Table.class::isInstance)
-				.map(Table.class::cast)
-				.filter(table -> schema.containsKey(QueryShapeAnalyzer.clean(table.getName())))
-				.forEach(table -> tables.put(QueryShapeAnalyzer.clean(table.getAlias() == null ? table.getName() : table.getAlias().getName()),
-						schema.get(QueryShapeAnalyzer.clean(table.getName()))));
-			return new ConditionRewriter(tables, schema).rewrite(each).stream();
-		}).toList();
+		List<PlainSelect> selects = ConditionScan.of(select).selects;
+		// 같은 별칭이 두 곳에서 다른 테이블을 가리키면 바깥 것으로 쓰지 않는다
+		Map<String, TableInfo> all = new LinkedHashMap<>();
+		Set<String> reused = new HashSet<>();
+		selects.forEach(each -> tablesOf(each, schema).forEach((alias, table) -> {
+			if (all.putIfAbsent(alias, table) != null && all.get(alias) != table) {
+				reused.add(alias);
+			}
+		}));
+		all.keySet().removeAll(reused);
+		return selects.stream().flatMap(each -> new ConditionRewriter(tablesOf(each, schema), schema, all).rewrite(each).stream()).toList();
+	}
+
+	private static Map<String, TableInfo> tablesOf(PlainSelect select, Map<String, TableInfo> schema) {
+		Map<String, TableInfo> tables = new LinkedHashMap<>();
+		Stream.concat(Stream.of(select.getFromItem()),
+					select.getJoins() == null ? Stream.empty() : select.getJoins().stream().map(Join::getFromItem))
+			.filter(Table.class::isInstance)
+			.map(Table.class::cast)
+			.filter(table -> schema.containsKey(QueryShapeAnalyzer.clean(table.getName())))
+			.forEach(table -> tables.put(QueryShapeAnalyzer.clean(table.getAlias() == null ? table.getName() : table.getAlias().getName()),
+					schema.get(QueryShapeAnalyzer.clean(table.getName()))));
+		return tables;
 	}
 
 	/** {@code a >= 값 OR (a IS NULL AND b >= 값)}은 (a, b) 인덱스 하나로 두 갈래를 모두 찾는다. */

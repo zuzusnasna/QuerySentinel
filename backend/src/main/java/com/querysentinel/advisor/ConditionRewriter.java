@@ -54,7 +54,12 @@ class ConditionRewriter {
 
 	/** @param tables 이 SELECT의 FROM에 있는 테이블들. 별칭 → 테이블 */
 	ConditionRewriter(Map<String, TableInfo> tables, Map<String, TableInfo> schema) {
-		this.columns = new Condition.Columns(tables, schema);
+		this(tables, schema, Map.of());
+	}
+
+	/** @param outer 이 SELECT를 감싼 쿼리의 테이블들 */
+	ConditionRewriter(Map<String, TableInfo> tables, Map<String, TableInfo> schema, Map<String, TableInfo> outer) {
+		this.columns = new Condition.Columns(tables, schema, outer);
 	}
 
 	/** select의 조건을 직접 바꾸고, 바꾼 내용을 설명 목록으로 돌려준다. */

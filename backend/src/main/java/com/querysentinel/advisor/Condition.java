@@ -30,10 +30,14 @@ record Condition(Expression left, String operator, Expression right, Columns col
 
 	/** @param tables 이 SELECT의 FROM에 있는 테이블들. 별칭(소문자) → 테이블 */
 	/** @param schema 서브쿼리의 테이블까지 담은 전체. 테이블 이름 → 테이블 */
-	record Columns(Map<String, TableInfo> tables, Map<String, TableInfo> schema) {
+	record Columns(Map<String, TableInfo> tables, Map<String, TableInfo> schema, Map<String, TableInfo> outer) {
 
 		Columns(Map<String, TableInfo> tables) {
-			this(tables, tables);
+			this(tables, tables, Map.of());
+		}
+
+		Columns(Map<String, TableInfo> tables, Map<String, TableInfo> schema) {
+			this(tables, schema, Map.of());
 		}
 
 		private static final Set<String> TEXTS = Set.of("char", "varchar", "tinytext", "text", "mediumtext", "longtext");
@@ -50,7 +54,9 @@ record Condition(Expression left, String operator, Expression right, Columns col
 		TableInfo table(Column column) {
 			String name = QueryShapeAnalyzer.clean(column.getColumnName());
 			String qualifier = column.getTable() == null || column.getTable().getName() == null ? null : QueryShapeAnalyzer.clean(column.getTable().getName());
-			List<TableInfo> found = tables.entrySet().stream().filter(table -> qualifier == null || table.getKey().equals(qualifier))
+			// 상관 서브쿼리가 별칭을 붙여 부른 바깥 테이블. 별칭 없는 이름은 안쪽에서만 찾는다
+			Map<String, TableInfo> scope = qualifier == null || tables.containsKey(qualifier) ? tables : outer;
+			List<TableInfo> found = scope.entrySet().stream().filter(table -> qualifier == null || table.getKey().equals(qualifier))
 				.map(Map.Entry::getValue).filter(table -> table.columns().containsKey(name)).toList();
 			return found.size() == 1 ? found.getFirst() : null;
 		}

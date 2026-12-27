@@ -8,6 +8,7 @@ import net.sf.jsqlparser.expression.BinaryExpression;
 import net.sf.jsqlparser.expression.CastExpression;
 import net.sf.jsqlparser.expression.DoubleValue;
 import net.sf.jsqlparser.expression.Expression;
+import net.sf.jsqlparser.expression.LongValue;
 import net.sf.jsqlparser.expression.SignedExpression;
 import net.sf.jsqlparser.expression.TranscodingFunction;
 import net.sf.jsqlparser.expression.operators.arithmetic.Addition;
@@ -27,11 +28,15 @@ final class NumberConditions {
 	/** 정수를 나눠 정수와 비교하면 차이가 1/나누는 수 이상이라, 만까지는 반올림해도 경계가 그대로다. */
 	private static final long MAX_INTEGER_DIVISOR = 10_000;
 
+	/** 정수를 나눈 값은 소수 아홉째 자리까지 계산해, 백만까지는 몫의 경계가 그대로다. MySQL 8.4에서 86400으로 확인했다. */
+	private static final long MAX_BUCKET = 1_000_000;
+
 	static final List<Function<Condition, String>> RULES = List.of(NumberConditions::added, NumberConditions::subtracted, NumberConditions::multiplied,
 			NumberConditions::divided, NumberConditions::dividedToDecimal, NumberConditions::integerDivided, NumberConditions::floored, NumberConditions::ceiled, NumberConditions::truncated,
 			NumberConditions::rounded, NumberConditions::absolute, NumberConditions::negated, NumberConditions::signed, NumberConditions::greatest, NumberConditions::least,
 			NumberConditions::writtenAsText, NumberConditions::padded, NumberConditions::formatted, NumberConditions::castToNumber, NumberConditions::address,
-			NumberConditions::offsetKey);
+			NumberConditions::offsetKey,
+			NumberConditions::textOfBoth, NumberConditions::flooredByRemainder);
 
 	private NumberConditions() {
 	}
@@ -46,7 +51,42 @@ final class NumberConditions {
 		Expression column = Condition.plain(moved.getLeftExpression());
 		Long amount = Condition.number(Condition.plain(moved.getRightExpression()));
 		return amount == null || amount < 0 || !(column instanceof Column) || !condition.columns().isInteger(column) || !condition.columns().isInteger(other) ? null
-				: "%s = %s %s %d".formatted(column, other, left instanceof Addition ? "-" : "+", amount);
+				: amount == 0 ? column + " = " + other : "%s = %s %s %d".formatted(column, other, left instanceof Addition ? "-" : "+", amount);
+	}
+
+	/** {@code CONCAT(a.id, '') = CONCAT(b.id, '')} → {@code a.id = b.id}. 정수를 글자로 쓰는 방법은 하나라 글자가 같으면 값도 같다. PostgreSQL은 NULL을 빈 글자로 이어 다르다. */
+	private static String textOfBoth(Condition condition) {
+		Expression left = emptyJoined(condition.left());
+		Expression right = emptyJoined(condition.right());
+		return !condition.columns().isPostgres() && condition.isEquality() && left instanceof Column && right instanceof Column && condition.columns().isInteger(left) && condition.columns().isInteger(right)
+				? left + " = " + right : null;
+	}
+
+	/** {@code CONCAT(x, '')}의 x. 아니면 null */
+	private static Expression emptyJoined(Expression expression) {
+		if (expression instanceof Concat concat) {
+			return "".equals(Condition.text(concat.getRightExpression())) ? Condition.plain(concat.getLeftExpression()) : null;
+		}
+		List<Expression> arguments = Condition.arguments(expression, "CONCAT", 2);
+		return !arguments.isEmpty() && "".equals(Condition.text(arguments.get(1))) ? arguments.getFirst() : null;
+	}
+
+	/** {@code ts - MOD(ts, 86400) = 그날 0시} → 그날의 범위. 음수의 나머지는 방향이 달라 양수인 구간만 바꾼다. */
+	private static String flooredByRemainder(Condition condition) {
+		if (!(condition.left() instanceof Subtraction difference) || !condition.isEquality()) {
+			return null;
+		}
+		Expression column = Condition.plain(difference.getLeftExpression());
+		List<Expression> arguments = Condition.arguments(Condition.plain(difference.getRightExpression()), "MOD", 2);
+		Long value = large(condition.right());
+		Long size = arguments.isEmpty() ? null : Condition.number(arguments.get(1));
+		return value == null || size == null || size <= 0 || value <= 0 || value % size != 0 || !arguments.getFirst().toString().equals(column.toString())
+				|| !(column instanceof Column) || !condition.columns().isInteger(column) ? null : range(column, "=", value, value + size);
+	}
+
+	/** 밀리초 시각처럼 긴 정수까지 읽는다. 곱하고 더해도 넘치지 않는 15자리까지다. */
+	private static Long large(Expression expression) {
+		return expression instanceof LongValue value && value.getStringValue().matches("\\d{1,15}") ? Long.valueOf(value.getValue()) : Condition.number(expression);
 	}
 
 	/** {@code 컬럼 + 5 > 100} → {@code 컬럼 > 95} */
@@ -71,7 +111,7 @@ final class NumberConditions {
 	}
 
 	private static String multiplied(Condition condition) {
-		if (!(condition.left() instanceof Multiplication product) || condition.number() == null) {
+		if (!(condition.left() instanceof Multiplication product) || large(condition.right()) == null) {
 			return null;
 		}
 		Long right = Condition.number(Condition.plain(product.getRightExpression()));
@@ -80,7 +120,7 @@ final class NumberConditions {
 		if (factor == null || factor <= 0) {
 			return null;
 		}
-		long value = condition.number();
+		long value = large(condition.right());
 		return switch (condition.operator()) {
 			case "=" -> value % factor == 0 ? compare(condition, rest, "=", value / factor) : null;
 			case ">", "<=" -> compare(condition, rest, condition.operator(), Math.floorDiv(value, factor));
@@ -93,11 +133,17 @@ final class NumberConditions {
 			return null;
 		}
 		Long divisor = Condition.number(Condition.plain(division.getRightExpression()));
-		if (divisor == null || divisor <= 0 || divisor > (isInteger(condition, division.getLeftExpression()) ? MAX_INTEGER_DIVISOR : MAX_DIVISOR)) {
+		if (divisor == null || divisor <= 0) {
 			return null;
 		}
-		return condition.columns().isPostgres() ? bucket(condition, division.getLeftExpression(), divisor)
-				: compare(condition, division.getLeftExpression(), condition.operator(), condition.number() * divisor);
+		Expression dividend = Condition.plain(division.getLeftExpression());
+		if (isInteger(condition, dividend)) {
+			return divisor > MAX_BUCKET ? null : condition.columns().isPostgres() ? bucket(condition, dividend, divisor)
+					: compare(condition, dividend, condition.operator(), condition.number() * divisor);
+		}
+		// DECIMAL의 나눗셈은 소수 자리를 늘려 계산한다. 만으로 나누는 것은 자릿수만 옮겨 오차가 없다
+		return isDecimal(condition, dividend) && (divisor <= MAX_DIVISOR || divisor == 10_000)
+				? "%s %s %d".formatted(dividend, condition.operator(), condition.number() * divisor) : null;
 	}
 
 	/** {@code 컬럼 / 1024 > 48.8} → {@code 컬럼 > 49971}. 몫이 경계에 1/10000보다 가까울 수 있으면 나눗셈의 반올림 때문에 결과가 달라질 수 있어 두지 않는다. */
@@ -130,8 +176,21 @@ final class NumberConditions {
 
 	/** 소수점을 버린 나눗셈. 0쪽으로 버리므로 몫이 1 이상일 때만 한 구간이다. */
 	private static String bucket(Condition condition, Expression column, long divisor) {
-		return condition.number() < 1 || !isInteger(condition, column) ? null
-				: range(column, condition.operator(), condition.number() * divisor, (condition.number() + 1) * divisor);
+		if (condition.number() < 1 || !isInteger(condition, column)) {
+			return null;
+		}
+		long from = condition.number() * divisor;
+		Expression plain = Condition.plain(column);
+		// (ts + 32400)처럼 더하거나 뺀 값은 경계 쪽으로 옮겨야 범위가 컬럼에 걸린다
+		if (plain instanceof Addition || plain instanceof Subtraction) {
+			BinaryExpression shifted = (BinaryExpression) plain;
+			Long amount = Condition.number(Condition.plain(shifted.getRightExpression()));
+			if (amount != null && isInteger(condition, shifted.getLeftExpression())) {
+				from -= plain instanceof Addition ? amount : -amount;
+				plain = Condition.plain(shifted.getLeftExpression());
+			}
+		}
+		return range(plain, condition.operator(), from, from + divisor);
 	}
 
 	private static String range(Expression column, String operator, long from, long until) {
@@ -153,7 +212,7 @@ final class NumberConditions {
 			return range(arguments.getFirst(), condition.operator(), condition.number(), condition.number() + 1);
 		}
 		Long divisor = arguments.getFirst() instanceof Division division ? Condition.number(Condition.plain(division.getRightExpression())) : null;
-		return divisor == null || divisor <= 0 || divisor > MAX_DIVISOR ? null
+		return divisor == null || divisor <= 0 || divisor > MAX_BUCKET ? null
 				: bucket(condition, ((Division) arguments.getFirst()).getLeftExpression(), divisor);
 	}
 
