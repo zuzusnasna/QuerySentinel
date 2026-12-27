@@ -6,7 +6,8 @@ Hibernate/JPA, MyBatis, QueryDSL이 만드는 모양의 쿼리를 MySQL 8.4와 P
 |---|---|---|---|
 | 개발용 | mall(주문·결제), forum(게시판·알림) | `problems_dev.py` → `cases_dev.json` | 규칙을 고칠 때 봐도 됨 |
 | 개발용(1회차 봉인) | ride(예약·운행), saas(다중 테넌트) | `holdout/` | 한 번 쓴 봉인 세트. 이제 규칙을 고칠 때 봐도 됨 |
-| 봉인용 | hotel, lms, bank, wms | `holdout2/` | **규칙을 고치는 쪽은 열지 않음.** 건수만 봅니다 |
+| 개발용(2회차 봉인) | hotel, lms, bank, wms | `holdout2/` | 한 번 쓴 봉인 세트. 이제 규칙을 고칠 때 봐도 됨 |
+| 봉인용 | hr, telco, delivery, game | `holdout3/` | **규칙을 고치는 쪽은 열지 않음.** 건수만 봅니다 |
 
 봉인용은 커밋한 상태로 동결합니다. 점수를 재는 데 쓴 세트는 다음 회차에 개발용으로 넘기고 새 봉인 세트를 만듭니다. 내용을 보고 규칙을 고쳤다면 더는 봉인용이 아닙니다.
 
@@ -26,9 +27,11 @@ python run_rules.py real-base-dev --report
 python real/load.py hotel lms bank wms
 docker exec qs-real-pg psql -U postgres -d eval -c "alter system set dynamic_shared_memory_type='mmap'"; docker restart qs-real-pg
 python run_rules.py real-h2 real/holdout2/cases_hold2.json
+python real/load.py hr telco delivery game
+python run_rules.py real-h3 real/holdout3/cases_hold3.json
 ```
 
-문제를 고쳤을 때만 `python real/verify.py problems_dev cases_dev.json`, `python real/verify.py problems_hold holdout/cases_hold.json`, `python real/verify.py problems_hold2 holdout2/cases_hold2.json`으로 다시 만듭니다.
+문제를 고쳤을 때만 `python real/verify.py problems_dev cases_dev.json`, `python real/verify.py problems_hold holdout/cases_hold.json`, `python real/verify.py problems_hold2 holdout2/cases_hold2.json`, `python real/verify.py problems_hold3 holdout3/cases_hold3.json`으로 다시 만듭니다.
 
 ## 판정
 
