@@ -263,6 +263,35 @@ class RuleAdvisorTests {
 				900L))).isEmpty();
 	}
 
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			SELECT id FROM orders WHERE LOWER(order_no) = 'a'          | ((lower(`order_no`)))
+			SELECT id FROM orders WHERE TRIM(order_no) IN ('a', 'b')   | ((trim(`order_no`)))
+			SELECT id FROM orders WHERE MONTH(created_at) = 3          | ((month(`created_at`)))
+			SELECT id FROM orders o WHERE UPPER(o.status) LIKE 'PA%'   | ((upper(`status`)))
+			""")
+	void indexesFunctionThatRewriteCannotRemove(String sql, String expression) {
+		var drafts = advise(sql, List.of(fullScan(sql.contains("orders o ") ? "o" : "orders")), null);
+		assertThat(drafts).filteredOn(draft -> draft.ruleCode().equals("FUNCTION_INDEX")).singleElement().satisfies(draft -> {
+			assertThat(draft.ddl()).endsWith("ON `orders` " + expression);
+			assertThat(draft.rationale()).contains("쓰기 비용이 늘어납니다");
+		});
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			SELECT id FROM orders WHERE YEAR(created_at) = 2026
+			SELECT id FROM orders WHERE LOWER(memo) = 'a'
+			SELECT id FROM orders WHERE LOWER(order_no) <> 'a'
+			SELECT id FROM orders WHERE LOWER(order_no) LIKE '%a'
+			SELECT id FROM orders WHERE LOWER(order_no) = LOWER(status)
+			SELECT id FROM orders WHERE LOWER(order_no) = 'a' OR user_id = 1
+			SELECT id FROM orders WHERE MD5(order_no) = 'a'
+			""")
+	void leavesFunctionIndexOut(String sql) {
+		assertThat(advise(sql, List.of(fullScan("orders")), null)).noneMatch(draft -> draft.ruleCode().equals("FUNCTION_INDEX"));
+	}
+
 	@Test
 	void unwrapsConditionInsideCte() {
 		assertThat(advise("WITH d AS (SELECT id FROM orders WHERE YEAR(created_at) = 2026) SELECT id FROM d", List.of(fullScan("orders")), null))

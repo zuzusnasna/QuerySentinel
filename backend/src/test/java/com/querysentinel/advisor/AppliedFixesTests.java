@@ -34,6 +34,15 @@ class AppliedFixesTests {
 		assertThat(AppliedFixes.hasIndexes(ddl, List.of(index("orders", "id", "user_id")))).isFalse();
 	}
 
+	/** 식은 DB마다 다르게 저장해 이름으로 찾는다. 못 찾으면 적용하지 않은 것이다. */
+	@Test
+	void functionIndexIsFoundByName() {
+		String ddl = "CREATE INDEX `renamed` ON `orders` ((lower(`memo`)))";
+		assertThat(AppliedFixes.hasIndexes(ddl, List.of(index("orders", "(expression)")))).isTrue();
+		assertThat(AppliedFixes.hasIndexes(ddl, List.of())).isFalse();
+		assertThat(AppliedFixes.hasIndexes(ddl, List.of(index("users", "(expression)")))).isFalse();
+	}
+
 	private static IndexInfo index(String table, String... columns) {
 		return new IndexInfo(table, "renamed", false, List.of(columns));
 	}

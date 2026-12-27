@@ -160,6 +160,10 @@ class LlmAdvisor {
 						: new Answer(draft(type, ddl, null, answer), null, content, false);
 			}
 		}
+		// 함수 인덱스는 재작성으로 안 될 때만 내야 해서 규칙만 제안한다
+		if (type == Type.INDEX && SuggestionGuard.isFunctionIndex(statement)) {
+			return unusable("함수 인덱스는 규칙만 제안합니다. 컬럼 인덱스나 재작성으로 답하세요.", content);
+		}
 		// 허용하지 않는 문장은 그대로 저장해, 안전장치가 거부한 이유를 보여준다
 		return new Answer(draft(type, statement, null, answer), null, content, false);
 	}

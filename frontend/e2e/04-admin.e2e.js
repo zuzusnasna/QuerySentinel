@@ -18,6 +18,8 @@ test('팀을 만들고 이름을 바꾸고 DB를 연결한다', async ({ page })
   await page.getByLabel('호스트').fill(host)
   await page.getByLabel('포트').fill(String(port))
   await page.getByLabel('스키마').fill('sample')
+  // 시험 컨테이너의 인증서는 스스로 만든 것이라 확인을 끈다
+  await page.getByLabel('서버 인증서를 확인하지 않음 (시험용)').check()
   await page.getByLabel('대상 DB 아이디').fill('qs_target')
   await page.getByLabel('대상 DB 비밀번호').fill('wrong')
   await page.getByLabel('샌드박스 DB 아이디').fill('qs_sandbox')

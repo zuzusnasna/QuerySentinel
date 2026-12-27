@@ -75,7 +75,20 @@ final class TextConditions {
 	/** 대소문자를 가리지 않는 컬럼은 LOWER나 UPPER로 감싸도 비교 결과가 같다. */
 	private static String sameIgnoringCase(Condition condition) {
 		Expression column = cased(condition);
-		return column != null && condition.isEquality() && condition.text() != null && condition.columns().ignoresCase(column) ? column + " = " + condition.right() : null;
+		// CONCAT은 늘 문자열이다. 숫자를 내는 식이면 =가 컬럼을 숫자로 바꿔 읽는다
+		boolean text = condition.text() != null || condition.right() instanceof net.sf.jsqlparser.expression.Function built
+				&& built.getName().equalsIgnoreCase("CONCAT") && isPlainText(built);
+		return column != null && condition.isEquality() && text && condition.columns().ignoresCase(column) ? column + " = " + condition.right() : null;
+	}
+
+	/** 적은 글자와 정수를 CONCAT·UPPER·LOWER로만 만든 값. BINARY나 COLLATE, UNHEX가 섞이면 대소문자를 가리는 비교가 된다. */
+	private static boolean isPlainText(Expression value) {
+		if (value instanceof net.sf.jsqlparser.expression.StringValue text) {
+			return text.getPrefix() == null;
+		}
+		return value instanceof net.sf.jsqlparser.expression.LongValue || value instanceof net.sf.jsqlparser.expression.Function made
+				&& made.getName().toUpperCase(java.util.Locale.ROOT).matches("CONCAT|UPPER|LOWER") && made.getParameters() != null
+				&& made.getParameters().stream().allMatch(TextConditions::isPlainText);
 	}
 
 	/** 숫자와 기호뿐인 값은 LOWER나 UPPER로 바뀌지 않는다. */
