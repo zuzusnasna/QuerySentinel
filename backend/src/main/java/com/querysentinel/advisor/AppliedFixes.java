@@ -141,6 +141,10 @@ public class AppliedFixes {
 		if (!table.find()) {
 			return false;
 		}
+		// 식은 DB마다 다르게 저장해 이름으로 찾는다
+		if (SuggestionGuard.isFunctionIndex(ddl)) {
+			return existing.stream().anyMatch(index -> index.table().equalsIgnoreCase(table.group(1)) && ddl.contains("`" + index.name() + "`"));
+		}
 		return COLUMNS.matcher(ddl)
 			.results()
 			.map(found -> List.of(found.group(1).replace("`", "").replaceAll(" \\w+_pattern_ops", "").split(", ")))

@@ -6,6 +6,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -41,6 +42,27 @@ final class MysqlEdgeRows {
 				+ columns.stream().map(column -> SandboxSchema.quote(column.name())).collect(Collectors.joining(", ")) + ") SELECT "
 				+ columns.stream().map(column -> value(column, salt, numbers, strings)).collect(Collectors.joining(", "))
 				+ " FROM (SELECT s.*, ROW_NUMBER() OVER () AS qs_n FROM " + source + " s LIMIT " + rows + ") q");
+	}
+
+	/** 유니크가 아닌 인덱스를 지운다. 지울 수 없는 인덱스(AUTO_INCREMENT 컬럼의 유일한 키)는 둔다. */
+	static void dropPlainIndexes(Statement statement, String table) throws SQLException {
+		String name = SandboxSchema.quote(table);
+		Set<String> indexes = new LinkedHashSet<>();
+		try (ResultSet rs = statement.executeQuery("SHOW INDEX FROM " + name)) {
+			while (rs.next()) {
+				if (rs.getInt("Non_unique") == 1) {
+					indexes.add(rs.getString("Key_name"));
+				}
+			}
+		}
+		for (String index : indexes) {
+			try {
+				statement.execute("ALTER TABLE " + name + " DROP INDEX " + SandboxSchema.quote(index));
+			}
+			catch (SQLException e) {
+				// 남겨 두면 검사가 더 엄격해질 뿐이다
+			}
+		}
 	}
 
 	private static String value(ColumnInfo column, String salt, List<String> numbers, List<String> strings) {

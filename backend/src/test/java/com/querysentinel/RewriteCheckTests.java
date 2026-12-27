@@ -47,6 +47,22 @@ class RewriteCheckTests {
 		}
 	}
 
+	/** 대소문자를 가리지 않는 컬럼으로 묶으면 그룹의 대표 글자가 읽는 순서에 따라 바뀐다. 그 차이는 다른 결과가 아니다. */
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			SAME      | SELECT channel, COUNT(*) FROM entries WHERE DATE_FORMAT(booked_at, '%Y-%m') = '2026-06' GROUP BY channel ORDER BY channel | SELECT channel, COUNT(*) FROM entries WHERE booked_at >= '2026-06-01 00:00:00' AND booked_at < '2026-07-01 00:00:00' GROUP BY channel ORDER BY channel
+			DIFFERENT | SELECT channel, COUNT(*) FROM entries WHERE DATE_FORMAT(booked_at, '%Y-%m') = '2026-06' GROUP BY channel ORDER BY channel | SELECT channel, COUNT(*) FROM entries WHERE booked_at >= '2026-06-01 00:00:00' AND booked_at <= '2026-07-01 00:00:00' GROUP BY channel ORDER BY channel
+			""")
+	void groupedTextIsNotJudgedByReadOrder(Result expected, String original, String rewritten) throws Exception {
+		MySqlContainers.rootSql("""
+				USE rewrite_check;
+				CREATE TABLE entries (id BIGINT PRIMARY KEY, channel VARCHAR(8) NOT NULL, booked_at DATETIME(3) NOT NULL, KEY idx_booked (booked_at));
+				INSERT INTO entries SELECT id, 'WEB', '2026-06-15' FROM users;""");
+		try (Connection connection = open()) {
+			assertThat(RewriteCheck.compare(connection, "rewrite_check", List.of("entries"), original, rewritten, 30)).isEqualTo(expected);
+		}
+	}
+
 	private static Connection open() throws Exception {
 		return DriverManager.getConnection(
 				"jdbc:mysql://" + MySqlContainers.sandboxHost() + ":" + MySqlContainers.sandboxPort() + "/rewrite_check?allowPublicKeyRetrieval=true&useSSL=false",

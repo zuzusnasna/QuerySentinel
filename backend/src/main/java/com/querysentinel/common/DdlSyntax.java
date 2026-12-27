@@ -20,6 +20,14 @@ public final class DdlSyntax {
 	public static final Pattern CREATE_INDEX = compile(
 			"CREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+" + NAME + "\\s+ON\\s+(" + NAME + ")\\s*" + COLUMNS);
 
+	/** 함수 인덱스로 받는 식. 정해 둔 함수에 컬럼 이름 하나만 넣은 것이라 다른 함수, 값, 서브쿼리는 들어갈 수 없다. */
+	private static final String EXPRESSION = "(?:(?:TRIM|LOWER|UPPER|YEAR|MONTH|DAYOFMONTH|DAY|QUARTER|DATE)\\s*\\(\\s*" + NAME
+			+ "\\s*\\)|EXTRACT\\s*\\(\\s*(?:YEAR|MONTH|DAY|QUARTER)\\s+FROM\\s+" + NAME + "\\s*\\))";
+
+	/** MySQL 8.0.13 이상과 PostgreSQL이 함께 받는 모양. 그룹 1이 테이블 이름이다. */
+	public static final Pattern CREATE_FUNCTION_INDEX = compile(
+			"CREATE\\s+INDEX\\s+" + NAME + "\\s+ON\\s+(" + NAME + ")\\s*\\(\\s*\\(\\s*" + EXPRESSION + "\\s*\\)\\s*\\)");
+
 	private DdlSyntax() {
 	}
 

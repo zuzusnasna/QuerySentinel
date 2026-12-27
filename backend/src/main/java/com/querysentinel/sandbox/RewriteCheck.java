@@ -61,6 +61,10 @@ public final class RewriteCheck {
 
 	private static final Pattern FETCH = Pattern.compile("\\bFETCH\\b", Pattern.CASE_INSENSITIVE);
 
+	private static final Pattern GROUPS = Pattern.compile("\\b(?:GROUP\\s+BY|DISTINCT)\\b", Pattern.CASE_INSENSITIVE);
+
+	private static final Pattern INDEX_HINT = Pattern.compile("\\b(?:FORCE|USE|IGNORE)\\s+(?:INDEX|KEY)\\b", Pattern.CASE_INSENSITIVE);
+
 	private RewriteCheck() {
 	}
 
@@ -83,6 +87,10 @@ public final class RewriteCheck {
 		List<String> sources = new ArrayList<>();
 		boolean seen = false;
 		boolean postgres = Engine.of(connection) == Engine.POSTGRES;
+		// MySQL은 대소문자만 다른 값을 한 그룹으로 묶고 먼저 읽은 글자를 보여 준다. 두 쿼리가 다른 인덱스로 읽으면 뜻이 같아도 글자가 갈린다.
+		// 그래서 묶는 쿼리는 비교 테이블의 보조 인덱스를 지워 같은 순서로 읽게 한다. 힌트가 인덱스를 부르면 지우지 않는다
+		boolean sameReadOrder = !postgres && !picksRows && GROUPS.matcher(SqlText.maskLiterals(original)).find()
+				&& !INDEX_HINT.matcher(SqlText.maskLiterals(original + " " + rewritten)).find();
 		try (Statement statement = connection.createStatement()) {
 			for (String table : tables) {
 				String source = "qs_source_" + sources.size();
@@ -103,6 +111,9 @@ public final class RewriteCheck {
 					}
 					else {
 						MysqlEdgeRows.fill(connection, statement, schema, table, sources.get(at++), rows, table + round, numbers, strings);
+						if (sameReadOrder) {
+							MysqlEdgeRows.dropPlainIndexes(statement, table);
+						}
 					}
 				}
 				ResultFingerprint expected;

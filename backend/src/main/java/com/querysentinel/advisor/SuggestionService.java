@@ -97,6 +97,9 @@ public class SuggestionService {
 		List<Draft> drafts = advisor.advise(new AdvisorInput(sql, analysis.schema(), analysis.baseline(), current,
 				matchingRows(databases.of(teamId), sql)))
 			.stream()
+			// 함수 인덱스는 MySQL과 PostgreSQL만. MariaDB는 문법이 다르다
+			.filter(draft -> !draft.ruleCode().equals(FunctionIndexRule.CODE)
+					|| databases.engine(teamId) == Engine.MYSQL || databases.engine(teamId) == Engine.POSTGRES)
 			// 재작성의 결과 비교를 하지 못하는 DB에는 내지 않는다
 			.filter(draft -> draft.rewrittenSql() == null || !databases.engine(teamId).isIndexOnly())
 			.map(draft -> databases.engine(teamId) == Engine.POSTGRES ? forPostgres(draft, sql, analysis.schema()) : draft)

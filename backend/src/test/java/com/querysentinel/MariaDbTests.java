@@ -243,7 +243,7 @@ class MariaDbTests {
 
 	private static Map<String, Object> connection(GenericContainer<?> container) {
 		return Map.of("host", container.getHost(), "port", container.getMappedPort(3306), "schema", "shop", "targetUsername",
-				"qs_read", "targetPassword", "read-pw", "sandboxUsername", "qs_box", "sandboxPassword", "box-pw");
+				"qs_read", "targetPassword", "read-pw", "sandboxUsername", "qs_box", "sandboxPassword", "box-pw", "insecureTransport", true);
 	}
 
 	private String rejected(String target, String password) throws Exception {

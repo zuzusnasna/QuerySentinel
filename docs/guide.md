@@ -494,6 +494,10 @@ GRANT SELECT ON performance_schema.table_io_waits_summary_by_index_usage TO 'qs_
 GRANT SELECT ON performance_schema.events_statements_history TO 'qs_sandbox'@'%';
 ```
 
+#### 함수 인덱스 수정안
+
+`LOWER`, `UPPER`, `TRIM`이나 날짜의 연·월·일·분기처럼 컬럼을 감싼 조건을 뜻을 바꾸지 않고 풀 수 없으면, 그 식 그대로 만드는 인덱스를 제안합니다(`CREATE INDEX … ON … ((lower(email)))`). MySQL 8.0.13 이상([함수 키 부분](https://dev.mysql.com/doc/refman/8.4/en/create-index.html))과 PostgreSQL([식 인덱스](https://www.postgresql.org/docs/current/indexes-expressional.html))에서만 냅니다. 샌드박스 실측을 통과해야 하며, 쓰기 비용이 늘어납니다. MariaDB, SQL Server, Oracle에는 내지 않습니다.
+
 #### MariaDB에 연결하기
 
 MariaDB 10.11, 11.4, 11.8에서 확인했습니다. **팀** 화면에서 DB 종류를 **MySQL · MariaDB**로 고르면 서버 버전으로 MariaDB를 알아봅니다. 계정은 위 MySQL과 같이 만들되, `events_statements_history` 권한 두 줄은 필요 없습니다.
@@ -504,16 +508,20 @@ MariaDB 10.11, 11.4, 11.8에서 확인했습니다. **팀** 화면에서 DB 종�
 - MariaDB는 `DATE(created_at) = '…'`처럼 일부 조건을 스스로 인덱스 범위로 풀어, 그런 재작성은 "개선 없음"으로 판정될 수 있습니다.
 - 확인하지 않은 것: 10.11 이전 버전, TLS 접속, `sha256`·`ed25519` 같은 다른 인증 방식, 로컬 LLM 수정안, `docker/`의 샘플 DB를 MariaDB로 바꿔 띄우기.
 
-#### SQL Server·Oracle의 인증서
+#### 서버 인증서 확인 (MySQL·MariaDB·SQL Server·Oracle)
 
-두 DB는 서버 인증서를 Java의 신뢰 저장소로 확인합니다. 공인 CA가 발급한 인증서면 할 일이 없습니다. 사설 CA라면 그 CA를 신뢰 저장소에 넣고 지정합니다.
+팀 화면에서 연결한 이 DB들은 서버 인증서를 Java의 신뢰 저장소로 확인합니다. 공인 CA가 발급한 인증서면 할 일이 없습니다. 사설 CA라면 그 CA를 신뢰 저장소에 넣고 지정합니다.
 
 ```bash
 keytool -importcert -alias db-ca -file ca.pem -storetype PKCS12 -keystore qs-trust.p12
 JAVA_TOOL_OPTIONS="-Djavax.net.ssl.trustStore=/path/qs-trust.p12 -Djavax.net.ssl.trustStorePassword=비밀번호"
 ```
 
-이 저장소는 Java의 기본 저장소를 대신하므로, 웹훅처럼 다른 HTTPS 연결도 쓴다면 기본 저장소(`$JAVA_HOME/lib/security/cacerts`)를 복사해 거기에 CA를 더하세요. MySQL·MariaDB·PostgreSQL 연결은 아직 서버 인증서를 확인하지 않습니다.
+이 저장소는 Java의 기본 저장소를 대신하므로, 웹훅처럼 다른 HTTPS 연결도 쓴다면 기본 저장소(`$JAVA_HOME/lib/security/cacerts`)를 복사해 거기에 CA를 더하세요. MySQL·MariaDB는 호스트 이름까지 확인하므로, 인증서의 이름(SAN)이 연결 화면에 적는 호스트와 같아야 합니다. MySQL이 스스로 만든 인증서는 통과하지 못합니다.
+
+**업그레이드 주의:** 이전 버전에서 연결한 MySQL·MariaDB 팀은 인증서가 확인되지 않으면 업그레이드 뒤 접속에 실패합니다. CA를 위처럼 넣거나, 팀 화면에서 다시 연결하면서 **서버 인증서를 확인하지 않음**을 켜세요. 켠 연결은 감사 기록에 남습니다.
+
+환경변수로 주는 접속 주소(기본 팀의 `QS_TARGET_URL`·`QS_SANDBOX_URL`, 도구 DB)와 PostgreSQL 연결은 아직 서버 인증서를 확인하지 않습니다.
 
 #### SQL Server에 연결하기
 
