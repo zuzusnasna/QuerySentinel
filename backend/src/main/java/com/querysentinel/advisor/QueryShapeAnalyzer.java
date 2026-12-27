@@ -261,6 +261,15 @@ class QueryShapeAnalyzer {
 		if (select.getWhere() != null) {
 			select.getWhere().accept(collector, null);
 		}
+		// 조인 컬럼도 인덱스에 없으면 본문을 읽는다
+		if (select.getJoins() != null) {
+			select.getJoins().forEach(join -> {
+				join.getOnExpressions().forEach(on -> on.accept(collector, null));
+				join.getUsingColumns().forEach(column -> own.stream()
+					.filter(usage -> usage.referenced != null && schema.get(usage.table).columns().containsKey(clean(column.getColumnName())))
+					.forEach(usage -> usage.referenced.add(clean(column.getColumnName()))));
+			});
+		}
 		if (select.getOrderByElements() != null) {
 			select.getOrderByElements().forEach(element -> element.getExpression().accept(collector, null));
 		}

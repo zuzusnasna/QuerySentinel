@@ -138,7 +138,10 @@ final class IndexRule {
 
 	private static void coveringDraft(AdvisorInput input, Select select, TableUsage usage, TableInfo table, PlanRow row, boolean driving,
 			List<String> columns, List<Draft> drafts) {
-		covering(table, usage, columns).ifPresent(wide -> addDraft(input, select, usage, table, row, driving, wide, drafts));
+		// 기본 키는 보조 인덱스 끝에 이미 붙어 있어 덧붙일 필요가 없다
+		covering(table, usage, columns).map(wide -> wide.stream().filter(column -> columns.contains(column) || !primaryKey(table, column)).toList())
+			.filter(wide -> wide.size() > columns.size())
+			.ifPresent(wide -> addDraft(input, select, usage, table, row, driving, wide, drafts));
 	}
 
 	/** 같은 테이블을 같은 컬럼으로 찾는 서브쿼리가 여럿이면, 모두를 인덱스만 읽고 답하는 인덱스 하나를 낸다. */
