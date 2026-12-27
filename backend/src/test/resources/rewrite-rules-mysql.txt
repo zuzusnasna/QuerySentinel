@@ -156,6 +156,8 @@
 + STRCMP(s, 'ab') = 0
 + LOWER(s) = 'ab'
 + UPPER(s) = 'AB'
++ UPPER(s) = CONCAT('A', UPPER('b'))
+- UPPER(s) = CONCAT(c, 'b')
 + LOWER(s) IN ('ab', 'abc')
 + LOWER(b) = '10.0.0.1'
 + CONCAT('ORD-', i) = 'ORD-12'
@@ -332,3 +334,9 @@
 + n / 10000 <= 0
 - d / 10000 > 1
 - n / 20000 > 1
++ n / 1024 > 8.8
++ n / 1024 <= 8.8
++ n / 1024 >= 8.8
++ n / 1024 < 8.8
+- n / 3000 > 0.3333
+- n / 1024 > 0.00001

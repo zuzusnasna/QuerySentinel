@@ -1,9 +1,12 @@
 package com.querysentinel.advisor;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.function.Function;
 import net.sf.jsqlparser.expression.BinaryExpression;
 import net.sf.jsqlparser.expression.CastExpression;
+import net.sf.jsqlparser.expression.DoubleValue;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.SignedExpression;
 import net.sf.jsqlparser.expression.TranscodingFunction;
@@ -25,7 +28,7 @@ final class NumberConditions {
 	private static final long MAX_INTEGER_DIVISOR = 10_000;
 
 	static final List<Function<Condition, String>> RULES = List.of(NumberConditions::added, NumberConditions::subtracted, NumberConditions::multiplied,
-			NumberConditions::divided, NumberConditions::integerDivided, NumberConditions::floored, NumberConditions::ceiled, NumberConditions::truncated,
+			NumberConditions::divided, NumberConditions::dividedToDecimal, NumberConditions::integerDivided, NumberConditions::floored, NumberConditions::ceiled, NumberConditions::truncated,
 			NumberConditions::rounded, NumberConditions::absolute, NumberConditions::negated, NumberConditions::signed, NumberConditions::greatest, NumberConditions::least,
 			NumberConditions::writtenAsText, NumberConditions::padded, NumberConditions::formatted, NumberConditions::castToNumber, NumberConditions::address,
 			NumberConditions::offsetKey);
@@ -95,6 +98,28 @@ final class NumberConditions {
 		}
 		return condition.columns().isPostgres() ? bucket(condition, division.getLeftExpression(), divisor)
 				: compare(condition, division.getLeftExpression(), condition.operator(), condition.number() * divisor);
+	}
+
+	/** {@code 컬럼 / 1024 > 48.8} → {@code 컬럼 > 49971}. 몫이 경계에 1/10000보다 가까울 수 있으면 나눗셈의 반올림 때문에 결과가 달라질 수 있어 두지 않는다. */
+	private static String dividedToDecimal(Condition condition) {
+		if (!(condition.left() instanceof Division division) || !(condition.right() instanceof DoubleValue decimal) || condition.columns().isPostgres()
+				|| !condition.operator().matches("[<>]=?")) {
+			return null;
+		}
+		Long divisor = Condition.number(Condition.plain(division.getRightExpression()));
+		Expression column = Condition.plain(division.getLeftExpression());
+		BigDecimal bound = new BigDecimal(decimal.toString());
+		if (divisor == null || divisor <= 0 || divisor > MAX_INTEGER_DIVISOR || bound.scale() > 4 || !condition.columns().isInteger(column)) {
+			return null;
+		}
+		BigDecimal product = bound.multiply(BigDecimal.valueOf(divisor));
+		BigDecimal fraction = product.subtract(product.setScale(0, RoundingMode.FLOOR));
+		BigDecimal gap = fraction.min(BigDecimal.ONE.subtract(fraction));
+		if (fraction.signum() != 0 && gap.multiply(BigDecimal.valueOf(10_000)).compareTo(BigDecimal.valueOf(divisor)) < 0) {
+			return null;
+		}
+		boolean floor = condition.operator().equals(">") || condition.operator().equals("<=");
+		return "%s %s %s".formatted(column, condition.operator(), product.setScale(0, floor ? RoundingMode.FLOOR : RoundingMode.CEILING).toPlainString());
 	}
 
 	private static String integerDivided(Condition condition) {

@@ -75,7 +75,10 @@ final class TextConditions {
 	/** 대소문자를 가리지 않는 컬럼은 LOWER나 UPPER로 감싸도 비교 결과가 같다. */
 	private static String sameIgnoringCase(Condition condition) {
 		Expression column = cased(condition);
-		return column != null && condition.isEquality() && condition.text() != null && condition.columns().ignoresCase(column) ? column + " = " + condition.right() : null;
+		// CONCAT은 늘 문자열이다. 숫자를 내는 식이면 =가 컬럼을 숫자로 바꿔 읽는다
+		boolean text = condition.text() != null || condition.right() instanceof net.sf.jsqlparser.expression.Function built
+				&& built.getName().equalsIgnoreCase("CONCAT") && Condition.isFixed(built);
+		return column != null && condition.isEquality() && text && condition.columns().ignoresCase(column) ? column + " = " + condition.right() : null;
 	}
 
 	/** 숫자와 기호뿐인 값은 LOWER나 UPPER로 바뀌지 않는다. */
