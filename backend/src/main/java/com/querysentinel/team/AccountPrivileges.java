@@ -41,11 +41,25 @@ final class AccountPrivileges {
 			+ "AND has_schema_privilege(r.oid, n.oid, 'USAGE') AND (has_table_privilege(r.oid, t.oid, 'INSERT,UPDATE,DELETE,TRUNCATE') "
 			+ "OR has_any_column_privilege(r.oid, t.oid, 'INSERT,UPDATE')) LIMIT 1";
 
+	private static final String SQLSERVER_EXCESS = """
+			SELECT '서버 권한 ' + permission_name COLLATE database_default FROM fn_my_permissions(NULL, 'SERVER')
+			  WHERE permission_name NOT IN ('CONNECT SQL') AND permission_name NOT LIKE 'VIEW %'
+			UNION ALL SELECT '데이터베이스 권한 ' + permission_name COLLATE database_default FROM fn_my_permissions(NULL, 'DATABASE')
+			  WHERE permission_name NOT IN ('CONNECT', 'SELECT', 'SHOWPLAN') AND permission_name NOT LIKE 'VIEW %'
+			UNION ALL SELECT s.name COLLATE database_default + '.' + t.name COLLATE database_default + ' 테이블에 쓰기' FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id
+			  CROSS APPLY (SELECT QUOTENAME(s.name) + '.' + QUOTENAME(t.name) AS name) q
+			  WHERE HAS_PERMS_BY_NAME(q.name, 'OBJECT', 'INSERT') = 1 OR HAS_PERMS_BY_NAME(q.name, 'OBJECT', 'UPDATE') = 1
+			    OR HAS_PERMS_BY_NAME(q.name, 'OBJECT', 'DELETE') = 1 OR HAS_PERMS_BY_NAME(q.name, 'OBJECT', 'ALTER') = 1""";
+
 	private AccountPrivileges() {
 	}
 
 	static void requireReadOnly(Connection connection, String account, boolean sandbox) throws SQLException {
-		String excess = Engine.of(connection) == Engine.POSTGRES ? postgres(connection) : mysql(connection, sandbox);
+		String excess = switch (Engine.of(connection)) {
+			case POSTGRES -> postgres(connection);
+			case SQLSERVER -> sqlServer(connection, sandbox);
+			case MYSQL, MARIADB -> mysql(connection, sandbox);
+		};
 		if (excess != null) {
 			throw ApiException.badRequest(account + " 계정의 권한이 과합니다: " + excess
 					+ ". 읽기 전용 계정을 쓰세요. 쓰기는 샌드박스 계정의 sandbox_* 스키마에만 줄 수 있습니다.");
@@ -59,6 +73,13 @@ final class AccountPrivileges {
 		}
 		List<String> table = column(connection, POSTGRES_WRITABLE);
 		return table.isEmpty() ? null : table.getFirst() + " 테이블에 쓰기";
+	}
+
+	/** 샌드박스 계정은 데이터베이스를 만들 수 있어야 하고, 자기가 만든 sandbox_* 안에서는 소유자다. 지금 데이터베이스에서는 읽기만 한다. */
+	private static String sqlServer(Connection connection, boolean sandbox) throws SQLException {
+		List<String> found = column(connection, sandbox ? SQLSERVER_EXCESS.replace("'CONNECT SQL'", "'CONNECT SQL', 'CREATE ANY DATABASE'")
+				: SQLSERVER_EXCESS);
+		return found.isEmpty() ? null : found.getFirst();
 	}
 
 	private static String mysql(Connection connection, boolean sandbox) throws SQLException {

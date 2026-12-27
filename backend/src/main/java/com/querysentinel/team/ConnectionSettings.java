@@ -27,17 +27,22 @@ record ConnectionSettings(Engine engine,
 
 	ConnectionSettings {
 		engine = engine == null ? Engine.MYSQL : engine;
-		database = engine == Engine.POSTGRES ? database : null;
+		database = engine.isMysql() ? null : database;
 	}
 
-	@AssertTrue(message = "PostgreSQL은 데이터베이스 이름이 필요합니다")
+	@AssertTrue(message = "PostgreSQL과 SQL Server는 데이터베이스 이름이 필요합니다")
 	boolean isDatabaseGiven() {
-		return engine != Engine.POSTGRES || database != null;
+		return engine.isMysql() || database != null;
 	}
 
 	String url() {
 		if (engine == Engine.POSTGRES) {
 			return "jdbc:postgresql://" + host + ":" + port + "/" + database + "?connectTimeout=5&ApplicationName=QuerySentinel";
+		}
+		if (engine == Engine.SQLSERVER) {
+			// MySQL 접속처럼 전송은 암호화하되 서버 인증서는 확인하지 않는다
+			return "jdbc:sqlserver://" + host + ":" + port + ";databaseName=" + database
+					+ ";encrypt=true;trustServerCertificate=true;loginTimeout=5;applicationName=QuerySentinel";
 		}
 		return "jdbc:mysql://" + host + ":" + port
 				+ "/?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&connectTimeout=5000&allowLoadLocalInfile=false";

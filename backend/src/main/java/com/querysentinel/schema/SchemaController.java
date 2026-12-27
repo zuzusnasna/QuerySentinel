@@ -118,6 +118,9 @@ class SchemaController {
 		if (engine == Engine.POSTGRES) {
 			return new Cleanup(null, null, engine.showDdl(alter + "DROP INDEX `" + index + "`"));
 		}
+		if (engine == Engine.SQLSERVER) {
+			return new Cleanup(null, null, engine.showDdl(alter + "DROP INDEX `" + index + "`"));
+		}
 		return new Cleanup(engine.showDdl(alter + "ALTER INDEX `" + index + "` INVISIBLE"),
 				engine.showDdl(alter + "ALTER INDEX `" + index + "` VISIBLE"),
 				alter + "DROP INDEX `" + index + "`");

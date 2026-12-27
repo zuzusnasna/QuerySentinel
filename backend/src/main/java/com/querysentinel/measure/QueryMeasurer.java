@@ -89,6 +89,7 @@ public class QueryMeasurer {
 					case POSTGRES -> measurePostgres(database, connection, statement, schema, parsed);
 					case MARIADB -> measureMariaDb(connection, statement, schema, parsed);
 					case MYSQL -> measure(connection, statement, schema, parsed);
+					case SQLSERVER -> measureSqlServer(connection, statement, schema, parsed);
 				};
 			}
 			catch (SQLException e) {
@@ -159,6 +160,62 @@ public class QueryMeasurer {
 		long[] rows = samples.stream().mapToLong(MariaDbAnalyze::rowsExamined).sorted().toArray();
 		return new MeasuredValues(times[times.length / 2], times[0], times[times.length - 1], rows[rows.length / 2], rowsReturned,
 				plan, tree, indexes, samples.size());
+	}
+
+	/** 시간은 SQL Server가 ms 정수로만 알려 주어 도구에서 재고, 계획과 읽은 행은 STATISTICS XML로 한 번 읽는다. */
+	private MeasuredValues measureSqlServer(Connection connection, Statement statement, String schema,
+			SelectParser.Parsed parsed) throws SQLException {
+		String sql = Engine.SQLSERVER.write(parsed.sql());
+		List<IndexInfo> indexes = indexes(connection, schema, parsed);
+		Map<String, IndexInfo> byName = new HashMap<>();
+		indexes.forEach(index -> byName.merge(index.name(), index,
+				(one, other) -> one.columns().size() >= other.columns().size() ? one : other));
+		Set<String> primaryNames = SqlServerSchema.primaryNames(connection);
+
+		SqlDatabase.stream(statement);
+		long rowsReturned = 0;
+		String xml = null;
+		statement.execute("SET STATISTICS XML ON");
+		try {
+			boolean isRows = statement.execute(sql);
+			while (isRows) {
+				try (ResultSet rs = statement.getResultSet()) {
+					boolean isPlan = rs.getMetaData().getColumnLabel(1).contains("Showplan");
+					while (rs.next()) {
+						if (isPlan) {
+							xml = rs.getString(1);
+						}
+						else {
+							rowsReturned++;
+						}
+					}
+				}
+				isRows = statement.getMoreResults();
+			}
+		}
+		finally {
+			// 풀에 돌려주는 연결에 설정이 남지 않게 한다
+			statement.execute("SET STATISTICS XML OFF");
+		}
+		if (xml == null) {
+			throw new SQLException("실행 계획을 받지 못했습니다. 계정에 SHOWPLAN 권한이 있는지 확인하세요.");
+		}
+		double[] times = new double[settings.samples()];
+		int count = 0;
+		for (double spent = 0; count < settings.samples() && spent < SAMPLING_BUDGET_MS; count++) {
+			long started = System.nanoTime();
+			try (ResultSet rs = statement.executeQuery(sql)) {
+				while (rs.next()) {
+					// 모두 읽어야 실행이 끝난다
+				}
+			}
+			times[count] = (System.nanoTime() - started) / 1e6;
+			spent += times[count];
+		}
+		Arrays.sort(times, 0, count);
+		SqlServerPlan plan = SqlServerPlan.parse(xml, byName, primaryNames);
+		return new MeasuredValues(times[count / 2], times[0], times[count - 1], plan.rowsExamined(), rowsReturned, plan.rows(),
+				plan.tree(), indexes, count);
 	}
 
 	private List<IndexInfo> indexes(Connection connection, String schema, SelectParser.Parsed parsed) throws SQLException {

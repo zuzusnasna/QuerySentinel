@@ -6,6 +6,8 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 도구 DB가 아닌 접속(대상, 샌드박스). DataSource 빈으로 등록하면 JPA의 기본 DataSource 설정이
@@ -13,17 +15,26 @@ import java.sql.Statement;
  */
 public class SqlDatabase implements AutoCloseable {
 
+	private static final Pattern DATABASE_NAME = Pattern.compile(";databaseName=([^;]+)");
+
 	private final HikariDataSource dataSource;
 
 	/** MySQL과 MariaDB는 주소가 같아, 처음 접속할 때까지 null이다 */
 	private volatile Engine engine;
 
+	/** SQL Server의 주소에 적힌 데이터베이스. 다른 DB면 null */
+	private final String catalog;
+
 	/** @param readOnly PostgreSQL이면 이 접속의 모든 문장을 읽기 전용으로 실행한다 */
 	public SqlDatabase(String poolName, String url, String username, String password, boolean readOnly) {
-		this.engine = Engine.ofUrl(url) == Engine.POSTGRES ? Engine.POSTGRES : null;
+		this.engine = Engine.ofUrl(url) == Engine.MYSQL ? null : Engine.ofUrl(url);
+		Matcher name = DATABASE_NAME.matcher(url);
+		this.catalog = engine == Engine.SQLSERVER && name.find() ? name.group(1) : null;
 		HikariConfig config = new HikariConfig();
 		config.setPoolName(poolName);
 		config.setJdbcUrl(url);
+		// 샌드박스 데이터베이스로 옮겼던 연결을 풀에 돌려줄 때 되돌리게 한다
+		config.setCatalog(catalog);
 		config.setUsername(username);
 		config.setPassword(password);
 		config.setMaximumPoolSize(3);
@@ -67,6 +78,10 @@ public class SqlDatabase implements AutoCloseable {
 			if (engine == Engine.POSTGRES) {
 				connection.setSchema(schema);
 			}
+			else if (engine() == Engine.SQLSERVER) {
+				// 스키마는 계정의 기본 스키마를 쓰고, 샌드박스만 데이터베이스를 옮긴다
+				connection.setCatalog(schema.startsWith("sandbox_") ? schema : catalog);
+			}
 			else {
 				connection.setCatalog(schema);
 			}
@@ -80,13 +95,11 @@ public class SqlDatabase implements AutoCloseable {
 
 	/** 결과가 커도 메모리에 쌓지 않고 나눠 읽게 한다. PostgreSQL은 트랜잭션 안에서만 나눠 준다. */
 	public static void stream(Statement statement) throws SQLException {
-		if (Engine.of(statement.getConnection()) == Engine.POSTGRES) {
+		Engine engine = Engine.of(statement.getConnection());
+		if (engine == Engine.POSTGRES) {
 			statement.getConnection().setAutoCommit(false);
-			statement.setFetchSize(1000);
 		}
-		else {
-			statement.setFetchSize(Integer.MIN_VALUE);
-		}
+		statement.setFetchSize(engine.isMysql() ? Integer.MIN_VALUE : 1000);
 	}
 
 	/** DB 서버의 고유 번호. 주소를 다르게 적었어도 같은 서버인지 알 수 있다. */
@@ -96,6 +109,7 @@ public class SqlDatabase implements AutoCloseable {
 				ResultSet rs = statement.executeQuery(switch (Engine.of(connection)) {
 					case POSTGRES -> "SELECT system_identifier FROM pg_control_system()";
 					case MARIADB -> "SELECT @@server_uid";
+					case SQLSERVER -> "SELECT CONVERT(nvarchar(128), SERVERPROPERTY('ServerName'))";
 					case MYSQL -> "SELECT @@server_uuid";
 				})) {
 			rs.next();

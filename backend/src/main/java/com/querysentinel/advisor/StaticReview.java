@@ -90,7 +90,7 @@ public final class StaticReview {
 		else {
 			String rewritten = rewrite(parsed.sql());
 			// PostgreSQL은 문자열과 숫자를 비교하면 느려지는 것이 아니라 오류가 난다
-			if (rewritten != null && engine != Engine.POSTGRES) {
+			if (rewritten != null && engine.isMysql()) {
 				// 형변환된 비교는 그 컬럼의 인덱스로 좁힐 수 없으므로 낮추지 않는다
 				issues.add(new StaticIssue(bySize(Severity.HIGH, parsed.tables().stream().map(schema::get).toList()), "IMPLICIT_CONVERSION", "문자열 컬럼을 숫자와 비교합니다", table,
 						"MySQL이 컬럼 값을 행마다 숫자로 바꿔 비교하므로 인덱스를 쓰지 못합니다.", "비교하는 값을 문자열로 넘깁니다.", List.of(),

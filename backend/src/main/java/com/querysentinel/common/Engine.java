@@ -11,14 +11,19 @@ import java.util.regex.Pattern;
  */
 public enum Engine {
 
-	MYSQL, POSTGRES, MARIADB;
+	MYSQL, POSTGRES, MARIADB, SQLSERVER;
+
+	/** MySQL 문법을 그대로 쓰는지 */
+	public boolean isMysql() {
+		return this == MYSQL || this == MARIADB;
+	}
 
 	/** MariaDB는 인덱스를 INVISIBLE이 아니라 IGNORED로 숨긴다. */
 	private static final Pattern IGNORED = Pattern.compile("(\\bALTER\\s+INDEX\\s+(?:`[^`]*`|\\w+)\\s+)(INVISIBLE|VISIBLE)\\b",
 			Pattern.CASE_INSENSITIVE);
 
 	public static Engine ofUrl(String jdbcUrl) {
-		return jdbcUrl.startsWith("jdbc:postgresql:") ? POSTGRES : MYSQL;
+		return jdbcUrl.startsWith("jdbc:postgresql:") ? POSTGRES : jdbcUrl.startsWith("jdbc:sqlserver:") ? SQLSERVER : MYSQL;
 	}
 
 	/** MariaDB는 MySQL 드라이버와 jdbc:mysql 주소로 접속해, 서버 버전 문자열로만 가릴 수 있다. */
@@ -29,18 +34,24 @@ public enum Engine {
 
 	/** 사람이 이 DB의 문법으로 쓴 SQL을 도구 안의 표기로 바꾼다. 안전하게 읽을 수 없으면 InvalidSqlException */
 	public String read(String sql) {
-		return this == POSTGRES ? PostgresSyntax.read(sql) : sql;
+		return this == POSTGRES ? PostgresSyntax.read(sql) : this == SQLSERVER ? SqlServerSyntax.read(sql) : sql;
 	}
 
 	/** 도구 안의 표기로 된 쿼리를 이 DB에서 실행할 수 있는 문장으로 바꾼다. null은 그대로 둔다. */
 	public String write(String sql) {
-		return this == POSTGRES && sql != null ? PostgresSyntax.write(sql) : sql;
+		if (sql == null || isMysql()) {
+			return sql;
+		}
+		return this == POSTGRES ? PostgresSyntax.write(sql) : SqlServerSyntax.write(sql);
 	}
 
 	/** DDL 하나를 이 DB에서 실행할 문장들로 바꾼다. */
 	public List<String> ddl(String ddl) {
 		if (this == POSTGRES) {
 			return PostgresSyntax.ddl(ddl);
+		}
+		if (this == SQLSERVER) {
+			return SqlServerSyntax.ddl(ddl);
 		}
 		return List.of(this == MARIADB ? IGNORED.matcher(ddl).replaceAll(found -> found.group(1)
 				+ (found.group(2).equalsIgnoreCase("VISIBLE") ? "NOT IGNORED" : "IGNORED")) : ddl);

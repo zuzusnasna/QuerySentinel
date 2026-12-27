@@ -37,6 +37,10 @@ public class SandboxSchema {
 			PostgresSandbox.create(database, schema, tables, maxCloneRows);
 			return schema;
 		}
+		if (isSqlServer(database)) {
+			SqlServerSandbox.create(database, schema, tables, maxCloneRows);
+			return schema;
+		}
 		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 			for (String table : tables) {
 				requireCloneable(connection, database.schema(), table);
@@ -60,6 +64,10 @@ public class SandboxSchema {
 			PostgresSandbox.applyDdl(database.sandbox(), schema, Engine.POSTGRES.ddl(ddl), tables);
 			return;
 		}
+		if (isSqlServer(database)) {
+			SqlServerSandbox.applyDdl(database, schema, ddl);
+			return;
+		}
 		try (Connection connection = database.sandbox().open(schema); Statement statement = connection.createStatement()) {
 			for (String each : database.sandbox().engine().ddl(ddl)) {
 				statement.execute(each);
@@ -72,6 +80,9 @@ public class SandboxSchema {
 	public long indexBytes(TeamDatabase database, String schema) throws SQLException {
 		if (isPostgres(database)) {
 			return PostgresSandbox.indexBytes(database.sandbox(), schema);
+		}
+		if (isSqlServer(database)) {
+			return SqlServerSandbox.indexBytes(database, schema);
 		}
 		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 			// MariaDB는 통계를 캐시하지 않고 이 변수도 없다
@@ -96,7 +107,9 @@ public class SandboxSchema {
 		try (Connection connection = database.sandbox().open();
 				Statement statement = connection.createStatement();
 				ResultSet rs = statement.executeQuery(isPostgres(database)
-						? "SELECT nspname FROM pg_namespace WHERE nspname LIKE 'sandbox\\_%'" : "SHOW DATABASES LIKE 'sandbox\\_%'")) {
+						? "SELECT nspname FROM pg_namespace WHERE nspname LIKE 'sandbox\\_%'"
+						: isSqlServer(database) ? "SELECT name FROM sys.databases WHERE name LIKE 'sandbox[_]%'"
+								: "SHOW DATABASES LIKE 'sandbox\\_%'")) {
 			while (rs.next()) {
 				leftovers.add(rs.getString(1));
 			}
@@ -111,10 +124,14 @@ public class SandboxSchema {
 		return database.sandbox().engine() == Engine.POSTGRES;
 	}
 
+	private static boolean isSqlServer(TeamDatabase database) {
+		return database.sandbox().engine() == Engine.SQLSERVER;
+	}
+
 	private void dropSchema(TeamDatabase database, String schema) {
 		try (Connection connection = database.sandbox().open(); Statement statement = connection.createStatement()) {
 			statement.execute(isPostgres(database) ? "DROP SCHEMA IF EXISTS " + PostgresSandbox.quote(schema) + " CASCADE"
-					: "DROP DATABASE IF EXISTS " + quote(schema));
+					: "DROP DATABASE IF EXISTS " + (isSqlServer(database) ? SqlServerSandbox.quote(schema) : quote(schema)));
 		}
 		catch (SQLException | RuntimeException e) {
 			log.error("샌드박스 스키마 {}를 지우지 못했습니다. 나중에 다시 지웁니다.", schema, e);

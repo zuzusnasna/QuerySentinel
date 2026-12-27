@@ -66,6 +66,9 @@ public final class IndexAnalyzer {
 	}
 
 	public static Analysis analyze(Connection connection, String schema, Collection<TableInfo> tables) throws SQLException {
+		if (Engine.of(connection) == Engine.SQLSERVER) {
+			return new Analysis("SQL Server의 인덱스 사용 통계는 아직 읽지 않습니다.", null, true, List.of(), List.of());
+		}
 		Stats stats = Engine.of(connection) == Engine.POSTGRES ? postgres(connection, schema) : mysql(connection, schema);
 		boolean recent = stats.since() == null || stats.since().isAfter(Instant.now().minus(RECENT));
 		if (stats.unavailable() != null) {

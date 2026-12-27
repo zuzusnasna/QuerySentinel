@@ -504,6 +504,32 @@ MariaDB 10.11, 11.4, 11.8에서 확인했습니다. **팀** 화면에서 DB 종�
 - MariaDB는 `DATE(created_at) = '…'`처럼 일부 조건을 스스로 인덱스 범위로 풀어, 그런 재작성은 "개선 없음"으로 판정될 수 있습니다.
 - 확인하지 않은 것: 10.11 이전 버전, TLS 접속, `sha256`·`ed25519` 같은 다른 인증 방식, 로컬 LLM 수정안, `docker/`의 샘플 DB를 MariaDB로 바꿔 띄우기.
 
+#### SQL Server에 연결하기
+
+SQL Server 2022(Developer 판)에서 확인했습니다. **팀** 화면에서 DB 종류를 SQL Server로 고르고 데이터베이스 이름과 스키마(보통 `dbo`)를 넣습니다. 대상 계정의 기본 스키마가 그 스키마여야 합니다.
+
+```sql
+CREATE LOGIN qs_target WITH PASSWORD = '대상-비밀번호';
+CREATE LOGIN qs_sandbox WITH PASSWORD = '샌드박스-비밀번호';
+GRANT CREATE ANY DATABASE TO qs_sandbox;  -- master에서. sandbox_* 데이터베이스를 만들고 지웁니다
+USE 내데이터베이스;
+CREATE USER qs_target FOR LOGIN qs_target;
+CREATE USER qs_sandbox FOR LOGIN qs_sandbox;
+GRANT SELECT ON SCHEMA::dbo TO qs_target;
+GRANT SELECT ON SCHEMA::dbo TO qs_sandbox;
+GRANT SHOWPLAN TO qs_target;
+GRANT SHOWPLAN TO qs_sandbox;
+```
+
+- 되는 것: 쿼리 등록과 측정, 인덱스 수정안, 샌드박스 검증, 연결한 DB 진단(스키마와 감시 쿼리).
+- **안 되는 것**: 쿼리 재작성 수정안, LLM 수정안, 실행 통계 진단, 미사용·통합 인덱스 점검, 스키마 변경 시험과 데이터 증가 시험, 슬로우 로그 가져오기, SQL Server 프로젝트 파일 진단.
+- 읽은 행과 실행 계획은 `SET STATISTICS XML`의 값이고, 시간은 도구에서 잰 값이라 네트워크 시간이 들어갑니다.
+- 샌드박스는 같은 서버에 `sandbox_*` 데이터베이스로 만듭니다. 필터 인덱스는 복제하지만 수정안을 따질 때 보지 않고, 외래 키와 트리거는 복제하지 않습니다.
+- SQL Server에는 읽기 전용 연결이 없고 `;` 없이도 문장을 이어 쓸 수 있습니다. 도구가 쓰기 낱말을 막지만, 마지막 방어선은 대상 계정의 읽기 전용 권한입니다.
+- 전송은 암호화하지만 서버 인증서는 확인하지 않습니다.
+- 확인하지 않은 것: 2019 이전 버전, Azure SQL, Windows 인증, 파티션 테이블, `dbo`가 아닌 스키마.
+- 드라이버는 [Microsoft JDBC Driver](https://github.com/microsoft/mssql-jdbc)(MIT)입니다.
+
 #### PostgreSQL에 연결하기
 
 PostgreSQL 17에서 확인했습니다. **팀** 화면에서 DB 종류를 PostgreSQL로 고르고 데이터베이스 이름과 스키마(보통 `public`)를 넣습니다. 계정은 감시할 데이터베이스에서 관리자로 만듭니다.
