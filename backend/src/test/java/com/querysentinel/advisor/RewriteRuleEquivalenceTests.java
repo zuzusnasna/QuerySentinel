@@ -272,6 +272,31 @@ class RewriteRuleEquivalenceTests {
 		assertThat(StructureRule.simplify(SelectParser.parse(sql).select(), Map.of("r", table(Engine.POSTGRES)))).isEmpty();
 	}
 
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			SELECT f.id, f.i FROM r f WHERE f.i IN (1, 2, 5) AND f.t = (SELECT MAX(g.t) FROM r g WHERE g.i = f.i) ORDER BY f.id
+			SELECT f.id AS x, f.i FROM r f WHERE f.i > 0 AND f.j = (SELECT MIN(g.j) FROM r g WHERE f.i = g.i) ORDER BY x
+			""")
+	void keepsRowsWhenLatestPerGroupIsRanked(String sql) throws Exception {
+		for (Engine engine : List.of(Engine.MYSQL, Engine.POSTGRES)) {
+			String rewritten = engine.write(SubqueryRule.rankedInsteadOfMax(SelectParser.parse(engine.read(sql)).select(), Map.of("r", table(engine))).orElseThrow());
+			assertThat(rows(engine, rewritten)).as(rewritten).isEqualTo(rows(engine, sql)).isNotEmpty();
+		}
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+			// 다른 컬럼의 조건은 최댓값을 구하는 범위가 달라진다
+			"SELECT f.id FROM r f WHERE f.i = 1 AND f.j > 0 AND f.t = (SELECT MAX(g.t) FROM r g WHERE g.i = f.i)",
+			"SELECT f.id FROM r f WHERE f.i = 1 AND f.t = (SELECT MAX(g.t) FROM r g WHERE g.i = f.i AND g.j > 0)",
+			"SELECT f.id FROM r f WHERE f.t = (SELECT MAX(g.t) FROM r g WHERE g.i = f.i)",
+			"SELECT f.id FROM r f WHERE f.i = 1 AND f.t = (SELECT MAX(g.t) FROM r g WHERE g.i = f.j)",
+			"SELECT f.id FROM r f WHERE f.i = 1 AND f.s = (SELECT MAX(g.s) FROM r g WHERE g.i = f.i)",
+			"SELECT f.id FROM r f WHERE f.i = 1 AND f.t = (SELECT MAX(g.t) FROM r g WHERE g.i = f.i) LIMIT 1" })
+	void keepsMaxSubqueryThatCannotBeRanked(String sql) {
+		assertThat(SubqueryRule.rankedInsteadOfMax(SelectParser.parse(sql).select(), Map.of("r", table(Engine.MYSQL)))).isEmpty();
+	}
+
 	private static String simplified(Engine engine, String sql) {
 		Select select = SelectParser.parse(engine.read(sql)).select();
 		if (StructureRule.simplify(select, Map.of("r", table(engine))).isEmpty()) {

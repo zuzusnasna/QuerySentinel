@@ -44,6 +44,121 @@ final class SubqueryRule {
 					RowPrediction.describe(input, null), null));
 	}
 
+	static Optional<Draft> latestPerGroup(AdvisorInput input) {
+		return rankedInsteadOfMax(SelectParser.parse(input.sql()).select(), input.schema())
+			.map(rewritten -> new Draft("RANK_LATEST", Type.REWRITE, null, rewritten, null,
+					"그룹의 최댓값(최솟값)을 행마다 서브쿼리로 다시 구합니다. 필요한 그룹만 한 번 읽어 순위를 매기면 반복이 없어집니다.",
+					RowPrediction.describe(input, null), null));
+	}
+
+	/**
+	 * {@code f.k IN (..) AND f.t = (SELECT MAX(g.t) FROM 같은 테이블 g WHERE g.k = f.k)} → {@code RANK() OVER (PARTITION BY k ORDER BY t DESC) = 1}.
+	 * t나 k가 NULL인 행은 원래 고르지 않으므로 안쪽에서 뺀다. 그룹을 줄이는 조건은 k에 건 것만 안으로 옮길 수 있어, 다른 조건이 있으면 바꾸지 않는다.
+	 */
+	static Optional<String> rankedInsteadOfMax(Select select, Map<String, TableInfo> schema) {
+		if (!(select instanceof PlainSelect plain) || !(plain.getFromItem() instanceof Table from) || plain.getJoins() != null || plain.getWhere() == null
+				|| plain.getGroupBy() != null || plain.getHaving() != null || plain.getDistinct() != null || plain.getWithItemsList() != null
+				|| plain.getFetch() != null || plain.getOrderByElements() == null && (plain.getLimit() != null || plain.getOffset() != null)) {
+			return Optional.empty();
+		}
+		TableInfo table = schema.get(QueryShapeAnalyzer.clean(from.getName()));
+		String alias = QueryShapeAnalyzer.clean(from.getAlias() == null ? from.getName() : from.getAlias().getName());
+		List<String> names = new ArrayList<>();
+		for (SelectItem<?> item : plain.getSelectItems()) {
+			if (!(item.getExpression() instanceof Column column)) {
+				return Optional.empty();
+			}
+			names.add(item.getAlias() == null ? column.getColumnName() : item.getAlias().getName());
+		}
+		if (table == null || names.stream().map(QueryShapeAnalyzer::clean).distinct().count() != names.size()
+				|| plain.getOrderByElements() != null && !plain.getOrderByElements().stream()
+					.allMatch(element -> element.getNullOrdering() == null && element.getExpression() instanceof Column column && names.stream()
+						.anyMatch(name -> QueryShapeAnalyzer.clean(name).equals(QueryShapeAnalyzer.clean(column.getColumnName()))))) {
+			return Optional.empty();
+		}
+		Latest latest = null;
+		List<Expression> others = new ArrayList<>();
+		for (Expression condition : OrRule.split(plain.getWhere(), false)) {
+			Latest found = latest == null ? Latest.of(condition, table, alias) : null;
+			if (found == null) {
+				others.add(condition);
+			}
+			else {
+				latest = found;
+			}
+		}
+		if (latest == null || others.isEmpty()) {
+			return Optional.empty();
+		}
+		String key = latest.key();
+		if (!others.stream().allMatch(condition -> onlyColumn(condition, alias, key))) {
+			return Optional.empty();
+		}
+		String inside = others.stream().map(Object::toString).collect(Collectors.joining(" AND "))
+				+ " AND " + alias + "." + key + " IS NOT NULL AND " + alias + "." + latest.ordered() + " IS NOT NULL";
+		String items = plain.getSelectItems().stream().map(Object::toString).collect(Collectors.joining(", "));
+		String order = plain.getOrderByElements() == null ? "" : " ORDER BY " + plain.getOrderByElements().stream()
+			.map(element -> ((Column) element.getExpression()).getColumnName() + (element.isAsc() ? "" : " DESC"))
+			.collect(Collectors.joining(", "));
+		return Optional.of("SELECT " + String.join(", ", names) + " FROM (SELECT " + items + ", RANK() OVER (PARTITION BY " + alias + "." + key
+				+ " ORDER BY " + alias + "." + latest.ordered() + (latest.max() ? " DESC" : "") + ") AS qs_rank FROM " + from + " WHERE " + inside
+				+ ") AS qs_top WHERE qs_rank = 1" + order + (plain.getLimit() == null ? "" : plain.getLimit().toString())
+				+ (plain.getOffset() == null ? "" : plain.getOffset().toString()));
+	}
+
+	/** 조건이 바깥 테이블의 그 컬럼과 상수만 쓰는지 */
+	private static boolean onlyColumn(Expression condition, String alias, String name) {
+		boolean[] only = { true };
+		condition.accept(new ExpressionVisitorAdapter<Void>() {
+			@Override
+			public <S> Void visit(Column column, S context) {
+				only[0] &= QueryShapeAnalyzer.clean(column.getColumnName()).equals(name)
+						&& (column.getTable() == null || column.getTable().getName() == null || isFrom(column, alias));
+				return null;
+			}
+
+			@Override
+			public <S> Void visit(ParenthesedSelect subquery, S context) {
+				only[0] = false;
+				return null;
+			}
+		}, null);
+		return only[0];
+	}
+
+	/** {@code 바깥.t = (SELECT MAX(안.t) FROM 같은 테이블 안 WHERE 안.k = 바깥.k)} */
+	private record Latest(String ordered, String key, boolean max) {
+
+		/** ENUM과 SET은 MAX와 ORDER BY의 순서가 달라 뺀다. */
+		private static final Set<String> ORDERED = Set.of("tinyint", "smallint", "mediumint", "int", "bigint", "decimal", "date", "datetime", "timestamp");
+
+		static Latest of(Expression condition, TableInfo table, String outer) {
+			if (!(condition instanceof EqualsTo equals) || !(equals.getLeftExpression() instanceof Column value)
+					|| !(equals.getRightExpression() instanceof ParenthesedSelect subquery) || !(subquery.getSelect() instanceof PlainSelect inner)
+					|| !(inner.getFromItem() instanceof Table from) || from.getAlias() == null || inner.getJoins() != null || inner.getGroupBy() != null
+					|| inner.getHaving() != null || inner.getLimit() != null || inner.getOffset() != null || inner.getFetch() != null
+					|| inner.getWithItemsList() != null || inner.getSelectItems().size() != 1
+					|| !(inner.getSelectItems().getFirst().getExpression() instanceof Function function) || function.getParameters() == null
+					|| function.getParameters().size() != 1 || !(function.getParameters().get(0) instanceof Column grouped)
+					|| !(inner.getWhere() instanceof EqualsTo link) || !(link.getLeftExpression() instanceof Column left)
+					|| !(link.getRightExpression() instanceof Column right)) {
+				return null;
+			}
+			String name = QueryShapeAnalyzer.clean(value.getColumnName());
+			String alias = QueryShapeAnalyzer.clean(from.getAlias().getName());
+			boolean max = function.getName().equalsIgnoreCase("MAX");
+			Column within = isFrom(left, alias) ? left : right;
+			Column across = within == left ? right : left;
+			String key = QueryShapeAnalyzer.clean(within.getColumnName());
+			return (max || function.getName().equalsIgnoreCase("MIN")) && isFrom(value, outer) && !alias.equals(outer)
+					&& QueryShapeAnalyzer.clean(from.getName()).equals(QueryShapeAnalyzer.clean(table.name()))
+					&& isFrom(grouped, alias) && QueryShapeAnalyzer.clean(grouped.getColumnName()).equals(name)
+					&& isFrom(within, alias) && isFrom(across, outer) && QueryShapeAnalyzer.clean(across.getColumnName()).equals(key)
+					&& !key.equals(name) && ORDERED.contains(table.columns().getOrDefault(name, "")) ? new Latest(name, key, max) : null;
+		}
+
+	}
+
 	/**
 	 * {@code LEFT JOIN (SELECT k, 집계 .. GROUP BY k) x ON x.k = a.c}의 집계를 SELECT 절의 서브쿼리로 옮긴다. 키마다 한 행이라 행 수가 같고,
 	 * 짝이 없으면 둘 다 NULL이다. COUNT만 서브쿼리에서 0이 되므로 {@code COALESCE(x.c, 0)}일 때만 옮긴다.

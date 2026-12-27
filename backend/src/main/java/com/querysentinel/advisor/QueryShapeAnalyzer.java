@@ -180,9 +180,10 @@ class QueryShapeAnalyzer {
 		if (select.getDistinct() != null && items.stream().allMatch(Column.class::isInstance)) {
 			items.stream().map(item -> resolve(item, scope)).filter(Objects::nonNull).forEach(column -> column.usage().group.add(column.name()));
 		}
-		else if (items.size() == 1 && items.getFirst() instanceof Function function
-				&& Set.of("MIN", "MAX").contains(function.getName().toUpperCase(Locale.ROOT)) && function.getParameters() != null) {
-			Resolved column = resolve(function.getParameters().get(0), scope);
+		else if (items.stream().allMatch(item -> item instanceof Function function && function.getParameters() != null && function.getParameters().size() == 1
+				&& Set.of("MIN", "MAX").contains(function.getName().toUpperCase(Locale.ROOT)))
+				&& items.stream().map(item -> ((Function) item).getParameters().get(0).toString()).distinct().count() == 1) {
+			Resolved column = resolve(((Function) items.getFirst()).getParameters().get(0), scope);
 			if (column != null && column.usage() == usage) {
 				usage.sort.add(new SortColumn(column.name(), false, ""));
 				usage.extreme = true;

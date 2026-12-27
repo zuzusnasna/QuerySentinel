@@ -110,7 +110,11 @@ final class ConditionAnalyzer {
 					weak(in.getLeftExpression(), own, scope);
 				}
 				if (in.getRightExpression() instanceof Select subquery) {
+					int before = query.usages.size();
 					comparedWithSubquery(in.isNot() ? null : query.resolve(in.getLeftExpression(), scope), subquery, own, scope);
+					if (in.isNot()) {
+						searchedByValue(subquery, before);
+					}
 				}
 				else if (!in.isNot()) {
 					// IN 목록은 여러 지점을 찾으므로 뒤 컬럼의 정렬에 쓸 수 없다. 범위로 다룬다
@@ -149,6 +153,18 @@ final class ConditionAnalyzer {
 		if (column != null && own.contains(column.usage()) && query.usages.subList(before, query.usages.size()).stream().noneMatch(usage -> usage.correlated)
 				&& query.schema.get(column.usage().table).indexes().stream().noneMatch(index -> index.columns().getFirst().equals(column.name()))) {
 			column.usage().derivedJoin.add(column.name());
+		}
+	}
+
+	/** NOT IN 서브쿼리가 컬럼 하나만 고르면, 그 컬럼의 인덱스로 바깥 값을 하나씩 찾을 수 있다. */
+	private void searchedByValue(Select subquery, int before) {
+		if (!(subquery instanceof ParenthesedSelect parenthesed) || !(parenthesed.getSelect() instanceof PlainSelect plain) || plain.getSelectItems().size() != 1
+				|| plain.getJoins() != null || plain.getGroupBy() != null) {
+			return;
+		}
+		QueryShapeAnalyzer.Resolved selected = query.resolve(plain.getSelectItem(0).getExpression(), query.usages.subList(before, query.usages.size()));
+		if (selected != null && selected.usage().equality.isEmpty() && selected.usage().range.isEmpty() && !selected.usage().correlated) {
+			selected.usage().derivedJoin.add(selected.name());
 		}
 	}
 
