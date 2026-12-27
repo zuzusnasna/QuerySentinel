@@ -3,6 +3,9 @@ package com.querysentinel.advisor;
 import com.querysentinel.advisor.Suggestion.Type;
 import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.SelectParser;
+import java.util.Locale;
+import net.sf.jsqlparser.expression.NullValue;
+import net.sf.jsqlparser.expression.CaseExpression;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -61,6 +64,52 @@ final class StructureRule {
 				: Optional.of(new Draft("SIMPLIFY_QUERY", Type.REWRITE, null, select.toString(), null, String.join(" ", changes), RowPrediction.describe(input, null), null));
 	}
 
+	/**
+	 * {@code SELECT SUM(CASE WHEN c THEN x ELSE 0 END) FROM t}: 모든 집계가 같은 조건 c를 쓰면 c를 WHERE로 옮긴다.
+	 * ELSE 0인 합계는 c인 행이 없어도 다른 행이 있으면 0이므로, 그 경우를 서브쿼리로 남겨 값이 같다.
+	 */
+	private static void conditionalAggregates(PlainSelect select, List<String> changes) {
+		if (!(select.getFromItem() instanceof Table table) || select.getJoins() != null || select.getGroupBy() != null || select.getHaving() != null
+				|| select.getDistinct() != null || select.getLimit() != null || select.getOffset() != null || select.getWithItemsList() != null) {
+			return;
+		}
+		Expression shared = null;
+		List<CaseExpression> cases = new ArrayList<>();
+		for (SelectItem<?> item : select.getSelectItems()) {
+			if (!(item.getExpression() instanceof Function function) || !function.getName().toUpperCase(Locale.ROOT).matches("SUM|COUNT|MIN|MAX")
+					|| function.isDistinct() || function.getKeep() != null || function.getParameters() == null || function.getParameters().size() != 1
+					|| !(function.getParameters().get(0) instanceof CaseExpression each) || each.getSwitchExpression() != null || each.getWhenClauses().size() != 1) {
+				return;
+			}
+			Expression when = each.getWhenClauses().getFirst().getWhenExpression();
+			Expression otherwise = each.getElseExpression();
+			boolean zero = otherwise instanceof LongValue value && value.getValue() == 0 && function.getName().equalsIgnoreCase("SUM");
+			if (shared != null && !shared.toString().equals(when.toString()) || otherwise != null && !(otherwise instanceof NullValue) && !zero) {
+				return;
+			}
+			shared = when;
+			cases.add(each);
+		}
+		if (shared == null || shared.toString().matches("(?is).*\\b(SELECT|RAND|RANDOM|SYSDATE|UUID)\\b.*")) {
+			return;
+		}
+		String where = select.getWhere() == null ? null : "(" + select.getWhere() + ")";
+		String unmatched = "(SELECT 0 FROM " + table + " WHERE " + (where == null ? "" : where + " AND ") + "(" + shared + ") IS NOT TRUE LIMIT 1)";
+		List<String> items = new ArrayList<>();
+		for (int i = 0; i < cases.size(); i++) {
+			SelectItem<?> item = select.getSelectItems().get(i);
+			Function function = (Function) item.getExpression();
+			String value = function.getName() + "(" + cases.get(i).getWhenClauses().getFirst().getThenExpression() + ")";
+			boolean zero = cases.get(i).getElseExpression() instanceof LongValue;
+			items.add((zero ? "COALESCE(" + value + ", " + unmatched + ")" : value) + (item.getAlias() == null ? "" : item.getAlias().toString()));
+		}
+		PlainSelect moved = (PlainSelect) SelectParser.parse("SELECT " + String.join(", ", items) + " FROM " + table + " WHERE "
+				+ (where == null ? "" : where + " AND ") + "(" + shared + ")").select();
+		select.setSelectItems(moved.getSelectItems());
+		select.setWhere(moved.getWhere());
+		changes.add("모든 집계가 `" + shared + "`인 행만 세므로 조건을 WHERE로 옮겨 그 행만 읽습니다.");
+	}
+
 	/** select를 직접 바꾸고, 바꾼 내용을 돌려준다. */
 	static List<String> simplify(Select select, Map<String, TableInfo> given) {
 		Map<String, TableInfo> schema = ConditionScan.trusted(select, given);
@@ -68,6 +117,7 @@ final class StructureRule {
 		List<String> changes = new ArrayList<>();
 		if (select instanceof PlainSelect outer) {
 			filterInside(outer, schema, changes);
+			conditionalAggregates(outer, changes);
 		}
 		for (PlainSelect each : ConditionScan.of(select).selects) {
 			filterBeforeGrouping(each, schema, changes);

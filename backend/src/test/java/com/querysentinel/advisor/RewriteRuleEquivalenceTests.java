@@ -2,10 +2,12 @@ package com.querysentinel.advisor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.querysentinel.common.Engine;
 import com.querysentinel.measure.IndexInfo;
 import com.querysentinel.measure.Measurement;
+import com.querysentinel.measure.PlanRow;
 import com.querysentinel.measure.TableInfo;
 import com.querysentinel.query.SelectParser;
 import java.nio.charset.StandardCharsets;
@@ -16,6 +18,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Stream;
@@ -107,6 +110,7 @@ class RewriteRuleEquivalenceTests {
 		}
 		execute(connection, "INSERT INTO r VALUES " + String.join(",", rows));
 		execute(connection, "UPDATE r SET n = NULL WHERE id = 5");
+		execute(connection, "INSERT INTO r (id, dt) VALUES (9005, '9999-12-31')");
 		execute(connection, "INSERT INTO r (id, e, ms) VALUES (9001, -1, -1), (9002, 0, 0), (9003, 32536771199, 32536771199999), (9004, 32536771200, 32536771200000)");
 	}
 
@@ -327,6 +331,69 @@ class RewriteRuleEquivalenceTests {
 			String rewritten = engine.write(draft.rewrittenSql());
 			assertThat(rewritten.replace("`", "")).contains(expected);
 			assertThat(rows(engine, rewritten)).as(rewritten).isEqualTo(rows(engine, sql)).isNotEmpty();
+		}
+	}
+
+	/** 조건부 집계의 조건을 WHERE로 옮겨도, 맞는 행이 없거나 모두 맞거나 맞는 행이 모두 NULL일 때까지 값이 같다. */
+	@ParameterizedTest
+	@ValueSource(strings = {
+			"SELECT SUM(CASE WHEN i = 5 THEN j ELSE 0 END) FROM r",
+			"SELECT SUM(CASE WHEN i = -99999 THEN j ELSE 0 END) FROM r",
+			"SELECT SUM(CASE WHEN id > -1 THEN j ELSE 0 END) FROM r",
+			"SELECT SUM(CASE WHEN j IS NULL THEN j ELSE 0 END) FROM r",
+			"SELECT SUM(CASE WHEN id = 9005 THEN j ELSE 0 END) FROM r WHERE id = 9005",
+			"SELECT SUM(CASE WHEN i = 5 THEN j ELSE 0 END) FROM r WHERE id < 0",
+			"SELECT SUM(CASE WHEN i = 5 THEN 1 ELSE 0 END) AS hit, SUM(CASE WHEN i = 5 THEN d ELSE 0 END) AS total FROM r WHERE j > 2 OR j < 0",
+			"SELECT COUNT(CASE WHEN s = 'AB' THEN 1 END), SUM(CASE WHEN s = 'AB' THEN d END), MAX(CASE WHEN s = 'AB' THEN t END) FROM r",
+			"SELECT COUNT(CASE WHEN i = -99999 THEN 1 END), SUM(CASE WHEN i = -99999 THEN d END) FROM r" })
+	void keepsAggregatesWhenConditionMovesToWhere(String sql) throws Exception {
+		for (Engine engine : List.of(Engine.MYSQL, Engine.POSTGRES)) {
+			Select select = SelectParser.parse(engine.read(sql)).select();
+			assertThat(StructureRule.simplify(select, Map.of("r", table(engine)))).isNotEmpty();
+			String rewritten = engine.write(select.toString());
+			assertThat(rows(engine, rewritten)).as(rewritten).isEqualTo(rows(engine, sql));
+		}
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+			"SELECT SUM(CASE WHEN i = 5 THEN j ELSE 1 END) FROM r",
+			"SELECT COUNT(CASE WHEN i = 5 THEN 1 ELSE 0 END) FROM r",
+			"SELECT SUM(CASE WHEN i = 5 THEN j END), COUNT(*) FROM r",
+			"SELECT SUM(CASE WHEN i = 5 THEN 1 END), SUM(CASE WHEN i = 6 THEN 1 END) FROM r",
+			"SELECT i, SUM(CASE WHEN j = 5 THEN 1 ELSE 0 END) FROM r GROUP BY i" })
+	void leavesAggregatesThatNeedEveryRow(String sql) {
+		assertThat(StructureRule.simplify(SelectParser.parse(sql).select(), Map.of("r", table(Engine.MYSQL)))).isEmpty();
+	}
+
+	/** 식 인덱스는 두 DB에서 만들어지고, 만든 뒤에도 같은 행을 고른다. */
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			BOTH  | TRIM(LEADING '0' FROM s) = '1'
+			BOTH  | REPLACE(s, '-', '') = 'AB1'
+			BOTH  | RIGHT(s, 2) IN ('-1', 'BC')
+			BOTH  | SUBSTR(s, 3) = '-1'
+			BOTH  | UPPER(s) = UPPER((SELECT s FROM r WHERE id = 3))
+			MYSQL | CONCAT(s, ' ') = 'AB '
+			""")
+	void createsExpressionIndexThatKeepsRows(String engines, String condition) throws Exception {
+		String sql = "SELECT id FROM r WHERE " + condition;
+		Measurement current = mock(Measurement.class);
+		when(current.getPlan()).thenReturn(List.of(new PlanRow("SIMPLE", "r", "ALL", null, null, 6000L, 10.0, "Using where")));
+		for (Engine engine : engines.equals("BOTH") ? List.of(Engine.MYSQL, Engine.POSTGRES) : List.of(Engine.valueOf(engines))) {
+			Map<String, TableInfo> schema = Map.of("r", table(engine));
+			AdvisorInput input = new AdvisorInput(engine.read(sql), schema, null, current, null);
+			Draft draft = FunctionIndexRule.advise(input, Optional.empty(), QueryShapeAnalyzer.analyze(SelectParser.parse(input.sql()).select(), schema)).orElseThrow();
+			assertThat(new SuggestionGuard().indexedTable(draft.ddl())).isEqualTo("r");
+			List<Integer> before = ids(engine, sql);
+			execute(CONNECTIONS.get(engine), engine.write(draft.ddl()));
+			try {
+				assertThat(ids(engine, sql)).as(draft.ddl()).isEqualTo(before).isNotEmpty();
+			}
+			finally {
+				String name = draft.ddl().split("`")[1];
+				execute(CONNECTIONS.get(engine), "DROP INDEX " + name + (engine == Engine.MYSQL ? " ON r" : ""));
+			}
 		}
 	}
 

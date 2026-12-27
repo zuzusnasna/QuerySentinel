@@ -377,3 +377,14 @@
 + DATE_ADD(DATE(t), INTERVAL 2 DAY) = '2026-03-17'
 + DATE_ADD(t, INTERVAL 1 MONTH) >= '2026-04-15'
 - DATE_ADD(t, INTERVAL 1 MONTH) >= '2026-03-29'
+
+# 9회차: concat 비교에서 따라 나오는 조건, 9999년
++ CONCAT(s, '') = (SELECT MIN(s) FROM r WHERE id > 100)
++ CONCAT(s, '|') = CONCAT((SELECT s FROM r WHERE id = 3), '|')
++ CONCAT(c, '') = (SELECT c FROM r WHERE id = 3)
+- CONCAT(s, '|') = CONCAT((SELECT s FROM r WHERE id = 3), '-')
++ YEAR(dt) = 9999
++ YEAR(dt) >= 9999
+- YEAR(dt) > 9999
+- YEAR(dt) <= 9999
++ 1773532800000 - ms <= 86400000

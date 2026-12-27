@@ -399,7 +399,15 @@ final class TimeConditions {
 		if (source.zone() && (period.start().getYear() < 1971 || period.start().getYear() > 2036)) {
 			return null;
 		}
-		return range(source.column().toString(), condition.operator(), literal(period.start().minusMinutes(source.minutes())), literal(period.end().minusMinutes(source.minutes())));
+		String found = range(source.column().toString(), condition.operator(), literal(period.start().minusMinutes(source.minutes())), literal(period.end().minusMinutes(source.minutes())));
+		if (period.end().getYear() <= 9999 || !found.contains("'+")) {
+			return found;
+		}
+		// 9999년의 끝은 다섯 자리 해다. PostgreSQL은 그대로 읽고, MySQL의 날짜는 9999년까지라 위 경계가 필요 없다
+		if (condition.columns().isPostgres()) {
+			return found.replace("'+", "'");
+		}
+		return condition.isEquality() ? source.column() + " >= " + literal(period.start().minusMinutes(source.minutes())) : null;
 	}
 
 	static String range(String column, String operator, String start, String end) {
