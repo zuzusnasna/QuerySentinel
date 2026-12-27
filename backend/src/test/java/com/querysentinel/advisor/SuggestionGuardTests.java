@@ -77,4 +77,16 @@ class SuggestionGuardTests {
 		assertThat(guard.check(QUERY, null, sql)).isNotNull();
 	}
 
+	/** 행을 넣을 때 오류가 날 수 있는 식(형변환, 늘리는 REPLACE)이나 다른 문장을 숨긴 상수는 인덱스로 받지 않는다. */
+	@org.junit.jupiter.params.ParameterizedTest
+	@org.junit.jupiter.params.provider.ValueSource(strings = {
+			"CREATE INDEX i ON t ((CAST(`a` AS UNSIGNED)))",
+			"CREATE INDEX i ON t ((REPLACE(`a`, 'x', 'xx')))",
+			"CREATE INDEX i ON t ((CONCAT(`a`, 'x'';DROP TABLE t')))",
+			"CREATE INDEX i ON t ((RIGHT(`a`, (SELECT 1))))",
+			"CREATE INDEX i ON t ((LTRIM(`a`, `b`)))" })
+	void rejectsUnsafeExpressionIndex(String ddl) {
+		assertThat(SuggestionGuard.isFunctionIndex(ddl)).isFalse();
+	}
+
 }

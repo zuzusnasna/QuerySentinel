@@ -72,7 +72,7 @@ class ConditionRewriter {
 				select.setWhere(folded);
 			}
 			Expression bounded = bounded(select.getWhere());
-			select.setWhere(rewrite(bounded));
+			select.setWhere(implied(rewrite(bounded)));
 		}
 		for (Join join : select.getJoins() == null ? List.<Join>of() : select.getJoins()) {
 			if (!join.getOnExpressions().isEmpty()) {
@@ -101,6 +101,53 @@ class ConditionRewriter {
 			}
 		}
 		return where;
+	}
+
+	/**
+	 * {@code CONCAT(s, '') = (SELECT ...)}이 참이면 {@code s = (SELECT ...)}도 참이다. 원래 조건은 두고 덧붙여 고르는 행이 같고,
+	 * 인덱스로 먼저 좁힌다. 양쪽에 같은 글자를 이어 붙인 {@code CONCAT(s, '|') = CONCAT(x, '|')}도 같다.
+	 */
+	private Expression implied(Expression where) {
+		List<Expression> parts = OrRule.split(where, false);
+		Set<String> written = parts.stream().map(each -> Condition.plain(each).toString()).collect(Collectors.toSet());
+		Expression result = where;
+		for (Expression part : parts) {
+			String found = Condition.plain(part) instanceof EqualsTo equal ? impliedEquality(equal) : null;
+			if (found != null && !written.contains(Condition.plain(parse(found)).toString())) {
+				Expression bound = parse(found);
+				changes.add("`" + part + "`는 컬럼 인덱스를 쓰지 못합니다. 그 식이 참이면 항상 참인 `" + bound + "`를 덧붙입니다.");
+				result = new AndExpression(result instanceof OrExpression ? new ParenthesedExpressionList<>(result) : result, bound);
+			}
+		}
+		return result;
+	}
+
+	private String impliedEquality(EqualsTo equal) {
+		if (!(equal.getLeftExpression() instanceof net.sf.jsqlparser.expression.Function joined) || !"CONCAT".equalsIgnoreCase(joined.getName())
+				|| joined.getParameters() == null || joined.getParameters().size() != 2
+				|| !(joined.getParameters().get(0) instanceof Column column) || !columns.isText(column)
+				|| !(joined.getParameters().get(1) instanceof StringValue suffix)) {
+			return null;
+		}
+		Expression value = equal.getRightExpression();
+		if (!suffix.getValue().isEmpty()) {
+			List<Expression> other = Condition.arguments(value, "CONCAT", 2);
+			value = !other.isEmpty() && suffix.getValue().equals(Condition.text(other.get(1))) ? other.getFirst() : null;
+		}
+		// 글자 상수는 다른 규칙이 바꾼다. 두 번 계산해도 같은 값이어야 한다
+		if (value == null || Condition.isConstant(value) || !(value instanceof ParenthesedSelect || Condition.isFixed(value))
+				|| value.toString().matches("(?is).*\\b(LIMIT|FETCH|OVER|RAND|RANDOM|SYSDATE|UUID)\\b.*")) {
+			return null;
+		}
+		if (!columns.isPostgres()) {
+			return column + " = " + value;
+		}
+		// PostgreSQL의 concat은 NULL을 빈 글자로 읽어 NULL인 행도 같을 수 있다. char는 뒤의 빈칸을 무시하므로 빈칸이 없는 md5만 받는다
+		boolean digest = value.toString().matches("(?i)(left\\()?md5\\(.*");
+		if ("char".equals(columns.type(column)) && !digest) {
+			return null;
+		}
+		return digest ? column + " = " + value : "(" + column + " = " + value + " OR " + column + " IS NULL)";
 	}
 
 	/** 값만 보고 정해지는 참·거짓을 AND와 OR에서 뺀다. 전체가 참이면 null, 바꿀 것이 없으면 받은 식 그대로 */

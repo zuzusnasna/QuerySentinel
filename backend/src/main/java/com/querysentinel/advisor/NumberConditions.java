@@ -137,7 +137,8 @@ final class NumberConditions {
 			return null;
 		}
 		Long right = Condition.number(Condition.plain(difference.getRightExpression()));
-		Long left = Condition.number(Condition.plain(difference.getLeftExpression()));
+		// epoch 밀리초에서 빼는 상수는 13자리다
+		Long left = large(Condition.plain(difference.getLeftExpression()));
 		return right != null ? shifted(condition, difference.getLeftExpression(), condition.operator(), condition.number() + right)
 				: left != null ? compare(condition, difference.getRightExpression(), Condition.FLIPPED.get(condition.operator()), left - condition.number()) : null;
 	}
