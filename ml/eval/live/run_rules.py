@@ -2,6 +2,7 @@
 
 사용: python run_rules.py 이름 cases_dev.json [cases_pg_dev.json ...]     (결과가 있는 문제는 건너뛴다)
       python run_rules.py 이름 cases.json --reuse 기준이름     (수정안이 기준 결과와 같은 문제는 다시 재지 않는다)
+      python run_rules.py 이름 cases.json --reuse-unchanged-sql 기준이름     (위와 같되 재작성 안이 있던 문제는 다시 잰다. 결과 비교 코드가 바뀐 때)
       python run_rules.py 이름 --report
 """
 import argparse
@@ -75,9 +76,12 @@ def slower(row, draft):
     return after is not None and before is not None and after > before * 1.2 and after - before > 1
 
 
-def reuse(bridge, case, old):
+def reuse(bridge, case, old, remeasure_sql=False):
     """지금 규칙의 수정안이 기준 결과와 글자까지 같으면 DB에서 다시 재지 않고 그 결과를 돌려준다. 다시 재야 하면 None.
-    같은 수정안도 다시 판정해야 하는 변경(judge.py, 백엔드의 결과 비교)이 있었으면 --reuse를 쓰지 않는다."""
+    같은 수정안도 다시 판정해야 하는 변경(judge.py, 백엔드의 결과 비교)이 있었으면 --reuse를 쓰지 않는다.
+    결과 비교는 재작성(sql) 안에만 쓰이므로, 비교 코드만 바뀌었으면 remeasure_sql로 그 문제만 다시 잰다."""
+    if remeasure_sql and any(d.get("sql") for d in old.get("drafts", [])):
+        return None
     if "current" not in old or "error" in old or old["query"] != case["query"] or any(d["outcome"] == "ERROR" or slower(old, d) for d in old["drafts"]):
         return None
     found = bridge.call("rules", case, **old["current"], matching=None)
@@ -113,13 +117,16 @@ def main():
     ap.add_argument("cases", nargs="*")
     ap.add_argument("--report", action="store_true")
     ap.add_argument("--only", help="쉼표로 나눈 id 접두사")
-    ap.add_argument("--reuse", help="기준 결과의 이름")
+    group = ap.add_mutually_exclusive_group()
+    group.add_argument("--reuse", help="기준 결과의 이름")
+    group.add_argument("--reuse-unchanged-sql", help="기준 결과의 이름. 재작성 안이 있던 문제는 다시 잰다")
     args = ap.parse_args()
     folder = HERE / "results" / args.label
     if args.report:
         return report(folder, ("h1-", "pg-h1-", "h2-", "pg-h2-", "h3-", "pg-h3-", "h4-", "pg-h4-", "h5-", "pg-h5-"))
     bridge = Bridge()
-    reused = 0
+    baseline = args.reuse or args.reuse_unchanged_sql
+    reused = measured = 0
     for name in args.cases:
         out = folder / Path(name).stem
         out.mkdir(parents=True, exist_ok=True)
@@ -128,10 +135,11 @@ def main():
             if path.exists() or args.only and not any(case["id"].startswith(p) for p in args.only.split(",")):
                 continue
             try:
-                base = HERE / "results" / (args.reuse or "") / path.parent.name / path.name
-                old = json.loads(base.read_text(encoding="utf-8")) if args.reuse and base.exists() else None
-                result = old and reuse(bridge, case, old)
+                base = HERE / "results" / (baseline or "") / path.parent.name / path.name
+                old = json.loads(base.read_text(encoding="utf-8")) if baseline and base.exists() else None
+                result = old and reuse(bridge, case, old, bool(args.reuse_unchanged_sql))
                 reused += bool(result)
+                measured += not result
                 result = result or run(bridge, case)
             except (RuntimeError, SqlError, OSError) as e:
                 # 자바 쪽이 잡지 못한 예외로 죽었으면 다시 띄운다. 안 그러면 남은 문제를 모두 못 잰다
@@ -144,8 +152,8 @@ def main():
             path.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
             print(name, case["id"], "O" if result["solved"] else ".", "DIFF" if result["different"] else "", result.get("error", "")[:120], flush=True)
     bridge.close()
-    if args.reuse:
-        print(f"다시 재지 않고 가져온 결과 {reused}건")
+    if baseline:
+        print(f"다시 재지 않고 가져온 결과 {reused}건, 다시 잰 문제 {measured}건")
 
 
 if __name__ == "__main__":
