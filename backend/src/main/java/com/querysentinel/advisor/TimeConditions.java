@@ -93,7 +93,8 @@ final class TimeConditions {
 		ChronoUnit unit = ChronoUnit.valueOf(moved.group(function ? 4 : 8).toUpperCase(Locale.ROOT) + "S");
 		LocalDateTime back = added ? target.minus(count, unit) : target.plus(count, unit);
 		if (unit == ChronoUnit.MONTHS || unit == ChronoUnit.YEARS) {
-			if (condition.isEquality() || target.getDayOfMonth() > 27) {
+			// 28일은 >=와 <만 정확하다. 1월 29~31일이 모두 2월 28일로 당겨지기 때문이다
+			if (condition.isEquality() || target.getDayOfMonth() > (condition.operator().matches(">=|<") ? 28 : 27)) {
 				return null;
 			}
 		}
@@ -208,7 +209,7 @@ final class TimeConditions {
 	}
 
 	/** {@code date '2026-03-15'}, {@code timestamp '2026-03-15 09:00:00'}의 글자. 시간대가 있는 값은 읽지 않는다. */
-	private static String dateLiteral(Expression expression) {
+	static String dateLiteral(Expression expression) {
 		return expression instanceof DateTimeLiteralExpression literal && literal.getType() != null && literal.getType().name().matches("DATE|TIMESTAMP")
 				? literal.getValue().replace("'", "") : null;
 	}
@@ -226,7 +227,7 @@ final class TimeConditions {
 	}
 
 	/** {@code DATE(x)}, {@code CAST(x AS DATE)}, {@code x::date}, {@code CONVERT(x, DATE)} */
-	private static Expression day(Expression expression) {
+	static Expression day(Expression expression) {
 		if (expression instanceof CastExpression cast && cast.getColDataType() != null && "date".equalsIgnoreCase(cast.getColDataType().getDataType())) {
 			return Condition.plain(cast.getLeftExpression());
 		}

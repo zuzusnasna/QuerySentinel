@@ -201,7 +201,6 @@
 - CAST(t AS text) LIKE '2026-03-1%'
 - dt::text = '2026-03-15'
 - CAST(t AS varchar) LIKE '2026-03%'
-- CONCAT(dt, '') = '2026-03-15'
 + DATE(t) + 2 = DATE '2026-03-17'
 + t + INTERVAL '1 month' >= TIMESTAMP '2026-04-15'
 
@@ -211,3 +210,25 @@
 - CONCAT(c, '') = (SELECT c FROM r WHERE id = 3)
 + EXTRACT(YEAR FROM dt) = 9999
 + 1773532800000 - ms <= 86400000
+
+# 10회차: 소수로 나누고 곱한 비교, 십의 자리 반올림, NULLIF 범위, 글자로 읽은 값
++ n / 10000.0 > 0.1
++ i / 1000.0 <= 0.0405
++ d / 1000000 < 0.0003
+- n / 10.0 = 0.55
++ i * 1.1 > 100
++ i * 1.1 >= 11
+- i * 1.1 = 10
++ ROUND(n, -2) = 300
++ ROUND(d, -2) < 300
+- ROUND(n, -2) = 250
++ NULLIF(dt, DATE '1970-01-01') >= '2026-03-15'
+- NULLIF(dt, DATE '2036-12-31') >= '2026-03-15'
++ CONCAT(dt, '') = '2026-03-15'
++ CONCAT(dt, '') IN ('2026-03-14', '2026-03-15')
++ CONCAT(DATE(t), '') = '2026-03-15'
++ CONCAT(c, '') = 'AB-12 '
++ CONCAT(c, '') IN ('AB    ', 'ABC   ')
+- CONCAT(dt, '') = '15/03/2026'
+- CONCAT(c, '') = ''
++ CONCAT(DATE(tz), '') = '2026-03-15'

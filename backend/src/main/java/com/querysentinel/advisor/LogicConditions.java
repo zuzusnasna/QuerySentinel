@@ -1,5 +1,6 @@
 package com.querysentinel.advisor;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -128,11 +129,34 @@ final class LogicConditions {
 	/** {@code NULLIF(c, '') = 'x'} → {@code c = 'x'} */
 	private static String nullForValue(Condition condition) {
 		List<Expression> arguments = condition.arguments("NULLIF", 2);
-		if (arguments.isEmpty() || !condition.isEquality() || !(arguments.get(0) instanceof Column column)) {
+		if (arguments.isEmpty() || !(arguments.get(0) instanceof Column column)) {
 			return null;
+		}
+		if (!condition.isEquality()) {
+			return outside(condition, column, arguments.get(1)) ? "%s %s %s".formatted(column, condition.operator(), condition.right()) : null;
 		}
 		Boolean same = compare(condition, column, arguments.get(1));
 		return Boolean.FALSE.equals(same) ? column + " = " + condition.right() : null;
+	}
+
+	/** 날짜 컬럼에서 NULL로 바꾸는 값이 비교 범위 밖이면, 바꾸지 않아도 고르는 행이 같다. */
+	private static boolean outside(Condition condition, Column column, Expression sentinel) {
+		LocalDateTime hidden = TimeConditions.moment(dated(sentinel));
+		LocalDateTime bound = TimeConditions.moment(dated(condition.right()));
+		if (hidden == null || bound == null || !condition.columns().isTime(column)) {
+			return false;
+		}
+		return switch (condition.operator()) {
+			case ">" -> !hidden.isAfter(bound);
+			case ">=" -> hidden.isBefore(bound);
+			case "<" -> !hidden.isBefore(bound);
+			default -> hidden.isAfter(bound);
+		};
+	}
+
+	private static String dated(Expression expression) {
+		String literal = TimeConditions.dateLiteral(expression);
+		return literal != null ? literal : Condition.text(expression);
 	}
 
 	/** {@code IF(조건, 1, 0) = 1}, {@code CASE WHEN 조건 THEN 1 ELSE 0 END = 1}, {@code CASE c WHEN 'a' THEN 1 END = 1} → 조건 */

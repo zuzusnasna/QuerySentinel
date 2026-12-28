@@ -307,7 +307,7 @@ class RewriteRuleEquivalenceTests {
 
 	/** 날짜를 쓴 글자는 DateStyle을 따른다. ISO가 아니면 날짜로 바꾼 조건은 다른 행을 고르므로 PostgreSQL에서는 풀지 않는다. */
 	@ParameterizedTest
-	@ValueSource(strings = { "dt::text = '2026-03-15'", "CAST(t AS text) LIKE '2026-03-15%'", "CONCAT(dt, '') = '2026-03-15'" })
+	@ValueSource(strings = { "dt::text = '2026-03-15'", "CAST(t AS text) LIKE '2026-03-15%'" })
 	void leavesDateTextThatDependsOnDateStyle(String condition) throws Exception {
 		String sql = "SELECT id FROM r WHERE " + condition;
 		Connection postgres = CONNECTIONS.get(Engine.POSTGRES);
@@ -316,6 +316,31 @@ class RewriteRuleEquivalenceTests {
 		execute(postgres, "CREATE OR REPLACE FUNCTION dmy_ids(q text) RETURNS SETOF int LANGUAGE plpgsql SET datestyle = 'SQL, DMY' AS 'BEGIN RETURN QUERY EXECUTE q; END'");
 		assertThat(ids(Engine.POSTGRES, "SELECT id FROM dmy_ids('" + sql.replace("'", "''") + "') AS f(id)")).isNotEqualTo(iso);
 		assertThat(RewriteRule.unwrap(SelectParser.parse(Engine.POSTGRES.read(sql)).select(), Map.of("r", table(Engine.POSTGRES)))).isEmpty();
+	}
+
+	/** 원래 조건을 남기고 덧붙인 날짜 조건은 DateStyle이 ISO가 아니어도 같은 행을 고른다. */
+	@ParameterizedTest
+	@ValueSource(strings = { "CONCAT(dt, '') = '2026-03-15'", "CONCAT(dt, '') IN ('2026-03-14', '2026-03-15')", "CONCAT(DATE(t), '') = '2026-03-15'",
+			"CONCAT(DATE(tz), '') = '2026-03-15'" })
+	void keepsRowsUnderOtherDateStyleWithImpliedDate(String condition) throws Exception {
+		String sql = "SELECT id FROM r WHERE " + condition;
+		Select select = SelectParser.parse(Engine.POSTGRES.read(sql)).select();
+		assertThat(RewriteRule.unwrap(select, Map.of("r", table(Engine.POSTGRES)))).isNotEmpty();
+		String rewritten = Engine.POSTGRES.write(select.toString());
+		List<Integer> iso = ids(Engine.POSTGRES, sql);
+		assertThat(iso).isNotEmpty();
+		assertThat(ids(Engine.POSTGRES, rewritten)).as(rewritten).isEqualTo(iso);
+		for (String style : List.of("SQL, DMY", "SQL, MDY", "German", "Postgres, MDY")) {
+			execute(CONNECTIONS.get(Engine.POSTGRES), "CREATE OR REPLACE FUNCTION styled_ids(q text) RETURNS SETOF int LANGUAGE plpgsql SET datestyle = '" + style
+					+ "' AS 'BEGIN RETURN QUERY EXECUTE q; END'");
+			List<Integer> original = styled(sql);
+			assertThat(original).as(style + "에서는 글자 모양이 달라야 한다").isNotEqualTo(iso);
+			assertThat(styled(rewritten)).as(style + ": " + rewritten).isEqualTo(original);
+		}
+	}
+
+	private static List<Integer> styled(String sql) throws Exception {
+		return ids(Engine.POSTGRES, "SELECT id FROM styled_ids('" + sql.replace("'", "''") + "') AS f(id)");
 	}
 
 	/** SIMPLIFY_QUERY는 구조를 바꾼 뒤 조건까지 푼 쿼리를 낸다. */

@@ -1,6 +1,7 @@
 package com.querysentinel.advisor;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,7 +35,7 @@ final class NumberConditions {
 	private static final long MAX_BUCKET = 1_000_000;
 
 	static final List<Function<Condition, String>> RULES = List.of(NumberConditions::added, NumberConditions::subtracted, NumberConditions::multiplied,
-			NumberConditions::divided, NumberConditions::dividedToDecimal, NumberConditions::integerDivided, NumberConditions::floored, NumberConditions::ceiled, NumberConditions::truncated,
+			NumberConditions::divided, NumberConditions::dividedToDecimal, NumberConditions::scaledDown, NumberConditions::integerDivided, NumberConditions::floored, NumberConditions::ceiled, NumberConditions::truncated,
 			NumberConditions::rounded, NumberConditions::absolute, NumberConditions::negated, NumberConditions::signed, NumberConditions::greatest, NumberConditions::least,
 			NumberConditions::writtenAsText, NumberConditions::padded, NumberConditions::formatted, NumberConditions::castToNumber, NumberConditions::address,
 			NumberConditions::offsetKey,
@@ -164,17 +165,46 @@ final class NumberConditions {
 		};
 	}
 
-	/** {@code 금액 * 10 >= 999} → {@code 금액 >= 99.9}. DECIMAL의 곱셈은 오차가 없어, 나눠떨어질 때만 바꾼다. */
+	/** {@code 금액 * 10 >= 999} → {@code 금액 >= 99.9}. DECIMAL과 정수에 소수를 곱하는 것은 오차가 없다. */
 	private static String decimalScaled(Condition condition, Multiplication product) {
 		BigDecimal right = decimal(Condition.plain(product.getRightExpression()));
 		BigDecimal factor = right == null ? decimal(Condition.plain(product.getLeftExpression())) : right;
 		Expression column = Condition.plain(right == null ? product.getRightExpression() : product.getLeftExpression());
 		BigDecimal value = decimal(condition.right());
-		if (factor == null || factor.signum() <= 0 || value == null || !isDecimal(condition, column)) {
+		boolean integer = condition.columns().isInteger(column);
+		if (factor == null || factor.signum() <= 0 || value == null || !(integer || isDecimal(condition, column))) {
 			return null;
 		}
-		BigDecimal bound = value.divide(factor, 12, RoundingMode.DOWN);
-		return bound.multiply(factor).compareTo(value) != 0 ? null : "%s %s %s".formatted(column, condition.operator(), written(bound));
+		return comparedToQuotient(column, integer, condition.operator(), value, factor);
+	}
+
+	/** {@code 컬럼 operator dividend / divisor}. 정수 컬럼은 경계를 정수로 올리거나 내리고, DECIMAL은 나눠떨어질 때만 쓴다. */
+	private static String comparedToQuotient(Expression column, boolean integer, String operator, BigDecimal dividend, BigDecimal divisor) {
+		RoundingMode mode = !integer ? RoundingMode.DOWN : operator.equals(">") || operator.equals("<=") ? RoundingMode.FLOOR : RoundingMode.CEILING;
+		BigDecimal bound = dividend.divide(divisor, integer ? 0 : 12, mode);
+		boolean exact = bound.multiply(divisor).compareTo(dividend) == 0;
+		return !exact && (!integer || operator.equals("=")) ? null : "%s %s %s".formatted(column, operator, written(bound));
+	}
+
+	/** {@code 금액 / 10000.0 > 490} → {@code 금액 > 4900000}. 10의 거듭제곱으로 나누는 것은 자릿수만 옮긴다. */
+	private static String scaledDown(Condition condition) {
+		if (!(condition.left() instanceof Division division)) {
+			return null;
+		}
+		Expression column = Condition.plain(division.getLeftExpression());
+		Expression by = Condition.plain(division.getRightExpression());
+		BigDecimal divisor = decimal(by);
+		BigDecimal value = decimal(condition.right());
+		boolean integer = condition.columns().isInteger(column);
+		if (value == null || divisor == null || divisor.compareTo(BigDecimal.ONE) < 0 || !divisor.stripTrailingZeros().unscaledValue().equals(BigInteger.ONE)
+				|| !(integer || isDecimal(condition, column))) {
+			return null;
+		}
+		// PostgreSQL에서 정수끼리 나누면 버림이다. MySQL의 나눗셈은 소수 자리가 한정돼 만까지만 둔다
+		if (condition.columns().isPostgres() ? integer && !(by instanceof DoubleValue) : divisor.compareTo(BigDecimal.valueOf(MAX_INTEGER_DIVISOR)) > 0) {
+			return null;
+		}
+		return comparedToQuotient(column, integer, condition.operator(), value.multiply(divisor), BigDecimal.ONE);
 	}
 
 	/** 지수 없이 적은 숫자. MySQL에서 {@code 5e-2}는 DOUBLE이라 뺀다. 아니면 null */
@@ -317,12 +347,36 @@ final class NumberConditions {
 	/** {@code ROUND(금액) = 100} → {@code 금액 >= 99.5 AND 금액 < 100.5}. DECIMAL은 0에서 먼 쪽으로 반올림하므로 양수만 바꾼다. */
 	private static String rounded(Condition condition) {
 		List<Expression> arguments = condition.arguments("ROUND", 1);
-		if (arguments.isEmpty() || !isDecimal(condition, arguments.getFirst()) || condition.number() == null || condition.number() < 1) {
+		List<Expression> tens = condition.arguments("ROUND", 2);
+		Long digits = tens.isEmpty() ? null : Condition.number(tens.get(1));
+		Long value = condition.number();
+		if (value == null || value < 1) {
 			return null;
 		}
-		Expression column = arguments.getFirst();
-		String below = (condition.number() - 1) + ".5";
-		String above = condition.number() + ".5";
+		Expression column;
+		String below;
+		String above;
+		if (!arguments.isEmpty() && isDecimal(condition, arguments.getFirst())) {
+			column = arguments.getFirst();
+			below = (value - 1) + ".5";
+			above = value + ".5";
+		}
+		// ROUND(금액, -6) = 5000000은 4500000 이상 5500000 미만이다
+		else if (digits != null && digits <= -1 && digits >= -9 && (isDecimal(condition, tens.getFirst()) || condition.columns().isInteger(tens.getFirst()))) {
+			long half = 5;
+			for (long i = -1; i > digits; i--) {
+				half *= 10;
+			}
+			if (value % (half * 2) != 0) {
+				return null;
+			}
+			column = tens.getFirst();
+			below = String.valueOf(value - half);
+			above = String.valueOf(value + half);
+		}
+		else {
+			return null;
+		}
 		return switch (condition.operator()) {
 			case "=" -> "%s >= %s AND %s < %s".formatted(column, below, column, above);
 			case ">" -> column + " >= " + above;
