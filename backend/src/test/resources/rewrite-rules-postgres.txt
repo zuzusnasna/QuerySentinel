@@ -231,3 +231,4 @@
 + CONCAT(c, '') IN ('AB    ', 'ABC   ')
 - CONCAT(dt, '') = '15/03/2026'
 - CONCAT(c, '') = ''
++ CONCAT(DATE(tz), '') = '2026-03-15'
