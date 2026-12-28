@@ -1,6 +1,6 @@
 """holdout9 문제. 형식은 problems_dev.py와 같다. 규칙을 고치는 쪽은 열지 않는다.
 
-초안이다. 확인(verify.py)을 통과한 것만 cases_hold9.json에 들어간다.
+확인(verify.py)을 통과한 것만 cases_hold9.json에 들어간다.
 """
 
 
