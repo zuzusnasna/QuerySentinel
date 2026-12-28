@@ -2,6 +2,7 @@ package com.querysentinel.advisor;
 
 import com.querysentinel.measure.PostgresSchema;
 import com.querysentinel.measure.TableInfo;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -113,7 +114,10 @@ class ConditionRewriter {
 		Expression result = where;
 		for (Expression part : parts) {
 			String found = Condition.plain(part) instanceof EqualsTo equal ? impliedEquality(equal) : null;
-			if (found != null && !written.contains(Condition.plain(parse(found)).toString())) {
+			if (found == null) {
+				found = impliedByText(Condition.plain(part));
+			}
+			if (found != null && !OrRule.split(parse(found), false).stream().allMatch(each -> written.contains(Condition.plain(each).toString()))) {
 				Expression bound = parse(found);
 				changes.add("`" + part + "`는 컬럼 인덱스를 쓰지 못합니다. 그 식이 참이면 항상 참인 `" + bound + "`를 덧붙입니다.");
 				result = new AndExpression(result instanceof OrExpression ? new ParenthesedExpressionList<>(result) : result, bound);
@@ -148,6 +152,42 @@ class ConditionRewriter {
 			return null;
 		}
 		return digest ? column + " = " + value : "(" + column + " = " + value + " OR " + column + " IS NULL)";
+	}
+
+	/**
+	 * PostgreSQL의 {@code CONCAT(c, '') = 'AB'}, {@code CONCAT(d, '') IN ('2026-03-15')}. 글자가 같으면 값도 같으므로 {@code c = 'AB'}를
+	 * 덧붙인다. 날짜는 DateStyle이 ISO일 때만 이 모양의 글자가 나와, 원래 조건을 남기면 어느 설정에서도 고르는 행이 같다.
+	 */
+	private String impliedByText(Expression part) {
+		Expression left = null;
+		List<Expression> values = List.of();
+		if (part instanceof EqualsTo equal) {
+			left = equal.getLeftExpression();
+			values = List.of(equal.getRightExpression());
+		}
+		else if (part instanceof InExpression in && !in.isNot() && in.getRightExpression() instanceof ParenthesedExpressionList<?> list) {
+			left = in.getLeftExpression();
+			values = List.copyOf(list);
+		}
+		Expression value = left == null ? null : NumberConditions.emptyJoined(Condition.plain(left));
+		if (value == null || !columns.isPostgres() || !values.stream().allMatch(each -> Condition.text(each) != null && !Condition.text(each).isEmpty())) {
+			return null;
+		}
+		boolean dates = values.stream().map(Condition::text).allMatch(text -> text.matches("[1-9]\\d{3}-\\d{2}-\\d{2}") && TimeConditions.moment(text) != null);
+		if (value instanceof Column column) {
+			if (!columns.isText(column) && !("date".equals(columns.type(column)) && dates)) {
+				return null;
+			}
+			return values.size() == 1 ? column + " = " + values.getFirst()
+					: values.stream().map(Expression::toString).collect(Collectors.joining(", ", column + " IN (", ")"));
+		}
+		// CONCAT(DATE(t), '')는 그날의 범위다
+		Expression moment = TimeConditions.day(value);
+		if (!(moment instanceof Column) || !columns.isTime(moment) || values.size() != 1 || !dates) {
+			return null;
+		}
+		LocalDate next = LocalDate.parse(Condition.text(values.getFirst())).plusDays(1);
+		return next.getYear() > 9999 ? null : "%s >= %s AND %s < '%s'".formatted(moment, values.getFirst(), moment, next);
 	}
 
 	/** 값만 보고 정해지는 참·거짓을 AND와 OR에서 뺀다. 전체가 참이면 null, 바꿀 것이 없으면 받은 식 그대로 */
